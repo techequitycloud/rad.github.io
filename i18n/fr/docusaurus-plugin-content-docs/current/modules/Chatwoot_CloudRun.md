@@ -180,7 +180,7 @@ instance si la livraison rapide des messages/notifications est importante.
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Chatwoot stocke toutes les données applicatives (conversations, contacts, boîtes de réception, agents, rapports) dans une instance gérée Cloud SQL for PostgreSQL 15, incluant l'extension `vector` utilisée par ses fonctionnalités d'IA/recherche. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix à l'emplacement `/cloudsql/<instance>` ; aucune IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée la base de données applicative, le rôle et les privilèges (notamment un privilège `cloudsqlsuperuser` pour que les appels de création d'extension de Chatwoot réussissent), puis le job `chatwoot-prepare` exécute `rails db:chatwoot_prepare` pour générer le schéma.
 
@@ -271,7 +271,7 @@ sont acheminées vers Cloud Monitoring, avec des vérifications de disponibilit�
 
 ---
 
-## 3. Chatwoot Application Behaviour {#3-chatwoot-application-behaviour}
+## 3. Comportement de l'application Chatwoot {#3-chatwoot-application-behaviour}
 
 - **First-deploy database setup runs as two chained Jobs.** `db-init` (image
   `postgres:15-alpine`) se connecte via le socket Cloud SQL, crée de manière
@@ -354,7 +354,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -399,7 +399,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -410,7 +410,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 **Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et conserve dans un secret du site (l'output `data_key_secrets` la nomme) — `SECRET_KEY_BASE` : les adresses des images dans les articles du centre d'aide sont signées avec celle-ci, de sorte que ces images ne s'affichent pas sous une autre clé. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde la mentionne dans son journal. Une restauration ne s'interrompt pas pour autant : avec une autre clé, tout le reste est présent, seule cette partie manque. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SECRET_KEY_BASE = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Clés après une restauration ».
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -435,9 +435,9 @@ après le provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'équilibreur de charge HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | _(défini)_ | Politique de nettoyage d'Artifact Registry. |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Crée les buckets GCS définis dans `storage_buckets`. |
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Buckets GCS supplémentaires au-delà du bucket avec le suffixe `storage` provisionné automatiquement par le module Common. |
@@ -446,9 +446,9 @@ après le provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | `gcs_volumes` | `[]` | Montages de volumes GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Remplacé par une valeur fixe via la sortie `config` du module Common, peu importe ce qui est défini ici ; Chatwoot nécessite PostgreSQL 15+ avec pgvector. |
 | `db_name` | `chatwoot` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
@@ -499,7 +499,7 @@ explicitement câblées — le `chatwoot.tf` de Chatwoot ne les transmet pas.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

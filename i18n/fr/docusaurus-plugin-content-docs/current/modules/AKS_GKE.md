@@ -83,7 +83,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud provenant de l'API Cloud Billing Catalog ; frais de RAD et estimation des crédits quotidiens sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration. Les prix changent ; consultez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Le module provisionne l'infrastructure dans les deux clouds. Lors d'un apply, il (1) crée le groupe de ressources Azure et le cluster AKS, (2) installe l'agent GKE Connect sur le cluster via Helm, et (3) enregistre le cluster en tant que cluster rattaché GKE et l'inscrit dans la flotte du projet avec la journalisation gérée, Managed Prometheus et une liste d'utilisateurs administrateurs.
 
@@ -194,7 +194,7 @@ Le cluster, son groupe de ressources et son pool de nœuds sont gérés dans Azu
 
 ---
 
-## 3. Behaviour {#3-behaviour}
+## 3. Comportement {#3-behaviour}
 
 - **Ce que fait l'apply.** Le module crée le groupe de ressources Azure et le cluster AKS, accorde à l'identité gérée du cluster le rôle de contributeur réseau sur le groupe de ressources, installe l'agent GKE Connect sur le cluster via Helm, puis enregistre le cluster en tant que cluster rattaché GKE et l'inscrit dans la flotte du projet. Un premier apply prend environ **12 à 20 minutes** ; le provisionnement d'AKS dans Azure est la phase la plus longue.
 - **Connectivité sortante uniquement.** L'agent Connect maintient une connexion persistante, chiffrée et sortante d'AKS vers Google Cloud. Le serveur API d'AKS n'a pas besoin d'endpoint public, et aucune règle de pare-feu entrante ni aucun VPN ne sont requis dans Azure.
@@ -207,11 +207,11 @@ Le cluster, son groupe de ressources et son pool de nœuds sont gérés dans Azu
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -236,7 +236,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Le déploiement expose deux valeurs de sortie :
 
@@ -255,7 +255,7 @@ Enregistrez le nom de l'adhésion immédiatement après le déploiement ; chaque
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

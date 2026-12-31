@@ -47,7 +47,7 @@ Ce guide se concentre sur les services cloud utilisés par Ghost, ainsi que sur 
 - Le véritable compromis ici est entre la limite et le contrôle, pas le prix : un plan SaaS géré est moins cher à cette échelle, et le coût d'exécution de RAD est ce que coûtent réellement Cloud SQL, le calcul et le réseau au prix catalogue de Google, sans rien de caché dans un prix de siège groupé.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Ghost s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (suppression logique récupérable de 30 jours propre à Google). Contrairement à la suppression isolée du module Ghost, cela ne détruit pas Cloud SQL, les machines virtuelles ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement et aucun frais n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.
 
@@ -113,7 +113,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Ghost workload {#a-gke-autopilot--the-ghost-workload}
+### A. GKE Autopilot — la charge de travail Ghost {#a-gke-autopilot--the-ghost-workload}
 
 Les pods Ghost sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement demandés par les pods. L'autoscaling horizontal de pods (Horizontal Pod Autoscaling) dimensionne le déploiement entre le nombre minimal et maximal de réplicas. La variable `max_instance_count` a pour valeur par défaut 1, car Ghost ne prend pas en charge plusieurs instances ; chacune exécuterait son propre planificateur (scheduler) pour les articles programmés et les newsletters.
 
@@ -127,7 +127,7 @@ Les pods Ghost sont planifiés sur Autopilot, qui facture le CPU et la mémoire 
 
 Consultez [App_GKE](App_GKE.md) pour en savoir plus sur la gestion d'Autopilot, du scaling et du type de charge de travail (Deployment ou StatefulSet).
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 Ghost stocke toutes les données applicatives (articles, membres, paramètres) dans une instance Cloud SQL for MySQL 8.0 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix, sans qu'aucune adresse IP publique ne soit exposée. Lors du premier apply, un job `db-init` crée la base de données et l'utilisateur de l'application.
 
@@ -158,7 +158,7 @@ Le contenu importé (images, thèmes, fichiers) est écrit dans un partage **Fil
 
 Consultez [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options CMEK.
 
-### D. Redis cache {#d-redis-cache}
+### D. Cache Redis {#d-redis-cache}
 
 Redis prend en charge le cache de pages de Ghost. Lorsqu'aucun hôte Redis externe n'est configuré et que NFS est activé, l'adresse IP de l'hôte NFS est utilisée comme point de terminaison Redis.
 
@@ -185,7 +185,7 @@ Le mot de passe de la base de données est stocké en tant que secret Secret Man
 
 Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 La charge de travail est exposée via une IP externe Cloud Load Balancing. `enable_custom_domain` a pour valeur par défaut `true`, ce qui provisionne un Ingress Kubernetes avec un certificat géré par Google pour les noms d'hôtes figurant dans `application_domains` ; une IP statique est réservée par défaut (`reserve_static_ip = true`) afin que l'adresse persiste lors des redéploiements.
 
@@ -241,7 +241,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/propriétés. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -251,7 +251,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `6.83.0` | Tag de version de l'image Ghost ; incrémentez-le pour déployer une nouvelle version. |
 | `admin_email` | `admin@example.com` | Adresse e-mail de connexion du propriétaire, créé avec un mot de passe généré. Utilisé uniquement sur un site qui n'a pas encore de propriétaire. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -272,7 +272,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `environment_variables` | `{SMTP_HOST="", SMTP_PORT="587", SMTP_USER="", SMTP_PASSWORD="", SMTP_SSL="false", EMAIL_FROM="ghost@example.com"}` | Paramètres SMTP pré-remplis pour la livraison d'e-mails Ghost. `database__client=mysql` est injecté automatiquement — ne le définissez pas ici. |
 | `secret_environment_variables` | `{}` | Mappage de var d'env → nom de secret Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -305,7 +305,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `pdb_min_available` | `1` | Augmenter `min_instance_count` au-dessus de 1 si vous avez besoin d'une marge d'éviction. |
 | `enable_topology_spread` | `false` | Répartir les pods sur plusieurs zones. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -321,7 +321,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré (`mysql:8.0-debian`). |
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés pour les tâches de maintenance de Ghost. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration Cloud Build / Cloud Deploy standard pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
@@ -352,9 +352,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Ghost requiert MySQL 8.0 — ne modifiez pas cette valeur. |
 | `db_name` | `ghost` | Nom de la base de données MySQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
@@ -364,9 +364,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
@@ -384,7 +384,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `application_domains` | `[]` | Noms d'hôtes à servir. Ghost doit connaître son URL publique au démarrage — assurez-vous que le domaine correspond. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -414,7 +414,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -445,7 +445,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

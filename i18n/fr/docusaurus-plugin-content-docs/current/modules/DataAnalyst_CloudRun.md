@@ -48,7 +48,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Il n'y a pas d'offre d'hébergement géré comparable à laquelle se référer ici ; la comparaison honnête est **ce qui est géré pour vous** — sauvegardes, environnement d'exécution en sandbox, Secret Manager et surveillance — plutôt qu'un prix affiché, puisque le module s'exécute sans serveur et se met à l'échelle à zéro entre les requêtes.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : correctifs, sauvegardes, secrets et surveillance, plus la possibilité de mettre DataAnalyst en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si DataAnalyst s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à DataAnalyst dont vous n'avez besoin qu'occasionnellement qu'une exécution en continu.
 
@@ -232,7 +232,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_description` | _(défini)_ | Description du service. |
 | `application_version` | `1.1.0` | Tag de version de l'image conteneur — à incrémenter à chaque redéploiement de code uniquement, car l'image est référencée par un tag mutable, non par un digest. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

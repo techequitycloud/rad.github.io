@@ -119,7 +119,7 @@ GKE Autopilot ne passe pas à zéro entre deux requêtes. L'option ci-dessus ne 
 - **RAD ne recrée pas pour vous un déploiement supprimé** ; vous devez saisir à nouveau les paramètres
   lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions), pour la formation.** Un formateur lance une session pour une classe. Chaque participant
   obtient l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans le cadre d'un
@@ -138,7 +138,7 @@ le ZAR, par carte bancaire, virement ou paiement mobile.
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Payload s'exécute en tant que pod Node.js (Next.js) sur GKE Autopilot. Il n'existe **pas d'image Docker officielle Payload** — ce module compile une application de démarrage réelle et vérifiée localement à partir du code source (un modèle `create-payload-app` vide utilisant l'adaptateur PostgreSQL) via Cloud Build. Le déploiement assemble
 un ensemble ciblé de services Google Cloud :
@@ -188,7 +188,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définies. L'espace de noms (namespace) et les autres identifiants sont
 indiqués dans les [Sorties du déploiement](#5-outputs).
 
-### A. GKE Autopilot — the Payload workload {#a-gke-autopilot--the-payload-workload}
+### A. GKE Autopilot — la charge de travail Payload {#a-gke-autopilot--the-payload-workload}
 
 Les pods Payload sont planifiés sur Autopilot, qui facture le CPU et la mémoire que les pods demandent
 réellement.
@@ -251,7 +251,7 @@ le job `payload-migrate`). Le mot de passe de la base de données est géré sé
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation via Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing
 (`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré par Google peut être
@@ -274,7 +274,7 @@ curl -s http://localhost:18080/admin -o /dev/null -w '%{http_code}\n'
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les flux de sortie standard (stdout/stderr) des pods sont acheminés vers Cloud Logging ; les métriques de GKE et Cloud SQL sont acheminées vers Cloud Monitoring.
 Des tests de disponibilité (uptime checks) et des règles d'alerte facultatifs sont disponibles.
@@ -288,7 +288,7 @@ Des tests de disponibilité (uptime checks) et des règles d'alerte facultatifs 
 
 ---
 
-## 3. Payload Application Behaviour {#3-payload-application-behaviour}
+## 3. Comportement de l'application Payload {#3-payload-application-behaviour}
 
 - **Configuration de la base de données lors du premier déploiement.** `db-init` (utilisant `postgres:15-alpine`) se connecte via le
   Cloud SQL Auth Proxy et crée de manière idempotente le rôle applicatif et la base de données.
@@ -335,26 +335,26 @@ Des tests de disponibilité (uptime checks) et des règles d'alerte facultatifs 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement. Seuls les paramètres spécifiques
 ou notables pour Payload sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `tenant_id` | `demo` | Suffixe court qui rend les noms de ressources uniques par environnement. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -362,7 +362,7 @@ ou notables pour Payload sont listés ; toutes les autres entrées sont hérité
 | `application_display_name` | `Payload CMS` | Nom explicite affiché dans la console. Texte résiduel provenant de la source du clone du module — à remplacer par `Payload CMS` au moment du déploiement ; c'est purement cosmétique. |
 | `application_version` | `latest` | Balise de suivi de déploiement intégrée dans l'image via l'argument de build Cloud Build `application_version`. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -374,14 +374,14 @@ ou notables pour Payload sont listés ; toutes les autres entrées sont hérité
 | `enable_cloudsql_volume` | `true` | Conteneur secondaire Cloud SQL Auth Proxy pour les connexions par socket. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image construite dans Artifact Registry. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires. Ne définissez ni `PAYLOAD_SECRET` ni `DATABASE_URL` ici — ces deux éléments sont calculés automatiquement. |
 | `secret_environment_variables` | `{}` | Table de correspondance entre variable d'environnement et nom de secret Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -389,7 +389,7 @@ ou notables pour Payload sont listés ; toutes les autres entrées sont hérité
 | `workload_type` | `null` (résout vers `Deployment`) | Payload n'a pas besoin de PVCs par pod par défaut. |
 | `session_affinity` | `None` | Aucune exigence de persistance de session (sticky session) pour cette application de démarrage minimale. |
 
-### Group 11 — Cloud Storage & Artifact Registry {#group-11--cloud-storage--artifact-registry}
+### Groupe 11 — Cloud Storage et Artifact Registry {#group-11--cloud-storage--artifact-registry}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -403,27 +403,27 @@ ou notables pour Payload sont listés ; toutes les autres entrées sont hérité
 | `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne intégrée `db-init` → `payload-migrate`. Les jobs que vous ajoutez s'exécutent en parallèle ; un job portant le même nom remplace celui intégré. |
 | `enable_nfs` | `false` | Non requis — les données propres à Payload résident dans Postgres, et non sur NFS. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe_config` | HTTP `/admin`, délai de 120s, période de 15s, 40 essais | Fenêtre totale d'environ 12 minutes pour que les migrations du premier démarrage se terminent. |
 | `health_check_config` | HTTP `/admin`, délai de 30s | Sonde de vivacité (liveness). |
 
-### Group 15 — Database Backend {#group-15--database-backend}
+### Groupe 15 — Backend de base de données {#group-15--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe ; Payload requiert PostgreSQL. |
 | `application_database_name` / `application_database_user` | `payload` / `payload` | Nom de la base de données PostgreSQL et utilisateur applicatif. Immuable après le premier déploiement. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `reserve_static_ip` | `true` | IP externe stable lors des redéploiements — utile une fois que `service_type = LoadBalancer` est rétablie après un éventuel repli temporaire `ClusterIP`. |
 
-### Group 21 — Cloud Armor & Redis Cache {#group-21--cloud-armor--redis-cache}
+### Groupe 21 — Cloud Armor et cache Redis {#group-21--cloud-armor--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -431,7 +431,7 @@ ou notables pour Payload sont listés ; toutes les autres entrées sont hérité
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et
 d'explorer les ressources en cours d'exécution.
@@ -459,7 +459,7 @@ d'explorer les ressources en cours d'exécution.
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen**
 > (coût ou dégradation partielle) — **Faible** (mineur).
@@ -482,7 +482,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Hands-on lab: Payload CMS on GKE Autopilot](../labs/Payload_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Payload CMS on Google Cloud Run](Payload_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

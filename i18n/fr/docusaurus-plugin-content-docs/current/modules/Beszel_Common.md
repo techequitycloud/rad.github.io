@@ -114,7 +114,7 @@ Pour la configuration spécifique à Beszel et destinée à l'utilisateur (varia
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Beszel sur Google Cloud Run](Beszel_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Beszel sur GKE Autopilot](Beszel_GKE.md) — cette configuration déployée sur GKE.

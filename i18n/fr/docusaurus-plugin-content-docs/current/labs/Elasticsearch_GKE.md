@@ -1883,7 +1883,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspect the workload** — controller, pods, autoscaler, disruption budget and volumes :
 
@@ -1922,7 +1922,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1946,7 +1946,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lors des tests du socle App_GKE groupe par groupe sur un projet en direct, et ceux propres à Elasticsearch.
 
@@ -1977,7 +1977,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**,ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail et l'espace de noms Kubernetes (ainsi que le disque de données associé), les secrets Secret Manager, les buckets GCS, les Jobs Kubernetes, toute Gateway, l'IP statique et la règle Cloud Armor des Labs 19–21, ainsi que les objets de surveillance. Les ressources gérées par **Services_GCP** (le VPC, le cluster GKE, le serveur NFS, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -2007,7 +2007,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
 
 ---
 
-### Elasticsearch-specific notes for Tasks 3–6 {#elasticsearch-specific-notes-for-tasks-36}
+### Notes propres à Elasticsearch pour les tâches 3 à 6 {#elasticsearch-specific-notes-for-tasks-36}
 
 - **Know your three defaults.** Par défaut, l'API est interne au VPC, persistante et sans authentification. Activez la sécurité (Lab 4) avant qu'aucun élément ne dépende de ce déploiement ; toute adresse publique en a besoin.
 - **Wire consumers deliberately.** Même cluster : le nom DNS interne au cluster. Cloud Run : l'adresse de l'équilibreur de charge interne. N'utilisez jamais la sortie `elasticsearch_endpoint` lorsqu'une Gateway est active (Lab 19). Maintenez ce déploiement en cours d'exécution tant que ses consommateurs le sont ; il s'agit de leur base de données de recherche.
@@ -2015,7 +2015,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
 - **Probes are TCP.** Elles prouvent que le port est ouvert, et non que le cluster est sain — surveillez `_cluster/health` (Lab 10).
 - **Tear-down.** La suppression du déploiement supprime l'espace de noms — et le disque de données avec lui — ainsi que le secret du mot de passe. Les consommateurs perdent leur backend de recherche ; supprimez-les ou redirigez-les au préalable.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit. Beaucoup sont déclarés uniquement pour refléter le socle : `Elasticsearch_GKE/main.tf` ne les transmet pas, leur modification n'a donc aucun effet — ces lignes le signalent.
 
@@ -2055,7 +2055,7 @@ Ceux-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit. Be
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré. Intégré uniquement. **Non transmis par ce wrapper — aucun effet ici.** |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget temporel pour un Job Kubernetes, mesuré à partir de la CRÉATION DU JOB — et non à partir du démarrage du pod. Sur Autopilot, cette distinction a son mot à dire : le cluster se réduit à zéro, de sorte que le premier job après une période d'inactivité attend qu'un nœud soit provisionné et cette attente est déduite de ce budget avant le début de tout travail. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, la valeur par défaut d'App_GKE s'applique donc — le même modèle inerte que job_execution_wait_timeout. **Non transmis par ce wrapper — aucun effet ici.** |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

@@ -38,13 +38,13 @@ App Common ne se déploie pas de manière indépendante. Pour le compte de chaqu
 
 ---
 
-## Networking {#networking}
+## Réseau {#networking}
 
 ### VPC Network Discovery {#vpc-network-discovery}
 
 App Common découvre automatiquement le réseau VPC et les sous-réseaux provisionnés par Services GCP. Il identifie les sous-réseaux présents dans chaque région, associe les régions à leurs sous-réseaux et collecte les balises de pare-feu du réseau utilisées pour acheminer correctement le trafic. Cela signifie que les charges de travail des applications sont connectées au bon réseau privé sans configuration manuelle — les services Cloud Run dotés d'une sortie VPC directe (direct VPC egress) et les pods GKE reçoivent tous deux automatiquement l'emplacement réseau et les attributions de balises de pare-feu corrects.
 
-### Exploring in GCP {#exploring-in-gcp}
+### Explorer dans GCP {#exploring-in-gcp}
 
 Console : **VPC network** (Réseau VPC) → **VPC networks** (Réseaux VPC) → sélectionnez le réseau → onglet **Subnets** (Sous-réseaux) pour voir les sous-réseaux par région ; onglet **Firewall** (Pare-feu) pour voir les règles et leurs balises cible.
 
@@ -67,7 +67,7 @@ gcloud compute firewall-rules list \
 
 ---
 
-## Database {#database}
+## Base de données {#database}
 
 ### Cloud SQL Integration {#cloud-sql-integration}
 
@@ -75,7 +75,7 @@ App Common découvre l'instance Cloud SQL que Services GCP a provisionnée pour 
 
 Le secret du mot de passe de base de données suit la convention de nommage `secret-INSTANCE_NAME-SERVICE_NAME`, où `SERVICE_NAME` est l'identifiant propre à l'application `{application_name}{tenant_id}{hash}` — chaque application d'un locataire dispose ainsi de son propre secret distinct. Les charges de travail des applications récupèrent ce secret à l'exécution (runtime) via Secret Manager plutôt que de le recevoir en tant que simple variable d'environnement.
 
-### Exploring in GCP {#exploring-in-gcp-1}
+### Explorer dans GCP {#exploring-in-gcp-1}
 
 Console : **SQL** → sélectionnez l'instance → onglet **Databases** (Bases de données) pour voir les bases de données provisionnées ; onglet **Users** (Utilisateurs) pour voir les utilisateurs provisionnés.
 
@@ -101,7 +101,7 @@ gcloud sql users list \
 
 ---
 
-## Storage {#storage}
+## Stockage {#storage}
 
 ### Cloud Storage Buckets {#cloud-storage-buckets}
 
@@ -109,7 +109,7 @@ App Common provisionne un ou plusieurs buckets GCS destinés à l'application. L
 
 Lorsque le chiffrement CMEK est activé (voir la section CMEK ci-dessous), tous les buckets sont chiffrés à l'aide d'une clé KMS gérée par le client.
 
-### Exploring in GCP {#exploring-in-gcp-2}
+### Explorer dans GCP {#exploring-in-gcp-2}
 
 Console : **Cloud Storage** → **Buckets** — filtrez par le préfixe de ressource de l'application pour trouver ses buckets.
 
@@ -135,7 +135,7 @@ gcloud storage buckets describe gs://BUCKET_NAME \
 
 Pour les applications qui nécessitent un stockage de fichiers partagé (par exemple, un CMS avec des médias téléchargés par les utilisateurs partagés entre plusieurs instances), App Common découvre l'infrastructure NFS mise à disposition par Services GCP. Il prend en charge deux types : les instances Cloud Filestore gérées et les serveurs NFS basés sur GCE. Lorsque les deux sont présents, l'instance Filestore a la priorité. Le point de terminaison (endpoint) NFS découvert est mis à la disposition de la charge de travail de l'application afin qu'elle puisse monter le système de fichiers partagé au démarrage.
 
-### Exploring in GCP {#exploring-in-gcp-3}
+### Explorer dans GCP {#exploring-in-gcp-3}
 
 Console : **Filestore** → **Instances** pour voir les instances NFS gérées et leurs adresses IP.
 
@@ -158,7 +158,7 @@ gcloud filestore instances describe INSTANCE_NAME \
 
 App Common découvre le référentiel Artifact Registry partagé provisionné par Services GCP. Ce référentiel stocke toutes les images de conteneurs d'applications ainsi que les images d'utilitaires de base de données. L'emplacement et l'ID du référentiel découvert sont utilisés à la fois par le processus de construction des conteneurs et par les déclencheurs (triggers) du pipeline CI/CD pour garantir que les images sont envoyées (pushed) vers le bon registre et récupérées (pulled) depuis celui-ci.
 
-### Exploring in GCP {#exploring-in-gcp-4}
+### Explorer dans GCP {#exploring-in-gcp-4}
 
 Console : **Artifact Registry** → **Repositories** (Référentiels) → sélectionnez le référentiel → parcourez les images et les tags.
 
@@ -180,7 +180,7 @@ gcloud artifacts docker images describe \
 
 Lorsqu'un module d'application inclut une construction de conteneur personnalisée, App Common utilise **Cloud Build** avec Kaniko pour construire l'image à partir du code source et l'envoyer vers Artifact Registry. Le build est déclenché automatiquement lors du déploiement et relancé dès que le Dockerfile, le contexte de build ou les arguments de build changent. Les journaux de build sont disponibles dans l'historique de Cloud Build.
 
-### Exploring in GCP {#exploring-in-gcp-5}
+### Explorer dans GCP {#exploring-in-gcp-5}
 
 Console : **Cloud Build** → **History** (Historique) — filtrez par déclencheur (trigger) ou par nom d'image pour trouver les exécutions de build d'une application spécifique.
 
@@ -212,7 +212,7 @@ App Common configure les liaisons IAM nécessaires pour que le compte de service
 
 Lorsque la CI/CD est activée, App Common accorde également au compte de service Cloud Build le rôle de déploiement approprié (`roles/run.developer` ou `roles/container.developer`) ainsi que la capacité d'agir en tant que compte de service de la charge de travail.
 
-### Exploring in GCP {#exploring-in-gcp-6}
+### Explorer dans GCP {#exploring-in-gcp-6}
 
 Console : **IAM & Admin** (IAM et administration) → **IAM** — filtrez par l'adresse e-mail du compte de service de l'application pour afficher ses liaisons. Pour les liaisons par ressource (secrets, buckets), consultez l'onglet **Permissions** sur la ressource individuelle.
 
@@ -244,7 +244,7 @@ App Common gère l'ensemble du cycle de vie des secrets d'application dans Secre
 
 Les secrets sont référencés par les charges de travail des applications à l'exécution — les services Cloud Run les résolvent en tant que variables d'environnement au démarrage, tandis que les charges de travail GKE les reçoivent sous forme de secrets Kubernetes.
 
-### Exploring in GCP {#exploring-in-gcp-7}
+### Explorer dans GCP {#exploring-in-gcp-7}
 
 Console : **Secret Manager** — filtrez par le préfixe de ressource de l'application pour trouver ses secrets. Cliquez sur un secret pour afficher ses versions, son calendrier de rotation et ses journaux d'audit d'accès.
 
@@ -276,7 +276,7 @@ Lorsque la rotation automatique des mots de passe est activée pour une applicat
 
 Ces trois ressources sont limitées à l'application (app-scoped) : elles sont préfixées par le `SERVICE_NAME` du déploiement, de sorte que chaque application d'un locataire fait tourner ses propres identifiants de manière indépendante.
 
-### Exploring in GCP {#exploring-in-gcp-8}
+### Explorer dans GCP {#exploring-in-gcp-8}
 
 Console : **Cloud Run** — recherchez `SERVICE_NAME-pw-rotator` (Job) et `SERVICE_NAME-rot-dispatch` (Service) dans la région de l'application. **Eventarc** → **Triggers** (Déclencheurs) pour voir le déclencheur de rotation.
 
@@ -297,7 +297,7 @@ gcloud eventarc triggers list \
 
 ---
 
-## Monitoring {#monitoring}
+## Surveillance {#monitoring}
 
 ### Alert Policies and Notification Channels {#alert-policies-and-notification-channels}
 
@@ -313,7 +313,7 @@ Ces trois alertes notifient les adresses e-mail désignées comme utilisateurs d
 
 Lorsque le point de terminaison de l'application est accessible publiquement, App Common provisionne également un **test de disponibilité** Cloud Monitoring (`SERVICE_NAME-uptime-check`) qui sonde le chemin configuré via HTTP(S) à partir de plusieurs emplacements mondiaux, ainsi qu'une **alerte d'échec de test correspondante (créée uniquement lorsque `support_users` n'est pas vide)** (`SERVICE_NAME-uptime-check-alert`) qui se déclenche lorsque le point de terminaison est injoignable pendant 5 minutes. Le chemin, le délai d'attente (timeout) et l'intervalle du test sont configurables ; le module de socle détermine si le point de terminaison est publiquement accessible et ignore le test s'il ne l'est pas.
 
-### Exploring in GCP {#exploring-in-gcp-9}
+### Explorer dans GCP {#exploring-in-gcp-9}
 
 Console : **Monitoring** → **Alerting** (Alertes) → **Policies** (Politiques) — filtrez par le nom de l'application pour trouver ses alertes. **Alerting** (Alertes) → **Notification channels** (Canaux de notification) pour voir les canaux de messagerie.
 
@@ -332,7 +332,7 @@ App Common crée un tableau de bord Cloud Monitoring préconfiguré et adapté �
 - **Cloud Run** — affiche le nombre de requêtes, la latence des requêtes au 95e centile (p95), le nombre d'instances de conteneurs et l'utilisation du processeur, filtrés par nom de service.
 - **GKE** — affiche l'utilisation du processeur, l'utilisation de la mémoire, le nombre de redémarrages de pods et le trafic sortant (egress), filtrés par espace de noms Kubernetes.
 
-### Exploring in GCP {#exploring-in-gcp-10}
+### Explorer dans GCP {#exploring-in-gcp-10}
 
 Console : **Monitoring** → **Dashboards** (Tableaux de bord) — recherchez le tableau de bord nommé d'après l'application ou le service.
 
@@ -349,7 +349,7 @@ gcloud monitoring dashboards list --project=PROJECT_ID
 
 Lorsque la CI/CD est activée pour une application, App Common établit une connexion Cloud Build v2 à GitHub à l'aide d'un jeton OAuth et d'une installation de l'application GitHub. Il crée ensuite une ressource de référentiel Cloud Build v2 liée au référentiel GitHub de l'application. Cette connexion permet aux déclencheurs Cloud Build de répondre aux événements de type push et aux activités de pull request dans GitHub.
 
-### Exploring in GCP {#exploring-in-gcp-11}
+### Explorer dans GCP {#exploring-in-gcp-11}
 
 Console : **Cloud Build** → **Repositories (2nd gen)** (Référentiels [2e gén.]) — recherchez la connexion et le référentiel lié pour l'application.
 
@@ -375,7 +375,7 @@ Pour les applications utilisant la livraison multi-étape (multi-stage delivery)
 
 Un bucket GCS est créé pour stocker la configuration Skaffold et les manifestes de déploiement par étape. L'agent de service de Cloud Deploy reçoit les permissions nécessaires pour déployer sur Cloud Run ou GKE.
 
-### Exploring in GCP {#exploring-in-gcp-12}
+### Explorer dans GCP {#exploring-in-gcp-12}
 
 Console : **Cloud Deploy** → **Delivery pipelines** (Pipelines de livraison) — sélectionnez le pipeline pour voir ses étapes, ses versions (releases) et l'historique des déploiements (rollouts).
 
@@ -399,7 +399,7 @@ gcloud deploy releases list \
 
 ---
 
-## Security {#security}
+## Sécurité {#security}
 
 ### Binary Authorization {#binary-authorization}
 
@@ -411,7 +411,7 @@ Lorsque Binary Authorization est activé, App Common signe les images de contene
 
 Après chaque construction de conteneur réussie, l'image de l'application est signée à l'aide de la clé KMS et une attestation est enregistrée dans Container Analysis. Le mode de la politique est `ALWAYS_ALLOW` (par défaut), `REQUIRE_ATTESTATION` ou `ALWAYS_DENY` ; il n'est lu que lors de la première configuration du projet.
 
-### Exploring in GCP {#exploring-in-gcp-13}
+### Explorer dans GCP {#exploring-in-gcp-13}
 
 Console : **Binary Authorization** → **Policy** (Politique) pour voir le mode d'application et les attestateurs. **Security** (Sécurité) → **Container Analysis** → **Occurrences** pour voir les enregistrements d'attestation.
 
@@ -442,7 +442,7 @@ App Common découvre automatiquement l'ID de l'organisation à partir du projet 
 
 Un mode simulation (dry-run) est disponible pour auditer les violations de périmètre avant d'appliquer la politique.
 
-### Exploring in GCP {#exploring-in-gcp-14}
+### Explorer dans GCP {#exploring-in-gcp-14}
 
 Console : **VPC Service Controls** — affichez la politique d'accès et le périmètre du projet.
 
@@ -474,7 +474,7 @@ Lorsque CMEK est activé, App Common provisionne et gère des clés Cloud KMS af
 
 Au moment de l'évaluation (plan time), App Common vérifie également s'il existe des versions de clés KMS planifiées pour destruction ou désactivées, et les restaure avant de provisionner les ressources chiffrées — évitant ainsi toute perte de données accidentelle due à l'expiration d'une version de clé.
 
-### Exploring in GCP {#exploring-in-gcp-15}
+### Explorer dans GCP {#exploring-in-gcp-15}
 
 Console : **Security** (Sécurité) → **Key Management** (Gestion des clés) — recherchez le trousseau nommé `PROJECT_ID-cmek-keyring` et ses clés.
 
@@ -510,7 +510,7 @@ gcloud kms keys versions list \
 
 App Common est une bibliothèque partagée interne. Elle ne possède aucune variable d'entrée déployable via l'interface et n'expose aucune sortie de déploiement de premier niveau propre — ses fonctionnalités sont toujours consommées par l'intermédiaire d'un module de socle. Pour connaître les variables de configuration destinées aux utilisateurs et les sorties renvoyées après un déploiement réussi, consultez le [Guide de configuration App GKE](App_GKE.md) et le [Guide de configuration App CloudRun](App_CloudRun.md).
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Module App CloudRun — Guide de configuration](App_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Module App GKE — Guide de configuration](App_GKE.md) — cette configuration déployée sur GKE.

@@ -88,7 +88,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 **Sources (8 octobre 2026) :** Prix publics Google Cloud issus de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/rest restauration et les informations concernant les objets Cloud Storage sans suppression douce (soft-delete). Les prix sont susceptibles de changer ; vérifiez chaque source avant de vous fier à un montant.
 
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Le module déploie une plateforme entièrement multi-cluster à partir de zéro, puis y installe l'application bancaire :
 
@@ -250,7 +250,7 @@ Bank of Anthos est une simulation de banque de détail : inscription, connexion,
 
 ---
 
-## 3. Behaviour {#3-behaviour}
+## 3. Comportement {#3-behaviour}
 
 **Ce qui est déployé lors de l'apply.** Le module active les API de projet requises, crée (ou réutilise) le VPC partagé et les sous-réseaux/NAT/pare-feu par cluster, puis crée `cluster_size` clusters GKE répartis dans les régions choisies. Chaque cluster est enregistré dans la fleet et le module attend que chaque adhésion atteigne l'état `READY` (interrogé jusqu'à environ 10 minutes) avant de continuer. Si le mesh est activé, il est activé au niveau de la fleet et par adhésion en mode de gestion automatique, et le module attend que le mesh soit configuré sur chaque cluster.
 
@@ -271,7 +271,7 @@ Le module attend que les déploiements soient opérationnels sur chaque cluster 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière qu'elles apparaissent sur la plateforme de déploiement.
 
@@ -283,7 +283,7 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 | `tenant_id` | `demo` | Identifiant de locataire (tenant). Doit comporter entre 1 et 20 lettres minuscules, chiffres et traits d'union — toute autre valeur entraînera un échec de validation. Présent sur le formulaire mais non référencé par une ressource de ce module. |
 | `available_regions` | `["us-west1", "us-east1"]` | Régions dans lesquelles les clusters sont placés, selon un ordre tourniquet (round-robin) basé sur l'indice du cluster. S'il y a moins de régions que de clusters, les régions sont alternées. Doit comporter au moins une entrée. |
 
-### Group 2 — Network {#group-2--network}
+### Groupe 2 — Réseau {#group-2--network}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -305,7 +305,7 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 |---|---|---|
 | `enable_cloud_service_mesh` | `true` | Installe et configure Cloud Service Mesh (Istio géré) à l'échelle de la fleet pour le mTLS, le trafic inter-cluster et l'observabilité unifiée. Google sélectionne la version du mesh à partir de l'élément `release_channel` des clusters ; il n'y a pas de saisie de version. |
 
-### Group 5 — Application {#group-5--application}
+### Groupe 5 — Application {#group-5--application}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -313,7 +313,7 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sortie | Description |
 |---|---|
@@ -324,7 +324,7 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

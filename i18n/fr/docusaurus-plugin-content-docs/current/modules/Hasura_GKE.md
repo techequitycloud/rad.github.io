@@ -228,7 +228,7 @@ déploiement entre les nombres de réplicas minimum et maximum.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
 et du type de charge de travail.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Hasura stocke son catalogue de métadonnées (tables suivies, relations, autorisations,
 déclencheurs d'événements) **ainsi que** vos données applicatives dans une instance
@@ -269,7 +269,7 @@ base de données est géré séparément par la fondation.
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store
 CSI.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing, avec une IP statique réservée pour que l'adresse persiste lors des redéploiements et un certificat géré par Google pour le domaine personnalisé.
 
@@ -358,7 +358,7 @@ standards.
 | `support_users` | `[]` | Adresses e-mail autorisées à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/de la propriété. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -390,7 +390,7 @@ standards.
 | `enable_iap` | `false` | Exiger la connexion Google devant l'Ingress (API incluse). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via IAP. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -441,7 +441,7 @@ standards.
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires déployés avec Hasura. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
@@ -520,11 +520,11 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |

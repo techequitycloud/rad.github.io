@@ -179,7 +179,7 @@ Par défaut, la charge de travail est exposée par le biais d'une adresse IP Clo
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### D. Cloud Logging & Monitoring {#d-cloud-logging--monitoring}
+### D. Cloud Logging et Monitoring {#d-cloud-logging--monitoring}
 
 La sortie standard et la sortie d'erreur (stdout/stderr) du réplica (pod) affluent vers Cloud Logging ; les métriques GKE affluent vers Cloud Monitoring. Des tests de disponibilité et des politiques d'alerte facultatifs sont disponibles.
 

@@ -90,7 +90,7 @@ Ce que cela implique : vous devez posséder le projet (et non un projet pour leq
 
 Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé FreeScout et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut sans élément irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Si FreeScout se trouve dans votre propre projet (ou si plus de 30 jours se sont écoulés sur un projet géré par RAD), la méthode pour arrêter de payer consiste à supprimer le déploiement et à le redéployer ultérieurement lorsque vous en avez à nouveau besoin.
 
@@ -102,7 +102,7 @@ La majeure partie du coût de fonctionnement de FreeScout provient de la base de
 
 Pensez d'abord aux données : les sauvegardes nocturnes vont dans un bucket situé à l'intérieur du déploiement et sont supprimées avec lui. Veillez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions) pour la formation :** un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur construit un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits inutilisés sont restitués au formateur.
 - **Environnements gérés (managed environments) pour les cabinets de conseil :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -110,7 +110,7 @@ Pensez d'abord aux données : les sauvegardes nocturnes vont dans un bucket situ
 
 **Sources (8 octobre 2026) :** prix de la liste de l'API Billing Catalog de Google Cloud ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de suspension/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 FreeScout s'exécute sous la forme d'un conteneur PHP unique (nginx + php-fpm) sur Cloud Run v2, construit sous la forme d'une image personnalisée légère `FROM nfrastack/freescout`. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -151,12 +151,12 @@ FreeScout s'exécute sous la forme d'un conteneur PHP unique (nginx + php-fpm) s
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont
 indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the FreeScout service {#a-cloud-run--the-freescout-service}
+### A. Cloud Run — le service FreeScout {#a-cloud-run--the-freescout-service}
 
 FreeScout s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement en fonction de la charge des requêtes entre les nombres d'instances minimal et maximal. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements progressifs en toute sécurité.
 
@@ -173,7 +173,7 @@ FreeScout s'exécute en tant que service Cloud Run v2 qui s'adapte automatiqueme
 Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur la mise à l'échelle, la concurrence, l'environnement d'exécution
 et la répartition du trafic.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 FreeScout stocke toutes les données applicatives (conversations, boîtes aux lettres, utilisateurs, clients,
 paramètres) dans une instance Cloud SQL pour MySQL 8.0 gérée. Sur Cloud Run, le service
@@ -222,7 +222,7 @@ Un bucket Cloud Storage dédié aux téléchargements (`gcs-freescout<tenant-pre
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
-### E. Redis (optional object cache) {#e-redis-optional-object-cache}
+### E. Redis (cache d'objets facultatif) {#e-redis-optional-object-cache}
 
 Redis est **désactivé par défaut**. Son activation ne modifie pas le fonctionnement actuel de FreeScout : l'image conserve son cache de fichiers et n'active aucun client PHP Redis. Lorsque `enable_redis = true`, `REDIS_HOST`/`REDIS_PORT` sont injectés dans le conteneur en tant que backend de cache d'objets. Lorsque `redis_host` est laissé vide et que `enable_nfs` est à true, l'IP de la VM du serveur NFS est utilisée comme point de terminaison Redis.
 
@@ -248,7 +248,7 @@ Deux secrets sont générés automatiquement et stockés dans Secret Manager : l
 
 Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
-### G. Networking & ingress {#g-networking--ingress}
+### G. Réseau et entrée {#g-networking--ingress}
 
 Le service est accessible par défaut via son URL `run.app` (`ingress_settings = "all"`), ce qui permet un accès public à l'interface du service d'assistance (help-desk). Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, de Cloud CDN et de Cloud Armor peut être ajouté par-dessus ; les paramètres d'entrée (ingress) et le contrôle de la sortie (egress) VPC gèrent la connectivité.
 
@@ -261,7 +261,7 @@ Le service est accessible par défaut via son URL `run.app` (`ingress_settings =
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### H. Cloud Logging & Monitoring {#h-cloud-logging--monitoring}
+### H. Cloud Logging et Monitoring {#h-cloud-logging--monitoring}
 
 Les logs des conteneurs sont acheminés vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL vont vers Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des règles d'alerte optionnels.
 
@@ -273,7 +273,7 @@ Les logs des conteneurs sont acheminés vers Cloud Logging ; les métriques de C
 
 ---
 
-## 3. FreeScout Application Behaviour {#3-freescout-application-behaviour}
+## 3. Comportement de l'application FreeScout {#3-freescout-application-behaviour}
 
 - **Configuration de la base de données lors du premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de `mysql:8.0-debian`. Il se connecte à Cloud SQL (via un socket s'il est monté, sinon en TCP via `DB_IP`), crée de manière idempotente la base de données de l'application et l'utilisateur, attribue les privilèges et vérifie que l'utilisateur de l'application peut se connecter. Ce job s'exécute lors du apply et peut être relancé en toute sécurité.
 - **Les migrations s'exécutent au démarrage du conteneur.** Il n'y a pas de job de migration séparé — l'image nfrastack exécute `php artisan migrate --force` à chaque démarrage de conteneur, de sorte que la mise à niveau de `application_version` applique les modifications de schéma au prochain démarrage.
@@ -299,11 +299,11 @@ Les logs des conteneurs sont acheminés vers Cloud Logging ; les métriques de C
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour FreeScout sont listés ; toutes les autres entrées sont héritées de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -313,7 +313,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `php_memory_limit` | `512M` | Limite de mémoire PHP ; à augmenter en cas de traitement lourd de pièces jointes. |
 | `upload_max_filesize` / `post_max_size` | `64M` | Taille maximale de téléchargement / POST pour les pièces jointes. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -328,25 +328,25 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Le planificateur et le worker de file d'attente propres à FreeScout se mettent en pause entre les requêtes ; le job planifié (`scheduler_schedule`) gère les e-mails toutes les 5 minutes à la place. Pour traiter les e-mails sans ce délai, définissez `true` avec `min_instance_count = 1`, et `scheduler_schedule = ""`. |
 | `enable_cloudsql_volume` | `false` | Cloud Run se connecte à MySQL en TCP (IP privée) ; laissez `false`. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `ingress_settings` | `all` | Accès public à l'interface du service d'assistance. |
 | `enable_iap` | `false` | Exiger une connexion Google devant FreeScout (IAP natif de Cloud Run). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via l'IAP. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires (par exemple, un `APP_URL` personnalisé pour un domaine personnalisé). Les valeurs de base de la base de données et de l'administrateur sont définies automatiquement. Les serveurs de messagerie ne sont pas définis ici : saisissez-les dans FreeScout lui-même, par boîte aux lettres (Manage > Mailboxes) et pour les e-mails système (Manage > Settings > Mail Settings). FreeScout ignore les paramètres `MAIL_*`. |
 | `secret_environment_variables` | `{}` | Association de variable d'environnement → nom de secret Secret Manager. `APP_KEY` et `ADMIN_PASS` sont configurés automatiquement — ne les définissez pas ici. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret. |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | NFS est **activé** par défaut — conserve les pièces jointes et les fichiers d'exécution. |
 | `nfs_mount_path` | `/var/lib/freescout` | Chemin de montage à l'intérieur du conteneur. |
@@ -354,34 +354,34 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Buckets GCS supplémentaires au-delà du bucket de téléchargements approvisionné automatiquement. |
 | `gcs_volumes` | `[]` | Montages de volumes GCS Fuse (nécessite gen2). |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | MySQL 8.0 fixe ; ne modifiez pas le moteur. |
 | `db_name` | `freescout` | Nom de la base de données MySQL (injecté en tant que `DB_DATABASE`). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `freescout` | Utilisateur de la base de données de l'application (injecté en tant que `DB_USERNAME`). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `scheduler_schedule` | `*/5 * * * *` | Fréquence à laquelle le job `<service>-freescout-mail` récupère les nouveaux e-mails et envoie les e-mails en attente, sous forme d'expression cron. Les e-mails arrivent et partent avec un retard d'environ 5 minutes au maximum. Environ 10 $ par mois à cet intervalle (chaque exécution est facturée pour au moins une minute) ; toutes les 15 minutes coûte un tiers. Laisser vide désactive cette fonction, par exemple lorsqu'un conteneur s'exécute en permanence. |
 | `cron_jobs` | `[]` | Vos propres jobs planifiés (jobs Cloud Run démarrés par Cloud Scheduler). Ils sont ajoutés après le job de messagerie intégré. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `GET /login`, délai de 30 s, 20 échecs | Réussi uniquement une fois que PHP dessert les requêtes. Une sonde TCP réussit dès que nginx ouvre le port, avant le démarrage de PHP, et fait renvoyer 502 au service. |
 | `liveness_probe` | HTTP `GET /` délai de 300 s | `GET /` renvoie 200 une fois démarré ; pas de point de terminaison de santé dédié. |
 | `uptime_check_config` | `{ enabled = false, path = "/" }` | Test de disponibilité Cloud Monitoring facultatif. |
 | `alert_policies` | `[]` | Politiques d'alerte sur les métriques. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Aucun effet sur FreeScout actuellement : il injecte `REDIS_HOST`/`REDIS_PORT`, mais l'image conserve son cache de fichiers. Laissez `false`. |
 | `redis_host` | `""` | Point de terminaison Redis. Laissez vide pour utiliser l'IP du serveur NFS (nécessite `enable_nfs = true`). |
@@ -391,11 +391,11 @@ Tous les autres inputs suivent le comportement standard de [App_CloudRun](App_Cl
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -421,13 +421,13 @@ Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localise
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un `gen1` d'exécution avec des montages NFS/GCS, un `database_type` qui ne correspond pas à l'application, un `container_port`/`backup_retention_days` hors limites, l'IAP sans aucune identité autorisée. Une configuration non valide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `APP_KEY` (généré automatiquement) | Ne jamais faire pivoter après le premier démarrage | Critique | Sa rotation invalide définitivement toutes les données précédemment chiffrées — les identifiants de boîte aux lettres chiffrés et les jetons OAuth ne peuvent plus être déchiffrés. |
 | `database_type` | `MYSQL_8_0` | Critique | FreeScout utilise exclusivement MySQL ; un moteur Postgres ou autre empêche le démarrage. |

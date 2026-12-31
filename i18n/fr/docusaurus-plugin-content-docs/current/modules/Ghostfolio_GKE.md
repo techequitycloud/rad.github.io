@@ -82,7 +82,7 @@ Conservez d'abord vos données : les sauvegardes nocturnes vont dans un bucket �
 
 **Sources (8 octobre 2026) :** tarifs publics de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les tarifs propres de RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression et la restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause et de restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Ghostfolio s'exécute en tant que charge de travail web NestJS (Prisma ORM). Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -112,7 +112,7 @@ Ghostfolio s'exécute en tant que charge de travail web NestJS (Prisma ORM). Le 
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. Les noms de ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Ghostfolio workload {#a-gke-autopilot--the-ghostfolio-workload}
+### A. GKE Autopilot — la charge de travail Ghostfolio {#a-gke-autopilot--the-ghostfolio-workload}
 
 Ghostfolio s'exécute en tant que déploiement Kubernetes (Deployment) derrière un Service. Autopilot gère automatiquement le dimensionnement des nœuds (node provisioning) et l'empaquetage (bin-packing).
 
@@ -127,7 +127,7 @@ Ghostfolio s'exécute en tant que déploiement Kubernetes (Deployment) derrière
 
 Consultez [App_GKE](App_GKE.md) pour le scaling, la stratégie de déploiement (rollout) et les budgets de perturbation de pods (pod disruption budgets).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Ghostfolio stocke toutes les données applicatives dans une instance gérée Cloud SQL pour PostgreSQL 15, accessible via un sidecar cloud-sql-proxy à l'écoute sur `127.0.0.1`. Lors du premier déploiement, un job d'initialisation crée la base de données applicative et le rôle associé.
 
@@ -140,7 +140,7 @@ Ghostfolio stocke toutes les données applicatives dans une instance gérée Clo
   # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-### C. Redis (required) {#c-redis-required}
+### C. Redis (obligatoire) {#c-redis-required}
 
 Redis prend en charge la mise en cache des données de marché, les sessions et la gestion des files d'attente/jobs Bull.
 
@@ -162,7 +162,7 @@ Deux secrets cryptographiques sont générés automatiquement : `ACCESS_TOKEN_SA
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Le Service `LoadBalancer` par défaut expose une IP externe. Un Ingress Kubernetes doté d'un domaine personnalisé et d'un certificat géré peut être superposé via `enable_custom_domain`.
 
@@ -172,7 +172,7 @@ Le Service `LoadBalancer` par défaut expose une IP externe. Un Ingress Kubernet
   kubectl get gateway -n "$NAMESPACE"
   ```
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les journaux (logs) des conteneurs affluent automatiquement vers Cloud Logging par l'intermédiaire de l'agent de journalisation GKE ; les métriques sont transmises à Cloud Monitoring.
 
@@ -183,7 +183,7 @@ Les journaux (logs) des conteneurs affluent automatiquement vers Cloud Logging p
 
 ---
 
-## 3. Ghostfolio Application Behaviour {#3-ghostfolio-application-behaviour}
+## 3. Comportement de l'application Ghostfolio {#3-ghostfolio-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de `postgres:15-alpine`, créant de manière idempotente le rôle applicatif, la base de données et les droits associés.
 - **Les migrations et le remplissage (seeding) s'exécutent à CHAQUE démarrage de conteneur**, au sein du même processus que le serveur. Le binaire amont `docker/entrypoint.sh` exécute `prisma migrate deploy`, puis `prisma db seed`, avant de lancer le serveur — en cas d'échec d'une migration, le conteneur plante bruyamment au lieu de faire tourner un pod sain face à une base de données vide.
@@ -197,11 +197,11 @@ Les journaux (logs) des conteneurs affluent automatiquement vers Cloud Logging p
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Ghostfolio sont listés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -209,7 +209,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | Le dépôt `ghostfolio/ghostfolio` sur Docker Hub publie un véritable tag `latest` — à épingler pour des builds reproductibles. |
 | `registration` | `auto` | Qui peut créer un compte. `auto` : fermé sur un nouveau site, inchangé sur un site existant. `closed` : personne ne s'inscrit. `open` : toute personne connaissant l'adresse. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -226,7 +226,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `service_type` | `LoadBalancer` | Ghostfolio est une interface web orientée navigateur — ne pas basculer vers `ClusterIP` sans chemin d'accès ingress séparé. |
 | `namespace_name` | (généré automatiquement) | Espace de noms Kubernetes (namespace). |
 
-### Group 15 — Database {#group-15--database}
+### Groupe 15 — Base de données {#group-15--database}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -240,14 +240,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. Aucun job de migration séparé — les migrations s'exécutent à l'intérieur du conteneur de l'application à chaque démarrage. |
 | `enable_nfs` | `false` | Non requis — Ghostfolio n'utilise aucun stockage global de fichiers/médias. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe_config` | HTTP `/api/v1/health`, délai 30s, seuil de 12 échecs | Vérifie À LA FOIS la connectivité à la base de données ET à Redis. |
 | `health_check_config` | HTTP `/api/v1/health`, délai 30s, seuil de 3 échecs | Même point de terminaison que la sonde de démarrage (startup probe). |
 
-### Group 21 — Redis {#group-21--redis}
+### Groupe 21 — Redis {#group-21--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -257,7 +257,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -278,7 +278,7 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -301,7 +301,7 @@ Pour le comportement du module socle mentionné tout au long de ce document — 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Ghostfolio sur GKE Autopilot](../labs/Ghostfolio_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Ghostfolio sur Google Cloud Run](Ghostfolio_CloudRun.md) — la même application sur Cloud Run, pour les cas où vous avez besoin de l'autre cible de déploiement.

@@ -140,7 +140,7 @@ gcloud storage buckets list --project "$PROJECT" --filter="name~data"
 
 Pour la configuration spécifique à Forgejo destinée à l'utilisateur (variables par groupe, sorties et méthodes pour explorer chaque service depuis la console et la CLI), consultez les guides de plateforme : **[Forgejo_GKE](Forgejo_GKE.md)** et **[Forgejo_CloudRun](Forgejo_CloudRun.md)**.
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Forgejo sur Google Cloud Run](Forgejo_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Forgejo sur GKE Autopilot](Forgejo_GKE.md) — cette configuration déployée sur GKE.

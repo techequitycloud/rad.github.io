@@ -294,7 +294,7 @@ et le contrôle de la sortie VPC (egress) régissent la connectivité.
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques Cloud Run sont acheminées vers Cloud Monitoring,
 avec des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels.

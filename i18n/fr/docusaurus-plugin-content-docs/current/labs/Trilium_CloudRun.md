@@ -25,7 +25,7 @@ provisionnés et de chaque paramètre de configuration (organisés par groupe), 
 [Guide de configuration](https://docs.radmodules.dev/docs/modules/Trilium_CloudRun) —
 ce lab ne reprend volontairement pas ce détail afin de rester exact dans le temps.
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous serez capable de :
 
@@ -58,7 +58,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
 1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Trilium (Cloud Run)** dans la liste des **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id`, et examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [guide de configuration](https://docs.radmodules.dev/docs/modules/Trilium_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page de statut du déploiement avec les journaux en temps réel.
 
@@ -77,7 +77,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
 1. Confirmez que le service est sain. Trilium expose un point de terminaison de santé non authentifié — notez qu'il ne s'agit **pas** du chemin racine :
 
@@ -162,7 +162,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Trilium.
 
@@ -196,7 +196,7 @@ séparément et ne sont pas supprimées ici.
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|

@@ -3,7 +3,7 @@ title: "PeerTube sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de PeerTube sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/PeerTube_GKE.md @ cd6b5825 sha256:0a0c5cc6a61a -->
+<!-- translated-from: docs/modules/PeerTube_GKE.md @ 3499d464 sha256:fec3ecff942b -->
 
 # PeerTube sur GKE Autopilot {#peertube-on-gke-autopilot}
 
@@ -184,12 +184,13 @@ Redis soutient la file d'attente de jobs de transcodage, de livraison de fédér
 
 Deux buckets GCS sont provisionnés :
 
-- **`videos`** — dossiers publics pour ce que les navigateurs récupèrent (en lecture
-  seule, sans listage), le reste étant privé ; compatibles CORS, accessibles via
-  le client natif S3 de PeerTube (SDK AWS) pointant vers l'endpoint XML
-  d'interopérabilité S3 de GCS à l'aide d'identifiants HMAC provenant d'un compte
-  de service dédié. Contient chaque type de fichier que PeerTube 9 conserve dans
-  le stockage d'objets, chacun dans son propre dossier.
+- **`videos`** — dossiers publics pour les ressources récupérées par les navigateurs (en lecture seule, sans
+  listing), le reste étant privé ; compatible CORS, accessible via le client natif
+  compatible S3 de PeerTube (SDK AWS) pointant vers l'infrastructure S3-interop XML de GCS, à l'aide
+  d'identifiants HMAC provenant d'un compte de service dédié. Contient tous les types de
+  fichiers que PeerTube 9 conserve dans le stockage objet, chacun dans son propre dossier.
+  Avec Cloud Deploy, chaque stage dispose de son propre bucket doté des mêmes dossiers
+  publics, si bien que quiconque connaît l'adresse d'un fichier dans un stage de test peut l'ouvrir.
 - **`data`** — privé, monté via le **pilote CSI GCS FUSE** à l'emplacement `/data`
   avec des options de montage `uid=999,gid=999,file-mode=664,dir-mode=775` explicites
   (voir la section §3 pour comprendre pourquoi cela est déterminant sur GKE).

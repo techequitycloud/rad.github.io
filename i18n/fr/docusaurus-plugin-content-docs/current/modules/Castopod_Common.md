@@ -92,7 +92,7 @@ L'image pré-crée également `/var/www/html/public/media` (la racine de l'appli
 
 ---
 
-## 5. Core application settings {#5-core-application-settings}
+## 5. Paramètres principaux de l'application {#5-core-application-settings}
 
 `Castopod_Common` établit l'environnement Castopod de base afin que l'application
 démarre correctement lors du premier lancement :
@@ -108,7 +108,7 @@ démarre correctement lors du premier lancement :
 
 ---
 
-## 6. Health probe behaviour {#6-health-probe-behaviour}
+## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
 Castopod sert une page d'accueil non authentifiée sur `/` qui renvoie HTTP 200 une fois que l'application
 a démarré et s'est connectée à MySQL, de sorte que les sondes la ciblent directement :
@@ -141,7 +141,7 @@ comment explorer chaque service depuis la Console et la CLI), consultez les guid
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Castopod on Google Cloud Run](Castopod_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Castopod on GKE Autopilot](Castopod_GKE.md) — cette configuration déployée sur GKE.

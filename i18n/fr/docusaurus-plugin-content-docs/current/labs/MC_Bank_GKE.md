@@ -9,7 +9,7 @@ description: "Lab pratique : déployer Multi-Cluster Bank of Anthos sur GKE Auto
 
 📖 **[Configuration Guide](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE)**
 
-## Overview {#overview}
+## Vue d'ensemble {#overview}
 
 **Durée estimée :** 90 à 150 minutes (dont la majeure partie pour le déploiement multicluster initial)
 
@@ -17,7 +17,7 @@ Bank of Anthos est la démo bancaire open source à microservices de Google. Ce 
 
 Le lab se concentre sur l'exploitation de la **plateforme GKE multicluster et des services Google Cloud associés**, et non sur les fonctionnalités du produit bancaire. Pour obtenir la liste complète des services provisionnés et l'ensemble des paramètres de configuration (organisés par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE) — ce lab ne duplique délibérément pas ces détails afin de rester exact au fil du temps.
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -28,7 +28,7 @@ Le lab se concentre sur l'exploitation de la **plateforme GKE multicluster et de
 - Diagnostiquer les modes de défaillance inter-clusters les plus fréquents.
 - Supprimer proprement le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - Un projet Google Cloud avec la **facturation activée** et un quota régional suffisant pour plusieurs clusters GKE.
 - **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` effectués.
@@ -52,7 +52,7 @@ gcloud config set project "$PROJECT"
 
 ---
 
-## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Multi-Cluster Bank of Anthos (GKE)** depuis la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id` et examinez les paramètres.
    Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/MC_Bank_GKE) documente chaque paramètre par groupe, avec ses valeurs par défaut. Les choix clés sont `available_regions`, `cluster_size`, `create_autopilot_cluster` et `enable_cloud_service_mesh`. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît, puis cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous fournissez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les logs en temps réel.
@@ -75,7 +75,7 @@ gcloud config set project "$PROJECT"
 
 ---
 
-## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
 1. **Confirmez la flotte et la charge de travail sur chaque cluster.** Les pods de l'espace de noms `bank-of-anthos` doivent être prêts `2/2` (conteneur d'application + sidecar Envoy) sur chaque cluster :
 
@@ -203,7 +203,7 @@ Consultez la section *Configuration Pitfalls* du Guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). La suppression nettoie tout ce que le module a créé sur l'ensemble des clusters — les charges de travail et les espaces de noms Bank of Anthos, les ressources d'entrée/service multicluster et l'équilibreur de charge global, les appartenances à la flotte et la fonctionnalité mesh, tous les clusters GKE, ainsi que le VPC partagé et sa mise en réseau. La destruction s'effectue dans un ordre précis afin que l'entrée multicluster, le mesh et l'état de la flotte soient supprimés avant les clusters et le VPC, évitant ainsi des ressources Cloud orphelines.
 
@@ -211,7 +211,7 @@ Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|

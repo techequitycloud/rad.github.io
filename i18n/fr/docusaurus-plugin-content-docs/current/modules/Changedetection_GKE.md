@@ -157,7 +157,7 @@ la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegard
 [plan hébergé changedetection.io](https://changedetection.io/) ; les prix changent,
 vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 changedetection.io s'exécute sous la forme d'une unique charge de travail web Python/Flask. Le déploiement relie
 un ensemble délibérément restreint de services Google Cloud — il n'y a ni base de données ni
@@ -279,7 +279,7 @@ Manager reste disponible pour tout `secret_environment_variables` fourni par l'o
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration de Secret Store CSI et la rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Derrière la passerelle (Gateway), le Service Kubernetes est `ClusterIP`, et la
 charge de travail est exposée via un Ingress Kubernetes avec une IP statique réservée et un
@@ -359,7 +359,7 @@ Toutes les autres entrées suivent le comportement standard de App_GKE.
 
 Toutes les autres entrées suivent le comportement standard de App_GKE.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -444,7 +444,7 @@ Toutes les autres entrées suivent le comportement standard de App_GKE.
 
 Toutes les autres entrées suivent le comportement standard de App_GKE.
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
@@ -507,7 +507,7 @@ Toutes les autres entrées suivent le comportement standard de App_GKE.
 
 Toutes les autres entrées suivent le comportement standard de App_GKE.
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 > IAP place une invite de connexion Google en amont du mot de passe de l'application.
 
@@ -544,7 +544,7 @@ Toutes les autres entrées suivent le comportement standard de App_GKE.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -574,7 +574,7 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

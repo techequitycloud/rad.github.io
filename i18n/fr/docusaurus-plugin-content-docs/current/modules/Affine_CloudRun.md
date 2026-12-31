@@ -62,7 +62,7 @@ Si AFFiNE s'exécute dans **un projet géré par RAD pour vous**, vous disposez 
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet où RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et la restauration est admise de la même manière que la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le plancher du palier (100 crédits pour le palier bac à sable utilisé pour la plupart des études et des démos). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
 - **Une lacune réelle : les sauvegardes ne survivent pas.** Tout ce qu'AFFiNE écrit dans un bucket de sauvegarde à l'intérieur du projet ne doit pas être considéré comme garanti une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours — ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde en dehors du projet (sur Google Drive ou dans un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'inestimable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Il s'agit de la solution de secours pour un projet dont vous êtes propriétaire, ou une fois la période de restauration de 30 jours ci-dessus écoulée : **supprimez le déploiement et redéployez-le lorsque vous en aurez à nouveau besoin.**
 
@@ -71,7 +71,7 @@ Il s'agit de la solution de secours pour un projet dont vous êtes propriétaire
 - **Sauvegardez vos données en premier.** Tout ce qu'AFFiNE écrit dans un bucket de sauvegarde à l'intérieur du déploiement est supprimé avec lui — extrayez la dernière sauvegarde (vers Google Drive ou un bucket que vous conservez) avant la suppression si vous souhaitez la conserver.
 - **RAD ne recrée pas un déploiement supprimé à votre place.** Vous devez saisir à nouveau les paramètres lors du redéploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions), pour la formation.** Un formateur lance une session pour une classe. Chaque participant obtient AFFiNE dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur construit un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés (Managed Environments), pour les sociétés de conseil.** Un partenaire exécute AFFiNE pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de frais imprévus. À la fin, le partenaire transfère le projet et les déploiements deviennent ceux du client.
@@ -80,7 +80,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Tarifs publics de Google Cloud issus de l'API Cloud Billing Catalog ; frais de RAD et estimation des crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de suspension et de restauration ; [Tarifs Notion](https://www.notion.com/pricing). Les prix changent ; consultez chaque source avant de vous baser sur un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Le serveur auto-hébergé d'AFFiNE s'exécute sous la forme d'un conteneur Node.js unique sur Cloud Run v2. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -111,11 +111,11 @@ Le serveur auto-hébergé d'AFFiNE s'exécute sous la forme d'un conteneur Node.
 
 **Bases de données Redis de numéros bas, partagées.** AFFiNE n'accepte que les petits numéros de base de données Redis, il ne peut donc pas utiliser le bloc propre au site sur le Redis partagé du tenant. Il utilise les premières bases de données, en partant de 0 : cache, données de session, édition en direct et jobs en file d'attente. Deux sites AFFiNE d'un même tenant partagent l'ensemble de ces éléments. Attribuez au second un Redis qui lui est propre avec `redis_host`.
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the AFFiNE service {#a-cloud-run--the-affine-service}
+### A. Cloud Run — le service AFFiNE {#a-cloud-run--the-affine-service}
 
 AFFiNE s'exécute en tant que service Cloud Run v2 épinglé à une seule instance toujours active (always-on). Chaque déploiement crée une révision immuable ; le trafic bascule vers la révision saine la plus récente.
 
@@ -129,7 +129,7 @@ AFFiNE s'exécute en tant que service Cloud Run v2 épinglé à une seule instan
 
 Consultez [App_CloudRun](App_CloudRun.md) pour tout ce qui concerne la mise à l'échelle (scaling), la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 AFFiNE stocke les espaces de travail, les documents, les utilisateurs et sa propre clé de signature dans une instance gérée Cloud SQL for PostgreSQL 15. Étant donné que le paramètre `DATABASE_URL` d'AFFiNE est un DSN de type authority-URL, le service se connecte via **l'IP privée avec TLS** (`sslmode=require`) plutôt que via le socket Auth Proxy. Lors du premier déploiement, le job `db-init` crée la base de données et l'utilisateur de l'application, puis `affine-migrate` crée le schéma.
 
@@ -196,7 +196,7 @@ Le service est accessible via son URL `run.app` par défaut. Un équilibreur de 
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les logs de conteneur affluent vers Cloud Logging ; les métriques Cloud Run et Cloud SQL affluent vers Cloud Monitoring, avec des tests de disponibilité et des stratégies d'alerte facultatifs.
 
@@ -274,44 +274,44 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Fusionné par-dessus les valeurs par défaut de `Affine_Common` (`NODE_ENV`, `AFFINE_SERVER_HOST/PORT`, `AFFINE_CONFIG_PATH`, `AFFINE_INDEXER_ENABLED=false`). Ne définissez jamais `PORT` — c'est un nom réservé par Cloud Run qui provoque l'échec de la création de job. |
 | `secret_environment_variables` | `{}` | AFFiNE ne nécessite aucun secret applicatif par défaut. |
 
 Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Stockage blob **et** hôte Redis par défaut. Conservez à true sauf si un `redis_host` externe est fourni. |
 | `nfs_mount_path` | `/root/.affine/storage` | Emplacement où AFFiNE persiste les blobs téléchargés. |
 
 Tous les autres inputs suivent le comportement standard de App_CloudRun. Le bucket GCS `storage` est toujours provisionné par `Affine_Common`.
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | AFFiNE requiert PostgreSQL — MySQL est rejeté lors du plan. |
 | `db_name` / `db_user` | `affine` / `affine` | Immuable après le premier déploiement. |
 
 Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs intégrés `db-init` (`postgres:15-alpine`) + `affine-migrate` + `affine-prepare` (tous deux intégrés à l'image applicative). |
 
 Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/`, délai de 60 s, 30 échecs | Fenêtre généreuse au premier démarrage. |
 | `liveness_probe` | HTTP `/`, délai de 60 s | Le chemin racine renvoie 200 une fois prêt. |
@@ -319,26 +319,26 @@ Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
-### Group 21 — Redis {#group-21--redis}
+### Groupe 21 — Redis {#group-21--redis}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `true` | **Obligatoire** — la validation au moment du plan rejette `false`. Pub/sub Yjs + file d'attente de jobs. |
 | `redis_host` | `""` | Laissez vide pour utiliser l'IP de l'hôte NFS. |
 
 Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
-### Group 22 — VPC Service Controls {#group-22--vpc-service-controls}
+### Groupe 22 — VPC Service Controls {#group-22--vpc-service-controls}
 
 Tous les inputs suivent le comportement standard de App_CloudRun (`enable_vpc_sc`, `vpc_cidr_ranges`, `vpc_sc_dry_run`, `organization_id`, `enable_audit_logging`).
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -364,7 +364,7 @@ Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 La validation croisée des variables s'exécute au moment du plan (`validation.tf`) : elle impose PostgreSQL, un Redis obligatoire avec un hôte résoluble, des nombres d'instances `min ≤ max`, et rejette un volume Cloud SQL avec `database_type = "NONE"` — les erreurs de configuration échouent rapidement au lieu de produire un déploiement cassé.
 
@@ -397,7 +397,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : AFFiNE sur Cloud Run](../labs/Affine_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [AFFiNE sur GKE Autopilot](Affine_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

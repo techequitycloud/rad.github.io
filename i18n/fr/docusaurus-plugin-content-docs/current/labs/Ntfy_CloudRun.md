@@ -62,7 +62,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution, et prouver que chaque modification a pris effet en relisant le service, le job, le bucket, le secret ou la politique déployés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry, le serveur NFS et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -84,7 +84,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 `ntfydemo1a2b3c4d`), et les ressources associées à l'application prennent leur nom à partir de celui-ci : le bucket de sauvegardes est
 `gcs-$SERVICE-backups`. La Tâche 1 définit `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour en mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les paramètres indiqués par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Mise à jour sans risque vs risquée.** Les champs signalés comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** déclenche un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -95,7 +95,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 > **Un paramètre à modifier pour ce lab : `enable_nfs = false`.** Par défaut, le module conserve les messages sur un disque.
 > Le lab commence sans cette option, afin que le Lab 11 puisse montrer la différence. Sur un site en production, laissez-la activée.
@@ -133,7 +133,7 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant de locataire (tenant) utilisé dans le nommage des ressources. Partagé par tous les modules déployés sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple, prod, dev, t1) — la limite est imposée par la restriction de GCP sur la longueur de l'ID de compte de service (30 caractères max). |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé.** `/v1/health` est le chemin que le démarrage et la sonde de vivacité (liveness probe) appellent tous les deux :
 
@@ -180,16 +180,16 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter ntfy avec son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne l'option de barrière IAM deny (IAM-deny fence) et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière (fence) nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — le seul rôle de Propriétaire du projet (Project Owner) ne suffit pas pour l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -199,7 +199,7 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, service et jobs sont étiquetés, et une règle de refus IAM (IAM deny policy) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources isolées (fenced) de cette application lorsque fence_enabled est activé : quiconque la déploie, ainsi que les administrateurs d'urgence (break-glass). (par exemple, ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                       # alerts + project access
@@ -209,14 +209,14 @@ fence_enabled                = false             # true only if you hold the org
 fence_administrators         = ["<your-email>"]  # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié, aux canaux de notification et règles d'alerte,
 à des modifications d'étiquettes sur les ressources existantes et à une **nouvelle révision** (le compte de service fait partie du
 modèle de révision) — ce qui remplace également l'instance et vide un cache éphémère. Environ 5 à 8
 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -232,7 +232,7 @@ curl -s "$SERVICE_URL/v1/health"; echo                 # {"healthy":true} under 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur ntfy.* ntfy ne nécessite aucun accès propre à l'API Google (pas de secrets, pas
 de buckets), de sorte que l'identité restreinte ne coûte rien.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le
   compte partagé peut lire les secrets de chaque application dans le tenant ; le compte dédié ne le peut pas.
@@ -240,13 +240,13 @@ de buckets), de sorte que l'identité restreinte ne coûte rien.
   plan commence par sonder les autorisations de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est
   absent, il **échoue au moment du plan** en indiquant la permission manquante, avant qu'une quelconque ressource ne soit créée.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction (destroy)** ; le compte partagé du tenant
   ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, et pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -256,14 +256,14 @@ fence_administrators         = []
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier la manière dont l'application est nommée et versionnée, et suivre l'augmentation d'une version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -272,7 +272,7 @@ fence_administrators         = []
 | `application_description` | voir `variables.tf` | Yes | Brève description de l'objectif de l'application. (par exemple, 'Ntfy on Cloud Run') |
 | `application_version` | `"latest"` | Yes | Tag de version appliqué à l'image conteneur. Utilisez un tag préfixé par 'v' (par exemple, 'latest', 'v2.39.0'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "ntfy (lab)"           # free text, safe to change any time
@@ -284,12 +284,12 @@ application_version      = "v2.39.0"              # was "latest" — a new tag f
 traduit vers le `v2.39.0` épinglé, de sorte que passer de `latest` à `v2.39.0` compile la même version
 sous un tag honnête. Les tags de ntfy commencent par `v`.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour (Update)**. Le changement de version exécute Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nom
 sont mis à jour sur place. La nouvelle révision démarre avec un cache vide, sauf si NFS est activé (Lab 11).
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -301,27 +301,27 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur ntfy.*
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement.** Tous deux sont intégrés
   dans le nom de chaque ressource ; un changement crée un service flambant neuf et détruit l'ancien.
 - Réappliquer la *même* version ne déclenche pas de recompilation (rebuild) ; une recompilation nécessite un changement de version.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Ntfy"` et la description par défaut. Laisser
 `application_version = "v2.39.0"` est sans conséquence ; le rétablir à `latest` déclenche un autre build.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner ntfy, comprendre pourquoi il exécute une seule instance toujours active (always-on) avec un vCPU toujours alloué, et voir l'impact du fractionnement du trafic (traffic splitting) et de la montée en charge (scale-out) sur son cache et ses abonnés.
 
 **Vous allez :** augmenter le CPU/la mémoire et relire la révision · lire les annotations de mise à l'échelle (scaling) et d'allocation de CPU · observer les vérifications du module au moment du plan concernant la mise à l'échelle et le proxy de base de données.
 **Durée :** 25 à 35 min · **Coût :** la valeur par défaut maintient déjà une instance avec un vCPU complet alloué 24h/24 et 7j/7 · **Prérequis :** `TOPIC` de la Tâche 2.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -353,7 +353,7 @@ avec la valeur par défaut `custom`, l'image wrapper est construite et `containe
 `container_build_config` est fusionné par-dessus la configuration de ntfy : les champs non vides que vous définissez remplacent
 ceux du module, et `build_args` sont ajoutés à ses `NTFY_VERSION`.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -365,12 +365,12 @@ service_labels       = { tier = "notify" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision** (ainsi qu'à un nouveau cache éphémère vide).
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -380,7 +380,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 1Gi`, `minScale: '1'`, `maxScale: '1'`,
 `cpu-throttling: 'false'`, plus votre étiquette et votre annotation. *Vérifié sur `App_CloudRun` ; non réexécuté sur ntfy.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Pourquoi une seule instance.** ntfy n'a pas de bus de messages partagé entre les processus. Avec
   `max_instance_count = 2`, Cloud Run peut acheminer une publication vers une instance et le flux
@@ -396,7 +396,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 1Gi`, `minScale: '1'`, `maxScale: '1
   sans le script de démarrage du wrapper, qui est ce qui exécute `ntfy serve` sur le port 80 avec le chemin
   du cache. *Non testé ; attendez-vous à fournir vous-même la commande `serve`.*
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `container_port` doit rester `80` — `NTFY_LISTEN_HTTP` s'y lie et les sondes l'appellent.
 - `memory_limit` en dessous de 512Mi est rejeté par Cloud Run gen2. Le système de fichiers en mémoire compte
@@ -405,7 +405,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 1Gi`, `minScale: '1'`, `maxScale: '1
   module prévient que la livraison des flux s'arrête alors. Non mesuré sur ntfy.
 - La description de `container_protocol` mentionne gRPC ; ntfy n'en a pas — conservez `http1`.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -417,14 +417,14 @@ service_annotations  = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de ntfy, exiger une connexion Google avant tout accès et accorder un rôle supplémentaire au compte de service.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) IAP et voir les garde-fous au moment du plan · ajouter un rôle avec `additional_cloudrun_sa_roles`.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (OAuth brand)** dans le projet, créé dans la Cloud Console — gcloud ne peut plus en créer sur les nouveaux projets. Une marque (brand) ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -435,7 +435,7 @@ service_annotations  = {}
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true (par ex. ['group:engineering@example.com']). |
 | `additional_cloudrun_sa_roles` | `[]` | Oui | Rôles IAM supplémentaires à accorder au compte de service Cloud Run en plus de l'ensemble standard. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 ```hcl
 ingress_settings             = "internal"            # only VPC / Google-internal callers
@@ -443,11 +443,11 @@ vpc_egress_setting           = "PRIVATE_RANGES_ONLY"
 additional_cloudrun_sa_roles = ["roles/monitoring.viewer"]   # extra project role for the runtime SA
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place et nouvelle révision, environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -461,7 +461,7 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/v1/health` répond. *Vérifié sur `App_CloudRun` ; non réexécuté sur ntfy.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **IAP** (nécessite l'écran de consentement) : `enable_iap = true`, `iap_authorized_users = ["user:<your-email>"]`.
   Un appel non authentifié à `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/v1/health"`
@@ -469,13 +469,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/v1/
 - **Garde-fous :** `enable_iap = true` sans aucun utilisateur échoue au moment du plan avant toute modification.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de ntfy (web push, transfert amont, si vous les configurez) par le VPC et Cloud NAT.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 ont des significations différentes : `404 Page not found` = ingress interne ; page `Error 404 (Not Found)!!1` de Google = autorisation d'appel (invoker) manquante ; 404 propre à ntfy = chemin erroné.
 - IAP et Cloud CDN sont mutuellement exclusifs.
 - Avec `ingress_settings = "all"` et sans IAP, le service accorde `allUsers` le rôle d'appelant, de sorte que chaque topic est accessible en lecture et en écriture publiques tant que le contrôle d'accès de ntfy n'est pas configuré.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings             = "all"
@@ -488,14 +488,14 @@ additional_cloudrun_sa_roles = []
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** configurer ntfy via des variables d'environnement, transmettre un secret depuis Secret Manager et voir le module protéger un secret placé au mauvais endroit.
 
 **Vous allez :** ajouter un paramètre ntfy en tant que variable simple · référencer un secret Secret Manager existant · voir une variable simple portant un nom de secret convertie en secret.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -507,7 +507,7 @@ additional_cloudrun_sa_roles = []
 
 ntfy lit sa configuration depuis les variables d'environnement `NTFY_*`, ce groupe sert donc à configurer le serveur. Le module définit `NTFY_LISTEN_HTTP` et `NTFY_CACHE_FILE` ; vos `environment_variables` s'y superposent, ne remplacez donc pas ces deux paramètres (le port doit rester 80 et le chemin du cache doit correspondre au montage NFS du lab 11).
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```bash
 printf 'lab-demo-value' | gcloud secrets create lab-api-key --project="$PROJECT" \
@@ -523,11 +523,11 @@ secret_environment_variables = { LAB_API_KEY = "lab-api-key" }   # existing secr
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions de rôles IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -540,32 +540,32 @@ curl -s "$SERVICE_URL/v1/health"; echo        # {"healthy":true} on the new revi
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur ntfy.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec : les secrets référencés doivent exister avant le déploiement.
 - Essayez `secret_rotation_period = "604800"` (sans `s`) pour observer la vérification du format au moment du plan.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - **La limitation de débit (rate limiting) ne voit qu'un seul visiteur.** ntfy limite les requêtes par visiteur en fonction de l'adresse source. Sur Cloud Run, l'adresse vue par le conteneur est celle du frontal Google, identique pour chaque client, et le module ne définit pas `NTFY_BEHIND_PROXY`, de sorte que tous les clients partagent probablement les limites d'un seul visiteur.
   Définir `NTFY_BEHIND_PROXY = "true"` indique à ntfy de lire `X-Forwarded-For` à la place ; vérifiez quelle entrée votre version de ntfy utilise avant de vous y fier, car seule l'entrée la plus à droite sur Cloud Run est digne de confiance. *Lecture du code et documentation de ntfy ; non testé.*
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; une nouvelle version de secret n'atteint l'application qu'lors d'une nouvelle révision.
 - `secret_rotation_period` programme seulement une notification ; rien ne fait pivoter une valeur automatiquement.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `secret_propagation_delay = 30`, puis faites un apply. Supprimez ensuite votre secret : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret créé par le module `LAB_PASSWORD` est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre l'action de ce groupe pour une application sans base de données, observer le plan refuser un import de sauvegarde et savoir comment conserver une copie du cache de ntfy.
 
 **Vous allez :** confirmer qu'aucun planificateur de sauvegarde ni aucun job d'export n'existe · soumettre un import de sauvegarde et lire l'erreur du plan · lire le cycle de vie du bucket de sauvegardes.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Modifiable sans recréation | Ce qu'elle fait |
 |---|---|---|---|
@@ -582,7 +582,7 @@ Ce que cela fait ici, d'après la lecture du code :
 - `enable_backup_import = true` est refusé au moment du plan sur le profil de base, car il n'y a rien dans quoi restaurer ; `backup_source`, `backup_file` et `backup_format` sont uniquement lus par un import.
 - Avec le cache sur NFS (Lab 11), cela change : le socle crée alors le job `$SERVICE-files-export` et le planificateur `$SERVICE-backup-schedule`, qui écrivent `backups/backup-<time>.tar.gz` dans le bucket de sauvegardes, et le plan ne refuse plus un import. *Code uniquement ; non exécuté sur ntfy.*
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 enable_backup_import = true
@@ -590,13 +590,13 @@ backup_source        = "gcs"
 backup_file          = "backup.sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. La mise à jour échoue au **plan** avec `enable_backup_import = true needs something to
 restore into: this site has no database (database_type = "NONE"), no folder on the shared disk
 (enable_nfs) and no bucket of its own.`, et rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --format="value(name)" | grep "$SERVICE" || echo "no scheduler jobs"
@@ -609,7 +609,7 @@ La protection du plan fait partie du code du socle (`App_CloudRun/validation.tf`
 
 **Protection des messages de ntfy.** Le cache a une durée de vie courte par conception (12 heures par défaut), et sur le profil de base, il réside uniquement dans la mémoire de l'instance — il n'y a rien à copier depuis l'extérieur. Avec le cache sur NFS (Lab 11), le job de sauvegarde des fichiers archive `/var/cache/ntfy` avec une copie vérifiée de `cache.db`, et un job Cloud Run avec `mount_nfs = true` (Lab 13) peut copier `/var/cache/ntfy/cache.db` vers le bucket de sauvegardes au moment de votre choix. *Code uniquement.*
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import = false
@@ -617,14 +617,14 @@ enable_backup_import = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire (Binary Authorization) pour le service, voir ce qu'elle fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre · voir une protection au moment du plan sur les options Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur push.
 **Temps :** 20 min (autorisation binaire) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Modifiable sans recréation | Ce qu'elle fait |
 |---|---|---|---|
@@ -638,7 +638,7 @@ enable_backup_import = false
 | `cicd_enable_cloud_deploy` | `false` | Oui | Détermine si le déclencheur Cloud Build CI/CD crée des versions (releases) Google Cloud Deploy (true) ou met directement à jour le service Cloud Run (false). |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_binary_authorization = true
@@ -655,11 +655,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans recréation : le service reçoit une référence de politique d'autorisation binaire (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml | grep -i "binary-authorization"
@@ -670,28 +670,28 @@ gcloud builds triggers list --project="$PROJECT" --region="$REGION" --format="ta
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur ntfy.* Les chemins GitHub et Cloud Deploy nécessitent une configuration externe et relèvent du *code uniquement* pour ce module.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - **Règles de sécurité (guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au plan avec un message explicite.
 - Cloud Deploy attribue à chaque étape son propre service — et, pour ntfy, son propre cache et ses propres sujets (topics) distincts.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - La politique d'autorisation binaire s'applique à l'ensemble du projet ; l'attestateur et la politique créés par le module s'ils sont absents sont partagés et ne sont pas supprimés lors d'un retour arrière.
 - Le token GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (et `enable_cicd_trigger`, `enable_cloud_deploy`, `cicd_enable_cloud_deploy` à `false` si vous les aviez définis).
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** voir le plan refuser du SQL personnalisé sur une application sans base de données, et comprendre les paramètres de découverte NFS qui partagent ce groupe.
 
 **Vous allez :** soumettre une configuration SQL personnalisée et lire l'erreur du plan · découvrir quel serveur NFS les paramètres de découverte sélectionnent.
 **Durée :** 10–15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -705,7 +705,7 @@ Définissez `enable_binary_authorization = false` (et `enable_cicd_trigger`, `en
 
 `nfs_instance_name`, `nfs_instance_base_name` et `nfs_volume_name` sont transmis au socle et n'importent que lors de `enable_nfs = true` (Lab 11). Un paramètre `nfs_instance_name` vide découvre automatiquement le serveur NFS partagé que `Services_GCP` fournit ; un nom épingle une VM spécifique ; `nfs_instance_base_name` nomme la VM créée par le socle lui-même uniquement dans un déploiement autonome sans `Services_GCP` ; `nfs_volume_name` est le nom du volume dans la révision.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -713,12 +713,12 @@ custom_sql_scripts_bucket = "gcs-<service>-backups"   # any bucket; the plan fai
 custom_sql_scripts_path   = "sqlscripts"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. La mise à jour échoue au stade du **plan** avec `enable_custom_sql_scripts = true requires
 database_type to be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE-custom-sql" --format="value(metadata.name)"
@@ -729,7 +729,7 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format=
 
 La protection fait partie du code du socle (`App_CloudRun/validation.tf`) ; le job de SQL personnalisé en lui-même est vérifié sur `Odoo_CloudRun`, qui dispose d'une base de données pour l'exécuter.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -739,14 +739,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer ntfy derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web (WAF) et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · accéder à ntfy sur un nom d'hôte `nip.io` automatique · prouver que les sondes XSS et d'injection SQL sont bloquées.
 **Durée :** 30–45 min (le provisionnement du certificat prend la plus grande part) · **Coût :** oui — une règle de transfert globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -758,7 +758,7 @@ custom_sql_scripts_path   = ""
 | `delete_untagged_images` | `true` | Oui | Si défini à true, supprime automatiquement les images de conteneur sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée (inline). Dans un déploiement avec socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définir à 0 pour désactiver la suppression basée sur l'âge. (ex. : 30) REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée (inline). Dans un déploiement avec socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -766,11 +766,11 @@ admin_ip_ranges     = ["203.0.113.0/24"]   # replace with your office/VPN range
 application_domains = []                    # empty: use the automatic nip.io hostname
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à ce que la politique de sécurité, le NEG sans serveur, le service backend, la table de routage (URL map), l'IP globale, le certificat, le proxy HTTPS et les règles de transfert soient créés, ainsi qu'un changement de trafic entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE` (15 à 60 minutes).
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -784,18 +784,18 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/v1/health"               
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur ntfy.* Les règles du WAF prennent 5 à 10 minutes pour se propager après l'apply.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pointant vers `LB_IP`, puis définissez `application_domains = ["ntfy.<your-domain>"]` ; surveillez `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Publication via le nouveau nom d'hôte (`curl -d hi "https://$LB_HOST/$TOPIC"`) : les clients et les applications mobiles doivent désormais l'utiliser, car l'URL `run.app` est fermée.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan. Avec Armor activé, laissez CDN désactivé pour ntfy : les réponses de sondage en cache deviennent obsolètes et les abonnements en streaming n'y gagnent rien.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Les paramètres de rétention d'images (`max_images_to_retain`, `delete_untagged_images`, `image_retention_days`) ne peuvent pas purger le registre partagé que `Services_GCP` possède.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -809,14 +809,14 @@ Supprimez tout enregistrement DNS que vous avez créé.
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** placer le cache de messages de ntfy sur le partage NFS partagé et prouver qu'un message survit à une nouvelle révision ; ajouter un bucket et un point de montage GCS Fuse.
 
 **Vous allez :** activer le NFS sur `/var/cache/ntfy` · publier, forcer une nouvelle révision, sonder · ajouter un bucket et le monter.
 **Durée :** 25–30 min · **Coût :** faible (bucket) · **Prérequis / configuration externe :** `TOPIC` de la tâche 2.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -831,7 +831,7 @@ Supprimez tout enregistrement DNS que vous avez créé.
 `nfs_mount_path` a pour valeur par défaut `/var/cache/ntfy`, le répertoire de `NTFY_CACHE_FILE`, de sorte que l'activation de NFS constitue toute la modification. NFS nécessite l'environnement d'exécution gen2, qui est celui par défaut. NFS fournit à SQLite le verrouillage de fichiers dont il a besoin ; un bucket GCS Fuse ne le fait pas, ne placez donc jamais le cache sur un bucket.
 Le module n'a pas de points de montage propres, de sorte qu'une liste `gcs_volumes` n'a pas besoin de reformuler quoi que ce soit.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_nfs      = true
@@ -840,11 +840,11 @@ storage_buckets = [{ name_suffix = "files" }]          # -> gs://gcs-<SERVICE>-f
 gcs_volumes     = [{ name = "files", bucket_name = "", mount_path = "/mnt/files", readonly = false }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update** (attention : `enable_nfs` et `storage_buckets` ne sont pas update-safe). Crée le bucket et une nouvelle révision avec les volumes NFS et Fuse. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -860,18 +860,18 @@ curl -s "$SERVICE_URL/$TOPIC/json?poll=1" | grep before-restart          # still
 
 *La même correction de chemin de montage a été appliquée à cette variante dans l'enregistrement de test du 10-09-2026 ; le test de publication, redémarrage et sondage qui l'a prouvé a été mesuré sur Ntfy_GKE. Sur Cloud Run, il s'agit* uniquement de code. *Le bucket et le point de montage Fuse sont vérifiés sur `Odoo_CloudRun`.* (La **Update** suivante supprime à nouveau la variable `LAB_RESTART` ; cela est sans conséquence.)
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Sans NFS, exécutez les trois mêmes commandes : le message a disparu après la nouvelle révision.
 - Lors d'un déploiement progressif (rollout), Cloud Run exécute brièvement l'ancienne et la nouvelle révision ensemble, toutes deux ouvrant le même fichier SQLite sur NFS. SQLite verrouille au niveau de la transaction, c'est donc sans danger ; conservez `max_instance_count = 1` pour que cela reste bref.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Montez le partage là où l'application **écrit réellement** : un `nfs_mount_path` différent donne un partage sain et vide tandis que le cache reste en mémoire.
 - La description de `enable_nfs` mentionne « Cloud Filestore » ; le partage se trouve sur la VM NFS `Services_GCP`.
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket et son contenu.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 enable_nfs      = false
@@ -881,14 +881,14 @@ gcs_volumes     = []
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** confirmer depuis le service en cours d'exécution que ntfy n'a pas de base de données, voir le plan refuser la rotation des mots de passe, et injecter l'URL du service sous la propre variable de ntfy.
 
 **Vous allez :** lire les variables de base de données et les volumes de la révision · soumettre la rotation du mot de passe et lire l'erreur du plan · définir `service_url_env_var_name = "NTFY_BASE_URL"` et la relire.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -913,19 +913,19 @@ gcs_volumes     = []
 
 Ce qui est actif ici : seul `service_url_env_var_name`. Avec `database_type = "NONE"`, le socle ne crée aucune instance, base de données, utilisateur ou mot de passe ; `application_database_name`/`user`, `database_password_length`, `sql_instance_*`, les alias `db_*_env_var_name` et les listes d'extensions/plugins n'ont aucun effet.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 service_url_env_var_name      = "NTFY_BASE_URL"   # ntfy's public-URL setting
 enable_auto_password_rotation = true              # will be refused at plan
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Le plan échoue avec `enable_auto_password_rotation = true requires database_type to
 be set to a valid database engine (not "NONE")`. Définissez `enable_auto_password_rotation = false`, conservez le paramètre d'URL, et appliquez à nouveau (~3 min, une nouvelle révision).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -936,11 +936,11 @@ gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION"
 
 Attendu : `NTFY_BASE_URL` égal à `CLOUDRUN_SERVICE_URL`, aucun volume Cloud SQL, aucune valeur `DB_*`, et le script de démarrage consigne désormais `BaseURL: https://…`. *Vérifié sur `App_CloudRun` ; non réexécuté sur ntfy.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - ntfy utilise son URL de base pour les liens de pièces jointes et le push web. Aucun des deux n'est configuré par le module, le comportement de base fonctionne donc sans (enregistré comme latent dans le comportement de base) ; définissez-la avant de les configurer.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 service_url_env_var_name      = ""
@@ -949,14 +949,14 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
+### Lab 13 — Tâches cron, services additionnels et sidecars (Groupe 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
 
 > **Objectif :** ajouter vos propres jobs Cloud Run ponctuels et récurrents aux côtés de ntfy — dont un qui publie sur un topic selon un calendrier — et un service compagnon (sibling).
 
 **Vous allez :** ajouter une paire enchaînée de jobs d'initialisation · ajouter un job planifié qui publie un message et l'exécuter à la demande · ajouter un compagnon `nginx` et lire son URL injectée.
 **Durée :** 25–30 min · **Coût :** faible (un service supplémentaire) · **Prérequis :** `TOPIC` de la Tâche 2.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -966,7 +966,7 @@ enable_auto_password_rotation = false
 
 ntfy ne fournit **aucun** job d'initialisation propre, de sorte que tout ce que vous listez constitue l'ensemble complet. La configuration de ntfy transmet les champs de chaque job via une liste fixe (nom, image, commande, arguments, variables d'environnement et variables d'environnement secrètes, processeur et mémoire, délai d'expiration, tentatives, `mount_nfs`, `mount_gcs_volumes`, `depends_on_jobs`, `execute_on_apply`, `script_path`).
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -987,11 +987,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée les deux jobs (exécutés dans l'ordre), le job planifié et son déclencheur, le service compagnon et une nouvelle révision de ntfy transportant `NGINX_URL`. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1007,13 +1007,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 L'enchaînement de jobs, la planification cron et les services compagnons sont vérifiés sur `Odoo_CloudRun` et `App_CloudRun` ; le job cron de publication est *du code uniquement*.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Les compagnons sont strictement internes, tandis que leur URL injectée est une adresse `run.app` publique : pour en appeler un depuis le côté de ntfy, vous auriez besoin de `vpc_egress_setting = "ALL_TRAFFIC"` (Lab 5). ntfy lui-même ne l'appelle jamais ; le compagnon sert uniquement à démontrer le câblage.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512 Mo ; les valeurs inférieures sont rejetées.
 - Un job doté de `mount_nfs = true` voit le partage NFS, y compris le cache de ntfy lorsque le Lab 11 est actif — veillez à ce que ces jobs restent en lecture seule.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1021,14 +1021,14 @@ cron_jobs           = []
 additional_services = []
 ```
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de ntfy, configurer un test de disponibilité (uptime check) qui vous alerte et ajouter votre propre alerte sur métrique.
 
 **Vous allez :** ajuster la sonde de vivacité en direct · créer un test de disponibilité sur `/v1/health` · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1043,7 +1043,7 @@ additional_services = []
 configuration de ntfy les transmet au socle, qui génère les sondes de la révision à partir de celles-ci.
 `startup_probe_config` et `health_check_config` ne sont pas lues sur ce chemin.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/v1/health", check_interval = "60s", timeout = "10s" }
@@ -1061,13 +1061,13 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité (le service conserve une instance, il est donc autorisé), son alerte d'échec
 (quand `support_users` est défini) et votre règle d'alerte, et déploie une nouvelle révision suite à la modification
 de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1080,7 +1080,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 Attendu : la sonde de vivacité affiche `periodSeconds: 60` ; un test de disponibilité sur `/v1/health` ; une
 règle `$SERVICE-request-volume`. *Vérifié sur `App_CloudRun` ; non rejoué sur ntfy.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin.
 - `min_instance_count = 0` supprime le test de disponibilité : un test ciblant un service à mise à l'échelle à zéro
@@ -1088,7 +1088,7 @@ règle `$SERVICE-request-volume`. *Vérifié sur `App_CloudRun` ; non rejoué su
 - Les abonnés maintiennent des flux longue durée ; les alertes de latence des requêtes sur ntfy mesurent la durée des flux,
   pas un ralentissement.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/v1/health" }
@@ -1101,20 +1101,20 @@ liveness_probe = {
 
 ---
 
-### Lab 15 — Access & Networking (Group 15) {#lab-15--access--networking-group-15}
+### Lab 15 — Accès et réseau (Groupe 15) {#lab-15--access--networking-group-15}
 
 > **Objectif :** contrôler qui peut accéder au service et comment il communique vers l'extérieur, et interpréter correctement les erreurs 404 de Cloud Run.
 
 **Vous allez :** épingler le réseau par son nom · restreindre le trafic entrant (ingress) à l'interne et observer l'erreur 404 associée · acheminer tout le trafic sortant (egress) via le VPC · comprendre les trois formes d'erreurs 404.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
 | `network_name` | `""` | Oui | VPC à rattacher ; vide = découvrir le réseau `Services_GCP`. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Recherchez le réseau utilisé actuellement par le service, puis épinglez-le explicitement et restreignez le trafic entrant :
 
@@ -1131,11 +1131,11 @@ vpc_egress_setting = "ALL_TRAFFIC"               # Group 5: all outbound traffic
 Sur le formulaire de ntfy, seule `network_name` appartient à ce groupe ; les champs d'entrée et de sortie font partie du Groupe 5
 (Lab 5).
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Apply**. Met à jour le trafic entrant du service et crée une nouvelle révision pour la modification du trafic sortant et du réseau (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1154,18 +1154,18 @@ Trois erreurs 404 différentes se présentent comme une « 404 sans logs de cont
 
 *Vérifié sur `App_CloudRun` ; non rejoué sur ntfy.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Avec le trafic entrant `internal`, un job cron du Lab 13 publiant vers `$SERVICE_URL/$TOPIC` ne réussit que depuis l'intérieur du VPC avec le trafic sortant `ALL_TRAFFIC` ; votre poste de travail recevra une erreur 404.
 - Le trafic sortant n'affecte que les appels sortants de ntfy (web push, transfert amont) ; les clients distants ne voient aucune différence.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - `PRIVATE_RANGES_ONLY` envoie les appels vers des adresses *publiques* — y compris l'URL `run.app` d'un autre service — directement sur internet, en dehors du VPC. Les cibles internes uniquement les rejettent alors (Lab 7).
 - `ALL_TRAFFIC` modifie l'adresse IP sortante de l'application pour utiliser l'adresse Cloud NAT du VPC.
 - Épingler `network_name` sur un réseau autre que `Services_GCP` désactive la découverte du serveur NFS partagé, ce qui importe une fois que le cache est sur NFS (Lab 11).
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 ingress_settings   = "all"
@@ -1178,14 +1178,14 @@ network_name       = ""
 
 ---
 
-### Lab 16 — Redis Cache (Group 16) {#lab-16--redis-cache-group-16}
+### Lab 16 — Cache Redis (Groupe 16) {#lab-16--redis-cache-group-16}
 
 > **Objectif :** identifier exactement quelles variables Redis le module injecterait, et constater que ntfy ne les utilise pas.
 
 **Vous allez :** activer Redis et lire les variables injectées · le désactiver à nouveau.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1198,7 +1198,7 @@ que rien ne lit dans ntfy. `redis_auth` est déclaré dans ce module mais
 masqué (Groupe 0) et n'est pas transmis au socle, de sorte que la variante avec mot de passe ne peut pas être testée
 ici.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis = true
@@ -1209,11 +1209,11 @@ Si `redis_host` est vide, le socle utilise le serveur NFS partagé comme hôte R
 ne disposant d'aucun serveur NFS détectable et avec `enable_nfs = false`, l'apply échoue car il n'y a aucun hôte
 de repli.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Apply**. Une nouvelle révision contenant les variables (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1223,12 +1223,12 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 *Vérifié sur `App_CloudRun` ; non rejoué sur ntfy.*
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Activer Redis pour une application qui ne l'utilise pas n'a pas de coût direct mais ajoute une dépendance envers le
   serveur NFS ; laissez-le désactivé sur ntfy.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_redis = false
@@ -1236,14 +1236,14 @@ enable_redis = false
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1253,7 +1253,7 @@ enable_redis = false
 | `organization_id` | `""` | Yes | ID de l'organisation GCP pour la stratégie Access Context Manager VPC-SC. Découvert automatiquement depuis le projet lorsqu'il est vide. |
 | `enable_audit_logging` | `false` | **No** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1264,11 +1264,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 # Audit logging is real
@@ -1291,16 +1291,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
 
 *Vérifié le `App_CloudRun` ; non réexécuté sur ntfy.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Lisez un secret (par exemple le `gcloud secrets versions access latest --secret=lab-api-key --project="$PROJECT"` du Lab 6) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1310,7 +1310,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
@@ -1329,7 +1329,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux (Logs)** — le script de démarrage affiche `Listen`, `Cache` et (lorsqu'il est défini) `BaseURL`, puis le journal propre de ntfy :
 
@@ -1345,7 +1345,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 - **Révision non saine / le service ne répond pas :** lisez les journaux de la dernière révision. Un `container_port` erroné, un `NTFY_LISTEN_HTTP` surchargé ou un chemin de sonde autre que `/v1/health` empêchent la révision de devenir prête (ready) tandis que le trafic reste sur la précédente.
   ```bash
@@ -1368,7 +1368,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (Corbeille) (**Delete** (Supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (Supprimer)) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : le service Cloud Run,
 les secrets créés par les labs via le module, les buckets GCS, les jobs Cloud Run, l'équilibreur de charge
@@ -1429,7 +1429,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `prereq_subnet_cidr_override` | voir `""` | **Non** | CIDR de sous-réseau principal du VPC **intégré** (en mode autonome uniquement). Vide = un /24 unique dérivé par déploiement. Ignoré sur un socle `Services_GCP`, donc ce lab ne le modifie pas. |
 | `redis_auth` | voir `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec AUTH activé, définissez ceci sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform, restreignez donc l'accès à l'état. La définition d'une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement simple et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe n'est jamais placé dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même avec le mot de passe intégré. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

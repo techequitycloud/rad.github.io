@@ -79,7 +79,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ENC_SECRET` et `ADMIN_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update with advanced mode.** Sur la page **Deployments** (déploiements), ouvrez votre déploiement, cliquez sur **Update** (mettre à jour), cochez **Enable advanced mode** (activer le mode avancé) pour afficher tous les groupes, modifiez les champs correspondant au nom du lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Update-safe vs not.** Les champs signalés comme sécurisés pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'*Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** (imposer la sécurité des mises à jour) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -90,7 +90,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ENC_SECRET` et `ADMIN
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Infisical (Cloud Run)** dans la liste des **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`. Définissez `admin_email` (Groupe 3) sur une adresse qui vous appartient (`<your-admin-email>`) — elle devient l'identifiant du premier administrateur. Conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -141,7 +141,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du tenant utilisé pour nommer les ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple, prod, dev, t1) — la limite est fixée par la contrainte de GCP limitant à 30 caractères l'ID de compte de service. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée en guise de solution de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le serveur est actif :
 
@@ -200,16 +200,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Infisical avec son propre compte de service à moindre privilège dans un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la protection optionnelle par refus IAM (IAM deny) et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la protection nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — le seul Propriétaire d'un projet ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -219,7 +219,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM ne permet qu'à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur doit disposer des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources protégées de cette application lorsque fence_enabled est activé : la personne qui effectue le déploiement et les administrateurs d'urgence (break-glass). (par exemple, ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -229,11 +229,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -259,21 +259,21 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/status"   # expect 20
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet pour tous les secrets des applications du tenant ; le compte dédié est limité aux secrets de cette application spécifique, ce qui l'empêche de lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour observer l'attribution propre au secret :
   `gcloud secrets get-iam-policy "$ENC_SECRET" --project="$PROJECT"`. C'est cette attribution qui permet à la nouvelle identité de lire la clé de chiffrement ; sans elle, la révision ne peut pas démarrer.
 - **Protection (visite guidée en lecture seule si vous ne disposez pas des rôles au niveau de l'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les autorisations de l'identité effectuant le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **l'exécution échoue au stade du plan** avec un message indiquant l'autorisation manquante, avant qu'une quelconque ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une politique de refus qui bloque l'ensemble des principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte l'ensemble des jobs et le service ; effectuez cette opération lors d'une période creuse. Effacer cette valeur replace Infisical sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (sa portée est limitée à l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` correspondent à de réelles attributions IAM sur le projet, et non pas de simples destinataires par e-mail.
 - Le compte partagé du tenant peut lire **la clé de chiffrement de cette application**. Pour un gestionnaire de secrets, c'est la raison primordiale d'exécuter l'application sous un compte de service dédié, et la protection est le mécanisme qui empêche totalement le compte partagé de lire la clé.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -289,14 +289,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et le versionnage de l'application, et suivre la montée en version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · identifier le nom qui ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -308,7 +308,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 | `admin_email` | `"<your-admin-email>"` | Yes | Adresse e-mail du premier compte super-administrateur créé lors de l'initialisation. |
 | `admin_organization` | `"Default Organization"` | Yes | Nom de l'organisation créée pour le premier compte super-administrateur initialisé. |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 `application_display_name`/`application_description` dans le lab de référence correspondent ici à des champs masqués du groupe 0 ; les équivalents visibles de ce module sont `display_name` et `description`.
 
@@ -321,11 +321,11 @@ admin_organization  = "Lab Organization"
 
 `application_version` alimente l'argument de build `INFISICAL_VERSION` (le tag `FROM`) ; `latest` est traduit vers le `v0.162.10` épinglé, de sorte que le module ne construit jamais une version "latest" arbitraire. Modifier la valeur de `latest` vers le tag exact permet de construire la même version d'Infisical sous un tag que vous pouvez lire, et force une nouvelle révision.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** avec le mode avancé. Le changement de version exécute Cloud Build (~3-5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -344,19 +344,19 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/status"
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Relancez le apply avec la *même* version : aucun nouveau build ni aucune nouvelle révision ne sont créés — une reconstruction nécessite un changement de version.
 - `site_url` (également dans le Groupe 3) définit `SITE_URL`, qu'Infisical utilise pour les liens dans les e-mails et les invitations ainsi que pour le CORS, et que le job d'initialisation appelle. Laisser vide utilise la propre URL `run.app` du service, calculée à partir du numéro de projet et de la région. Ne la définissez que lorsque les utilisateurs accèdent à Infisical par un autre moyen (un équilibreur de charge ou un domaine personnalisé, Lab 10).
 - `admin_email` se comporte comme `admin_organization` : il est utilisé une seule fois, lors de l'initialisation.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource — y compris le secret de la clé de chiffrement. Un changement entraîne la création d'un tout nouveau service, d'une nouvelle base de données et **d'une nouvelle clé de chiffrement**, tout en rendant les anciens éléments orphelins ou en les détruisant.
 - **Ne rétablissez pas une version d'Infisical plus ancienne** que celle en cours d'exécution : Infisical met à jour son schéma de données au démarrage, et effectuer un retour arrière (rollback) de la révision ne rétablit pas l'ancien schéma. Effectuez une sauvegarde (Lab 7) et conservez une copie de la clé de chiffrement avant toute mise à niveau.
 - La somme de `application_name` et `tenant_id` doit respecter la limite de 63 caractères pour le nommage — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Rétablissez `display_name = "Infisical"` et la description par défaut. Laissez `application_version` sur le tag exact (il construit la même version que `latest`), ou remettez-le à `latest`, ce qui déclenche une nouvelle construction de la même version.
 
@@ -365,14 +365,14 @@ Rétablissez `display_name = "Infisical"` et la description par défaut. Laissez
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Infisical, supprimer les démarrages à froid, contrôler quelle version d'Infisical est compilée et déployer en toute sécurité grâce au découpage du trafic.
 
 **Vous allez :** augmenter le CPU/la mémoire · maintenir une instance active · lire la configuration de build · étiqueter et répartir le trafic entre les révisions · voir quels champs d'exécution sont dynamiques.
 **Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` avec un CPU toujours alloué facture une instance en continu (environ 40 $ US supplémentaires par mois pour 1 vCPU) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -396,7 +396,7 @@ Rétablissez `display_name = "Infisical"` et la description par défaut. Laissez
 | `cloudsql_volume_mount_path` | `"/cloudsql"` | Oui | Chemin du système de fichiers à l'intérieur du conteneur où le socket Unix du proxy d'authentification Cloud SQL est monté. La configuration de la base de données de l'application doit faire référence à ce chemin lors de l'utilisation de connexions basées sur des sockets. Utilisé uniquement lorsque enable_cloudsql_volume est true. (par ex. '/cloudsql') |
 | `enable_image_mirroring` | `true` | Oui | Met en miroir l'image de conteneur Infisical dans Artifact Registry avant le déploiement. Recommandé pour éviter les limites de taux de Docker Hub et améliorer la fiabilité des tirages dans les environnements de production. À désactiver uniquement si l'image est déjà disponible dans un registre privé. |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # 2 vCPU
@@ -416,11 +416,11 @@ container_build_config = {
 
 **`container_build_config`** est dynamique sur ce module. Le socle démarre à partir des propres paramètres de build de l'application Infisical (Dockerfile `Dockerfile`, le contexte est le dossier des scripts Infisical, `INFISICAL_VERSION` provenant de `application_version`) et fusionne ce que vous définissez par-dessus, puis ajoute `APP_VERSION`. Le paramètre `enabled = false` ignore le build, de sorte que le service conserve la dernière image.
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision** ; la modification de l'argument de build relance Cloud Build uniquement si les entrées de build résolues ont changé. Environ 3 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -432,7 +432,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '3
 
 *Vérifié sur `App_CloudRun`, qui appelle le même code de socle ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les révisions, puis envoyez 10 % vers la plus récente et maintenez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -450,14 +450,14 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '3
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ; chaque tag obtient sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée REVISION sans `revision`, font échouer le plan. Ne procédez au découpage qu'entre des révisions du **même** release d'Infisical — deux releases partagent un même schéma de base de données.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour voir la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` inférieur à 2 Gio : les propres conseils de la variable indiquent que 512Mi fait planter Infisical au démarrage.
 - `container_port` doit rester `8080` — le port d'écoute par défaut d'Infisical. La description indique « Defaults to 3000 » ; la valeur par défaut est en réalité 8080, et Cloud Run définit `PORT` à partir de celle-ci.
 - **`container_image_source = "prebuilt"` rompt la connexion à la base de données.** Il déploie `infisical/infisical` sans le script de démarrage du module, de sorte que rien ne construit `DB_CONNECTION_URI` à partir des variables discrètes `DB_*` de la plateforme. Conservez `custom`.
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du Lab 14 ; revenir à 0 le supprime.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit              = "1000m"
@@ -473,14 +473,14 @@ container_build_config = { enabled = true }
 
 Le retour arrière crée une révision supplémentaire et arrête l'instance toujours active.
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` d'Infisical, et comprendre l'impact d'une authentification Google (IAP) placée devant une API de secrets sur ses clients machine.
 
 **Vous allez :** restreindre le trafic entrant (ingress) et observer la différence des 404 · choisir un mode de trafic sortant (egress) · lire (ou appliquer) l'IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (API et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -490,7 +490,7 @@ Le retour arrière crée une révision supplémentaire et arrête l'instance tou
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'user:email@example.com' ou 'serviceAccount:sa@project.iam.gserviceaccount.com'. Les utilisateurs doivent posséder un compte Google. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'group:name@example.com'. Préféré aux utilisateurs individuels pour la gestion des accès au niveau de l'équipe. Au moins l'un des paramètres iap_authorized_users ou iap_authorized_groups doit être spécifié lorsque l'IAP est activé. (ex. : ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par le trafic entrant (ingress) (aucune configuration externe requise) :
 
@@ -499,11 +499,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -516,7 +516,7 @@ Pendant que l'ingress est configuré sur `internal`, le job `admin-bootstrap` ai
 
 *Vérifié sur `App_CloudRun`, qui appelle le même code Foundation ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -530,14 +530,14 @@ Pendant que l'ingress est configuré sur `internal`, le job `admin-bootstrap` ai
 - **Garde-fous, sans marque :** configurez `enable_iap = true` sans aucun utilisateur, ou dans un projet sans écran de consentement. Le plan échoue avant toute modification. C'est délibéré : activer l'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Infisical accessible par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants d'Infisical (SMTP, intégrations de synchronisation de secrets) via Cloud NAT. Vérifiez que le service répond toujours par 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais signifient des choses différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; la page 404 d'Infisical = mauvais chemin.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le composant `enable_cdn` du Lab 10.
 - L'IAP ajoute une connexion en amont d'Infisical ; Infisical nécessite toujours sa propre connexion en aval.
 - **L'IAP bloque les clients pour lesquels un gestionnaire de secrets existe.** Le CLI Infisical, les SDK et l'opérateur Kubernetes s'authentifient avec des jetons Infisical et non avec des identités Google, de sorte qu'derrière l'IAP, ils reçoivent également l'erreur 403 — tout comme le job `admin-bootstrap`. N'utilisez l'IAP que pour un déploiement auquel les utilisateurs accèdent via un navigateur ; restreignez plutôt l'accès des machines à l'aide de l'ingress ou de Cloud Armor (Lab 10).
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -554,14 +554,14 @@ La désactivation de l'IAP rétablit la liaison d'invocation publique.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des libellés de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -571,7 +571,7 @@ La désactivation de l'IAP rétablit la liaison d'invocation publique.
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation des secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est due. Spécifié sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (ex. : '2592000s' pour 30 jours, '7776000s' pour 90 jours) |
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de procéder aux opérations dépendantes. Permet à la réplication globale de Secret Manager de se terminer avant que l'application n'essaie de lire la valeur du secret. Augmentez cette valeur si les déploiements échouent avec des erreurs de secret introuvable. Plage valide : 0–300. (ex. : 30) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui respecte les règles de l'organisation limitant l'emplacement) :
 
@@ -593,11 +593,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -630,13 +630,13 @@ Attendez-vous à voir les deux en tant que `secretKeyRef` et une version unique 
 
 *Vérifié sur `App_CloudRun`, qui appelle le même code Foundation ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le suffixe `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -644,13 +644,13 @@ Attendez-vous à voir les deux en tant que `secretKeyRef` et une version unique 
 - **N'ajoutez jamais une nouvelle version à `$ENC_SECRET` et ne surchargez pas `ENCRYPTION_KEY` avec `secret_environment_variables`.** Une clé différente ne rechiffre rien ; Infisical ne peut tout simplement plus déchiffrer les secrets qu'il détient déjà. `AUTH_SECRET` est moins dangereux — le remplacer déconnecte tout le monde.
 - Par défaut, Infisical n'envoie aucun e-mail. Ses paramètres de messagerie vont dans `environment_variables` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` et `SMTP_FROM_ADDRESS`, avec `SMTP_PASSWORD` dans `secret_environment_variables` (noms tirés du fichier d'exemple d'Infisical, non testés ici). Les entrées masquées `smtp_*` ne sont pas utilisées.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de base de données, en effectuer une à la demande et savoir comment en restaurer une.
 
@@ -762,7 +762,7 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ses actions (et ses non-actions), et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion via Cloud Deploy.
 
@@ -844,14 +844,14 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le bucket du Lab 11 (`gcs-$SERVICE-assets`) ; créez-le d'abord avec l'étape 1 du Lab 11 si ce n'est pas déjà fait, ou utilisez n'importe quel bucket du projet.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -860,7 +860,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS à partir duquel les scripts SQL sont synchronisés et exécutés. Tous les fichiers .sql trouvés sous ce préfixe sont exécutés dans l'ordre lexicographique. Nommez les scripts avec des préfixes numériques pour contrôler l'ordre d'exécution (ex. : '001_schema.sql', '002_data.sql'). Requis lorsque enable_custom_sql_scripts est défini sur true. (ex. : 'scripts/init/', 'migrations/v2/') |
 | `custom_sql_scripts_use_root` | `false` | Oui | `true` s'exécute en tant qu'utilisateur root de l'instance au lieu de l'utilisateur de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue de manière explicite :
 
@@ -877,11 +877,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -894,31 +894,31 @@ Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE
 
 *Vérifié sur `Odoo_CloudRun` et, de bout en bout sur le chemin sans staging, sur `Authentik_CloudRun` (test Cloud Run du 15/08/2026, module 7) ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec des privilèges à l'échelle de l'instance sur une instance **partagée**.
 - Conservez vos scripts dans vos propres tables. Les tables d'Infisical contiennent des valeurs chiffrées et sont gérées par ses migrations ; y écrire par SQL contourne son chiffrement.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-assets/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
 ---
 
-### Lab 10 — Cloud Armor & CDN (Group 10) {#lab-10--cloud-armor--cdn-group-10}
+### Lab 10 — Cloud Armor et CDN (Groupe 10) {#lab-10--cloud-armor--cdn-group-10}
 
 > **Objectif :** placer un équilibreur de charge HTTPS global (Global HTTPS Load Balancer) doté d'un WAF Cloud Armor et d'un CDN en amont du service, et prouver que le WAF bloque les attaques.
 
 **Vous allez :** voir la protection CDN-without-Armor se déclencher · provisionner l'équilibreur de charge, la stratégie et un certificat nip.io sans configuration · confirmer que la stratégie est rattachée et que le CDN est activé · observer une sonde XSS se transformer en une erreur 403 · voir l'URL directe `run.app` fermée.
 **Temps :** 30 à 40 min (l'émission du certificat prend 10 à 30 min) · **Coût :** **oui** — les règles de transmission, une IP globale et la stratégie Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun ; un domaine personnalisé est optionnel et nécessite le contrôle du DNS.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -927,7 +927,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; fait
 | `application_domains` | `[]` | Oui | Liste de noms de domaine personnalisés à associer à l'équilibreur de charge Cloud Armor. Le module provisionne des certificats SSL gérés par Google pour chaque domaine. Le DNS doit être configuré pour pointer vers l'IP de l'équilibreur de charge avant que les certificats ne puissent être provisionnés. Utilisé uniquement lorsque enable_cloud_armor est défini sur true. (ex. : ['app.example.com', 'www.example.com']) |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur l'équilibreur de charge HTTPS global pour mettre en cache les ressources statiques et les réponses d'API aux emplacements de périphérie (edge) de Google. Réduit la latence pour les utilisateurs finaux et déleste le service Cloud Run. Utilisé uniquement lorsque enable_cloud_armor est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 1. *(Vérification de la protection.)* Soumettez `enable_cdn = true` seul : le plan échoue — il n'y a pas d'équilibreur de charge auquel rattacher le CDN.
 2. Définissez :
@@ -939,11 +939,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]   # a SPECIFIC trusted range (documentat
 # application_domains = ["app.<your-domain>"]   # optional: then add a DNS A record to the LB IP
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Crée environ 17 ressources (~5 à 8 min). L'accès (ingress) du service change, de sorte que l'URL `run.app` se ferme.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 export LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -982,19 +982,19 @@ pour les NEG sans serveur, la réponse HTTP constitue donc le seul signal.
 
 *Vérifié sur `App_CloudRun`, qui appelle le même code Foundation ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - `curl -sI "http://$LB_HOST/"` renvoie une redirection vers `https://$LB_HOST/` — préservation de l'hôte. Un appel par IP brute provoque une non-concordance de certificat ; utilisez toujours l'hôte nip.io.
 - Les règles du WAF inspectent les corps de requêtes et les chaînes de requête (query strings). L'API d'Infisical transporte des valeurs secrètes arbitraires, de sorte qu'une valeur ressemblant à une chaîne d'attaque pourrait être bloquée ; cela n'a pas été mesuré sur Infisical — surveillez les logs de Cloud Armor pour détecter les `403` provenant de vrais clients.
 - Récupérez la même ressource statique deux fois et recherchez un en-tête `Age` pour observer la mise en cache du CDN. Ne comptez pas sur le CDN pour les réponses d'API ; les réponses transportant des secrets ne doivent pas être mises en cache.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Ne laissez pas une requête vers l'URL directe `run.app` servir de signal de santé — elle est fermée par conception une fois que le LB est activé.
 - Le certificat d'un domaine personnalisé reste `PROVISIONING` tant que son enregistrement DNS A ne pointe pas vers `$LB_IP`.
 - Ne mettez jamais `0.0.0.0/0` dans `admin_ip_ranges` ; cela dispense tout le monde du WAF.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cdn         = false
@@ -1010,14 +1010,14 @@ L'équilibreur de charge, le certificat, l'IP et la stratégie sont détruits et
 
 ---
 
-### Lab 11 — Storage, Filesystem & Image Registry (Group 11) {#lab-11--storage-filesystem--image-registry-group-11}
+### Lab 11 — Stockage, système de fichiers et registre d'images (Groupe 11) {#lab-11--storage-filesystem--image-registry-group-11}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le conteneur avec GCS Fuse et prouver que les écritures effectuées via le point de montage aboutissent dans le bucket.
 
 **Vous allez :** créer un bucket versionné · le monter sur un chemin · écrire à travers le point de montage depuis un job et lire l'objet avec `gcloud` · voir quels paramètres de registre s'appliquent sur un socle.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage de buckets) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1027,7 +1027,7 @@ L'équilibreur de charge, le certificat, l'IP et la stratégie sont détruits et
 | `manage_storage_kms_iam` | `false` | **Non** | Crée le trousseau de clés CMEK du projet / `storage-key` s'il est absent et accorde au compte de service les droits de chiffrement/déchiffrement sur celui-ci. |
 | `enable_artifact_registry_cmek` | `false` | **Non** | Crée une clé KMS Artifact Registry et l'accorde à l'identité de service du registre. **[Externe]** dans le sens où cela modifie l'état KMS du projet. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1050,11 +1050,11 @@ cron_jobs = [{                             # a paused probe job that writes thro
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. Crée le bucket et ses attributions IAM, une nouvelle révision avec le montage Fuse et le job de sonde (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 # The bucket exists with the derived app-scoped name and versioning on
@@ -1071,13 +1071,13 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/written-by-job.txt"     # expect th
 
 *Vérifié sur `App_CloudRun`, qui appelle le même code de socle ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Téléchargez un fichier avec `gcloud storage cp` et réexécutez le job : il apparaît dans la sortie de job `ls` — le point de montage voit les objets écrits par d'autres clients.
 - Définissez `readonly = true` sur le volume et réexécutez le job : l'écriture échoue.
 - Ajoutez `manage_storage_kms_iam = true` et vérifiez le trousseau de clés : `gcloud kms keys list --keyring="$PROJECT-cmek-keyring" --location="$REGION" --project="$PROJECT"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **`storage_buckets` n'est pas update-safe.** La suppression ou le renommage d'une entrée détruit ce bucket et, avec `force_destroy = true` (la valeur par défaut), son contenu disparaît avec lui. Définissez `force_destroy = false` pour les données que vous devez conserver.
 - Une entrée `gcs_volumes` dont le `name` ne correspond à aucun `name_suffix` et n'a aucun `bucket_name` ne monte rien d'utile. Ne construisez jamais à la main un nom de bucket à partir du préfixe de locataire — les buckets sont délimités par application (`gcs-$SERVICE-…`).
@@ -1085,20 +1085,20 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/written-by-job.txt"     # expect th
 - Infisical lui-même n'écrit aucun fichier. Le bucket par défaut `gcs-$SERVICE-data` et tout montage que vous ajoutez sont destinés à votre propre usage ; rien de ce qu'Infisical stocke ne s'y retrouve.
 - Sur un socle `Services_GCP`, l'image est poussée vers le registre **partagé**, que ce module ne gère pas ; par conséquent, `max_images_to_retain`, `delete_untagged_images` et `image_retention_days` n'y ont aucun effet. Ils s'appliquent uniquement au registre que le module crée en mode autonome (standalone).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 Définissez d'abord `gcs_volumes = []` et `cron_jobs = []` et appliquez (apply) ; définissez ensuite `storage_buckets = []` et appliquez (apply) — le formulaire avertit que cela détruit `gcs-$SERVICE-assets` et son contenu, ce qui est attendu ici.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver et utiliser l'identité de base de données de l'application, l'exposer sous les noms attendus par une application et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
 **Vous allez :** confirmer quelles variables nomment réellement la base de données · ajouter des alias de variables d'environnement et les comparer avec `DB_HOST` · activer la rotation automatique des mot de passe et l'exécuter de bout en bout.
 **Durée :** 30 à 40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1111,7 +1111,7 @@ Définissez d'abord `gcs_volumes = []` et `cron_jobs = []` et appliquez (apply) 
 | `enable_auto_password_rotation` | `false` | Oui | Déploie un job automatisé de rotation de mot de passe de base de données à l'aide de Cloud Run et Eventarc. Lorsqu'il est activé, le mot de passe de la base de données subit une rotation selon la planification définie par secret_rotation_period, et la nouvelle valeur est propagée à l'application via Secret Manager. Nécessite que secret_rotation_period soit défini. |
 | `rotation_propagation_delay_sec` | `90` | Oui | Nombre de secondes à attendre après un événement de rotation du mot de passe de la base de données avant de redémarrer le service Cloud Run pour qu'il prenne en compte la nouvelle valeur du secret. Permet à la réplication de Secret Manager de se terminer avant que l'application ne se reconnecte. (par ex., 90) |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Ces champs d'alias se trouvent dans le groupe 0 de ce module et sont donc masqués dans le formulaire ; le module les transmet au socle, et ce lab montre ce qu'ils font. Infisical lui-même ne lit que `DB_CONNECTION_URI`, que son script de démarrage construit à partir de `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME` et `DB_PASSWORD`.
 
@@ -1125,11 +1125,11 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute les alias (nouvelle révision) ainsi que le job de rotation, le service de répartition (dispatcher), le déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 # Aliases next to the canonical variables
@@ -1156,18 +1156,18 @@ Cela fait pivoter uniquement le mot de passe de la **base de données**. La clé
 
 *Vérifié sur `Odoo_CloudRun`, un module PostgreSQL sur le même socle ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `db_name = "labdb"` et appliquez (apply) : aucune base de données `labdb` n'apparaît et `DB_NAME` reste inchangé. Le socle nomme la base de données et l'utilisateur d'après le service et ne lit jamais ces valeurs.
 - La rotation s'exécute également selon sa propre planification : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt la connexion s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données contient toujours l'ancien mot de passe. Récupérez la situation en réexécutant le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - **Maintenez `database_type` à `POSTGRES_15`.** Contrairement à certains wrappers, celui-ci transmet le champ au socle, ce qui lui permet réellement de choisir le moteur — et le formulaire propose `MYSQL` et `NONE`. Infisical ne prend en charge que PostgreSQL et son script de démarrage construit un URI `postgresql://`, de sorte que toute autre valeur le prive d'une base de données fonctionnelle.
 - `enable_cloudsql_volume = false` (Lab 4) bascule sur l'IP privée avec `sslmode=require` ; la description de la variable elle-même indique que le client d'Infisical rejette alors le certificat Cloud SQL. Conservez le socket.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Remettez les cinq champs `*_env_var_name` à `""` et `enable_auto_password_rotation = false`, puis appliquez (apply). Le job de rotation, le répartiteur (dispatcher), le déclencheur et le compte de service du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
@@ -1177,7 +1177,7 @@ Remettez les cinq champs `*_env_var_name` à `""` et `enable_auto_password_rotat
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajoutez vos propres jobs uniques et récurrents autour d'Infisical sans perdre les
 > jobs essentiels `db-init` et `admin-bootstrap` du module.
@@ -1186,14 +1186,14 @@ Remettez les cinq champs `*_env_var_name` à `""` et `enable_auto_password_rotat
 vérifie l'endpoint de statut d'Infisical · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `initialization_jobs` | `[]` | Oui | Liste des jobs Cloud Run exécutés une seule fois pendant ou après le déploiement pour initialiser l'application. Les utilisations courantes incluent les migrations de schéma de base de données, le chargement de données initiales (seed) et la compilation d'assets. Chaque job s'exécute séquentiellement dans l'ordre indiqué, sauf si depends_on_jobs est spécifié. Définissez execute_on_apply = true pour exécuter le job à chaque apply Terraform. Exemple : [&#123; name = "db-migrate", image = "infisical/infisical:latest", command = ["npx", "infisical", "database", "migrate:latest"], execute_on_apply = true }]. |
 | `cron_jobs` | `[]` | Oui | Liste des tâches planifiées récurrentes déployées en tant que jobs Cloud Run déclenchés par Cloud Scheduler. Chaque entrée définit le conteneur du job, le planning au format cron, les limites de ressources et des montages de volume NFS ou GCS optionnels. Définissez paused = true pour désactiver un job sans le supprimer. Exemple : [&#123; name = "cache-purge", schedule = "0 */4 * * *", image = "infisical/infisical:latest", command = ["npx", "infisical", "cache", "clear"] }]. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 Vos jobs s'exécutent parallèlement aux deux jobs propres au module. Les chemins sont
 relatifs au module socle. Renseignez l'URL de votre service et le nom du secret contenant le mot de passe administrateur
@@ -1216,12 +1216,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-status-check` et le déclencheur du planificateur (scheduler), et exécute les
 jobs `execute_on_apply` dans l'ordre des dépendances (`db-init` → `lab-marker`). Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in db-init lab-marker; do
@@ -1241,20 +1241,20 @@ le planificateur est `ENABLED` avec votre expression cron, et l'exécution manue
 
 *Vérifié sur `App_CloudRun`, qui appelle le même code Socle ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Exécutez `admin-bootstrap` manuellement : sur une instance amorcée, il indique un succès
   sans rien modifier (`--ignore-if-bootstrapped`).
 - Définissez `paused = true` sur le job cron et réappliquez (re-apply) : le planificateur reste en place, mais ne se déclenche pas.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **en parallèle** des jobs intégrés `db-init` et `admin-bootstrap`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
 - Le champ `secret_env_vars` d'un job attend les **noms** de secrets Secret Manager ; l'exemple
   `admin-bootstrap` nécessite le vrai nom du secret du mot de passe administrateur.
 - Les jobs d'initialisation contournent le point d'entrée (entrypoint) du conteneur d'Infisical ; ce sont de simples conteneurs exécutant votre commande.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []   # back to the module's db-init and admin-bootstrap
@@ -1268,7 +1268,7 @@ Les jobs `lab-marker` et `status-check` ainsi que le déclencheur du planificate
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre les choix de sondes d'Infisical, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter
 > votre propre alerte de métrique.
@@ -1279,7 +1279,7 @@ ajouter une alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1290,7 +1290,7 @@ ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test d
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité Google Cloud Monitoring qui envoie périodiquement des requêtes HTTP à l'application Infisical depuis plusieurs emplacements mondiaux. Déclenche une alerte si l'endpoint devient injoignable. Les valeurs check_interval et timeout doivent être spécifiées en secondes avec un suffixe 's'. Exemple : &#123; enabled = true, path = "/", check_interval = "60s", timeout = "10s" }. |
 | `alert_policies` | `[]` | Oui | Politiques d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 Les sondes en direct proviennent de `startup_probe` et `liveness_probe`. Par défaut, la sonde de démarrage est en
 **TCP** sur le port 8080 bien que son champ `path` indique `/api/status`, et la sonde de vivacité est
@@ -1312,12 +1312,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte,
 puis déploie une nouvelle révision suite à la modification de l'instance. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1334,7 +1334,7 @@ répartiteur de charge si le Lab 10 est appliqué) ; une politique `$SERVICE-inf
 
 *Vérifié sur `App_CloudRun`, qui appelle le même code Socle ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez (re-apply) : le test de disponibilité est supprimé. C'est intentionnel — un
   test ciblant un service à mise à l'échelle à zéro (scale-to-zero) indique soit qu'il est arrêté pendant qu'il dort, soit le maintient actif
@@ -1342,7 +1342,7 @@ répartiteur de charge si le Lab 10 est appliqué) ; une politique `$SERVICE-inf
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision — confirmant ainsi quels champs
   sont modifiables à chaud.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
 - qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1352,7 +1352,7 @@ répartiteur de charge si le Lab 10 est appliqué) ; une politique `$SERVICE-inf
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1365,14 +1365,14 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module transmet à l'application concernant Redis, et comment la configuration d'un mot de passe modifie ce comportement.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1381,7 +1381,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 | `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis est à l'écoute. Doit correspondre au port configuré sur l'instance Redis. Infisical l'utilise pour se connecter lors des opérations de cache et de limitation de taux (par ex., '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec l'authentification activée (AUTH), définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform, restreignez donc l'accès à cet état. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc la construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Infisical lit `REDIS_URL`. Dans la configuration de base, avec `redis_auth` vide, le socle injecte
 `REDIS_URL = redis://<NFS server IP>:6379` (la machine virtuelle NFS héberge également Redis). Définir `redis_auth`
@@ -1399,11 +1399,11 @@ redis_port   = "6379"
 redis_auth   = "lab-redis-secret"         # only if that Redis really requires this password
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Crée le secret de l'URL Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1424,11 +1424,11 @@ et consultez les journaux de révision pour détecter d'éventuelles erreurs de 
 du socle ; le secret `REDIS_URL` propre à la configuration d'Infisical n'a pas été testé dans
 les enregistrements.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Comparez la valeur du secret avec l'hôte que vous avez défini : `gcloud secrets versions access latest --secret="<the …-infisical-redis secret>" --project="$PROJECT"`.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **`redis_auth` avec un `redis_host` vide pointe Infisical vers `127.0.0.1`.** Il n'y a pas de serveur Redis
   au sein d'une instance Cloud Run ; le déploiement réussit, mais Infisical ne peut pas joindre Redis.
@@ -1438,7 +1438,7 @@ les enregistrements.*
 - `redis_port` et `redis_auth` décrivent le serveur mais ne le modifient pas.
 - Ne définissez pas `enable_redis = false` : Infisical utilise Redis, et sans lui, il n'y a pas de `REDIS_URL`.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 redis_host = ""
@@ -1450,14 +1450,14 @@ Le paramètre `REDIS_URL` en clair du socle réapparaît et le secret Redis d'In
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation détaillée des audits et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur doit disposer de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier requiert `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien en externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1467,7 +1467,7 @@ Le paramètre `REDIS_URL` en clair du socle réapparaît et le secret Redis d'In
 | `organization_id` | `""` | Oui | ID numérique de l'organisation ; requis pour les projets situés dans un dossier. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de l'événement par défaut ADMIN_WRITE. Recommandé pour les environnements soumis à des exigences de conformité. Augmente le volume des journaux et les coûts de stockage Cloud Logging associés. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1478,11 +1478,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit néanmoins.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1505,16 +1505,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
 
 *Vérifié sur `App_CloudRun`, qui appelle le même code de socle ; non réexécuté sur Infisical.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1716,7 +1716,7 @@ n'écrit aucun fichier ; le module désactive NFS), `smtp_host`, `smtp_port`, `s
 | `postgres_extensions` | `[]` | Oui | Liste des extensions PostgreSQL à installer dans la base de données de l'application après l'approvisionnement via un job Cloud Run. Nécessite enable_postgres_extensions = true et un database_type de type PostgreSQL. Extensions courantes : 'postgis' (géospatial), 'uuid-ossp' (génération d'UUID), 'pg_trgm' (recherche de texte par trigramme), 'pgcrypto' (fonctions cryptographiques). Non référencé — la liste des extensions est dérivée de la configuration du module d'application (local.selected_module.postgres_extensions) en cas d'appel depuis un module wrapper, et non directement de cette variable. Le paramétrage de cette variable lors du déploiement d'App_CloudRun en mode autonome n'a aucun effet. |
 | `prereq_subnet_cidr_override` | `""` | **Non** | CIDR du sous-réseau principal du VPC **intégré** (inline) (mode autonome uniquement). Vide = un /24 unique dérivé par déploiement. Ignoré sur un socle (foundation) `Services_GCP`, ce lab ne le modifie donc pas. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

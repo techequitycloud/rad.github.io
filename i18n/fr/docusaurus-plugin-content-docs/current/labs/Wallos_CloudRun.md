@@ -58,7 +58,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Expliquer pourquoi la base de données SQLite réside sur NFS plutôt que dans un bucket, et pourquoi Wallos exécute exactement une instance toujours active.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer ceci vous-même au préalable — la plateforme détecte automatiquement si le service existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -79,7 +79,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 `walloscra1b2c3d4`), et les ressources associées à l'application prennent ce nom en suffixe : les buckets sont `gcs-$SERVICE-uploads` et
 `gcs-$SERVICE-db`. La Tâche 1 définit `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les entrées indiquées par le lab et validez. La mise à jour exécute le même pipeline de plan/apply que le premier déploiement, avec des logs en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Modifications sans risque vs avec risque.** Les champs marqués comme sûrs (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -90,7 +90,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Wallos (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -128,7 +128,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (ex. : prod, dev, t1) — la limite est imposée par la règle des 30 caractères maximum de GCP pour l'ID de compte de service. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (ex. : 'us-central1'). Utilisé comme valeur de repli lorsque la découverte réseau ne parvient pas à déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond, et lisez le corps de la réponse plutôt que de vous fier uniquement au code d'état :
 
@@ -170,16 +170,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Wallos sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir le fonctionnement de la barrière IAM-deny facultative et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Temps :** 20 à 25 min · **Coût :** nul · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -189,7 +189,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (IAM deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est activé : celui ou celle qui la déploie, ainsi que les administrateurs de secours (break-glass). (par ex. ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -199,11 +199,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -227,19 +227,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet aux secrets de toutes les applications du tenant ; le compte dédié est limité aux secrets de cette application, de sorte qu'il ne peut pas lire les identifiants d'une autre application.
 - Le seul secret propre à Wallos est le mot de passe du premier administrateur. Lisez la politique IAM du bucket des téléversements pour observer l'attribution par bucket : `gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-uploads"`.
 - **Barrière (guide pas à pas en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui effectue le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **l'exécution échoue au moment de la génération du plan** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération lors d'une période creuse. Le fait de vider ce champ ramène Wallos sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` représente de véritables attributions IAM sur le projet, et non de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -252,14 +252,14 @@ La réversion du compte crée une nouvelle révision s'exécutant sous le compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et le versionnage de l'application, et suivre la répercussion d'un changement de version jusqu'à une image mise en miroir et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · épingler `application_version` à un tag d'image précis et observer le déploiement d'une nouvelle révision · identifier le nom qui ne doit jamais changer.
 **Temps :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** le tag exact souhaité, issu de la liste des tags `bellamy/wallos` sur Docker Hub.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -270,7 +270,7 @@ La réversion du compte crée une nouvelle révision s'exécutant sous le compte
 
 Le nom d'affichage et `description` sont des textes de formulaire et des libellés : `description` met à jour la configuration partagée ainsi que la description du service, et ne modifie en rien le fonctionnement de Wallos. `application_version` est le tag de l'image. Wallos est **préconstruit** (prebuilt), de sorte qu'un changement de version n'exécute pas Cloud Build ; le socle (foundation) met `bellamy/wallos:<tag>` en miroir dans Artifact Registry et y déploie une nouvelle révision.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Wallos (lab)"                          # free text, safe to change any time
@@ -278,11 +278,11 @@ description              = "Lab walkthrough of the Wallos module"
 application_version      = "<exact-tag>"                            # was "latest"
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** (update) en mode avancé. Le changement de version met en miroir le nouveau tag (en une ou deux minutes) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Rien n'est détruit, et la base de données SQLite sur NFS est réutilisée par la nouvelle révision.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # The image now carries your tag (or its digest)
@@ -299,31 +299,31 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Connectez-vous comme à la tâche 2 : le compte est toujours présent, car la base de données réside sur le partage NFS et non dans la révision. Vérifié sur Homepage_CloudRun (exécuté le 18-11-2026 à titre représentatif) pour le chemin de mise en miroir et de déploiement préconstruit ; la persistance du compte lors d'une nouvelle révision a été mesurée sur ce module lors de l'exécution du 10-09-2026.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Laissez `application_version = "latest"` et relancez un apply : le tag ne change pas, il est donc impossible de déterminer ce qui s'exécute d'après le tag. Lisez plutôt le **condensé (digest)** de l'image à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Relancez un apply avec la *même* version : aucune nouvelle révision n'est créée — une nouvelle image nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'émet aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource, y compris dans le répertoire NFS propre au déploiement ; une modification crée un service flambant neuf doté d'une base de données vide, tout en rendant orphelines ou en détruisant les anciennes ressources.
 - `application_name` plus `tenant_id` doivent respecter la limite de 63 caractères pour le nommage — une vérification au moment du plan rejette les noms trop longs.
 - Passer à un tag plus ancien que celui qui a écrit la base de données en dernier peut amener Wallos à lire un schéma qu'il ne connaît pas. Copiez d'abord la base de données (le lab 13 indique comment y accéder).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Wallos"`, la description par défaut et `application_version = "latest"`, ou conservez votre tag épinglé.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Wallos et comprendre pourquoi ses paramètres de mise à l'échelle sont fixés à une seule instance toujours active.
 
 **Vous allez :** augmenter le CPU/la mémoire et le délai d'expiration des requêtes · lire les annotations de mise à l'échelle et d'allocation CPU · voir quels champs d'exécution sont dynamiques et quels changements casseraient silencieusement Wallos.
 **Durée :** 20–30 min · **Coût :** la configuration de référence est déjà toujours active (une instance avec un CPU toujours alloué est facturée en continu) ; une taille plus grande coûte proportionnellement plus cher · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -347,7 +347,7 @@ Restaurez `application_display_name = "Wallos"`, la description par défaut et `
 Pourquoi les valeurs par défaut sont ce qu'elles sont, d'après les descriptions du module : le démon cron de Wallos s'exécute **à l'intérieur** du conteneur (rafraîchissement des taux de change, notifications de renouvellement, interrogation de vérification des e-mails toutes les deux minutes et plus encore), il ne s'exécute donc que lorsqu'une instance existe — d'où `min_instance_count
 = 1` — et le module maintient le CPU alloué entre les requêtes afin que ces tâches ne soient pas bridées. La base de données SQLite possède un rédacteur unique, d'où `max_instance_count = 1`. `container_port` est transmis par le wrapper et doit rester 80. `cloudsql_volume_mount_path` n'a rien à monter : le wrapper définit en dur `enable_cloudsql_volume = false`.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # 2 vCPU
@@ -358,11 +358,11 @@ service_annotations  = { "lab/owner" = "<your-email>" }
 # leave min_instance_count = 1, max_instance_count = 1 and cpu_always_allocated = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -371,20 +371,20 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1'`, `cpu-throttling: 'false'` (toujours alloué), `timeoutSeconds: 600`, ainsi que votre libellé et votre annotation. Vérifié sur App_CloudRun et Odoo_CloudRun (les champs d'exécution font partie du code du socle) ; le `minScale`/`maxScale` de 1 et une révision basée sur NFS ont été relus sur ce module lors de l'exécution du 10/09/2026.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **La répartition du trafic** fonctionne comme dans les labs de référence (`traffic_split` avec une entrée `LATEST` et une entrée `REVISION` dont la somme est 100), mais réfléchissez bien avant de l'utiliser ici : une répartition maintient **deux révisions actives en même temps**, ce qui signifie que deux copies du démon cron de Wallos s'exécutent (notifications en double) et que deux processus écrivent dans le même fichier SQLite sur NFS. Ne l'essayez que sur un déploiement de lab et revenez-en rapidement.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 - La description du module indique que `cpu_always_allocated = false` briderait le démon cron au point d'arrêter l'exécution des tâches planifiées. Cela n'a **pas été mesuré** sur Wallos ; sur un autre module toujours actif, un minuteur léger a continué de tourner sous un CPU basé sur les requêtes, considérez donc cette affirmation comme plausible plutôt que prouvée, et conservez la valeur par défaut.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **`min_instance_count = 0` arrête silencieusement chaque tâche planifiée** dès que Cloud Run supprime l'instance inactive (environ 15 minutes après la dernière requête) : aucune notification de renouvellement n'est envoyée et rien ne signale d'erreur. `cpu_always_allocated = true` n'empêche pas cela — il régit le CPU tant qu'une instance existe, et non le fait qu'une instance existe.
 - **`max_instance_count` supérieur à 1** permet à deux instances d'écrire simultanément dans l'unique fichier SQLite.
 - `container_port` doit rester 80 — nginx écoute sur ce port dans l'image.
 - `execution_environment = "gen1"` est refusé au moment du plan lorsqu'un volume NFS ou GCS est monté, et Wallos possède toujours les deux.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -402,14 +402,14 @@ Le retour arrière crée une révision supplémentaire. L'instance reste toujour
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Wallos et exiger une connexion Google avant qu'une personne ne voie la page de connexion de Wallos.
 
 **Vous allez :** restreindre l'ingress et observer la différence avec une 404, choisir un mode d'egress, configurer (ou appliquer) l'IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (API et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -419,7 +419,7 @@ Le retour arrière crée une révision supplémentaire. L'instance reste toujour
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via l'IAP (par ex. ['user:alice@example.com']). |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via l'IAP (par ex. ['group:engineering@example.com']). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (sans configuration externe) :
 
@@ -428,11 +428,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement de stockage ; le partage NFS et le bucket de téléchargements restent montés.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -443,7 +443,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` renvoie 200. Vérifié sur App_CloudRun et Odoo_CloudRun (l'ingress, l'egress et l'IAP relèvent du code du socle). Le propre service de tâches cron de Wallos continue de s'exécuter pendant que l'URL est fermée : il tourne à l'intérieur de l'instance et effectue uniquement des appels sortants.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -460,13 +460,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
 - **Garde-fous, sans marque :** configurez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. Le plan échoue avant toute modification. C'est voulu : activer l'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Wallos inaccessible à tout le monde.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Wallos (recherches de taux de change, e-mails et autres canaux de notification) via Cloud NAT. Vérifiez que le service renvoie toujours 200. Le partage NFS possède une adresse privée et est atteint via le VPC dans les deux modes.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; page `Error 404 (Not Found)!!1` de Google = autorisation d'invoqueur manquante ; page 404 propre à nginx = chemin incorrect.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du lab 10.
 - L'IAP ajoute une connexion en amont de Wallos ; Wallos exige toujours sa propre authentification derrière lui.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -480,14 +480,14 @@ Désactiver l'IAP restaure la liaison d'invoqueur public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair, référencer un secret Secret Manager existant, observer la conversion d'une variable en clair portant un nom d'identifiant en secret, et ajouter une annotation personnalisée ainsi que des labels au service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -497,7 +497,7 @@ Désactiver l'IAP restaure la liaison d'invoqueur public.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer. Permet à la réplication globale de Secret Manager de se terminer. Plage valide : 0–300 (par ex. 30). |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager (par ex. '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -519,11 +519,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -544,23 +544,23 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec : les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez le secret `LAB_PASSWORD` créé par le module à l'étape 3 avec `gcloud secrets describe <that-secret-name> --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour voir la vérification du format au moment du plan. (Wallos ne possède pas de secret de base de données propre à inspecter.)
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` programme uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis effectuez un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre le rôle de ce groupe pour une application sans base de données SQL, voir ce que fait l'import d'une sauvegarde sur un site en cours d'exécution et copier la partie de l'état de Wallos qui réside dans un bucket.
 
@@ -568,7 +568,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 **Durée :** 15–20 min · **Coût :** faible (une copie du bucket) · **Prérequis / configuration externe :**
 aucune.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -584,7 +584,7 @@ Rôle de ces éléments d'après le code :
 - Le job `db-export` du socle sauvegarde une **base de données Cloud SQL**, et Wallos n'en a aucune (`database_type = "NONE"` dans la configuration partagée et sur le formulaire). Comme le site possède un dossier sur le disque partagé et ses propres buckets, le socle crée à la place le job `$SERVICE-files-export`, et le planificateur `$SERVICE-backup-schedule` le lance à `backup_schedule`. Chaque exécution écrit `backups/backup-<time>.tar.gz` dans le bucket `gcs-$SERVICE-backups` : `nfs_files/` contient chaque fichier du dossier du site, lu pendant que Wallos tourne (comme après une coupure de courant), et `sqlite_copies/` contient une copie vérifiée de chaque fichier SQLite. Les deux buckets sont copiés vers `files/db/` et `files/uploads/` du bucket de sauvegardes. `backup_retention_days` correspond à la durée de conservation de ses archives par le job : une fois qu'une nouvelle archive est complète, il supprime celles qui sont plus anciennes que ce nombre de jours, tout en conservant toujours les trois plus récentes.
 - `enable_backup_import = true` n'est plus refusé au moment du plan. La mise à jour crée le job `$SERVICE-files-import` et l'exécute. Il restaure une archive du job de sauvegarde de fichiers, et ce uniquement dans un nouveau site dont le dossier ne contient aucun fichier.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Soumettez un import sur ce site en cours d'exécution pour le voir s'arrêter :
 
@@ -594,12 +594,12 @@ backup_source        = "gcs"
 backup_file          = "backup.sql"   # not an archive of the files backup job
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Avant que la sauvegarde de fichiers n'existe, le plan refusait cette action (`enable_backup_import = true
 requires database_type to be set to a valid database engine (not "NONE")`). Désormais, la mise à jour crée le job `$SERVICE-files-import` et l'exécute. `backup.sql` n'est pas une archive du job de sauvegarde de fichiers, et le dossier de ce site contient déjà des fichiers, donc le job s'arrête avec une erreur et ne modifie rien, ce qui fait échouer la mise à jour. Restaurez dans un nouveau site tel que décrit dans le [guide App_CloudRun](../modules/App_CloudRun.md). *Lu à partir du code du socle (`App_CloudRun/files_backup.tf` et ses deux scripts) ; non exécuté sur Wallos.*
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # The files backup job and its scheduler
@@ -620,18 +620,18 @@ gcloud storage ls "gs://$SERVICE-backup-$STAMP/"
 
 La protection du plan qui refusait un import avec `database_type = "NONE"` s'appliquait avant l'existence de la sauvegarde de fichiers ; le job de sauvegarde de fichiers et son planificateur relèvent du *code uniquement* sur Wallos — fiez-vous aux deux commandes de liste ci-dessus plutôt qu'à cette phrase.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - La base de données SQLite se trouve sur NFS, ce que `gcloud storage` ne peut pas atteindre. Le job de sauvegarde de fichiers monte le partage en lecture seule et place une copie vérifiée du fichier dans son archive. Le lab 13 présente un job personnel qui monte le même partage et lit le fichier.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - La sauvegarde de la base de données Wallos est l'archive de `$SERVICE-files-export`. Elle date de la dernière exécution ; vérifiez que les exécutions du job réussissent avant d'y placer de vraies données.
 - Ne copiez pas le fichier SQLite pendant que Wallos y écrit : une simple copie de fichier au milieu d'une transaction peut produire une sauvegarde illisible.
 - La suppression du déploiement supprime `gcs-$SERVICE-uploads` ainsi que tout son contenu (`force_destroy`).
   Votre bucket de sauvegarde vous appartient et n'est pas supprimé avec lui.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import = false
@@ -642,14 +642,14 @@ Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire (Binary Authorization) pour le service, voir ce qu'elle fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre depuis le service et ses composants associés · observer une protection au moment du plan sur les options Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (autorisation binaire) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portée `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -662,7 +662,7 @@ Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien par défaut : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (sans configuration externe) :
 
@@ -679,11 +679,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -705,24 +705,24 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à trouver un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien par défaut.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement pré-construit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le token GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** voir le plan refuser les scripts SQL personnalisés sur une application sans base de données SQL, et comprendre les
 > deux paramètres de découverte NFS de ce groupe — qui, pour Wallos, déterminent l'emplacement de la base de données.
@@ -731,7 +731,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 et le répertoire NFS qui hébergent `/var/www/html/db`.
 **Durée :** 10 à 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -748,7 +748,7 @@ permet de découvrir automatiquement le serveur NFS partagé fourni par `Service
 `nfs_instance_base_name` nomme la VM que le socle crée lui-même uniquement lors d'un
 déploiement autonome sans `Services_GCP`. Chaque déploiement dispose de son propre répertoire sur le serveur.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -756,12 +756,12 @@ custom_sql_scripts_bucket = "gcs-<service>-uploads"   # any bucket; the plan fai
 custom_sql_scripts_path   = "sqlscripts"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. La mise à jour échoue lors de l'étape de **plan** avec `enable_custom_sql_scripts = true requires
 database_type to be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE-custom-sql" --format="value(metadata.name)"
@@ -779,13 +779,13 @@ et dont le champ `path` est un répertoire propre au déploiement (l'exécution 
 job SQL personnalisé en lui-même est vérifié sur Odoo_CloudRun,
 qui dispose d'une base de données pour l'exécuter.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Ne modifiez pas `nfs_instance_name` sur un déploiement en cours d'exécution.** Cela déplace le point de montage vers un autre
   serveur, où le répertoire de ce déploiement est vide : Wallos démarre alors sur une base de données vide,
   vos comptes et abonnements semblent avoir disparu, et l'ancien fichier est laissé sur l'ancien serveur.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -795,7 +795,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Wallos derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'application web,
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -807,7 +807,7 @@ le CDN.
 mondiale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration
 externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -819,7 +819,7 @@ externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. (par ex., true) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. Définissez sur 0 pour désactiver. (par ex., 30) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -828,14 +828,14 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale,
 certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes
 supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -860,7 +860,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 comprennent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur le débit, et les deux
 URL de sonde renvoient **403**. Vérifié sur App_CloudRun et Odoo_CloudRun (l'équilibreur de charge, les règles WAF, le basculement du trafic entrant et la protection CDN font partie du code du socle) ; non exécuté sur Wallos.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `wallos.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["wallos.<your-domain>"]`. Surveillez le certificat avec
@@ -872,7 +872,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun et Odoo_CloudRun (l'�
   répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé provoque l'échec du plan ; essayez de l'activer pour observer la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes à se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -882,7 +882,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun et Odoo_CloudRun (l'�
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -894,7 +894,7 @@ application_domains = []
 La réversion supprime l'équilibreur de charge, la règle, le certificat et l'IP, et rétablit le trafic entrant à votre
 valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous auriez créé.
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** comprendre où Wallos conserve son état, ajouter un bucket et le monter sans perturber les deux points de montage du module, et prouver que la base de données SQLite est persistante.
 
@@ -979,7 +979,7 @@ Ceci supprime `gcs-$SERVICE-media` et son point de montage. Le propre point de m
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** confirmer à partir du service en cours d'exécution que Wallos n'a pas de base de données Cloud SQL, et voir le plan refuser la rotation des mots de passe.
 
@@ -1034,7 +1034,7 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents autour de Wallos, dont un qui
 > accède au répertoire de la base de données sur NFS.
@@ -1043,7 +1043,7 @@ enable_auto_password_rotation = false
 et indique la taille de la base de données Wallos · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1054,7 +1054,7 @@ Wallos ne fournit **aucun** job d'initialisation, donc — contrairement aux mod
 rien en fournissant votre propre liste. Un job doté de `mount_nfs = true` monte le même répertoire NFS par déploiement
 sur `nfs_mount_path`, qui est ici `/var/www/html/db` (`App_CloudRun/jobs.tf`).
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [{
@@ -1073,12 +1073,12 @@ cron_jobs = [{
 
 Les deux jobs **lisent** uniquement le répertoire. N'y écrivez rien : il contient le fichier SQLite actif.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-wallos-db-size` ainsi que le déclencheur du planificateur (scheduler), et exécute le
 job d'initialisation. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-lab-marker" --project="$PROJECT" --region="$REGION" \
@@ -1099,19 +1099,19 @@ le fichier SQLite de Wallos. Les mécanismes des jobs et du planificateur sont v
 Odoo_CloudRun ; ce que la liste affiche sur Wallos n'a pas
 été enregistré.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez (nouvel apply) : le job du planificateur devient `PAUSED`.
 - Ajoutez `mount_gcs_volumes = ["uploads"]` à un job pour voir le bucket de logos monté à côté du partage.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ces `cron_jobs` sont des conteneurs séparés ; ils n'exécutent **pas** les propres tâches planifiées de Wallos.
   Celles-ci s'exécutent dans le démon cron à l'intérieur de l'instance de service active en permanence (Lab 4).
 - Les jobs d'initialisation contournent le point d'entrée (entrypoint) de l'image ; ce sont de simples conteneurs exécutant votre commande.
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1122,7 +1122,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes qu'utilise Wallos, configurer un test de disponibilité (uptime check) qui vous alerte sur un chemin
 > renvoyant réellement 200, et ajouter votre propre alerte de métrique.
@@ -1133,7 +1133,7 @@ alerte sur le volume de requêtes.
 (la base de référence maintient déjà une instance chaude), et `support_users` (Lab 2) si vous souhaitez
 des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1151,7 +1151,7 @@ de sorte qu'ils ne changent rien ; le chemin `/health` dans leurs descriptions e
 répond par une erreur 404. `uptime_check_config` est actif, et **son chemin par défaut est également `/health`** — veillez donc
 à définir explicitement le chemin lorsque vous l'activez.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/", check_interval = "60s", timeout = "10s" }
@@ -1169,12 +1169,12 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte,
 et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1190,14 +1190,14 @@ l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 10 e
 Odoo_CloudRun (les sondes, le test de disponibilité et les règles d'alerte
 relèvent du code du socle) ; `/` renvoyant 200 sur Wallos provient de l'exécution du 2026-09-10.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Activez le test de disponibilité **sans** définir `path` et lisez où il pointe : `/health`, auquel
   nginx répond par 404, ce qui amènerait le test à signaler que Wallos est hors service alors qu'il est sain.
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision — confirmant ainsi quels champs
   sont actifs.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Un code 200 sur `/` prouve que nginx et PHP répondent, et non que la page a été rendue : un déploiement
   précédent de Wallos a renvoyé 200 avec une erreur fatale PHP dans le corps de la réponse. Lisez le corps (Tâche 2) lors
@@ -1206,7 +1206,7 @@ relèvent du code du socle) ; `/` renvoyant 200 sur Wallos provient de l'exécut
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1217,14 +1217,14 @@ liveness_probe = {
 }
 ```
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Temps :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. Les journaux d'audit ne nécessitent rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1234,7 +1234,7 @@ liveness_probe = {
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud Audit Logs détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1245,11 +1245,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1270,16 +1270,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Lisez un secret (Wallos n'en a aucun qui lui soit propre ; utilisez-en un que vous créez, comme dans le lab 6) avec `gcloud secrets versions access latest --secret=<name> --project="$PROJECT"`, et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de sa première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP est absente des niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1289,7 +1289,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
@@ -1316,7 +1316,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1339,7 +1339,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1371,7 +1371,7 @@ Consultez la section *Pièges de configuration* (Configuration Pitfalls) du guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) : cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD « oublie » le déploiement). Cette action supprime tout ce que le module a créé — le service Cloud Run, les buckets GCS (y compris `gcs-$SERVICE-uploads` avec vos logos), tous les jobs Cloud Run que vous avez ajoutés, ainsi que les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, le serveur NFS partagé, le registre) sont gérées séparément et ne sont pas supprimées ici ; le fait que le répertoire de ce déploiement sur le serveur NFS — **votre base de données Wallos** — soit supprimé avec lui n'est pas consigné, veillez donc à copier la base de données au préalable si vous souhaitez la conserver.
 
@@ -1390,7 +1390,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Wallos-specific notes for Tasks 3–6 {#wallos-specific-notes-for-tasks-36}
+### Notes propres à Wallos pour les tâches 3 à 6 {#wallos-specific-notes-for-tasks-36}
 
 - **Mise à niveau de Wallos.** Définissez `application_version` sur un tag `bellamy/wallos` exact (Lab 3). La nouvelle image fait l'objet d'une mise en miroir et la nouvelle révision réutilise la base de données sur NFS ; copiez d'abord la base de données, car une version plus récente pourrait la migrer.
 - **Un secret, pas de Cloud SQL.** Secret Manager détient uniquement le premier mot de passe administrateur, et il n'y a pas de base de données dans Cloud SQL ; les comptes et les abonnements se trouvent dans le fichier SQLite sur le partage NFS.
@@ -1399,7 +1399,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Le bucket `db` est vide par conception.** Il est créé mais non monté (`enable_gcs_db_volume =
   false`) ; son inoccupation ne signifie pas qu'il manque des données.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
@@ -1453,7 +1453,7 @@ Ceux-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `sql_instance_base_name` | voir `"app-sql"` | Yes | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | voir `""` | **No** | Cible une instance spécifique au lieu d'effectuer une découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

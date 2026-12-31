@@ -175,7 +175,7 @@ Le service est accessible via son URL `run.app` par défaut. Un équilibreur de 
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 Les journaux du conteneur (accès/erreurs nginx) affluent vers Cloud Logging ; les métriques Cloud Run affluent vers Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels. Un test de disponibilité sur le chemin racine public constitue un signal de santé naturel pour le frontend statique.
 

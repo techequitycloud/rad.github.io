@@ -104,7 +104,7 @@ catalogue Google) :
   PostgreSQL gérée (et, le cas échéant, le serveur de fichiers partagé) — la
   partie qu'une comparaison avec un VPS nu doit exécuter et sauvegarder à la main.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si ClickHouse s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à ClickHouse dont vous n'avez besoin que de temps en temps qu'un fonctionnement continu.
 
@@ -344,7 +344,7 @@ périmètre VPC.
   gcloud artifacts docker images list "$REGION-docker.pkg.dev/$PROJECT/<repo>" --project "$PROJECT"
   ```
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 La passerelle (Gateway) par défaut permet d'accéder à ClickHouse depuis Internet en HTTPS (ports 80 et 443, et non 8123), de sorte que les services Cloud Run puissent également l'utiliser. L'authentification par mot de passe protège le point de terminaison, mais par souci de défense en profondeur, préférez `service_type = "ClusterIP"` lorsque tout le monde partage le cluster, ou restreignez l'accessibilité avec `enable_network_segmentation` / `admin_ip_ranges` / des règles de pare-feu.
 
@@ -535,7 +535,7 @@ ClickHouse résident dans le PVC.
 | `initialization_jobs` | `[]` | Non requis — ClickHouse s'amorce lui-même ; Plausible crée le schéma. |
 | `cron_jobs` / `additional_services` | `[]` | CronJobs / services sidecar facultatifs. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
@@ -552,17 +552,17 @@ pour la parité de l'interface de fondation). Les boutons de rétention d'Artifa
 Registry (`max_images_to_retain = 7`, `delete_untagged_images = true`,
 `image_retention_days = 30`) s'appliquent à l'image mise en miroir.
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron (UTC) du CronJob `SERVICE-files-export` : un instantané du disque de données est archivé vers le bucket de sauvegardes (`backups/backup-<time>.tar.gz`), avec les fichiers tels qu'ils étaient à ce moment-là. Il ne s'agit pas d'un backup ClickHouse `BACKUP` ; pour une copie réalisée par ClickHouse lui-même, utilisez des instructions `BACKUP ... TO S3/GCS` natives. Voir [App_GKE](App_GKE.md), Groupe 17. |
 | `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives : une fois qu'une nouvelle archive est terminée, il supprime les plus anciennes et ne garde que les trois plus récentes. |
 | `enable_backup_import` | `false` | Restaure une archive du job de sauvegarde dans un nouveau site (`backup_file`), avant que ClickHouse ne démarre. Ne charge pas un dump SQL. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_domain` | `true` | Provisionne un Ingress pour le routage de noms d'hôtes personnalisés. |
 | `application_domains` | `[]` | Noms d'hôtes à desservir. |
@@ -571,7 +571,7 @@ Registry (`max_images_to_retain = 7`, `delete_untagged_images = true`,
 
 **Quota d'IP statiques :** sur les projets dont le quota d'IP statiques globales externes est limité, lorsque le seul consommateur est interne au cluster (Plausible dans le même cluster GKE), définissez `service_type = "ClusterIP"`, `reserve_static_ip = false` et `enable_custom_domain = false` — cela évite de consommer une IP externe statique globale pour une base de données qu'aucun élément extérieur au cluster n'appelle.
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 L'IAP est **déconseillé** pour ClickHouse — les consommateurs sont des services, pas des navigateurs. Privilégiez des contrôles au niveau réseau. Lorsque `enable_iap = true`, `iap_oauth_client_id` et `iap_oauth_client_secret` sont tous deux requis (vérification au moment de la planification).
 
@@ -589,7 +589,7 @@ L'IAP est **déconseillé** pour ClickHouse — les consommateurs sont des servi
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

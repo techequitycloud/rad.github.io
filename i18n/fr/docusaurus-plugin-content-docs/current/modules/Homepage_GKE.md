@@ -47,7 +47,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Homepage n'a pas de SaaS commercial hébergé propre — il est distribué uniquement en tant que logiciel auto-hébergé configuré en YAML.
 - Comme il n'y a pas de base de données ou de serveur de fichiers ici, l'écart entre la gestion RAD et un VPS nu est plus petit que pour presque tout le reste de ce lot — principalement juste le TLS géré, Secret Manager et la surveillance par rapport à le faire à la main.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage principal d'un projet géré par RAD, et cela ne coûte rien tant qu'il est en pause.
 La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, une quelconque VM, ou la ressource de calcul un par un : tout le projet s'arrête simplement, et rien n'est facturé pendant qu'il est en attente, car la facturation a déjà été dissociée.
@@ -83,7 +83,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les frais propres à RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Homepage s'exécute sous la forme d'un unique pod Node.js/Next.js sur GKE Autopilot. Comme la variante Cloud Run, il n'a **ni base de données ni cache** — l'ensemble de son état se réside dans un répertoire de fichiers YAML. Ce qui change sur GKE, c'est la couche de stockage elle-même : Cloud Run ne connaissant pas le concept de PVC, `Homepage_CloudRun` utilise toujours un volume GCS FUSE ; `Homepage_GKE` utilise par défaut la même approche GCS FUSE mais propose en plus un véritable PVC de stockage par blocs en tant qu'option explicite.
 
@@ -198,7 +198,7 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
 
 ---
 
-## 3. Homepage Application Behaviour {#3-homepage-application-behaviour}
+## 3. Comportement de l'application Homepage {#3-homepage-application-behaviour}
 
 - **Pas de job de schéma de base de données au premier déploiement.** Homepage n'a pas de base de données, donc `initialization_jobs` est vide par défaut et aucun job n'est nécessaire.
 - **Pas d'assistant de configuration au premier lancement.** Il n'y a pas de compte administrateur à créer ni de parcours d'accueil — Homepage génère son tableau de bord à partir de la configuration présente dans `/app/config` (les valeurs par défaut fournies par l'image amont lors d'un déploiement initial, le point d'entrée pré-remplissant automatiquement tout fichier manquant). Personnalisez le tableau de bord en modifiant directement les fichiers YAML (via le bucket GCS ou `kubectl exec`, selon le mode de stockage — voir la section 2B) ou en configurant la découverte par `docker.yaml`/étiquettes (labels) si vous la connectez à une API Docker ou Kubernetes.
@@ -258,9 +258,9 @@ entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 | `enable_image_mirroring` | `true` | Miroir l'image pré-construite dans Artifact Registry (évite les limites de débit de GHCR) — pas un build. |
 | `enable_cloudsql_volume` | `false` | Homepage n'a pas de Cloud SQL — gardez `false`. |
 
-### Group 6 — GKE Backend Configuration {#group-6--gke-backend-configuration}
+### Groupe 6 — Configuration du backend GKE {#group-6--gke-backend-configuration}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `workload_type` | `null` (resolves to `Deployment`) | Se résout automatiquement à `StatefulSet` lorsque `stateful_pvc_enabled = true`. |
 | `service_type` | `LoadBalancer` | Homepage est un tableau de bord destiné aux navigateurs ; utilisez `ClusterIP` et `enable_custom_domain = false` pour un accès strictement interne ou pour des projets soumis à des contraintes de quotas (la vérification en direct de ce module a utilisé `ClusterIP`). |
@@ -292,7 +292,7 @@ entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 |---|---|---|
 | `database_type` | `NONE` | Fixé par `Homepage_Common` — Homepage n'a pas de base de données SQL, point final. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -317,7 +317,7 @@ entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

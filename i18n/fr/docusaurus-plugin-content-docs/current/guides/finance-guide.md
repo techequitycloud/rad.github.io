@@ -266,7 +266,7 @@ Ouvrez **Audit Log** (Journal d'audit) depuis la barre de navigation pour consul
 
 Le journal est en lecture seule.
 
-## Getting help {#getting-help}
+## Obtenir de l'aide {#getting-help}
 
 Cliquez sur **Help** (Aide) dans la barre de navigation :
 

@@ -92,7 +92,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics Google Cloud issus de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits journaliers issus de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde concernant le bucket de sauvegarde ; [Tarifs de Budibase Cloud](https://budibase.com/pricing/) ; les prix sont sujets à modification, veuillez vérifier chaque source avant de vous fier à un montant.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Budibase s'exécute sous la forme d'un pod unique **tout-en-un** (all-in-one). L'image officielle `budibase/budibase` regroupe **CouchDB + MinIO + Redis** ainsi que les applications, le worker et le proxy de Budibase, et sert le trafic HTTP sur le **port 80** — il n'y a pas de base de données externe gérée. Tout l'état résidant sur `/data`, la variante GKE s'exécute en tant que **StatefulSet** avec un PVC de type block monté sur `/data`. Le déploiement connecte un ensemble ciblé de services Google Cloud :
 
@@ -122,7 +122,7 @@ Budibase s'exécute sous la forme d'un pod unique **tout-en-un** (all-in-one). L
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définies. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [sorties du déploiement](#5-outputs).
 
-### A. GKE Autopilot — the Budibase workload {#a-gke-autopilot--the-budibase-workload}
+### A. GKE Autopilot — la charge de travail Budibase {#a-gke-autopilot--the-budibase-workload}
 
 Budibase s'exécute sous la forme d'un pod **StatefulSet** sur Autopilot, qui facture le processeur (CPU) et la mémoire demandés par le pod. Comme il conserve tout son état sur son PVC, il s'exécute avec un réplica unique.
 
@@ -194,7 +194,7 @@ Sept identifiants internes sont générés automatiquement et stockés dans Secr
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration Secret Store CSI et [Budibase_Common](Budibase_Common.md) pour savoir ce que protège chaque secret.
 
-### G. Networking & ingress {#g-networking--ingress}
+### G. Réseau et entrée {#g-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe de Cloud Load Balancing (`service_type = "LoadBalancer"`). Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée afin que l'adresse survive aux redéploiements.
 
@@ -207,7 +207,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe de Clo
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### H. Cloud Logging & Monitoring {#h-cloud-logging--monitoring}
+### H. Cloud Logging et Monitoring {#h-cloud-logging--monitoring}
 
 La sortie standard (stdout/stderr) du pod est acheminée vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels sont disponibles.
 
@@ -220,7 +220,7 @@ La sortie standard (stdout/stderr) du pod est acheminée vers Cloud Logging ; le
 
 ---
 
-## 3. Budibase Application Behaviour {#3-budibase-application-behaviour}
+## 3. Comportement de l'application Budibase {#3-budibase-application-behaviour}
 
 - **Pas d'amorçage de base de données externe.** Avec `database_type = "NONE"`, il n'y a pas de job `db-init`. Budibase s'autoprovisionne sur ses instances intégrées CouchDB et MinIO lors du premier démarrage à l'intérieur du pod. Seules les valeurs `initialization_jobs` fournies par l'utilisateur sont prises en compte.
 - **L'état persiste sur le PVC `/data`.** Les documents CouchDB et les objets MinIO sont écrits sur le PVC de type block monté sur `/data`, de sorte que les données survivent aux redémarrages de pods, aux replanifications et aux mises à niveau de version. Dimensionnez généreusement le PVC (valeur par défaut `stateful_pvc_size = 20Gi`) — il grandit au rythme des données de l'application et des pièces jointes.
@@ -236,11 +236,11 @@ La sortie standard (stdout/stderr) du pod est acheminée vers Cloud Logging ; le
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Budibase sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -250,7 +250,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -262,7 +262,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -271,7 +271,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -282,7 +282,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 15 — Redis Cache & Queue {#group-15--redis-cache--queue}
+### Groupe 15 — Cache et file d'attente Redis {#group-15--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -291,7 +291,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -303,7 +303,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -334,7 +334,7 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

@@ -17,7 +17,7 @@ Ce guide se concentre sur les services cloud utilisés par le module ainsi que s
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Le module assemble VMware Engine et quelques ressources Compute et IAM complémentaires :
 
@@ -135,7 +135,7 @@ Depuis le navigateur du jump host, ouvrez `https://<vcenter-fqdn>` (ou le FQDN N
 
 ---
 
-## 3. Behaviour {#3-behaviour}
+## 3. Comportement {#3-behaviour}
 
 **Ce qui est provisionné lors de l'apply.** Par ordre de dépendance : les API requises sont activées (`vmwareengine`, `vmmigration`, `compute`, `cloudresourcemanager`, `iam`, `iamcredentials`) ; l'agent du service de migration de VM se voit attribuer `roles/iam.serviceAccountUser` (afin que Migrate to Virtual Machines puisse agir en tant que comptes de service de projet) ; le réseau mondial VMware Engine est créé ; le cloud privé est provisionné (l'étape la plus longue) ; le VPC pair et ses règles de pare-feu sont créés ; le peering VPC est établi entre le réseau VMware Engine et le VPC pair ; la stratégie de réseau est appliquée ; le jump host Windows est déployé ; et enfin, les identifiants vCenter sont réinitialisés et récupérés.
 
@@ -151,7 +151,7 @@ Depuis le navigateur du jump host, ouvrez `https://<vcenter-fqdn>` (ou le FQDN N
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement.
 
@@ -212,7 +212,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sortie | Description |
 |---|---|
@@ -230,7 +230,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

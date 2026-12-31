@@ -49,7 +49,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le coût d'exécution de RAD dans votre propre projet inclut ici une instance Cloud SQL Postgres dédiée et un petit serveur de fichiers NFS, que les niveaux hébergés de Healthchecks.io intègrent dans leur propre infrastructure au lieu de vous les facturer séparément.
 - Une alternative VPS autogérée : Hetzner CPX22 (2 vCPU/4 Go) coûte environ 24 $/mois, un Droplet DigitalOcean 2 vCPU/4 Go coûte le même prix de 24 $/mois, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois — moins cher que la pile gérée de RAD et que le niveau Business de Healthchecks.io, mais sans aucune des sauvegardes gérées, des correctifs ou de la surveillance que les deux autres options incluent.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage principal d'un projet géré par RAD : il ne coûte absolument rien lorsqu'il est en pause.
 Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
@@ -158,7 +158,7 @@ qui facture le CPU/la mémoire que le pod demande réellement.
 Voir [App_GKE](App_GKE.md) pour la planification Autopilot et le type de charge
 de travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Healthchecks stocke toutes les données de l'application (vérifications, pings, intégrations, utilisateurs, historique des alertes) dans une instance Cloud SQL for PostgreSQL 15 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur `127.0.0.1`. Lors du premier apply, des jobs d'initialisation créent la base de données et le rôle de l'application, et enregistrent le compte administrateur initial.
 
@@ -219,7 +219,7 @@ les métriques GKE et Cloud SQL sont acheminées vers Cloud Monitoring.
 
 ---
 
-## 3. Healthchecks Application Behaviour {#3-healthchecks-application-behaviour}
+## 3. Comportement de l'application Healthchecks {#3-healthchecks-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job d'initialisation `db-init` s'exécute en utilisant `postgres:15-alpine`, en se connectant via le Cloud SQL Auth Proxy pour créer de manière idempotente le rôle et la base de données de l'application.
 - **Bootstrap du compte administrateur.** Le job `admin-bootstrap` (utilisant l'image Healthchecks elle-même) exécute `manage.py migrate --noinput`, puis `manage.py
@@ -245,7 +245,7 @@ Healthchecks sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut
 standards.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -300,7 +300,7 @@ standards.
 
 ---
 
-### Group 17 — Backup & Restore {#group-17--backup--restore}
+### Groupe 17 — Sauvegarde et restauration {#group-17--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -308,7 +308,7 @@ standards.
 
 **Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et stocke dans un secret du site (la sortie `data_key_secrets` la nomme) — `SECRET_KEY` : une valeur de contrôle des clés d'API des projets, afin que les clés créées auparavant cessent de fonctionner sous une autre clé ; les adresses de ping ne sont pas affectées. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde l'indique dans ses journaux. Une restauration ne s'interrompt pas à cause de cela : avec une autre clé, tout le reste est présent, seule cette clé ne l'est pas. Conservez cette valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SECRET_KEY = "..." }`. Une clé n'est prise en compte qu'au moment de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, section « Keys after a restore ».
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sortie | Description |
 |---|---|

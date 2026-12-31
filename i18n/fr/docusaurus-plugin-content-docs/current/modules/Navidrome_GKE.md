@@ -132,7 +132,7 @@ avez besoin.**
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud provenant de l'API Cloud Billing Catalog ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle indique concernant les objets Cloud Storage sans suppression douce (soft delete) ; frais RAD et estimations de crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Navidrome s'exécute sous la forme d'un unique binaire Go servant du HTTP sur un seul port. Comme il ne dispose d'aucune
 base de données externe, le déploiement relie un ensemble plus restreint de services Google
@@ -268,7 +268,7 @@ compte `admin`.
 Consultez [App_GKE](App_GKE.md) pour l'intégration générale Secret Manager / Secret Store CSI
 utilisée par les secrets d'autres applications.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, une passerelle publique avec HTTPS sur `<reserved-ip>.nip.io` mène au site
 (`enable_custom_domain = true`) ; le Service sous-jacent est `ClusterIP`. Définissez `application_domains`
@@ -285,7 +285,7 @@ pour votre propre domaine. Pour garder le site interne, configurez `enable_custo
 Consultez le groupe 19 de [App_GKE](App_GKE.md) pour les mécanismes de l'API Gateway, de l'IP statique et du nom d'hôte par défaut
 `nip.io`.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard et l'erreur standard (stdout/stderr) des pods sont acheminées vers Cloud Logging ; les métriques GKE sont acheminées vers Cloud Monitoring.
 Des tests de disponibilité (uptime checks) et des règles d'alerte facultatifs sont disponibles (`uptime_check_config`
@@ -300,7 +300,7 @@ vaut par défaut `false`).
 
 ---
 
-## 3. Navidrome Application Behaviour {#3-navidrome-application-behaviour}
+## 3. Comportement de l'application Navidrome {#3-navidrome-application-behaviour}
 
 - **Pas de job d'initialisation/de migration.** Navidrome ne possède pas de base de données externe, il n'y a donc pas de
   job d'initialisation ou de migration `db-init` — le schéma SQLite est créé par le binaire lui-même lors
@@ -330,13 +330,13 @@ vaut par défaut `false`).
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls
 les paramètres spécifiques ou notables pour Navidrome sont répertoriés ; toutes les autres entrées sont
 héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -351,7 +351,7 @@ héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par 
 > cette sauvegarde dedans. Cette méthode de retour en arrière n'a pas été testée.
 > La mise à jour d'un ancien site a été testée sur Cloud Run, et non sur GKE.
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -361,7 +361,7 @@ héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par 
 | `max_instance_count` | `1` | **À maintenir à 1.** Pas de prise en charge de SQLite multi-écrivain. |
 | `enable_cloudsql_volume` | `false` | Navidrome n'a pas de base de données Cloud SQL — conservez `false`. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -379,27 +379,27 @@ héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par 
 | `stateful_pvc_storage_class` | `standard-rwo` | SSD Balanced PD par défaut ; passez à `rad-hdd-rwo` (HDD) si le quota `SSD_TOTAL_GB` est restreint. |
 | `stateful_fs_group` | `3000` | Correspond à la convention UID 1000/GID 2000 du graphique Helm de Navidrome, garantissant que le PVC dispose des droits d'écriture pour le groupe. |
 
-### Group 13 — NFS Storage {#group-13--nfs-storage}
+### Groupe 13 — Stockage NFS {#group-13--nfs-storage}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Activez et définissez `nfs_mount_path = "/music"` pour monter une bibliothèque musicale partagée et inscriptible via Cloud Filestore. |
 | `nfs_mount_path` | `/mnt/nfs` | Non `/music` par défaut — doit être surchargé si vous utilisez NFS pour la bibliothèque. |
 
-### Group 14 — Cloud Storage {#group-14--cloud-storage}
+### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Crée toujours le bucket `storage` ; il reste non monté tandis que le PVC de blocs par défaut dessert `/data`. |
 | `gcs_volumes` | `[]` | Ajoutez une entrée en lecture seule avec `mount_path = "/music"` pour sourcer votre bibliothèque à partir de GCS au lieu de NFS. |
 
-### Group 16 — Database Configuration {#group-16--database-configuration}
+### Groupe 16 — Configuration de la base de données {#group-16--database-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `NONE` | Fixé par `Navidrome_Common` — Navidrome n'a pas de base de données SQL ; chaque autre variable `database_*`/`sql_*` est inactive. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -411,7 +411,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de
 localiser et d'explorer les ressources en cours d'exécution.
@@ -442,7 +442,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

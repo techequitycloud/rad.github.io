@@ -59,7 +59,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le plan Team de Directus Cloud est tarifé par **projet**, et non par siège, et commence à plusieurs fois le coût du propre projet de RAD pour le même Directus Core open source — le niveau Core gratuit de Directus est auto-hébergé, ce que RAD automatise pour vous.
 - Un serveur bon marché est bon marché jusqu'à ce que quelque chose tombe en panne : la base de données de RAD est Cloud SQL avec des sauvegardes quotidiennes et une récupération à un instant précis, et les secrets vivent dans Secret Manager. Sur votre propre serveur, ou un VPS nu, chacun de ces éléments est un travail que vous faites vous-même.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Directus s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'intégralité du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un Directus dont vous n'avez besoin qu'occasionnellement (études, démonstration, activité saisonnière) qu'un fonctionnement continu.
 
@@ -152,7 +152,7 @@ Les pods Directus sont planifiés sur Autopilot, qui facture le CPU/la mémoire 
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Directus stocke toutes les données de l'application dans une instance Cloud SQL for PostgreSQL 15 gérée. Les pods y accèdent via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix. Lors du premier déploiement, un job `db-init` crée la base de données de l'application, l'utilisateur, accorde les privilèges et installe les extensions `uuid-ossp` et `postgis`.
 
@@ -167,7 +167,7 @@ Directus stocke toutes les données de l'application dans une instance Cloud SQL
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous exposés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
-### C. Filestore (NFS) and Cloud Storage {#c-filestore-nfs-and-cloud-storage}
+### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
 Les fichiers importés sont écrits dans un partage **Filestore (NFS)** monté dans chaque pod afin que tous les réplicas voient les mêmes fichiers. Un compartiment (bucket) **Cloud Storage** dédié aux imports est également provisionné ; Directus est configuré pour utiliser GCS comme pilote de stockage principal via `STORAGE_GCS_DRIVER = "gcs"`.
 
@@ -183,7 +183,7 @@ Les fichiers importés sont écrits dans un partage **Filestore (NFS)** monté d
 
 Consultez [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options CMEK.
 
-### D. Redis cache {#d-redis-cache}
+### D. Cache Redis {#d-redis-cache}
 
 Redis prend en charge la mise en cache des réponses de l'API de Directus et l'état de limitation du débit (rate-limiting). Lorsqu'aucun hôte Redis explicite n'est configuré et que le NFS est activé, l'IP de l'hôte NFS est utilisée comme point de terminaison Redis par défaut. L'URL de connexion Redis complète (y compris tout mot de passe d'authentification) est stockée en tant que secret Secret Manager et injectée sous forme de variable d'environnement `REDIS`.
 
@@ -240,7 +240,7 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 ---
 
-## 3. Directus Application Behaviour {#3-directus-application-behaviour}
+## 3. Comportement de l'application Directus {#3-directus-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job `db-init` s'exécute à chaque apply (`execute_on_apply = true`). Il crée l'utilisateur de base de données Directus avec le mot de passe généré, crée la base de données `directus`, installe les extensions `uuid-ossp` et `postgis` (un échec de PostGIS n'est pas bloquant) et accorde l'ensemble des privilèges. Le job est idempotent.
 - **Amorce au premier démarrage.** `BOOTSTRAP = "true"` initialise l'utilisateur administrateur initial et les collections système Directus au premier démarrage. L'e-mail de l'administrateur prend par défaut la valeur `admin@example.com` — **remplacez cette valeur via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` avant le premier déploiement.**
@@ -271,7 +271,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources pour le suivi des coûts/propriétés. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -300,7 +300,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets. Remplacez `ADMIN_EMAIL` ici avant le premier déploiement. |
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -346,7 +346,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `cron_jobs` | `[]` | CronJobs Kubernetes récurrents (par exemple, purge du cache, synchronisation des données). |
 | `additional_services` | `[]` | Services GKE sidecar ou auxiliaires déployés avec Directus. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration Cloud Build / Cloud Deploy standard pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
@@ -389,7 +389,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `enable_postgres_extensions` | `true` | Installer `uuid-ossp` (et éventuellement `postgis`) via `db-init`. |
 | `postgres_extensions` | `["uuid-ossp"]` | Extensions à installer. Ajoutez `"postgis"` pour le support géospatial. |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -412,7 +412,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -443,7 +443,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -477,7 +477,7 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

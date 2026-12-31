@@ -53,7 +53,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 | [Lab 14](#lab-14--observability--health-group-14) | 14 | Ajuster les sondes `/readyz` et `/livez` de Qdrant, comprendre pourquoi le test de disponibilité (uptime check) nécessite un point de terminaison public, et ajouter une politique d'alerte personnalisée | 20 min | Faible | Aucune |
 | [Lab 23](#lab-23--vpc-service-controls--audit-logging-group-23) | 23 | Activer la journalisation d'audit détaillée et tenter de configurer un périmètre VPC-SC, en vérifiant s'il a réellement été créé | 20 à 30 min | Oui (volume de logs) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -65,7 +65,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
   reconsultant le service déployé, le job, le bucket, le secret ou la politique.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés
   dont ce module dépend). Vous n'avez pas besoin de déployer ceci vous-même
@@ -88,7 +88,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La Tâche 1 ajoute `SERVICE` et `SERVICE_URL` ; la Tâche 2 ajoute optionnellement `ZONE` et un assistant `vpccurl`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour en mode avancé.** Sur la page **Déploiements** (Deployments), ouvrez votre déploiement, cliquez sur **Mettre à jour** (Update), cochez **Activer le mode avancé** (Enable advanced mode) pour afficher tous les groupes, modifiez les entrées indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des logs en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms des variables.
 - **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. Modifier un champ **non marqué** déclenche un avertissement indiquant que la modification peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'*Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Appliquer les mises à jour en toute sécurité** (Enforce Update Safe) du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -99,7 +99,7 @@ La Tâche 1 ajoute `SERVICE` et `SERVICE_URL` ; la Tâche 2 ajoute optionnelleme
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Catalogue de solutions → Modules RAD** (Solutions → Solution Catalog → RAD modules) dans la navigation supérieure de la plateforme RAD, ouvrez **Qdrant (Cloud Run)** dans la liste des **Modules de plateforme** (Platform Modules), et choisissez **Formulaire de configuration** (Configuration Form) sous *Comment souhaitez-vous configurer ce déploiement ?* (le formulaire s'ouvre sur l'**Assistant conversationnel** [Conversational Assistant] si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur). Configurez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Déployer le module** (Deploy Module). Examinez le coût estimé dans la boîte de dialogue **Confirmation du déploiement** (Deployment Confirmation) et cliquez sur **Soumettre** (Submit) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirmer** [Confirm]). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -135,7 +135,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter entre 1 et 7 caractères alphanumériques minuscules, sans tiret (par ex., prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service de GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme solution de repli lorsque la découverte réseau ne peut pas déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que la révision est prête (Ready). Sa sonde de démarrage est une requête HTTP `GET /readyz` sur le port 6333, par conséquent une
    révision prête signifie que Qdrant lui-même a répondu :
@@ -234,16 +234,16 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Qdrant avec son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des labels · faire passer l'identité d'exécution à un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny (refus IAM) et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Temps :** 20 à 25 min · **Coût :** nul · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) ; le propriétaire (Owner) d'un seul projet ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -253,7 +253,7 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (IAM deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet sur ces ressources. Nécessite dedicated_service_account_id. Le déployeur a besoin des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources protégées de cette application lorsque fence_enabled est activé : la personne qui effectue le déploiement et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                       # alerts + project access
@@ -263,11 +263,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et à la création du compte dédié (lors de la première utilisation), à des canaux de notification et des politiques d'alerte, à des modifications de labels sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -294,18 +294,18 @@ ready
 
 Le nouveau compte doit être capable de lire et d'écrire dans le bucket de stockage ; l'obtention d'une révision Ready est le premier signe que c'est le cas, et l'apparition d'une nouvelle collection sous `gs://gcs-$SERVICE-storage/collections/` (machine virtuelle de la tâche 2) le prouve.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dessert toutes les applications du tenant ; le compte dédié est limité à cette application.
 - **Barrière (guide de lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les permissions de l'identité qui effectue le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principals à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup redirige le service et tous les jobs ; effectuez cette opération au cours d'une période creuse. Vider ce champ replace Qdrant sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié au cycle de vie de l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et non pas de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -318,14 +318,14 @@ Le retour en arrière (revert) du compte crée une nouvelle révision s'exécuta
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la description de Qdrant, activer sa clé API et suivre un changement de version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · activer `enable_api_key` et consulter le secret ainsi créé · modifier `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Temps :** 20 à 30 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** choisissez un tag de version Qdrant dans la liste des tags de l'image `qdrant/qdrant`.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -337,7 +337,7 @@ Le retour en arrière (revert) du compte crée une nouvelle révision s'exécuta
 
 **Ce qui s'applique ici.** `application_display_name` et `description` atteignent le service via la configuration Qdrant, qui les transmet au socle. `application_version` est le tag de l'image amont à partir de laquelle le wrapper est buildé `FROM` ; la valeur par défaut `latest` désigne la version épinglée `v1.21.0`, de sorte qu'un nouveau build ne modifie pas la version. **`enable_api_key`** (non sécurisé pour la mise à jour) est le champ spécifique au module : il génère une clé aléatoire de 32 caractères dans Secret Manager en tant que `secret-<service-prefix>-qdrant-api-key` et l'injecte dans le service sous la forme `QDRANT__SERVICE__API_KEY`, qui est une référence Secret Manager. Qdrant exige alors la clé dans un en-tête `api-key` pour chaque appel REST. Sans cela, le module refuse tout paramètre rendant Qdrant accessible depuis Internet (Lab 5).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Qdrant (lab)"                          # free text, safe to change any time
@@ -346,11 +346,11 @@ enable_api_key           = true                                    # not update-
 application_version      = "<a-newer-qdrant-release-tag>"          # newer than v1.21.0 — forces a new build + revision
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** (Update) avec le mode avancé. Le secret de la clé et sa version sont créés, le changement de version déclenche Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Le bucket de stockage n'est pas touché.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module. La clé API relève du *code uniquement*.
 
@@ -380,31 +380,31 @@ vpccurl -H "'api-key: $QKEY'" "$SERVICE_URL/collections"                        
 
 Le fait que la révision reste à l'état Ready montre que les chemins des sondes répondent toujours sans la clé. La nouvelle révision utilise le bucket existant, de sorte que les collections écrites par la version précédente sont toujours présentes.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Lisez le **digest** de l'image à partir de la révision pour savoir exactement ce qui s'exécute (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Réappliquez (re-apply) avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans le nom de chaque ressource, y compris le bucket de stockage ; un changement crée un tout nouveau service doté d'un bucket **vide** et détruit l'ancien bucket avec ses collections.
 - Ne passez pas à une version de Qdrant **plus ancienne** que celle qui a écrit le stockage : Qdrant met à niveau son format sur disque de manière unidirectionnelle et ne peut pas effectuer de retour arrière. Créez d'abord un snapshot (Lab 7).
 - Désactiver `enable_api_key` supprime le secret ; le réactiver génère une **nouvelle** clé qui doit être transmise à tous les clients.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Qdrant Vector Database"` et la valeur par défaut `description`. Conservez `enable_api_key = true` si vous comptez suivre les Labs 5 ou 10. Conservez la version plus récente `application_version` : revenir à `latest` (`v1.21.0`) équivaudrait à rétrograder vers une version plus ancienne, ce que le format de stockage de Qdrant ne prend pas en charge.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Qdrant, comprendre pourquoi il s'exécute avec exactement une seule instance, et déployer en toute sécurité avec un fractionnement du trafic.
 
 **Vous allez :** augmenter le CPU/la mémoire · voir pourquoi le trafic n'est pas fractionné ici · voir quels champs du runtime sont modifiables à chaud et lesquels ne doivent pas changer.
 **Temps :** 25–35 min · **Coût :** oui — la valeur par défaut maintient déjà une instance active (`min_instance_count = 1`) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable à chaud | Ce qu'elle fait |
 |---|---|---|---|
@@ -426,7 +426,7 @@ Restaurez `application_display_name = "Qdrant Vector Database"` et la valeur par
 
 **Ce qui s'applique ici.** `cpu_limit` et `memory_limit` sont les champs de taille actifs : la configuration de Qdrant construit les ressources du conteneur à partir de ceux-ci (le Groupe 0 masqué `container_resources` n'est pas transmis par ce wrapper). Qdrant conserve ses index en mémoire, c'est pourquoi `memory_limit` est la valeur à dimensionner en fonction de vos collections ; gen2 impose également un plancher de 512Mi. `container_port` doit rester `6333`, le port sur lequel Qdrant est configuré pour écouter (`QDRANT__SERVICE__HTTP_PORT`). `min_instance_count = 1` maintient une instance chaude afin que les requêtes n'aient pas à attendre le chargement des collections depuis le bucket lors d'un démarrage à froid. `cpu_always_allocated` ne figure pas sur le formulaire de ce module ; la valeur par défaut du socle (fondée sur les requêtes) s'applique. `cloudsql_volume_mount_path` concerne une base de données que Qdrant ne possède pas. `enable_image_mirroring` n'a rien à mettre en miroir : l'image est toujours construite à partir du Dockerfile de la configuration de Qdrant.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "2000m"   # 2 vCPU: faster indexing and queries
@@ -438,11 +438,11 @@ service_labels      = { tier = "vector-db" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Une mise à jour sur place (in-place) du service et **une nouvelle révision**. Environ 3 à 5 minutes. Un petit conteneur supplémentaire, `rad-one-owner`, permet à un seul conteneur à la fois d'utiliser les données, de sorte que le nouveau Qdrant démarre une fois que l'ancien s'est arrêté et que le service ne répond pas pendant un court instant (environ 30 à 90 secondes).
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -455,18 +455,18 @@ ready
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '1'`,
 `timeoutSeconds: 600`, votre libellé et votre annotation, ainsi qu'une révision prête (Ready).
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Ne pas fractionner le trafic.** `traffic_split` est présent sur le formulaire, mais un seul conteneur à la fois peut utiliser le bucket de stockage, de sorte que deux révisions en cours de service ne fonctionnent pas sur ce module. Pour tester sa vérification au moment du plan (plan-time check) sans rien modifier, soumettez des entrées dont la somme n'est pas égale à 100 : le plan échoue.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` : le plan échoue lors de la vérification propre au module (*min must not exceed max*).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Conserver `max_instance_count = 1`.** Ce module ne configure pas le mode distribué de Qdrant, et GCS FUSE ne gère pas le verrouillage partagé. Le verrou `rad-one-owner` limite le service à un seul conteneur même avec une valeur supérieure, donc l'augmenter n'apporte rien.
 - `container_port` doit rester 6333 ; le modifier empêchera indéfiniment la nouvelle révision de devenir prête (Ready).
 - `memory_limit` doit contenir l'index de chaque collection chargée ; un redémarrage pour insuffisance de mémoire (out-of-memory) annule les requêtes en cours et recharge tout depuis le bucket.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -483,14 +483,14 @@ La réversion crée une révision supplémentaire.
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** comprendre pourquoi Qdrant est livré avec un accès strictement interne, voir le module refuser de le publier sans clé API, et choisir la manière dont son trafic sortant quitte le VPC.
 
 **Vous allez :** lire l'ingress et son code 404 spécifique · soumettre un ingress public sans clé et lire le refus · modifier le mode d'egress · lire (ou appliquer) l'IAP.
 **Temps :** 15 min ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (API et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Modifiable à chaud | Ce qu'elle fait |
 |---|---|---|---|
@@ -503,7 +503,7 @@ La réversion crée une révision supplémentaire.
 **Ce qui s'applique ici.** La valeur par défaut est déjà la plus restrictive : `ingress_settings =
 "internal"`. Le module Qdrant ajoute sa propre vérification au moment du plan en plus de celle du socle (`Qdrant_CloudRun/validation.tf`) : sans `enable_api_key = true` (Lab 3), il refuse tout paramètre qui publie Qdrant — tout `ingress_settings` autre que `internal`, ainsi que Cloud Armor ou CDN, qui placent le service derrière un équilibreur de charge public (Lab 10). *(Code uniquement.)*
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Tout d'abord, soumettez la combinaison non sécurisée et lisez le refus :
 
@@ -519,11 +519,11 @@ ingress_settings   = "internal"
 vpc_egress_setting = "ALL_TRAFFIC"     # every outbound call goes through the VPC and Cloud NAT
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 La première soumission échoue lors de la phase de plan avec le message *"The Qdrant REST API and dashboard would be reachable from the internet without authentication: …"*, qui nomme les paramètres responsables, et rien ne change. La seconde est une mise à jour sur place avec une nouvelle révision, prenant environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module. La vérification de l'ingress Qdrant est une règle *de code uniquement*.
 
@@ -536,7 +536,7 @@ ready
 
 Attendu : ingress `internal`, egress `all-traffic`, l'interface réseau VPC, une page 404 provenant du frontal, et une révision prête (Ready). Depuis la machine virtuelle de la Tâche 2, `vpccurl "$SERVICE_URL/readyz"` répond toujours.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **Public avec une clé.** Avec `enable_api_key = true` (Lab 3), `ingress_settings = "all"` est accepté. Depuis votre station de travail, `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/collections"` doit alors renvoyer `401` et, avec `-H "api-key: $QKEY"`, `200`. *Code uniquement.*
 - **IAP** (nécessite l'écran de consentement). L'IAP protège l'URL `run.app`, que l'ingress interne ferme déjà à Internet, de sorte qu'il n'apporte un complément qu'en association avec l'ingress public — et sur ce module, l'ingress public nécessite également la clé :
@@ -551,14 +551,14 @@ Attendu : ingress `internal`, egress `all-traffic`, l'interface réseau VPC, une
 
   Vérification : une requête non authentifiée vers `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/readyz"` renvoie **403**, et `gcloud run services get-iam-policy "$SERVICE" --project="$PROJECT" --region="$REGION"` indique l'agent de service IAP comme déclencheur (invoker) sans `allUsers`. Les clients programmatiques ont alors besoin à la fois d'un jeton d'identité IAP et de la clé Qdrant.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = permission de déclenchement manquante ; une erreur JSON de Qdrant = chemin d'API incorrect.
 - Une application appelant Qdrant depuis **Cloud Run** n'est considérée comme interne que si son propre egress achemine le trafic `run.app` par le VPC (`ALL_TRAFFIC`). Si `PRIVATE_RANGES_ONLY` est activé sur l'appelant, ses requêtes sortent par le chemin public et obtiennent la même erreur 404 que votre station de travail.
 - `ingress_settings` est marqué comme modifiable à chaud, de sorte que le formulaire vous permet d'ouvrir le service sur un déploiement en cours d'exécution sans avertissement de suppression (destroy) — la vérification du plan est la seule protection.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le paramètre `enable_cdn` du Lab 10.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "internal"
@@ -570,14 +570,14 @@ iap_authorized_groups = []
 
 La désactivation de l'IAP rétablit la liaison de déclenchement par défaut (invoker binding).
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre correctement la configuration et les identifiants au conteneur, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · voir une variable en clair dont le nom évoque un identifiant être convertie en secret · ajouter une annotation de service personnalisée et des libellés de service.
 **Durée :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** créer un secret (étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -587,7 +587,7 @@ La désactivation de l'IAP rétablit la liaison de déclenchement par défaut (i
 | `secret_propagation_delay` | `30` | Yes | Secondes à attendre après la création d'un secret avant de continuer. Permet d'attendre la fin de la réplication globale de Secret Manager. Plage valide : 0 à 300 (par exemple, 30). |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation pour les secrets gérés par Secret Manager (par exemple, '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service va référencer (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -609,11 +609,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -636,34 +636,34 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'erreur : les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez le secret `LAB_PASSWORD` créé par le module à l'aide de `gcloud secrets describe <that-secret> --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply (ce sont des annotations système).
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'est pris en compte par les instances en cours d'exécution qu'au démarrage d'une nouvelle instance.
 - `secret_rotation_period` ne planifie qu'une notification. Qdrant ne disposant pas de base de données, `enable_auto_password_rotation` est refusé (Lab 12) et aucune rotation n'est effectuée.
 - Qdrant lit les paramètres nommés `QDRANT__SECTION__KEY` ; définissez-les ici comme des valeurs en clair (par exemple `QDRANT__LOG_LEVEL = "DEBUG"`). Ne **surchargez pas** `QDRANT__STORAGE__STORAGE_PATH` ou `QDRANT__SERVICE__HTTP_PORT`, que le module configure pour correspondre au point de montage et aux sondes. *Code uniquement.*
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** découvrir ce que les copies de sauvegarde planifiées du socle sauvegardent sur un module sans base de données, et ce qui protège les collections de Qdrant.
 
 **Vous allez :** trouver le job de sauvegarde de fichiers et sa planification · voir ce que `backup_retention_days` fait ici · comprendre le rôle d'une importation ici · effectuer vous-même un snapshot de Qdrant et copier le bucket de stockage.
 **Durée :** 15 min · **Coût :** faible (copie de bucket) · **Prérequis / configuration externe :** un bucket qui vous appartient pour y effectuer la copie (ou en créer un, comme indiqué) ; la machine virtuelle de la tâche 2 pour l'API de snapshot.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -677,17 +677,17 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 **Ce qui s'applique ici.** Avec `database_type = "NONE"`, le socle ne trouve aucune instance Cloud SQL et ne crée donc aucun job `db-export`. Comme ce site possède son propre bucket, il crée à la place le job `$SERVICE-files-export`, et le planificateur `$SERVICE-backup-schedule` le démarre à `backup_schedule`. Le job copie les fichiers de `gcs-$SERVICE-storage` dans `files/storage/` du bucket de sauvegardes `gcs-$SERVICE-backups`, tels qu'ils sont pendant l'exécution de Qdrant ; un site sans dossier sur le disque partagé n'obtient aucune archive `backups/backup-<time>.tar.gz`, seulement cette copie. `backup_retention_days` n'a rien à supprimer sur ce site : le job de sauvegarde supprime les archives plus anciennes que ce nombre de jours, et un site ne possédant que des buckets n'en a aucune ; la copie en cours d'exécution dans `files/` n'est jamais purgée. `enable_backup_import
 = true` est réservé à un nouveau site ; la fin de l'étape 3 décrit son action ici. Les autres champs d'importation (`backup_source`, `backup_file`, `backup_format`) ne sont lus que lors d'une importation.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps archives (this site has none)
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Seul le paramètre de rétention du job de sauvegarde est modifié ; le service n'est pas touché. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
@@ -716,12 +716,12 @@ Ne soumettez pas `enable_backup_import = true` sur ce site en cours d'exécution
 
   Effectuez la copie lorsqu'aucune écriture n'est en cours sur Qdrant ; une copie réalisée pendant une opération d'écriture (upsert) peut capturer des segments et le journal d'écriture anticipée à des moments différents.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - C'est le bucket de stockage — et non le bucket de sauvegardes — qui contient vos collections, et il est supprimé lors du déploiement (`force_destroy`). Conservez votre copie dans un bucket qui n'appartient pas au module.
 - Compte tenu de l'avertissement FUSE propre à Qdrant, conservez les données sources à partir desquelles vos collections ont été construites ; une réindexation est la méthode de restauration la plus fiable sur cette variante.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -730,14 +730,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire pour le service, voir ce qu'elle fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre depuis le service et ses dépendances · observer une protection au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release de dev → staging → prod.
 **Temps :** 20 min (autorisation binaire) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (scopes `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Modifiable sans recréer (Update-safe) | Ce qu'elle fait |
 |---|---|---|---|
@@ -750,7 +750,7 @@ enable_backup_import  = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (sans configuration externe) :
 
@@ -769,11 +769,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas modifiable sans recréer : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -797,18 +797,18 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Protections (Guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : tous deux échouent lors du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur fonctionnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion dans `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela est défini dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image comme le chemin direct.
 - Le token GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
@@ -821,7 +821,7 @@ compte dédié, Lab 2) s'appliquent à toutes les applications du tenant, et la 
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** constater que les scripts SQL personnalisés nécessitent une base de données et que le module les refuse
 > plutôt que de ne rien faire en silence.
@@ -830,7 +830,7 @@ compte dédié, Lab 2) s'appliquent à toutes les applications du tenant, et la 
 du serveur NFS de ce groupe.
 **Temps :** 5 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Modifiable sans recréer (Update-safe) | Ce qu'elle fait |
 |---|---|---|---|
@@ -849,7 +849,7 @@ Lab 11 : le premier cible une VM NFS existante au lieu d'auto-découvrir celle d
 Services_GCP, le second nomme une VM intégrée (inline) dans un projet sans Services_GCP. Tous deux sont lus
 uniquement lorsque `enable_nfs = true` ; avec la valeur par défaut `false`, ils ne modifient rien.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -857,18 +857,18 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to
 a valid database engine (not "NONE")."* Rien n'est modifié. `custom_sql_scripts_use_root` est lu
 uniquement par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement indique l'échec du plan, et `ready` rapporte toujours la révision
 actuelle. *La protection provient de la validation du socle ; l'absence de base de données est démontrée sur `App_CloudRun`.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -878,7 +878,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Qdrant derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'application Web
 > sur un nom d'hôte nip.io ou personnalisé — et comprendre que cela rend l'API accessible depuis
@@ -888,7 +888,7 @@ custom_sql_scripts_path   = ""
 modifie l'entrée) · accéder à Qdrant sur un nom d'hôte automatique `nip.io` · prouver que les sondes d'injection XSS et SQL sont bloquées et que les appels non authentifiés sont refusés.
 **Durée :** 30–45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -904,7 +904,7 @@ modifie l'entrée) · accéder à Qdrant sur un nom d'hôte automatique `nip.io`
 `enable_cdn` au moment du plan à moins que `enable_api_key = true` ne soit activé (Lab 5). Cloud Armor filtre les schémas d'attaque et le débit, pas l'identité : c'est la clé qui protège vos collections.
 *(Code uniquement : `Qdrant_CloudRun/validation.tf`.)*
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_api_key      = true                  # Group 3 — required: without it the plan is refused
@@ -914,11 +914,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = false                 # an API has nothing useful to cache
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Prévoyez environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert), le secret de la clé s'il était désactivé, ainsi qu'un changement d'entrée sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du socle (Foundation) ; cette étape n'a pas été relancée sur ce module.
 
@@ -944,7 +944,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/readyz"                  
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, les règles incluent votre plage administrative, les règles préconfigurées d'injection SQL, XSS, LFI/RCE et un blocage basé sur le débit, les deux URL de sonde renvoient **403** et `/collections` est refusé sans la clé. Le `401` est *uniquement du code* ; s'il renvoie `200`, la clé n'est pas active — supprimez l'équilibreur de charge (Revert) avant toute autre chose.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `qdrant.<your-domain>` pointant vers `LB_IP`, puis
   définissez `application_domains = ["qdrant.<your-domain>"]`. Surveillez le certificat à l'aide de
@@ -953,13 +953,13 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, les règles inclue
 - Les champs d'Artifact Registry de ce groupe (`max_images_to_retain`, `delete_untagged_images`,
   `image_retention_days`) ne peuvent pas nettoyer le registre partagé géré par Services_GCP.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 d'ici là.
 - Les règles WAF n'inspectent que partiellement les corps de requêtes. Les ajouts massifs de vecteurs (upserts) constituent des corps JSON que les règles préconfigurées peuvent mal interpréter ; si des écritures légitimes obtiennent une erreur 403, lisez les journaux de la règle avant d'assouplir celle-ci.
 - Le test de disponibilité (Lab 14) devient possible une fois l'équilibreur de charge créé ; il cible le nom d'hôte de l'équilibreur de charge.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -972,7 +972,7 @@ La réversion supprime l'équilibreur de charge, la règle, le certificat et l'a
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et des montages GCS Fuse à côté du montage `/qdrant/storage` de Qdrant,
 > prouver que les collections de Qdrant survivent à un redémarrage, et voir ce que fait `enable_nfs` ici.
@@ -980,7 +980,7 @@ La réversion supprime l'équilibreur de charge, la règle, le certificat et l'a
 **Vous allez :** activer le versionnage pour le bucket de stockage · ajouter un deuxième bucket et un montage · effectuer une opération d'écriture, de redémarrage et de lecture sur `/qdrant/storage` · lire ce que modifie `enable_nfs` et pourquoi il démarre vide.
 **Durée :** 25–35 min · **Coût :** faible · **Prérequis / configuration externe :** la VM de la Tâche 2 pour les appels d'API (facultatif — la liste des buckets montre déjà les fichiers) ; les deux options CMEK créent un trousseau de clés KMS et des clés.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -999,7 +999,7 @@ montage `/qdrant/storage` pour vous. `storage_buckets` est fusionné avec ce buc
 arrête de monter le bucket `storage` sur `/qdrant/storage` et monte à la place le disque partagé de la plateforme (`nfs_mount_path`, par défaut `/qdrant/storage` ; le plan refuse tout autre chemin). Le disque partagé démarre **vide** : les collections existantes restent dans le bucket et Qdrant ne les voit pas. Qdrant
 consigne alors le message *"NFS may cause data corruption due to inconsistent file locking"*, tout comme pour GCS FUSE. Prenez donc cette décision avant de charger des données.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1013,11 +1013,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-imports`, active le versionnage pour `storage`, et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du socle (Foundation) ; cette étape n'a pas été relancée sur ce module. Le fait que les données de Qdrant survivent à un redémarrage a été constaté le 10/09/2026 (1 collection, 3 points et des scores de recherche identiques après un redémarrage) ; les commandes ci-dessous n'ont pas y été exécutées.
 
@@ -1044,19 +1044,19 @@ gcloud storage ls -r "gs://gcs-$SERVICE-storage/collections/" | head -20
 
 (Ajoutez `-H 'api-key: …'` si la clé est activée. La prochaine **mise à jour (Update)** supprime à nouveau `LAB_RESTART` ; c'est sans conséquence.)
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Soumettez `enable_nfs = true` avec `nfs_mount_path = "/mnt/nfs"` : le plan échoue, car les collections de Qdrant atterriraient sur le disque temporaire de l'instance.
 - `manage_storage_kms_iam = true` chiffre les buckets à l'aide d'une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-storage" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne basculez pas `enable_nfs` sur un déploiement qui contient des collections** (consultez la section *Ce qui s'applique ici*) : Qdrant démarre vide. Le rétablir remonte le bucket, mais supprime du service le dossier situé sur le disque partagé.
 - Ne nommez pas une entrée de `gcs_volumes` `storage` : cela remplacerait le montage propre du module.
 - `storage_buckets` n'est **pas** compatible avec les mises à jour (not update-safe) et `force_destroy` a pour valeur par défaut `true` : supprimer une entrée autre que `storage` supprime ce bucket ainsi que son contenu.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1067,14 +1067,14 @@ Ceci supprime `gcs-$SERVICE-imports`, rétablit `storage` aux paramètres du mod
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Qdrant et les sécurités qui garantissent sa cohérence.
 
 **Vous allez :** confirmer l'absence de base de données ou de proxy Cloud SQL · voir le plan refuser une rotation · apprendre quels champs de ce groupe n'ont aucun effet sur Qdrant.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1085,7 +1085,7 @@ Ceci supprime `gcs-$SERVICE-imports`, rétablit `storage` aux paramètres du mod
 
 **Ce qui s'applique ici.** `database_type = "NONE"` est la valeur par défaut de Qdrant et doit le rester : Qdrant stocke tout sous `/qdrant/storage`. Avec cette configuration, le module socle ne crée aucune base de données, aucun utilisateur, aucun secret de mot de passe et aucun job de base de données. `database_password_length` et `rotation_propagation_delay_sec` ne modifient donc rien. Le module socle écrit tout de même `DB_NAME`, `DB_USER`, `DB_PORT`, `DB_HOST` et `DB_IP` dans l'environnement de chaque service (les espaces réservés se trouvent ici), et les alias `db_*_env_var_name` (Groupe 0) les copieraient sous d'autres noms ; Qdrant n'en lit aucun.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Soumettez cette configuration et lisez l'erreur du plan :
 
@@ -1095,11 +1095,11 @@ enable_auto_password_rotation = true     # refused: needs a database engine
 
 Le proxy Cloud SQL ne figure pas du tout sur le formulaire de ce module : `enable_cloudsql_volume` est un champ masqué du Groupe 0, et le wrapper transmet `false` au module socle quelle qu'en soit la valeur. *(Code uniquement.)*
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. L'opération échoue lors du plan avec le message *"enable_auto_password_rotation = true requires database_type to be set to a valid database engine (not "NONE")."* ; rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1109,11 +1109,11 @@ gcloud secrets list --project="$PROJECT" --filter="name~cloudsql.*-$SERVICE$" --
 
 *`database_type = "NONE"` avec `enable_cloudsql_volume = false` est prouvé sur `App_CloudRun` ; non re-exécuté sur Qdrant.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne modifiez pas `database_type`.** Sa description indique qu'il n'est pas référencé, mais le wrapper le transmet bien au module socle (`Qdrant_CloudRun/main.tf`), où il active les vérifications de base de données au moment du plan ainsi que les fonctionnalités de sauvegarde et de rotation. Un moteur Cloud SQL créerait au mieux une base de données que Qdrant ne lit jamais. *Ce qu'il provisionnerait d'autre n'a pas été retracé.*
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1121,14 +1121,14 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents aux côtés de Qdrant.
 
 **Vous allez :** ajouter une paire de jobs d'initialisation chaînés · ajouter un job planifié qui indique la taille du stockage de Qdrant · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1137,7 +1137,7 @@ enable_auto_password_rotation = false
 
 Qdrant n'a **pas de job d'initialisation par défaut**, rien ne nécessite donc de précision supplémentaire. Deux éléments diffèrent par rapport aux valeurs par défaut du module socle : dans ce module, la propriété `execute_on_apply` d'un job prend par défaut la valeur `false` (définissez-la explicitement), et un job ne peut pas atteindre l'API de Qdrant à moins que son trafic ne soit considéré comme interne — les jobs utilisent le service `vpc_egress_setting`, et seul `ALL_TRAFFIC` achemine les appels `run.app` via le VPC (Lab 5). Un job peut cependant monter le bucket de stockage de Qdrant par nom de volume.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1158,11 +1158,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-storage-report` ainsi que le déclencheur du planificateur (scheduler), et exécute les deux jobs d'initialisation dans l'ordre. Le service lui-même n'est pas modifié. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1179,18 +1179,18 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-storage-report\"" --pro
 
 Résultat attendu : les deux jobs d'initialisation ont réussi, `lab-second` après `lab-first` ; le planificateur est `ENABLED` ; l'exécution manuelle journalise la taille du stockage et un répertoire par collection. *Vérifié sur `Odoo_CloudRun`, ordre des jobs du Lab 13 et planificateur ; le montage `mount_gcs_volumes` sur un job est géré par le code uniquement ; non re-exécuté sur Qdrant.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Définissez `vpc_egress_setting = "ALL_TRAFFIC"` (Lab 5) et ajoutez un job exécutant `curlimages/curl:8.10.1` avec `args = ["-fsS", "<your-service-url>/readyz"]` (une URL littérale — Cloud Run ne développe pas `$(VAR)`) : il peut désormais atteindre le service interne.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512 Mo ; les valeurs inférieures sont rejetées.
 - N'écrivez jamais dans `/qdrant/storage` à partir d'un job : il s'agit d'un deuxième rédacteur sur les segments en direct de Qdrant. Alimentez les collections via l'API à la place.
 - `script_path` est résolu par rapport au répertoire du module socle ; Qdrant ne fournit aucun script de job.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1201,14 +1201,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre les sondes de Qdrant, voir pourquoi le test de disponibilité (uptime check) nécessite un point de terminaison public, et ajouter votre propre alerte.
 
 **Vous allez :** lire et ajuster les sondes de vivacité · voir le test de disponibilité ignoré sur un service interne · ajouter une alerte mémoire.
 **Durée :** 20 min · **Coût :** faible · **Prérequis :** `support_users` (Lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1223,7 +1223,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 **Le test de disponibilité nécessite une cible publique.** Le module socle ne le crée que lorsque le service maintient une instance active (`min_instance_count >= 1`, la valeur par défaut ici) **et** est accessible publiquement — `ingress_settings = "all"` ou l'équilibreur de charge Cloud Armor du Lab 10. Sur le service interne par défaut, `uptime_check_config.enabled = true` ne crée rien.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/readyz", check_interval = "60s", timeout = "10s" }
@@ -1244,11 +1244,11 @@ startup_probe = {
 
 Un budget de démarrage plus long laisse à Qdrant le temps de charger de grandes collections à partir du bucket lors d'un démarrage à froid (cold start).
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée votre politique d'alerte et déploie une nouvelle révision pour la modification de la sonde. Avec l'entrée par défaut, aucun test de disponibilité n'est créé ; avec l'équilibreur de charge du Lab 10 en place, un test est créé par rapport au nom d'hôte de l'équilibreur de charge. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1262,17 +1262,17 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Résultat attendu : la sonde de démarrage sur `/readyz` avec `failureThreshold: 30`, la sonde de vivacité sur `/livez` ; aucun test de disponibilité sur le service interne (un sur `/readyz` si le Lab 10 est appliqué) ; une politique pour `qdrant-memory`.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Modifiez `startup_probe_config` et constatez qu'aucun changement n'apparaît sur la révision.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal (front end) de Cloud Run répond lui-même à ce chemin.
 - Abaisser `min_instance_count` à 0 supprime également tout test de disponibilité : un test effectué sur un service à mise à l'échelle à zéro (scale-to-zero) indique soit qu'il est hors service pendant son sommeil, soit le maintient actif.
 - `/readyz` prouve que Qdrant a démarré, mais pas qu'une collection spécifique est saine ; vérifiez `GET /collections/<name>` pour `status: green`.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/readyz" }
@@ -1285,14 +1285,14 @@ startup_probe = {
 
 ---
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a bien été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Temps :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume dans Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. Les journaux d'audit ne nécessitent rien en externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1302,7 +1302,7 @@ startup_probe = {
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud Audit Logs détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1313,11 +1313,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1340,16 +1340,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret=lab-api-key --project="$PROJECT"` (Lab 6)) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1360,7 +1360,7 @@ admin_ip_ranges      = []
 ---
 
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la plus récente et saine) :
@@ -1388,7 +1388,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1409,7 +1409,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon la charge de travail déployée dans le conteneur.
 
@@ -1434,7 +1434,7 @@ Consultez la section *Pièges de configuration* du guide de configuration (Confi
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : le service Cloud Run,
 le bucket de stockage **avec toutes les collections qu'il contient**, le bucket de sauvegardes, les secrets Secret Manager,
@@ -1458,7 +1458,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Qdrant-specific notes for Tasks 3–6 {#qdrant-specific-notes-for-tasks-36}
+### Notes propres à Qdrant pour les tâches 3 à 6 {#qdrant-specific-notes-for-tasks-36}
 
 - **The data is the bucket.** `gs://gcs-$SERVICE-storage` contient chaque collection ; une nouvelle révision
   ou une instance remplacée la remonte. Prenez un instantané ou copiez-la avant des modifications de version ou de stockage (Lab 7) ; la supprimer du déploiement la supprime.
@@ -1473,7 +1473,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Upgrades.** Définissez `application_version` sur une version plus récente et avancez uniquement ; `latest` signifie
   la version épinglée `v1.21.0`.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
@@ -1541,7 +1541,7 @@ champs `db_*_env_var_name` sont transférés mais ne copient que les valeurs de 
 | `sql_instance_base_name` | voir `"app-sql"` | Oui | Nom de base pour une instance intégrée (inline) (autonome uniquement). |
 | `sql_instance_name` | voir `""` | **Non** | Cible une instance spécifique au lieu de la découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

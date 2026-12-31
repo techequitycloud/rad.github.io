@@ -223,7 +223,7 @@ La sortie standard et la sortie d'erreur (stdout/stderr) des pods sont acheminé
 
 ## 3. Comportement de l'application OpenClaw {#3-openclaw-application-behaviour}
 
-### Letting a browser in {#letting-a-browser-in}
+### Autoriser l'accès depuis un navigateur {#letting-a-browser-in}
 
 Le jeton de la passerelle (gateway token) ne suffit pas à ouvrir l'interface de contrôle (Control UI). OpenClaw demande également au propriétaire d'approuver
 chaque nouveau navigateur une seule fois. Une fois le jeton saisi, la page affiche une commande telle que
@@ -238,7 +238,7 @@ aux redémarrages et aux mises à jour. `openclaw devices list` affiche les navi
 `openclaw devices remove <id>` en supprime un. Les versions antérieures de ce module désactivaient
 cette approbation ; OpenClaw 2026.9 ignore ce paramètre.
 
-### Start-up and settings {#start-up-and-settings}
+### Démarrage et paramètres {#start-up-and-settings}
 
 - **Aucun job de configuration de base de données.** OpenClaw ne requiert ni Cloud SQL ni job d'initialisation. L'état de l'agent réside entièrement sur GCS ; le premier démarrage du pod crée automatiquement les répertoires de l'espace de travail via `entrypoint.sh`.
 - **Configuration régénérée à chaque démarrage.** `entrypoint.sh` réécrit

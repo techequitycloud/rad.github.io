@@ -420,7 +420,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -431,7 +431,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 **Clés après un restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `APP_KEY` : les jetons d'accès des comptes sociaux connectés et les autres valeurs chiffrées dans Mixpost. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en note une empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est prise qu'au moment de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

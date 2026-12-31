@@ -304,7 +304,7 @@ persiste lors des redéploiements.
 
 Consultez [App_GKE](App_GKE.md) pour en savoir plus sur les domaines personnalisés, Cloud CDN et l'adresse IP statique.
 
-### I. Cloud Logging & Monitoring {#i-cloud-logging--monitoring}
+### I. Cloud Logging et Monitoring {#i-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriques de GKE et Cloud SQL sont acheminées vers Cloud
 Monitoring. Des tests de disponibilité et des stratégies d'alerte facultatifs sont disponibles.

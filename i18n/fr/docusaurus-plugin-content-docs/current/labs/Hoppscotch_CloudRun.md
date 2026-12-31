@@ -88,7 +88,7 @@ catalogue. Chaque étape n'a pas été relancée sur ce module. Chaque étape de
 | [Lab 21](#lab-21--redis-cache-group-21) | 21 | Voir exactement quelles variables Redis le module injecte, et comment la configuration de `redis_auth` les modifie | 15 min | Non | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit détaillée et tenter de configurer un périmètre VPC-SC, en vérifiant s'il a réellement été créé | 20–30 min | Oui (volume de journaux) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -97,7 +97,7 @@ catalogue. Chaque étape n'a pas été relancée sur ce module. Chaque étape de
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution, et prouver que chaque modification a pris effet en relisant le service, le job, le bucket, le secret ou la politique déployés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, l'Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -117,7 +117,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La Tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour en mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les entrées indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Sécurité des mises à jour.** Les champs signalés comme compatibles avec les mises à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** déclenche un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple, un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -128,7 +128,7 @@ La Tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Hoppscotch (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistante conversationnelle** si vous possédez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -155,7 +155,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex. 'us-central1'). Utilisée comme solution de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet : réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex. prod, dev, t1) — la limite est fixée par la contrainte de GCP sur la longueur maximale de 30 caractères des ID de compte de service. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Vérifiez que l'enveloppe de la page est servie :
 
@@ -192,16 +192,16 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Hoppscotch avec son propre compte de service à moindre privilège (least privilege) au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · lire le fonctionnement de la protection optionnelle par refus IAM (IAM-deny) et comprendre pourquoi elle nécessite un accès au niveau de l'organisation.
 **Temps :** 20–25 min · **Coût :** aucun · **Prérequis / configuration externe :** la protection nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -211,7 +211,7 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une règle de refus IAM (IAM deny) permet uniquement à son propre compte de service et aux fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet à ces ressources. Nécessite dedicated_service_account_id. Le déployeur doit disposer de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources protégées de cette application lorsque fence_enabled est activé : la personne qui effectue le déploiement et les administrateurs d'urgence (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -221,11 +221,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et à la création du compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois règles d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -249,19 +249,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de toutes les applications du tenant ; le compte dédié est limité aux secrets de cette application spécifique, de sorte qu'il ne peut pas lire les identifiants d'une autre application.
 - Hoppscotch ne possède aucun secret propre, il n'y a donc pas d'attribution par secret à lire ici. Le Lab 6 en crée un ; après cela, `gcloud secrets get-iam-policy lab-api-key --project="$PROJECT"` affichera l'autorisation du compte dédié.
 - **Protection (visite guidée en lecture seule si vous n'avez pas les rôles au niveau de l'organisation).** Avec `fence_enabled = true`, le plan commence par sonder les autorisations de l'identité effectuant le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment de la planification** avec un message indiquant le nom de la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une règle de refus bloquant tous les principals à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne chaque job et le service ; effectuez cette opération lors d'une période creuse. Le vider remet Hoppscotch sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et pas seulement à des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -278,14 +278,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous l'identité d
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** figer la version de Hoppscotch, tracer le changement à travers un nouveau build et une nouvelle révision, et confirmer quel nom ne doit jamais changer.
 
 **Vous allez :** définir `application_version` sur un tag précis · observer Cloud Build reconstruire l'image légère (thin image) et déployer une nouvelle révision · relire le tag et le condensé (digest) de l'image.
 **Temps :** 15–20 min · **Coût :** aucun (un build) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -294,7 +294,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous l'identité d
 
 **Rôle des champs présentés ici.** `application_version` devient l'argument de build `HOPPSCOTCH_VERSION`, sélectionnant ainsi le tag `hoppscotch/hoppscotch-frontend` que le Dockerfile intègre lors du build `FROM`, et il correspond également au tag de l'image construite. Le module transforme `latest` en la version fixe 2026.11.1. Un argument de build spécifique à l'application est utilisé car le socle (foundation) injecte son propre `APP_VERSION` et écraserait un argument portant ce nom. Le nom d'affichage et la description ne figurent pas sur le formulaire de ce module (groupe 0).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "<an exact tag>"   # one that exists for hoppscotch/hoppscotch-frontend on Docker Hub
@@ -302,11 +302,11 @@ application_version = "<an exact tag>"   # one that exists for hoppscotch/hoppsc
 
 Choisissez un tag dans la liste des tags de l'image sur Docker Hub. `latest` désigne ici la version fixe 2026.11.1, de sorte que les deux méthodes permettent d'effectuer un déploiement reproductible.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** en mode avancé. Cloud Build reconstruit l'image légère (un build rapide — elle n'ajoute aucune couche propre) et une nouvelle révision est créée. Rien n'est détruit. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -319,18 +319,18 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"     # 200
 
 *Montée de version, nouveau build et nouvelle révision vérifiés le `App_CloudRun`, Groupe 3 ; chemin de build personnalisé sur `Odoo_CloudRun` ; non réexécuté sur Hoppscotch.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez un tag qui n'existe pas et lancez le apply : le build échoue, l'ancienne révision continue de servir le trafic. Lisez l'erreur sous **Cloud Build → History**, puis configurez un tag valide.
 - Avec `latest`, relancer le apply ne déclenche pas de nouveau build — la version n'a pas changé. Lisez plutôt le condensé (digest) en cours d'exécution (`gcloud run revisions describe <rev> --project="$PROJECT" --region="$REGION" --format="value(status.imageDigest)"`).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; une modification crée un tout nouveau service doté d'une nouvelle URL, tandis que l'ancien est détruit.
 - `application_name` additionné à `tenant_id` doit respecter la limite de 63 caractères pour le nommage — une vérification au moment du plan rejette les noms trop longs.
 - Après une mise à niveau, les navigateurs qui ont mis en cache l'ancienne application la conserveront jusqu'à ce que le service worker se mette à jour (Tâche 2).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_version = "latest"   # or keep the pinned tag (recommended); either triggers a build
@@ -338,14 +338,14 @@ application_version = "latest"   # or keep the pinned tag (recommended); either 
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Hoppscotch, supprimer les démarrages à froid (cold starts), exécuter plusieurs instances et déployer en toute sécurité avec la répartition du trafic.
 
 **Ce que vous allez faire :** modifier le CPU et la mémoire · conserver une instance chaude (warm instance) · tagger et répartir le trafic entre révisions.
 **Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance active en permanence · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -366,7 +366,7 @@ application_version = "latest"   # or keep the pinned tag (recommended); either 
 | `cloudsql_volume_mount_path` | `"/cloudsql"` | Yes | Chemin du système de fichiers pour le socket Unix Cloud SQL Auth Proxy. Non utilisé par Hoppscotch. |
 | `min_instance_count` | `0` | Yes | Instances maintenues chaudes. `0` = mise à l'échelle à zéro. |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -387,11 +387,11 @@ doit rester `custom` : la configuration de Hoppscotch construit toujours sa prop
 et `cloudsql_volume_mount_path` n'ont aucun effet ici. `cpu_always_allocated = false` est correct —
 il n'y a pas de travail en arrière-plan.
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 2 à 4 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -401,7 +401,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 Attendu : `memory: 1Gi`, `minScale: '1'`, `maxScale: '5'`, `timeoutSeconds: 120`, votre libellé et
 votre annotation. *`min_instance_count = 1` → `minScale = 1` a été mesuré sur ce module le 08-09-2026 ; les autres champs d'exécution ont été vérifiés le `Odoo_CloudRun`, Groupe 4.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / déploiement canari (traffic splitting / canary).** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur
   la précédente, avec un tag stable pour chacune :
@@ -422,13 +422,13 @@ votre annotation. *`min_instance_count = 1` → `minScale = 1` a été mesuré s
   ses URL `VITE_*` vers l'URL principale du service. Les entrées dont la somme n'est pas égale à 100 font échouer le plan.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `container_port` n'est pas présent dans le formulaire et doit rester 3000 — le serveur du front-end y écoute.
 - `min_instance_count = 1` est ce qui rend le test de disponibilité (uptime check) du Lab 14 possible ; le rétablir à 0
   le supprime.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -445,7 +445,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et arrête la 
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Hoppscotch et exiger une
 > connexion Google avant que quiconque ne puisse l'utiliser — la seule connexion qu'il possédera.
@@ -457,7 +457,7 @@ externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** da
 console Cloud (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer un sur les
 nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -467,7 +467,7 @@ nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs individuels ou comptes de service autorisés à accéder via IAP. S'applique uniquement lorsque enable_iap est à true. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder via IAP. S'applique uniquement lorsque enable_iap est à true. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'entrée (ingress, sans configuration externe) :
 
@@ -476,11 +476,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -491,7 +491,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` renvoie 200.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -513,7 +513,7 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` r
   appel sortant, et les requêtes API que vous composez sont envoyées par votre **navigateur**, et non par Cloud
   Run, de sorte qu'elles n'utilisent jamais le VPC ou Cloud NAT. Vérifiez que le service sert toujours un code 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = entrée interne ;
   la page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; toute autre réponse provient
@@ -523,7 +523,7 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` r
 - Étant donné que les requêtes sont envoyées par le navigateur, IAP ne permet pas à Hoppscotch d'atteindre les API à l'intérieur de votre
   VPC ; il contrôle uniquement qui peut charger l'application.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -541,14 +541,14 @@ La désactivation d'IAP rétablit la liaison d'invocation publique (public invok
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre correctement la configuration et les identifiants au conteneur, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion en secret d'une variable en clair portant un nom d'identifiant · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -560,7 +560,7 @@ La désactivation d'IAP rétablit la liaison d'invocation publique (public invok
 | `enable_auto_password_rotation` | `false` | Yes | Déploie un job de rotation automatique des mots de passe. Ne s'applique pas à Hoppscotch — laissez à false. |
 | `rotation_propagation_delay_sec` | `90` | Yes | Secondes à attendre après un événement de rotation de secret avant de redémarrer le service (par ex., 90). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service va référencer (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -582,11 +582,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -607,19 +607,19 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure —, pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`. Hoppscotch ignore ces variables ; elles servent uniquement à démontrer la transmission. **N'ajoutez pas vos propres variables `VITE_*` en espérant qu'elles restent privées** : le serveur web de l'image copie chaque variable `VITE_*` dans la page qu'il sert à n'importe quel visiteur. *Vérifié sur `App_CloudRun`, Group 6 ; non réexécuté sur Hoppscotch.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec : les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "${SERVICE}-env-lab-password" --project="$PROJECT" --format="yaml(rotation,topics)"` (utilisez le nom affiché par la commande de listage ci-dessus). Essayez `"604800"` sans le `s` pour voir la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte brut.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` provoque l'échec de l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à une rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30` et lancez un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
@@ -631,14 +631,14 @@ Ils effectuent la rotation du mot de passe de la **base de données** de l'appli
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre pourquoi la sauvegarde de base de données du socle n'a rien à sauvegarder sur ce module, et où résident réellement les données d'un utilisateur Hoppscotch.
 
 **Vous allez :** confirmer qu'aucun job d'export n'existe · constater que `backup_retention_days` n'a rien à traiter · voir ce qu'une demande d'import fait ici · exporter vos propres collections depuis le navigateur.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -651,17 +651,17 @@ Ils effectuent la rotation du mot de passe de la **base de données** de l'appli
 
 **Ce qui s'applique ici.** Le job d'export du socle, son planning et l'import fonctionnent sur une base de données Cloud SQL ou, pour un site sans base de données, sur son dossier situé sur le disque partagé et ses buckets. Hoppscotch ne dispose d'aucun de ces éléments : sa configuration fixe `database_type = "NONE"`, et il n'y a pas de montage NFS ni de bucket propre, de sorte qu'aucune instance n'est découverte et qu'aucun job ou planificateur `db-export` ou `files-export` n'est créé ; `backup_schedule` ne modifie rien. Le bucket de sauvegardes `gcs-$SERVICE-backups` est tout de même créé, et `backup_retention_days` n'a rien à traiter : il ne s'agit pas d'une règle de cycle de vie du bucket, mais de la durée après laquelle un job de sauvegarde supprime ses propres archives, et ce site ne comporte aucun job de sauvegarde. `backup_source`, `backup_file` et `backup_format` sont lus uniquement par un import.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # no effect here: this site has no backup job
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Ce site ne comporte aucun job de sauvegarde, la valeur n'a donc rien à traiter ; le service n'est pas modifié. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-db-export"   # none
@@ -675,11 +675,11 @@ gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep
 
 **Sauvegardez ce qu'un utilisateur possède réellement.** Les collections et environnements de chaque utilisateur résident dans son propre navigateur. Dans Hoppscotch, utilisez l'option d'exportation sur les panneaux **Collections** et **Environnements** pour les enregistrer au format JSON, puis importez-les dans un autre navigateur. *Comportement du produit Hoppscotch, non testé ici.*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - L'effacement des données du site dans le navigateur, ou l'utilisation d'un autre navigateur ou appareil, se traduit par un espace de travail vide. Il n'y a pas de copie sur le serveur à restaurer.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -688,14 +688,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ses actions et ce qu'il ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion via Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses équivalents · observer une protection au moment du plan sur les options de Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les environnements de Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de la Cloud Build GitHub App. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -708,7 +708,7 @@ enable_backup_import  = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter toutes les images. Les images sont refusées uniquement lorsque la politique l'exige via des attestations. La politique appartient à l'ensemble du projet et se définit dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -725,11 +725,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -751,31 +751,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'un nouveau build (et une nouvelle révision) pour chaque push sur la branche. *Vérifié le `App_CloudRun`, Groupe 8 ; non rejoué sur Hoppscotch.* Le build de Hoppscotch se résume à un unique `FROM`, un déclencheur n'est donc utile que si votre dépôt héberge votre propre Dockerfile à cet effet.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Protections (Guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des environnements `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape dispose de son propre service, de sa propre base de données et de ses propres jobs. Un déploiement pré-construit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont retirés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données, et observer le comportement du module lorsque vous les activez malgré tout.
 
 **Vous allez :** activer la fonctionnalité sur un bucket · relire ce qui a été créé · observer l'action des deux champs NFS de ce groupe.
 **Durée :** 5 à 10 min · **Coût :** aucun · **Prérequis / configuration externe :** n'importe quel nom de bucket que vous contrôlez (par exemple le bucket de sauvegardes).
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -792,7 +792,7 @@ Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de
 (Lab 11) : ils permettent de choisir quel serveur NFS utiliser, ou d'en nommer un que le module créerait, et ne sont lus
 que lorsque `enable_nfs = true`. Hoppscotch ne conserve aucun fichier, vous pouvez donc les ignorer.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -800,7 +800,7 @@ custom_sql_scripts_bucket = "gcs-<service>-backups"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Sur un module qui transmet son type de base de données, le plan échouerait avec le message *"enable_custom_sql_scripts = true
 requires database_type to be set to a valid database engine (not "NONE")."* Ce wrapper ne
@@ -808,7 +808,7 @@ transmet pas `database_type`, la vérification passe donc. Le job d'exécution d
 `roles/storage.objectViewer` sur le bucket que vous avez nommé. *Code uniquement (`App_CloudRun/validation.tf`,
 `App_CloudRun/iam.tf`, `App_CloudRun/jobs.tf`).*
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE" --format="value(metadata.name)"   # no sql job
@@ -817,7 +817,7 @@ gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-backups" \
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"     # 200, unchanged
 ```
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -829,14 +829,14 @@ Le retour arrière supprime l'autorisation sur le bucket.
 
 ---
 
-### Lab 10 — Cloud Armor & CDN (Group 10) {#lab-10--cloud-armor--cdn-group-10}
+### Lab 10 — Cloud Armor et CDN (Groupe 10) {#lab-10--cloud-armor--cdn-group-10}
 
 > **Objectif :** placer un équilibreur de charge HTTPS mondial (Global HTTPS Load Balancer) doté d'un WAF Cloud Armor et d'un CDN en amont du service, et prouver que le WAF bloque les attaques.
 
 **Vous allez :** voir la protection CDN-sans-Armor se déclencher · provisionner l'équilibreur de charge, la règle et un certificat nip.io sans configuration · confirmer que la règle est attachée et que le CDN est actif · voir une sonde XSS se transformer en 403 · voir l'URL directe `run.app` fermée.
 **Temps :** 30 à 40 min (l'émission du certificat prend 10 à 30 min) · **Coût :** **oui** — les règles de transfert, une IP globale et la règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun ; un domaine personnalisé est optionnel et nécessite le contrôle du DNS.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -845,7 +845,7 @@ Le retour arrière supprime l'autorisation sur le bucket.
 | `application_domains` | `[]` | Oui | Noms de domaine personnalisés pour l'équilibreur de charge Cloud Armor. Utilisé uniquement lorsque enable_cloud_armor a la valeur true (par ex., ['search.example.com']). |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur l'équilibreur de charge HTTPS mondial. Utilisé uniquement lorsque enable_cloud_armor a la valeur true. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 1. *(Vérification de la protection.)* Soumettez `enable_cdn = true` seul : le plan échoue — il n'y a pas d'équilibreur de charge auquel attacher le CDN.
 2. Définissez :
@@ -857,11 +857,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]   # a SPECIFIC trusted range (documentat
 # application_domains = ["app.<your-domain>"]   # optional: then add a DNS A record to the LB IP
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Crée environ 17 ressources (~5 à 8 min). Les règles d'entrée (ingress) du service changent, l'URL `run.app` se ferme donc.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 export LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -896,18 +896,18 @@ Un code 200 via l'équilibreur de charge prouve la chaîne LB → Cloud Armor �
 
 **L'application est toujours connectée à l'URL `run.app`, qui est désormais fermée.** Les URL `VITE_*` sont calculées à partir de l'adresse `run.app`, et non de l'hôte de l'équilibreur de charge, et aucun paramètre d'entrée du module ne les modifie. Hoppscotch n'effectue aucun appel backend qui fonctionne dans ce déploiement, l'envoi de requêtes n'est donc pas affecté, mais les URL affichées par la page sont désormais injoignables. *Lues dans le code (`Hoppscotch_CloudRun/hoppscotch.tf`) ; non testées.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - `curl -sI "http://$LB_HOST/"` renvoie une redirection vers `https://$LB_HOST/` — en préservant l'hôte. Appeler par l'adresse IP brute génère une non-correspondance de certificat ; utilisez toujours l'hôte nip.io.
 - Vérifiez les accès au CDN sur un élément statique : trouvez-en un avec `curl -s "https://$LB_HOST/" | grep -o 'src="/[^"]*\.js"' | head -1`, demandez-le deux fois avec `curl -sI` et recherchez l'en-tête `age`. Les bundles de Hoppscotch sont des fichiers statiques, ce qui en fait de bons candidats pour le CDN. *Non mesuré sur ce module.*
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Ne laissez pas une requête vers l'URL directe `run.app` servir de signal de santé — elle est fermée par conception dès que l'équilibreur de charge est actif.
 - Le certificat d'un domaine personnalisé reste `PROVISIONING` tant que son enregistrement DNS A ne pointe pas vers `$LB_IP`.
 - N'insérez jamais `0.0.0.0/0` dans `admin_ip_ranges` ; cela dispense tout le monde du WAF.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cdn         = false
@@ -923,7 +923,7 @@ L'équilibreur de charge, le certificat, l'adresse IP et la règle sont détruit
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** constater que Hoppscotch n'a besoin d'aucun stockage propre, puis activer Cloud Storage et
 > ajouter un bucket ainsi qu'un point de montage GCS Fuse de la même manière que vous le feriez pour une application qui en a besoin.
@@ -933,7 +933,7 @@ dans la révision · relire le point de montage.
 **Temps :** 25 min · **Coût :** faible · **Prerequisites / external setup :** les deux options CMEK
 créent un anneau de clés KMS et des clés ; elles n'ont pas été testées lors du test du groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -949,7 +949,7 @@ L'état de Hoppscotch réside dans le navigateur de chaque utilisateur, le modul
 et sa configuration ne déclare aucun bucket ni aucun montage. `storage_buckets` n'est pris en compte que lorsque
 `create_cloud_storage = true`.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -962,11 +962,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-lab` et déploie une nouvelle révision incluant le volume. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -980,19 +980,19 @@ Hoppscotch ne lit jamais `/mnt/lab` ; l'intérêt réside dans le mécanisme. *L
 GCS Fuse ont été vérifiés sur `Odoo_CloudRun`, groupe 11 ;
 non réexécutés sur Hoppscotch.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets à l'aide d'une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-lab" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - `enable_nfs` n'est pas nécessaire : l'activer monte un partage vide à l'emplacement `nfs_mount_path` que
   Hoppscotch n'utilise jamais, et ajoute inutilement une dépendance à un serveur NFS.
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket ainsi que son contenu (`force_destroy`
   vaut par défaut true).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 create_cloud_storage = false
@@ -1004,7 +1004,7 @@ Cette action supprime `gcs-$SERVICE-lab` et retire le point de montage.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Hoppscotch et le seul champ
 > de base de données restant sur son formulaire.
@@ -1012,7 +1012,7 @@ Cette action supprime `gcs-$SERVICE-lab` et retire le point de montage.
 **Vous allez :** confirmer qu'aucune base de données, utilisateur, secret ni socket Cloud SQL n'existe · voir les variables `DB_*` restantes.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1036,18 +1036,18 @@ Attendez-vous à l'absence de secret de mot de passe et de volume Cloud SQL. Le 
 `DB_PORT = 0` et un `DB_HOST` vide même en l'absence de base de données ; Hoppscotch les ignore. *Mesuré sur
 la référence sans base de données `Homepage_CloudRun` ; l'absence de base de données est prouvée sur `App_CloudRun`.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - L'exécution complète de Hoppscotch (connexion, équipes, synchronisation) nécessite son backend et une base de données PostgreSQL.
 - Ce module ne les déploie pas, et aucun paramètre ici ne les ajoute.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Rien à annuler.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents autour de Hoppscotch.
 
@@ -1055,7 +1055,7 @@ Rien à annuler.
 job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1065,7 +1065,7 @@ job planifié à la demande.
 Hoppscotch n'intègre **aucun** job d'initialisation propre, votre liste constitue donc la totalité — il n'y a
 rien à redéfinir.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 initialization_jobs = [{
@@ -1084,12 +1084,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-page-check` ainsi que le déclencheur du planificateur, et exécute le job
 d'initialisation. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-lab-marker" --project="$PROJECT" --region="$REGION" \
@@ -1107,18 +1107,18 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-page-check\"" --project
 
 *Jobs fournis par le module et par l'appelant, chaînes et tâches cron vérifiés sur `Odoo_CloudRun`, Groupe 13 ; non réexécutés sur Hoppscotch.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Ajoutez un second job d'initialisation avec `depends_on_jobs = ["lab-marker"]` pour observer l'ordre d'enchaînement.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs d'initialisation sont des conteneurs simples exécutant votre commande ; ils n'exécutent pas l'image de Hoppscotch.
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 - Une vérification planifiée ciblant un service passant à zéro instance démarre une instance à chaque exécution.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1129,7 +1129,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes de Hoppscotch, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter votre propre alerte sur métrique.
 
@@ -1138,7 +1138,7 @@ Vos jobs et le déclencheur sont supprimés.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1149,7 +1149,7 @@ ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test d
 
 **Quels champs de sonde sont actifs.** `startup_probe` et `liveness_probe` sont transmis à la configuration de Hoppscotch, que le socle utilise pour les sondes de la révision : toutes deux utilisent par défaut HTTP `/` sur le port 3000, ce qui renvoie l'enveloppe de la page (page shell) avec un code 200 littéral. Hoppscotch ne possède pas d'endpoint de santé dédié. `startup_probe_config` et `health_check_config` ne figurent pas sur ce formulaire et ne sont pas utilisés.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1168,11 +1168,11 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) ainsi que votre politique d'alerte, et déploie une nouvelle révision pour la modification des sondes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1185,18 +1185,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 Attendu : la sonde de vivacité indique `periodSeconds: 60` sur `/` ; un test de disponibilité
 `$SERVICE-uptime-check` sur `/` ciblant l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 10 est appliqué) ; une politique pour `hoppscotch-request-volume`. *Sondes, test de disponibilité et politique d'alerte vérifiés sur `Odoo_CloudRun`, Groupe 14 ; non réexécutés sur Hoppscotch.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est intentionnel — un test ciblant un service passant à zéro instance signalera soit qu'il est hors ligne pendant son sommeil, soit le maintiendra actif et le facturera silencieusement comme toujours en ligne.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte qu'un test externe échouerait indéfiniment alors même que le service est sain.
 - `/` prouve que l'enveloppe de la page est servie, et non que l'application fonctionne dans un navigateur. Pour cela, ouvrez-la (Tâche 2).
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1208,14 +1208,14 @@ liveness_probe = {
 min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 ```
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module transmet à l'application concernant Redis et l'impact de la configuration d'un mot de passe.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la VM NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1224,7 +1224,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 | `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis est à l'écoute. (ex. : '6379') |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification du serveur Redis. Laissez vide si Redis ne nécessite pas d'authentification. Traité comme une donnée sensible. La définition d'une valeur MODIFIE également ce que le socle injecte : tant qu'il est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc la construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_redis = true
@@ -1232,11 +1232,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 Lisez les variables avant et après :
 
@@ -1252,17 +1252,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a aucun hôte vers lequel basculer.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire elle-même l'URL à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Des valeurs erronées entraînent l'incapacité de l'application à se connecter tandis que le déploiement réussit.
 - **L'interface front-end de Hoppscotch n'utilise pas Redis.** Ce lab montre uniquement ce que le socle injecte ; le texte du formulaire concernant la « limitation du taux de requêtes et la détection de bots » ne s'applique pas à ce module. Définissez `enable_redis = false` lorsque vous avez terminé.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 redis_port = "6379"
@@ -1273,14 +1273,14 @@ redis_auth = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20–30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / external setup :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1290,7 +1290,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager VPC-SC. Découvert automatiquement s'il est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. Augmente le volume des journaux et les coûts de stockage. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1301,11 +1301,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1326,16 +1326,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Lisez un secret (par exemple le `lab-api-key` du Lab 6 : `gcloud secrets versions access latest --secret=lab-api-key --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de sa première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une IP est absente des niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1345,7 +1345,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la plus récente et saine) :
@@ -1379,7 +1379,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis la CLI ou l'Explorateur de journaux :
 
@@ -1400,7 +1400,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Ce sont des diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1431,7 +1431,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône de **Corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, le bucket de sauvegarde (et tout bucket ajouté dans Lab 11), les secrets et jobs Cloud Run que vous avez ajoutés, ainsi que l'image construite. Les ressources possédées par **Services_GCP** (le VPC, le registre partagé) sont gérées séparément et ne sont pas supprimées ici. Les collections des utilisateurs restent dans leurs navigateurs.
 
@@ -1449,7 +1449,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Hoppscotch-specific notes for Tasks 3–6 {#hoppscotch-specific-notes-for-tasks-36}
+### Notes propres à Hoppscotch pour les tâches 3 à 6 {#hoppscotch-specific-notes-for-tasks-36}
 
 - **Front-end uniquement.** Aucun backend, tableau de bord d'administration, base de données ou Redis n'est déployé ; la connexion, les équipes, la synchronisation et les codes courts ne fonctionnent pas, par conception.
 - **Pas de connexion.** L'application est publique avec l'ingress par défaut. Utilisez IAP (Lab 5) si seule votre équipe doit y accéder.
@@ -1457,7 +1457,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Les URL auto-référencées sont calculées.** Les URL `VITE_*` proviennent de l'adresse `run.app` prédite ; elles ne suivent pas l'hôte d'un équilibreur de charge ou d'un domaine personnalisé (Lab 10).
 - **Les mises à niveau** consistent en un nouveau build (Lab 3) ; les navigateurs les récupèrent lorsque le service worker se met à jour.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit. Les lignes décrivant les bases de données, Redis ou Cloud SQL (`application_database_*`, `backup_file`, les alias `db_*_env_var_name`, `sql_instance_*`, `enable_cloudsql_volume`, `database_type`) n'ont aucun effet sur Hoppscotch, qui n'a pas de base de données. Plusieurs variables du groupe 0 sont déclarées ici mais ne sont pas transmises du tout au socle — parmi elles `database_type`, `enable_cloudsql_volume`, `additional_services`, `container_resources`, `max_revisions_to_retain` et les paramètres de rétention des images — par conséquent, les modifier ne change rien.
 
@@ -1516,7 +1516,7 @@ Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les défin
 | `sql_instance_name` | `""` | **No** | Cible une instance spécifique au lieu d'effectuer une découverte. |
 | `startup_probe_config` | voir `variables.tf` | Yes | Configuration de la sonde de démarrage (startup probe) Cloud Run, qui détermine quand le conteneur est prêt à recevoir du trafic après son démarrage. Cloud Run n'acheminera pas de requêtes vers l'instance tant que la sonde de démarrage n'aura pas réussi. Utilisez un period_seconds et un failure_threshold généreux pour les applications lentes à démarrer. Exemple : &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 10, timeout_seconds = 5, period_seconds = 10, failure_threshold = 10 }. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

@@ -358,7 +358,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : AFFiNE sur GKE Autopilot](../labs/Affine_GKE.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.
 - [AFFiNE sur Google Cloud Run](Affine_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

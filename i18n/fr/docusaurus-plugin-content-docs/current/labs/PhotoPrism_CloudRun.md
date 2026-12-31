@@ -61,7 +61,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 - Expliquer pourquoi cette application s'exécute avec exactement une instance, et quels paramètres du formulaire elle n'utilise pas.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, l'Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -80,7 +80,7 @@ export REGION="us-central1"          # the region you deploy into
 
 Le module nomme le service `<application_name><tenant_id><8-character hash>` (par exemple `photoprismdemo1a2b3c4d`) et les ressources associées à l'application d'après celui-ci : le bucket de stockage est `gcs-$SERVICE-storage`. Le secret du mot de passe administrateur est nommé à partir d'un *autre* suffixe de 8 caractères (`secret-photoprism<tenant_id><suffix>-photoprism-admin-password`), trouvez-le donc à l'aide d'un filtre plutôt que de construire son nom à partir de `$SERVICE`. La tâche 1 définit `SERVICE`, `SERVICE_URL` et `ADMIN_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les paramètres indiqués par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms des variables.
 - **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** déclenche un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -91,7 +91,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **PhotoPrism (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -120,7 +120,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant de locataire (tenant) utilisé pour nommer les ressources. Partagé par tous les modules déployés sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex., prod, dev, t1) — la limite est fixée par la contrainte de GCP sur la longueur maximale de 30 caractères des ID de compte de service. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond :
 
@@ -162,16 +162,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter PhotoPrism sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · lire le fonctionnement de la protection optionnelle par refus IAM (IAM-deny fence) et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Temps :** 20 à 25 min · **Coût :** nul · **Prérequis / configuration externe :** la protection nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire (Owner) de projet ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -181,7 +181,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une règle de refus IAM ne permet qu'à son propre compte de service et aux fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources protégées de cette application lorsque fence_enabled est actif : la personne qui la déploie et les administrateurs d'urgence (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -191,11 +191,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois règles d'alerte, à des modifications d'étiquettes sur les ressources existantes ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -222,20 +222,20 @@ gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-storage" --format=json 
 
 Vérifié sur App_CloudRun (le groupe 2 est du code du socle appelé sans modification par ce module). La seule vérification spécifique à l'application est la dernière ligne : la nouvelle identité doit être capable de lire et d'écrire dans le bucket de la bibliothèque, sinon PhotoPrism démarre sur un point de montage qu'il ne peut pas utiliser. Il a également besoin du secret administrateur (`gcloud secrets get-iam-policy "$ADMIN_SECRET" --project="$PROJECT"`).
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de toutes les applications du tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la règle IAM du secret administrateur pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$ADMIN_SECRET" --project="$PROJECT"`.
 - **Protection (parcours en lecture seule si vous n'avez pas les rôles au niveau de l'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est absent, **l'opération échoue au moment du plan** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une règle de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération pendant une période creuse. Vider ce champ replace PhotoPrism sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors d'un destroy** (ce compte est propre à l'application) ; le compte partagé du tenant ne l'est pas.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et non à de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -250,14 +250,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et le versionnage de l'application, attribuer son URL publique à PhotoPrism et suivre une montée de version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · épingler `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · définir `site_url` et le relire · observer ce que `admin_username` modifie et ne modifie pas · confirmer quel nom ne doit jamais changer.
 **Temps :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -268,7 +268,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 | `admin_username` | `"admin"` | Oui | Nom d'utilisateur pour le compte administrateur initial de PhotoPrism (PHOTOPRISM_ADMIN_USER). Le mot de passe administrateur est généré et stocké dans Secret Manager, puis injecté en tant que variable d'environnement secrète PHOTOPRISM_ADMIN_PASSWORD. |
 | `site_url` | `""` | Oui | URL publique du site PhotoPrism (PHOTOPRISM_SITE_URL), ex. : 'https://photos.example.com/'. Laissez vide pour permettre à PhotoPrism d'utiliser par défaut l'hôte de la requête. |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "PhotoPrism (lab)"              # free text, safe to change any time
@@ -284,11 +284,11 @@ Rôle de chacun des paramètres propres de ce module, lu à partir du code :
 - `site_url` devient `PHOTOPRISM_SITE_URL`, que PhotoPrism utilise pour construire des liens absolus (liens de partage, par exemple). Le module le laisse vide par défaut ; le commentaire de la configuration partagée indique que PhotoPrism se replie alors sur l'hôte de la requête. Ce comportement de repli n'a pas été mesuré pour ce guide, définissez donc l'URL que vous servez réellement.
 - `admin_username` devient `PHOTOPRISM_ADMIN_USER`, le compte auquel appartient l'élément `PHOTOPRISM_ADMIN_PASSWORD` généré. Modifiez-le avant le premier déploiement si vous souhaitez un nom différent ; sur une bibliothèque existante, le modifier change uniquement l'information transmise à PhotoPrism au démarrage, et la façon dont PhotoPrism traite un compte administrateur déjà initialisé n'a pas été testée ici.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** avec le mode avancé. Le changement de version exécute Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service sur place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -316,17 +316,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La photo que vous avez importée à la tâche 2 se trouve toujours dans la bibliothèque après la nouvelle révision — la bibliothèque et son index résident dans le bucket, et non dans la révision. Vérifié sur App_CloudRun (montée de version → nouveau build et nouvelle révision) ; l'argument de build `PHOTOPRISM_VERSION` et le mapping `site_url` sont lus depuis le code de ce module.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et réappliquez : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute d'après le tag. Lisez plutôt le **condensé (digest)** de l'image à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une recompilation nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire ne prévient pas. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un tout nouveau service, un nouveau bucket de stockage et un nouveau secret administrateur tout en détruisant les anciens — et l'ancien bucket correspond à l'intégralité de votre bibliothèque, originaux et index compris.
 - `application_name` et `tenant_id` combinés doivent respecter la limite de 63 caractères pour le nommage — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Ristorez `application_display_name = "PhotoPrism"` et la valeur par défaut de `description`. Conserver `application_version = "261223"` est sans danger (il s'agit de la même version que celle compilée par `latest`) ; remettre `latest` déclenche un autre build. Conservez `site_url` si vous souhaitez des liens absolus corrects, ou remettez `""`.
 
@@ -334,14 +334,14 @@ Ristorez `application_display_name = "PhotoPrism"` et la valeur par défaut de `
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner PhotoPrism pour l'indexation, comprendre pourquoi il s'exécute sur une seule instance et maintenir cette instance chaude.
 
 **Vous allez :** augmenter le processeur/la mémoire · relire la révision · observer le plan refuser une seconde instance · voir quels champs d'exécution sont actifs et lesquels sont du texte hérité.
 **Durée :** 30–40 min · **Coût :** la valeur par défaut maintient déjà une instance en marche ; augmenter `cpu_limit`/`memory_limit` augmente le coût de cette instance jusqu'à ce que vous fassiez un retour arrière · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans redéployer | Ce qu'elle fait |
 |---|---|---|---|
@@ -368,7 +368,7 @@ Ce que ces paramètres font sur ce module, d'après le code :
 - Il n'y a **pas de `cpu_always_allocated`** dans le formulaire de ce module. Le wrapper ne le déclare pas, la valeur par défaut du socle (`false`, processeur basé sur les requêtes) s'applique donc toujours : l'instance obtient du processeur lorsqu'elle traite une requête et est limitée entre les requêtes.
 - Deux descriptions ci-dessus sont du texte hérité : PhotoPrism n'a pas d'interface gRPC (conserver `container_protocol = "http1"`), et `cloudsql_volume_mount_path` n'est pas utilisé car il n'y a pas de Cloud SQL.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "2000m"   # 2 vCPU: faster indexing and thumbnail generation
@@ -379,11 +379,11 @@ service_labels      = { tier = "photos" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise sur place (in-place) du service et **à une nouvelle révision**. Comptez environ 3 à 5 minutes, plus le temps nécessaire à PhotoPrism pour ouvrir son index sur la nouvelle instance.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -393,21 +393,21 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v1/status"   # expect
 
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '1'`, `cpu-throttling: 'true'` (processeur basé sur les requêtes — aucun paramètre ici ne le modifie), ainsi que votre étiquette et votre annotation. Le comportement de dimensionnement et d'étiquetage est le code du socle vérifié sur App_CloudRun ; le chemin des limites de ressources à travers la configuration partagée est lu à partir du code de ce module.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **La protection contre l'instance unique.** Définissez `max_instance_count = 2` et validez. Le plan échoue avec le message : *"PhotoPrism uses embedded SQLite and a single writable data volume; max_instance_count must be 1."* — une vérification effectuée dans le propre `validation.tf` de ce module, avant que quoi que ce soit ne change. Remettez la valeur à 1.
 - **Réduction à zéro (Scale to zero).** `min_instance_count = 0` est accepté. L'instance est ensuite supprimée environ 15 minutes après la dernière requête, et le visiteur suivant subit un démarrage à froid pendant lequel PhotoPrism réouvre son index SQLite via GCS Fuse. PhotoPrism effectue son indexation lors de l'importation ou du téléversement, au sein des requêtes ; rien n'est donc perdu en réduisant à zéro, si ce n'est cette attente — mais cela n'a pas été mesuré sur ce module.
 - **Indexation sous processeur basé sur les requêtes.** Téléversez un lot de photos et observez les journaux (tâche 4) : l'indexation s'exécute pendant que les requêtes de téléversement sont ouvertes. Le fait de savoir si le travail en arrière-plan effectué par PhotoPrism après la fin de la requête est ralenti par la limitation du processeur (CPU throttling) n'a pas été mesuré pour ce guide.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour observer la propre vérification min-versus-max du socle.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **`max_instance_count` reste 1.** L'index de la bibliothèque est un fichier SQLite unique sur un compartiment (bucket) monté avec GCS Fuse, qui ne gère pas le verrous de fichiers ; une seconde instance constituerait un second rédacteur. `traffic_split` réparti sur deux révisions a le même effet (deux instances, un compartiment), et le plan ne l'arrête pas — lisez-le, ne l'exécutez pas sur une bibliothèque à laquelle vous tenez.
 - `container_port` doit rester 2342.
 - `memory_limit` en dessous de 512Mi est rejeté par Cloud Run gen2. La description du champ indique que l'éditeur désactive TensorFlow et la conversion RAW lorsque la mémoire est insuffisante ; 2Gio constitue le seuil minimal du module pour les maintenir actifs.
 - `min_instance_count = 1` est ce qui rend le test de disponibilité du lab 14 possible.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -423,14 +423,14 @@ Le retour arrière crée une révision supplémentaire.
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de PhotoPrism et exiger une connexion Google avant même que quiconque ne voie la page de connexion de PhotoPrism.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -440,7 +440,7 @@ Le retour arrière crée une révision supplémentaire.
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP (par ex., ['user:alice@example.com']). |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via IAP (par ex., ['group:engineering@example.com']). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (sans configuration externe) :
 
@@ -449,11 +449,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Aucun changement de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -464,7 +464,7 @@ curl -s "$SERVICE_URL/api/v1/status" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api/v1/status` renvoie le code 200. Vérifié sur App_CloudRun (l'ingress, l'egress et IAP font partie du code du socle). PhotoPrism ne stocke rien en dehors de son bucket, donc fermer et rouvrir l'ingress ne fait rien perdre.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -487,7 +487,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
   Les appels sortants de PhotoPrism (par exemple, les recherches de noms de lieux pour les photos géolocalisées, si
   cette option est activée dans ses paramètres) partent alors de l'adresse NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ;
   la page `Error 404 (Not Found)!!1` de Google = autorisation d'appel (invoker) manquante ; la page 404
@@ -498,7 +498,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
   rempart entre ces visiteurs et votre photothèque est le mot de passe administrateur. IAP ajoute un contrôle d'identité Google en
   amont ; l'ingress seul n'identifie pas les utilisateurs.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -515,14 +515,14 @@ Désactiver IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair portant un nom d'identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -532,7 +532,7 @@ Désactiver IAP rétablit la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer. Permet la fin de la réplication globale de Secret Manager. Plage valide : 0 à 300 (par ex., 30). |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager (par ex., '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -554,11 +554,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Apply (Mise à jour)**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -579,13 +579,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'erreur — les secrets référencés doivent exister avant le déploiement.
 - Remplacez `secret_rotation_period` par `"604800s"` (7 jours) et vérifiez le secret créé par le module pour `LAB_PASSWORD` : `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name)" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le suffixe `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` entraîne l'échec de l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'affecte pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -593,13 +593,13 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 - `environment_variables` est fusionné **par-dessus** les propres valeurs `PHOTOPRISM_*` du module, de sorte qu'une clé telle que `PHOTOPRISM_DATABASE_DRIVER` ou `PHOTOPRISM_STORAGE_PATH` spécifiée ici remplace ce que le module a défini. Ne touchez pas à ces éléments : ce sont eux qui maintiennent l'index et la bibliothèque sur le bucket monté.
 - Vérifié sur App_CloudRun. PhotoPrism se configure presque entièrement via des variables d'environnement `PHOTOPRISM_*`, c'est donc dans ce groupe que se trouvent ses autres options ; vérifiez chaque nom par rapport à la documentation officielle de PhotoPrism.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre ce que ce groupe fait pour une application sans base de données Cloud SQL, apprendre
 > ce qu'une importation de sauvegarde fait ici, et conserver une copie de la bibliothèque de PhotoPrism en toute confiance.
@@ -609,7 +609,7 @@ de sauvegarde fait sur ce site · copier le bucket de la bibliothèque vers une 
 **Durée :** 15–20 min · **Coût :** faible (une copie du bucket) · **Prérequis / configuration externe :**
 aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -641,7 +641,7 @@ Ce que cela fait ici, d'après le code :
 - `backup_file` et `backup_format` ne sont lus que par une importation ; sur ce site, qui n'a pas
   d'archive, l'importation n'en a besoin d'aucun. (La variable d'annexe `backup_uri` n'est pas transmise du tout.)
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à configurer : le job de sauvegarde de fichiers et son planning existent dès le profil de base. Ne
 soumettez pas `enable_backup_import = true` ici. Avant que la sauvegarde de fichiers n'existe, le plan le refusait
@@ -659,11 +659,11 @@ bucket de sauvegardes de l'ancien site dans le nouveau
 `deploy_application = true` et `enable_backup_import = true` ; consultez *A site that has only buckets*
 dans le [guide App_CloudRun](../modules/App_CloudRun.md). *Lu dans le code du socle ; non exécuté sur PhotoPrism.*
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Aucune mise à jour n'est nécessaire pour ce lab.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # No database backup job exists for this app; the files backup job and its schedule do
@@ -686,7 +686,7 @@ Le job de sauvegarde de fichiers fait partie du code du socle (`App_CloudRun/fil
 `database_type = "NONE"` relève uniquement du *code* sur PhotoPrism —
 lisez les deux commandes de liste ci-dessus plutôt que de vous fier à cette phrase.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Une copie cohérente.** La copie ci-dessus est effectuée alors que PhotoPrism est susceptible d'écrire dans son index SQLite,
   le fichier d'index qu'elle contient peut donc se trouver au milieu d'une transaction. Pour obtenir une copie en laquelle vous pouvez avoir confiance, arrêtez d'abord les écritures :
@@ -697,14 +697,14 @@ lisez les deux commandes de liste ci-dessus plutôt que de vous fier à cette ph
   Run ne vous donne aucun shell pour l'exécuter, c'est l'une des raisons pour lesquelles la copie de bucket constitue la sauvegarde pratique
   ici.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une restauration par copie de fichiers sous une instance en cours d'exécution peut être écrasée par la prochaine
   écriture de l'application et corrompre l'index SQLite. Arrêtez d'abord les écritures, comme indiqué ci-dessus.
 - La suppression du déploiement supprime `gcs-$SERVICE-storage` ainsi que tout son contenu (`force_destroy`).
   Votre bucket de sauvegarde vous appartient et n'est pas supprimé avec lui.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import = false
@@ -715,14 +715,14 @@ Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire (Binary Authorization) pour le service, observer ce qu'elle fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre depuis le service et ses composants associés · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une version à travers dev → staging → prod.
 **Durée :** 20 min (autorisation binaire) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un jeton d'accès personnel (Personal Access Token, portées `repo`, `admin:repo_hook`) soit un ID d'installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -735,7 +735,7 @@ Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (aucune configuration externe) :
 
@@ -752,11 +752,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -778,25 +778,25 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre locataire (tenant) et le nom de l'application, ainsi qu'un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Règles de sécurité (Guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy représente un **second chemin de code** : chaque étape possède son propre service et son propre stockage. Pour cette application, cela signifie que chaque étape dispose de **son propre bucket de bibliothèque** et de son propre index SQLite, de sorte que les photos importées dans `dev` n'apparaissent pas dans `prod`.
 - Vérifié sur App_CloudRun (relecture de l'autorisation binaire et gardes Cloud Run au moment du plan) ; les chemins GitHub et Cloud Deploy nécessitent une configuration externe et relèvent uniquement du *code* pour ce module.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** voir le plan refuser du SQL personnalisé sur une application sans base de données, et comprendre les
 > deux paramètres de découverte NFS qui partagent ce groupe.
@@ -805,7 +805,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 NFS sélectionoraient si vous activiez le NFS.
 **Durée :** 10 à 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -823,7 +823,7 @@ vide découvre automatiquement le serveur NFS partagé fourni par `Services_GCP`
 `nfs_instance_base_name` nomme la VM que le socle crée lui-même uniquement dans un déploiement
 autonome sans `Services_GCP`.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -831,12 +831,12 @@ custom_sql_scripts_bucket = "gcs-<service>-storage"   # any bucket; the plan fai
 custom_sql_scripts_path   = "sqlscripts"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. La mise à jour échoue au stade du **plan** avec `enable_custom_sql_scripts = true requires
 database_type to be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE-custom-sql" --format="value(metadata.name)"
@@ -846,19 +846,19 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.
 La protection est du code du socle (`App_CloudRun/validation.tf`) ; le job de SQL personnalisé en lui-même est
 vérifié sur Odoo_CloudRun, qui dispose d'une base de données pour l'exécuter.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Lire le résultat de découverte NFS du socle sans activer NFS pour cette application : lister les VM NFS
   que `Services_GCP` exécute avec `gcloud compute instances list --project="$PROJECT" --filter="name~nfs"`.
   Il s'agit du serveur qu'un `nfs_instance_name` vide sélectionnerait.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Activer `enable_nfs` ne déplace rien sur NFS : le partage est monté à
   `nfs_mount_path` (`/mnt/nfs`), un chemin dans lequel PhotoPrism n'écrit jamais, tandis que `/photoprism` reste sur
   le bucket.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -868,7 +868,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer PhotoPrism derrière un équilibreur de charge HTTPS global avec un pare-feu d'applications web,
 > un CDN optionnel et un nom d'hôte doté d'un certificat géré.
@@ -880,7 +880,7 @@ bloquées · activer le CDN · pointer `site_url` vers le nouveau nom d'hôte.
 transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration
 externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -892,7 +892,7 @@ externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que
 | `delete_untagged_images` | `true` | Yes | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. (ex. : true) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement avec socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 | `image_retention_days` | `30` | Yes | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. Définissez sur 0 pour désactiver. (ex. : 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement avec socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -901,14 +901,14 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale,
 certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -933,7 +933,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur le débit, et les deux
 URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de charge, les règles WAF, le basculement du trafic entrant et la protection CDN sont du code du socle).
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `photos.<your-domain>` pointant vers `LB_IP`, puis configurez
   `application_domains = ["photos.<your-domain>"]`. Surveillez le certificat avec
@@ -947,7 +947,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de ch
   appliquez, et lisez `PHOTOPRISM_SITE_URL` à partir de la révision.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF mettent environ 5 à 10 minutes à se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -959,7 +959,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de ch
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec l'IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -971,7 +971,7 @@ application_domains = []
 La réversion supprime l'équilibreur de charge, la règle, le certificat et l'IP, et rétablit le trafic entrant à votre valeur
 `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous avez créé.
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un second point de montage GCS Fuse sans perdre le montage `/photoprism`,
 > et prouver que la bibliothèque est durable.
@@ -1076,7 +1076,7 @@ Ceci supprime `gcs-$SERVICE-imports` et revient au montage de bibliothèque prop
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** confirmer depuis le service en cours d'exécution que PhotoPrism ne possède pas de base de données Cloud SQL, et
 > observer le plan refuser la rotation du mot de passe.
@@ -1148,7 +1148,7 @@ enable_auto_password_rotation = false
 database_type                 = "NONE"
 ```
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs Cloud Run uniques et récurrents à côté de PhotoPrism,
 > dont un qui lit la bibliothèque depuis le bucket de stockage.
@@ -1157,7 +1157,7 @@ database_type                 = "NONE"
 taille de la bibliothèque via un montage GCS Fuse · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1170,7 +1170,7 @@ a donc rien à reformuler : tout ce que vous listez constitue l'ensemble complet
 nommant son volume dans `mount_gcs_volumes` (`"storage"`), il est alors monté au même
 chemin `/photoprism` que celui utilisé par le service.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1190,12 +1190,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-library-size` ainsi que le déclencheur
 Scheduler, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1216,11 +1216,11 @@ Attendu : les deux jobs d'init ont réussi, `lab-second` se terminant après `la
 de jobs et la planification cron sont vérifiés sur Odoo_CloudRun ; le montage du propre volume GCS du module
 dans un job relève du *code uniquement* sur ce module.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Maintenez les jobs en **lecture seule** par rapport à `/photoprism`. L'application en cours d'exécution est le seul auteur des modifications de l'index
   (Lab 4) ; un job qui écrit dans `storage/` entre en concurrence avec elle et peut corrompre l'index SQLite. Mieux
@@ -1229,7 +1229,7 @@ dans un job relève du *code uniquement* sur ce module.
   `image` hérite de l'image de l'application, mais exécute votre `command` à la place du serveur de PhotoPrism.
 - Les Cloud Run Jobs nécessitent au moins 1 vCPU / 512Mo ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1240,7 +1240,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre les sondes de PhotoPrism et pourquoi le budget de démarrage est de dix minutes, configurer un
 > test de disponibilité qui vous envoie des alertes, et ajouter votre propre alerte de métrique.
@@ -1251,7 +1251,7 @@ alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (la valeur par défaut ici) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1262,7 +1262,7 @@ ci-dessous) · **Prérequis :** `min_instance_count >= 1` (la valeur par défaut
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité Google Cloud Monitoring pour le service PhotoPrism. |
 | `alert_policies` | `[]` | Oui | Règles d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4 default; a scale-to-zero service deliberately gets no uptime check
@@ -1293,12 +1293,12 @@ configuration partagée les transmet au socle, qui génère les sondes de la ré
 `startup_probe_config` et `health_check_config` (également dans ce groupe) ne sont **pas lues** par le
 chemin du socle de ce wrapper — les modifier ne change rien.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte,
 et déploie une nouvelle révision pour la modification des sondes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1319,7 +1319,7 @@ du test de disponibilité et des alertes est vérifié sur App_CloudRun. Le fait
 qu'a validé le déploiement de base ; l'enregistrement de la
 variante GKE nomme le même chemin pour sa sonde.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est délibéré — un
   test ciblant un service passant à l'échelle zéro signalera soit qu'il est arrêté pendant qu'il dort, soit le maintiendra actif
@@ -1327,7 +1327,7 @@ variante GKE nomme le même chemin pour sa sonde.
 - Modifiez `startup_probe_config` ou `health_check_config` et observez l'absence de changement sur la révision —
   ce qui confirme quels champs sont actifs.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité sur `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, donc
   un test externe échouerait indéfiniment alors que le service est sain.
@@ -1342,7 +1342,7 @@ variante GKE nomme le même chemin pour sa sonde.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/v1/status" }
@@ -1353,14 +1353,14 @@ liveness_probe = {
 }
 ```
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien en externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1370,7 +1370,7 @@ liveness_probe = {
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1381,11 +1381,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1406,17 +1406,17 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Lisez le secret administrateur (`gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT" > /dev/null`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 - Vérifié sur App_CloudRun (relecture de la configuration d'audit et signalement de VPC-SC comme ignoré dans un projet sans organisation).
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1426,7 +1426,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et en bonne santé) :
 
@@ -1453,7 +1453,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1476,7 +1476,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les types de pannes que vous êtes le plus susceptible de rencontrer. Ce sont des diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1598,7 +1598,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `sql_instance_base_name` | voir `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | voir `""` | **Non** | Cible une instance spécifique au lieu d'effectuer une découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

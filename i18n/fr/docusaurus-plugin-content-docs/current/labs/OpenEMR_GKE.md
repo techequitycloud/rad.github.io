@@ -143,7 +143,7 @@ export REGION="us-central1"           # the region you deploy into
    # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -166,7 +166,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance les plus probables. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions d'OpenEMR.
 
@@ -196,15 +196,15 @@ Consultez la section *Pièges de configuration* du guide de configuration pour c
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de **corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail Kubernetes et l'espace de noms, la base de données Cloud SQL, les secrets Secret Manager, les buckets GCS et les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, le cluster GKE, le stockage Cloud SQL partagé, le disque partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
-| Task | Type | Outcome |
+| Tâche | Type | Résultat |
 |---|---|---|
 | 1 — Deploy | Automated | Le module déploie la charge de travail GKE, Cloud SQL MySQL, NFS, Redis, les secrets, et exécute les jobs nfs-init, db-init et openemr-install |
 | 2 — Access & verify | Manual | Connexion au cluster ; la page de connexion renvoie HTTP 200 ; connexion avec les identifiants administrateur provenant de Secret Manager |

@@ -15,7 +15,7 @@ Ce guide se concentre sur les services cloud utilisés par Crawl4AI et sur la ma
 
 ---
 
-## What Crawl4AI costs on RAD, and how that compares {#what-crawl4ai-costs-on-rad-and-how-that-compares}
+## Ce que Crawl4AI coûte sur RAD, et comparaison {#what-crawl4ai-costs-on-rad-and-how-that-compares}
 
 **Crawl4AI sur le module Cloud Run de RAD coûte environ 22,33 $ US par mois dans un projet Google Cloud qui vous appartient, plus des frais de module uniques de 40 crédits (4 $ US).** Crawl4AI est un crawler et scraper web open source adapté aux LLM pour les pipelines d'ingestion RAG. GKE Autopilot convient à Crawl4AI qui doit rester actif ou s'exécuter aux côtés d'autres charges de travail Kubernetes ; pour le coût le plus bas, ce module Cloud Run est généralement le bon choix — consultez le [guide GKE](Crawl4AI_GKE.md) si vous avez besoin de l'autre option.
 
@@ -48,7 +48,7 @@ Votre premier déploiement réussi sur RAD est exempt des frais de module, quel 
 - Si vous l'exécutez vous-même, un VPS exécutant le propre conteneur de Crawl4AI coûte moins cher en espèces : dimensionné à environ 1 vCPU/4 GiB, un VPS comparable (Hetzner ou DigitalOcean) coûte environ 24–48 $ par mois, ou une VM GCP de classe `e2-standard-2` environ 49 $ — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que le Cloud SQL géré par RAD, Secret Manager et la surveillance couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, plus la possibilité de mettre Crawl4AI en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Crawl4AI s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à Crawl4AI, dont vous n'avez besoin qu'occasionnellement, qu'un fonctionnement en continu.
 
@@ -60,7 +60,7 @@ Si Crawl4AI s'exécute dans **un projet géré par RAD**, vous disposez d'une se
 - **Ce dont cela a besoin.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier bac à sable utilisé pour la plupart des études et des démos). Selon Google, la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 - **Il n'y a pas de sauvegarde.** Un site par défaut ne conserve aucune base de données, aucun dossier partagé ni aucun bucket propre, de sorte qu'aucun job de sauvegarde n'est créé. Enregistrez les résultats que vous souhaitez conserver là où vous les utilisez, et notez vos paramètres avant de supprimer.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Cloud Run assure déjà la mise à l'échelle à zéro entre les requêtes. L'option ci-dessus s'applique uniquement à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -77,7 +77,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Crawl4AI s'exécute sous forme de conteneur Python/ASGI sur Cloud Run v2 Gen2. Le déploiement
 associe un ensemble ciblé de services Google Cloud :
@@ -115,7 +115,7 @@ associe un ensemble ciblé de services Google Cloud :
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de services et de ressources sont signalés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Crawl4AI service {#a-cloud-run--the-crawl4ai-service}
+### A. Cloud Run — le service Crawl4AI {#a-cloud-run--the-crawl4ai-service}
 
 Crawl4AI s'exécute en tant que service Cloud Run v2 Gen2 avec au plus une instance par
 défaut (`max_instance_count = 1`). La file d'attente des jobs (Redis) réside à l'intérieur de chaque
@@ -264,7 +264,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `description` | _(défini)_ | Description du service. |
 | `application_version` | `0.7.8` | Tag de version de l'image Crawl4AI ; épingler à un tag spécifique pour la production. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -301,11 +301,11 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 Non applicable pour Crawl4AI — le service est sans état (stateless) et ne comporte aucune base de données, aucun dossier sur le disque partagé et aucun bucket propre ; il n'y a donc aucun job de sauvegarde ni de planification. `backup_schedule` et `backup_retention_days` sont présents pour des raisons de compatibilité d'interface mais n'ont aucun effet ; `enable_backup_import = true` fait échouer le plan (*"enable_backup_import = true needs something to restore into …"*).
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 

@@ -203,7 +203,7 @@ révision immuable ; le trafic peut être réparti entre les révisions pour des
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement
 d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Documenso stocke toutes les données de l'application (utilisateurs, documents, destinataires, événements d'audit) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée le rôle et la base de données de l'application ; l'image officielle de Documenso exécute ensuite ses propres migrations Prisma au démarrage du conteneur.
 
@@ -218,7 +218,7 @@ Documenso stocke toutes les données de l'application (utilisateurs, documents, 
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Cloud Storage & file persistence {#c-cloud-storage--file-persistence}
+### C. Cloud Storage et persistance des fichiers {#c-cloud-storage--file-persistence}
 
 Un compartiment (**Cloud Storage**) dédié (suffixe `uploads`, avec CORS activé pour l'accès direct depuis le navigateur) et un compte de service disposant d'une **clé HMAC** sont provisionnés automatiquement, accordant au compte de service de stockage `roles/storage.objectAdmin` sur le compartiment. Il s'agit d'une infrastructure optionnelle : Documenso n'y écrit que si vous définissez `NEXT_PUBLIC_UPLOAD_TRANSPORT=s3` et configurez les variables d'environnement secrètes `S3_ACCESS_KEY` / `S3_SECRET_KEY` — par défaut, les documents sont stockés dans PostgreSQL. Par ailleurs, un volume **NFS (Cloud Filestore)** est monté sur `/mnt/nfs` mais n'est pas utilisé en écriture par l'application dans sa configuration par défaut.
 
@@ -308,7 +308,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 les paramètres spécifiques ou notables pour Documenso sont listés ; toute autre entrée est
 héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Group 0 — Module Metadata {#group-0--module-metadata}
+### Groupe 0 — Métadonnées du module {#group-0--module-metadata}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -338,7 +338,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -391,18 +391,18 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `smtp_password` | `""` | Génère automatiquement une valeur Secret Manager lorsqu'il est laissé vide et que `smtp_host` est défini. |
 | `mail_from` | `""` | Adresse de l'expéditeur ; revient à `noreply@documenso.local` lorsque `smtp_host` est défini mais que cette valeur est vide. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres en clair supplémentaires. Pour les e-mails, utilisez les entrées `smtp_*` du groupe 5. |
 | `secret_environment_variables` | `{}` | Correspondance entre la variable d'environnement et le nom du secret Secret Manager. **C'est ici que vous connectez un véritable certificat de signature** : `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (en base64 `.p12`) et `NEXT_PRIVATE_SIGNING_PASSPHRASE`. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence des notifications de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
@@ -412,19 +412,19 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
 **Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous des clés que ce module génère et conserve dans les secrets du site (la sortie `data_key_secrets` les nomme) — `NEXT_PRIVATE_ENCRYPTION_KEY` : les secrets à double facteur des utilisateurs et d'autres valeurs que Documenso stocke de manière chiffrée ; `NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY` : les valeurs que Documenso stocke de manière chiffrée sous sa deuxième clé. Celles-ci ne figurent pas dans une sauvegarde. Chaque sauvegarde consigne l'empreinte de chacune d'elles, et une restauration sur un site possédant d'autres clés s'arrête avant d'effectuer le moindre changement et indique la marche à suivre. Conservez les valeurs là où vous conservez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-les au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { NEXT_PRIVATE_ENCRYPTION_KEY = "...", NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, « Keys after a restore ».
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`.
 
 Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `binauthz_evaluation_mode` | `ALWAYS_ALLOW` | Mode d'application lorsque `enable_binary_authorization` vaut true et que `Services_GCP` n'a pas préconfiguré de stratégie. Non référencé — n'a aucun effet sur le déploiement dans ce module. |
 
 ### Group 9 — Custom SQL Scripts & NFS Instance Targeting {#group-9--custom-sql-scripts--nfs-instance-targeting}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Exécuter du SQL à partir d'un bucket GCS après le provisionnement. Voir [App_CloudRun](App_CloudRun.md). |
 | `nfs_instance_name` | `""` | Cibler directement une VM GCE NFS existante au lieu d'en découvrir une automatiquement. |
@@ -452,7 +452,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -505,7 +505,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournés lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -535,7 +535,7 @@ Retournés lors d'un déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

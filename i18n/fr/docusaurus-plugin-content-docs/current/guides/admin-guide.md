@@ -188,6 +188,6 @@ Ouvrez **Audit Log** depuis la barre de navigation pour examiner les actions eff
 
 Le rôle Finance dispose également d'un **Audit Log**, restreint aux actions financières. Le journal d'audit est en lecture seule : personne, pas même les administrateurs, ne peut modifier ou supprimer une entrée.
 
-## Getting help {#getting-help}
+## Obtenir de l'aide {#getting-help}
 
 Sur la page **Help**, votre onglet **Send Message** affiche le formulaire de message décrit ci-dessus, et non le formulaire de demande de support que les autres utilisateurs voient ; vous n'avez donc pas d'onglet My Tickets. Les onglets Setup Requests et Support Tickets se trouvent juste à côté. **Calculate ROI** est un onglet de la page **Credits**. Le lien **Contact Us** dans le pied de page mène également à l'aide (Help). Pour la connexion, la navigation et les concepts clés tels que le déploiement de modules et les crédits, consultez la section [Utiliser RAD](using-rad.md).

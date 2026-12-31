@@ -64,7 +64,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Reconnaître les paramètres affichés par ce module mais non utilisés.
 - Exploiter, observer, dépannage et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Cloud SQL, le serveur NFS, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement si le service existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -84,7 +84,7 @@ export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format="value(proj
 
 La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les paramètres indiqués par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** déclenche un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez le *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -95,7 +95,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Memos (Cloud Run)** dans la liste des **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue de confirmation du déploiement (**Deployment Confirmation**) et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -125,7 +125,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 `region` n'est **pas sûr pour la mise à jour (not update-safe)** : le service, ses jobs et ses ressources de support régionales sont créés dans cette région, de sorte que sa modification sur un déploiement en cours d'exécution entraîne leur recréation plutôt que leur déplacement. Choisissez cette valeur une seule fois, lors du premier déploiement. (La baseline du 2026-09-10 n'a pas testé le changement de région.)
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Memos est en ligne :
 
@@ -167,16 +167,16 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Memos avec son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir le fonctionnement optionnel de la barrière IAM-deny et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Temps :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) ; un propriétaire (Owner) de projet ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -186,7 +186,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (IAM deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet sur ces ressources. Nécessite dedicated_service_account_id. Le déployeur doit disposer des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est activé : la personne qui effectue le déploiement et les administrateurs d'urgence (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -196,11 +196,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et à la création du compte dédié (lors de sa première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -226,20 +226,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de toutes les applications du tenant ; le compte dédié est limité aux secrets de cette application, ce qui l'empêche de lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour observer l'attribution spécifique au secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (guide pas à pas en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les autorisations de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est absent, il **échoue au moment de la planification** avec un message indiquant l'autorisation manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` a posteriori réaffecte chaque job et le service ; effectuez cette opération lors d'une période calme. Effacer cette valeur ramène Memos sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (sa portée est limitée à l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et non pas seulement à des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -252,14 +252,14 @@ Rétablir le compte précédent crée une nouvelle révision s'exécutant sous l
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et le versionnage de l'application, et suivre une montée de version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -274,7 +274,7 @@ Rétablir le compte précédent crée une nouvelle révision s'exécutant sous l
 - `application_display_name` et `application_description` sont des étiquettes pour le service ; les modifier met à jour ce dernier sur place sans toucher à Memos.
 - `application_name` est intégré dans chaque nom de ressource (voir *Watch out for*).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Memos (lab)"     # free text, safe to change any time
@@ -283,11 +283,11 @@ application_version      = "0.28.0"          # was "latest" — the same Memos r
 
 Épingler `0.28.0` permet de construire la version vers laquelle `latest` se résout déjà, de sorte que Memos ne migre rien ; seule l'étiquette de l'image change. Pour passer à une version plus récente de Memos, utilisez une étiquette qui existe pour `ghcr.io/usememos/memos` et effectuez d'abord une sauvegarde (Lab 7).
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version exécute Cloud Build (quelques minutes pour cette petite image) et crée une nouvelle révision ; le champ du nom met à jour le service sur place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -308,18 +308,18 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 Attendez-vous à une nouvelle référence d'image, à une nouvelle révision à 100 % et à retrouver vos notes après un rechargement : elles résident dans Cloud SQL, et non dans la révision.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez la configuration avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un changement de version.
 - Avec `latest`, lisez le **condensé (digest)** de l'image à partir de la révision plutôt que de faire confiance à l'étiquette (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Les deux sont intégrés dans chaque nom de ressource ; une modification crée un nouveau service, une nouvelle base de données et un nouveau secret tout en rendant les anciens orphelins — et le nouveau service monterait un répertoire de pièces jointes vierge et vide.
 - `application_name` combiné à `tenant_id` doit respecter la limite de 63 caractères pour le nommage — une vérification au moment du plan rejette les noms trop longs.
 - Memos migre son schéma vers l'avant au démarrage ; une rétrogradation (downgrade) n'est pas prise en charge. Effectuez une sauvegarde avant de modifier `application_version` dans un sens ou dans l'autre.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Memos"
@@ -330,14 +330,14 @@ Revenir à `latest` déclenche un nouveau build de la même version.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Memos, supprimer les démarrages à froid et déployer en toute sécurité avec la répartition du trafic — et savoir quels champs d'exécution ce module utilise réellement.
 
 **Vous allez :** augmenter la mémoire · conserver une instance active · autoriser une seconde instance · taguer et répartir le trafic entre révisions · voir quels champs d'exécution sont actifs.
 **Temps :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance active en permanence, et une instance inactive est tout de même facturée · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -369,7 +369,7 @@ Revenir à `latest` déclenche un nouveau build de la même version.
 - `enable_cloudsql_volume = true` monte le socket Cloud SQL et le point d'entrée l'utilise directement (un DSN `?host=/cloudsql/…` avec `sslmode=disable`). La description du champ indique que le point d'entrée « résout les chemins de socket vers localhost TCP » — ce n'est pas le cas ; il n'y a pas de proxy localhost sur Cloud Run. Avec `false`, `DB_HOST` n'est plus un chemin de socket et le point d'entrée s'y connecte en TCP avec `sslmode=require`.
 - `cpu_always_allocated` reste `false` : le module décrit Memos comme une application simple de type requête/réponse sans workers en arrière-plan, donc payer du CPU entre les requêtes n'apporte rien.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 memory_limit       = "1Gi"     # headroom for large attachments
@@ -381,11 +381,11 @@ service_annotations = { "lab/owner" = "<your-email>" }
 
 Avoir plus d'une instance ne pose aucun problème ici : les notes résident dans Cloud SQL et chaque instance monte le même partage NFS pour les pièces jointes.
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à **une nouvelle révision**. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code de fondation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -400,7 +400,7 @@ Attendu : `memory: 1Gi`, `minScale: '1'`, `maxScale: '2'`, `cpu-throttling: 'tru
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -418,13 +418,13 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ; chaque tag obtient sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée de révision sans `revision`, font échouer le plan.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` inférieur à `512Mi` est refusé sur gen2, et `cpu_limit` inférieur à 1 vCPU nécessite un CPU basé sur les requêtes.
 - `execution_environment = "gen1"` est refusé au moment du plan lorsque le service NFS est activé — et Memos a besoin de NFS pour ses pièces jointes.
 - `min_instance_count = 1` est ce qui rend le test de disponibilité (uptime check) du Lab 14 possible ; revenir à 0 supprime ce test de disponibilité.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 memory_limit        = "512Mi"
@@ -439,14 +439,14 @@ Le retour arrière (rollback) crée une révision supplémentaire et ramène le 
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quelles redes peuvent atteindre l'URL `run.app` de Memos, exiger une connexion Google avant qu'iquiconque ne voie la page de connexion de Memos, et octroyer un rôle supplémentaire au compte d'exécution.
 
 **Vous allez :** restreindre le trafic entrant (ingress) et observer le 404 distinct · choisir un mode de trafic sortant (egress) · lire (ou appliquer) IAP et voir les garde-fous au moment du plan · octroyer un rôle de projet supplémentaire au compte d'exécution.
 **Temps :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -457,7 +457,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et ramène le 
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['group:engineering@example.com']) |
 | `additional_cloudrun_sa_roles` | `[]` | Oui | Rôles IAM supplémentaires à octroyer au compte de service Cloud Run en plus de l'ensemble standard. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par le trafic entrant (ingress) (aucune configuration externe) :
 
@@ -466,11 +466,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise sur place (in-place update), environ 2 minutes. Aucun changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -481,7 +481,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` renvoie 200.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -502,14 +502,14 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
   relisez-le avec `gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members"
   --filter="bindings.role=roles/cloudtrace.agent" --format="value(bindings.members)"`. Les rôles Owner (Propriétaire), Editor (Éditeur), IAM-admin (Administrateur IAM) et similaires sont refusés au moment du plan. *Vérifié sur `App_CloudRun`* ; non réexécuté sur Memos.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic entrant interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'invocateur manquante (ou un chemin géré par le frontal, tel que `/healthz`) ; la propre réponse de Memos = la requête a atteint l'application.
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec `enable_cdn` du Lab 10.
 - IAP ajoute une connexion en amont de Memos ; Memos nécessite toujours son propre compte en aval.
 - **Sur le compte partagé, un rôle supplémentaire atteint toutes les applications du tenant**, et la suppression d'un rôle de `additional_cloudrun_sa_roles` ne le révoque **pas** — supprimez-le vous-même avec `gcloud projects remove-iam-policy-binding`. Les rôles sur un compte dédié suivent ce compte.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -524,14 +524,14 @@ La désactivation d'IAP restaure la liaison d'invocateur public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair portant un nom d'identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -541,7 +541,7 @@ La désactivation d'IAP restaure la liaison d'invocateur public.
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours) |
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création d'un secret avant de continuer. Plage valide : 0 à 300. (par ex., 30) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation restreignant l'emplacement) :
 
@@ -563,11 +563,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -590,31 +590,31 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'erreur — les secrets référencés doivent exister avant le déploiement.
 - Remplacez `secret_rotation_period` par `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` entraîne l'échec de l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` programme uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à rotation.
 - Le point d'entrée (entrypoint) de Memos définit lui-même `MEMOS_DSN`, `MEMOS_DRIVER`, `MEMOS_MODE` et `MEMOS_PORT` à chaque démarrage ; par conséquent, les entrées portant ces noms dans `environment_variables` sont écrasées avant que Memos ne les lise. Les autres paramètres `MEMOS_*` atteignent Memos sans modification.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de base de données, en effectuer une à la demande et comprendre ce qu'une sauvegarde de base de données de Memos contient ou non.
 
 **Vous allez :** modifier le planning et la conservation des sauvegardes · exécuter une sauvegarde à la demande et trouver le fichier · voir quel fichier une restauration lit réellement · comprendre pourquoi les pièces jointes ne sont pas incluses dans le dump.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage dans un bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -627,18 +627,18 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 **Ce qu'une restauration lit et ce qu'une sauvegarde couvre.** `backup_file` est un nom de fichier brut situé dans le bucket `gcs-$SERVICE-backups` du module ; l'importation lit exactement cet objet. La configuration de Memos ne fournit aucun exemple de dump, rien n'y est donc pré-chargé pour vous — envoyez votre propre dump sous ce nom avant d'activer l'importation. Le job de sauvegarde extrait uniquement la **base de données PostgreSQL** : notes, utilisateurs et lignes de métadonnées des pièces jointes. Les **fichiers** de pièces jointes résident sur le partage NFS à l'emplacement `/var/opt/memos` (Lab 11) et ne sont pas inclus dans le dump.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de conservation du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -654,18 +654,18 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : à partir de sa prochaine exécution, il supprime les archives dans `backups/` plus anciennes que cette durée et conserve les trois plus récentes), ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes après l'exportation.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lecture à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant déjà des données, l'importation s'arrête et ne modifie rien. Par conséquent, effectuez un deuxième déploiement avec un autre `application_name` et `deploy_application = false`, puis copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom de fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis configurez `enable_backup_import = false`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **Une restauration de base de données ne restitue pas les pièces jointes.** Une note restaurée qui fait référence à une pièce jointe l'affichera comme corrompue à moins que le fichier ne se trouve toujours sur le partage NFS. Conservez une copie du contenu du partage en même temps que les dumps si les pièces jointes ont de l'importance pour vous.
 - Activer `enable_backup_import` sans avoir préalablement mis en ligne le fichier génère un job d'importation sans données à lire, ce qui provoque l'échec de l'apply.
 - `backup_file` est un nom de fichier, pas un URI.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -675,14 +675,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ses actions et ses limites, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses composants associés · observer une vérification au moment du plan sur les options Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40 min et plus (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un identifiant d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -696,7 +696,7 @@ enable_backup_import  = false
 | `cicd_enable_cloud_deploy` | `false` | Yes | Détermine si le déclencheur Cloud Build CI/CD crée des releases Google Cloud Deploy (true) ou met à jour directement le service Cloud Run (false). |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique s'applique à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -715,11 +715,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -743,29 +743,29 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de l'application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Règles de validation (guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; ce paramètre est défini dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, y compris pour les retours arrière.
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement pré-construit Cloud Deploy met en miroir son image de la même manière que le chemin direct.
 - Le token GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données Memos dans le cadre d'un déploiement.
 
 **Vous allez :** déposer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur applicatif.
 **Durée :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** un bucket pour les scripts. Memos n'ayant pas de bucket applicatif, ce lab utilise le bucket `gcs-$SERVICE-backups` du socle, qui existe toujours, sous son propre préfixe `sqlscripts/`.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -779,7 +779,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 **Les paramètres NFS de ce groupe** (`nfs_volume_name`, `nfs_instance_name`, `nfs_instance_base_name`) concernent le partage sur lequel Memos conserve ses pièces jointes (Lab 11), et non les scripts SQL. `nfs_instance_name` cible un serveur NFS spécifique par nom au lieu de découvrir celui que `Services_GCP` fournit ; `nfs_instance_base_name` nomme celui que ce déploiement crée lorsqu'aucun n'est trouvé (mode autonome uniquement) ; `nfs_volume_name` correspond uniquement au nom du volume à l'intérieur de la révision. Laissez ces trois paramètres sur leurs valeurs par défaut sur un socle `Services_GCP` : pointer un Memos en cours d'exécution vers un serveur NFS différent fait disparaître toutes les pièces jointes existantes de sa vue.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Déposez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue de manière visible.
 Ils utilisent leur propre table et ne touchent pas aux tables de Memos :
@@ -797,11 +797,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2–3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -814,32 +814,32 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - Ne modifiez pas les tables de Memos de cette façon : Memos possède ce schéma et le migre au démarrage.
 - Conservez les scripts sous leur propre préfixe, séparés des sauvegardes dans `backups/`. Rien ne les supprime : le job de sauvegarde (Lab 7) ne supprime que ses propres anciennes archives.
 - `use_root = true` exécute du SQL arbitraire avec des privilèges à l'échelle de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; appliquez. Supprimez les fichiers mis en scène : `gcloud storage rm "gs://gcs-$SERVICE-backups/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Memos derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'application Web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · joindre Memos sur un nom d'hôte automatique `nip.io` · prouver que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transmission globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -851,7 +851,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; appl
 | `delete_untagged_images` | `true` | Oui | Si défini sur true, supprime automatiquement les images de conteneur sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 jours (valeur de Services_GCP). |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définissez à 0 pour désactiver la suppression basée sur l'âge. (ex. : 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 jours (valeur de Services_GCP). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -860,11 +860,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transmission) et à une modification du trafic entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -889,14 +889,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bogue basé sur le taux (rate-based ban), et les deux URL de sonde renvoient **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `memos.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["memos.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le HTTP sur le port 80 redirige vers le HTTPS tout en préservant l'hôte : `curl -sI "http://$LB_HOST/" | grep -i location`.
 - Vérifiez les accès au CDN sur un élément statique : copiez l'URL d'un script ou d'une image à partir de la source de la page (outils de développement du navigateur → Network), puis demandez-le deux fois avec `curl -sI "https://$LB_HOST/<asset-path>" | grep -i -E "age|cache"`.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 jusque-là. Patientez avant de conclure que la règle ne fonctionne pas.
 - Une fois Cloud Armor activé, l'URL `run.app` est fermée : connectez-vous à Memos via le nom d'hôte de l'équilibreur de charge.
@@ -904,7 +904,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 - Le test de disponibilité (Lab 14) se déplace vers le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -917,7 +917,7 @@ Le retour arrière (revert) supprime l'équilibreur de charge, la règle, le cer
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** voir où Memos conserve les pièces jointes importées, prouver que l'une d'elles survit à une nouvelle révision et ajouter votre propre bucket avec un montage GCS Fuse.
 
@@ -1001,7 +1001,7 @@ Ceci supprime `gcs-$SERVICE-media` et le montage supplémentaire. Le montage NFS
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** identifier l'identité de la base de données de Memos, voir quels paramètres la nomment réellement et faire pivoter son mot de passe automatiquement sans perturber Memos.
 
@@ -1096,7 +1096,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rota
 
 ---
 
-### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
+### Lab 13 — Tâches cron, services additionnels et sidecars (Groupe 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
 
 > **Objectif :** exécuter vos propres traitements aux côtés de Memos — des jobs uniques, un job planifié et un service Cloud Run
 > complémentaire — sans perdre les jobs essentiels `db-init` et `create-admin` du module.
@@ -1309,7 +1309,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 15 — Access & Networking (Group 15) {#lab-15--access--networking-group-15}
+### Lab 15 — Accès et réseau (Groupe 15) {#lab-15--access--networking-group-15}
 
 > **Objectif :** contrôler qui peut accéder au service et comment il se connecte à l'extérieur, et interpréter correctement les erreurs 404 de Cloud Run.
 
@@ -1379,7 +1379,7 @@ network_name       = ""
 
 ---
 
-### Lab 16 — Redis Cache (Group 16) {#lab-16--redis-cache-group-16}
+### Lab 16 — Cache Redis (Groupe 16) {#lab-16--redis-cache-group-16}
 
 > **Objectif :** observer précisément ce que le module transmet à l'application concernant Redis, et l'impact d'une définition de mot de passe.
 
@@ -1439,7 +1439,7 @@ redis_port   = "6379"
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a bien été créé.
 
@@ -1674,7 +1674,7 @@ Celles-ci ne sont jamais affichées dans le formulaire ; elles sont définies pa
 | `prereq_subnet_cidr_override` | `""` | **Non** | CIDR de sous-réseau primaire du VPC **intégré** (mode autonome uniquement). Vide = un /24 unique dérivé par déploiement. Ignoré sur un socle (foundation) `Services_GCP`, ce lab ne modifie donc pas ce paramètre. |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec l'authentification (AUTH) activée, définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform, restreignez donc l'accès à cet état. Définir une valeur MODIFIE également ce qu'injecte le socle (Foundation) : tant que ce champ est vide, le socle injecte REDIS_URL (redis://host:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit par conséquent le construire lui-même en y intégrant le mot de passe. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

@@ -330,7 +330,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -357,7 +357,7 @@ et le journal du job de sauvegarde le signale ; LangFlow recrée le fichier lors
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

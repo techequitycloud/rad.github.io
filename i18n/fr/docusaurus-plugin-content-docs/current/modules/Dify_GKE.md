@@ -65,7 +65,7 @@ Si Dify s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet "apportez votre propre projet" pour lequel RAD gère uniquement la facturation), et vous le restaurez vous-même dans les 30 jours — après quoi Google le supprime définitivement. La restauration est admise de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil plancher du palier (100 crédits pour le palier sandbox que la plupart des études et démos utilisent suffisent). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
 - **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logicielle Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Dify et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket hors du projet) avant de supprimer. Pour une installation par défaut sans élément irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE Autopilot conserve au moins un pod en cours d'exécution, de sorte qu'il ne descend jamais à zéro de lui-même. L'option ci-dessus s'applique uniquement à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la solution pour arrêter de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -74,7 +74,7 @@ GKE Autopilot conserve au moins un pod en cours d'exécution, de sorte qu'il ne 
 - **Conservez vos données en premier.** Des sauvegardes nocturnes sont écrites dans un bucket au sein du déploiement et sont supprimées avec celui-ci. Veillez donc à copier la sauvegarde la plus récente avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lorsque vous effectuez le déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation).** Un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits non utilisés sont reversés au formateur.
 - **Environnements gérés (pour les cabinets de conseil).** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le solde du portefeuille baisse, la facturation s'interrompt et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire remet le projet et les déploiements deviennent ceux du client.
@@ -83,7 +83,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud provenant de l'API Cloud Billing Catalog ; frais propres de RAD et estimations de crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'il indique concernant les objets Cloud Storage sans suppression différée (soft delete) ; [Dify Cloud](https://dify.ai/pricing). Les prix changent ; consultez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Dify s'exécute sous la forme d'un conteneur d'API Python/Flask (avec un worker Celery intégré et un planificateur Celery beat sous supervisord) plus
 un frontend web Next.js séparé. Le déploiement relie un ensemble ciblé de services
@@ -132,14 +132,14 @@ Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Dify workload {#a-gke-autopilot--the-dify-workload}
+### A. GKE Autopilot — la charge de travail Dify {#a-gke-autopilot--the-dify-workload}
 
 Dify exécute deux Deployments Autopilot : le pod API+worker (Flask/gunicorn + Celery via supervisord)
 et le frontend web (Next.js). L'autoscaling horizontal (Horizontal Pod Autoscaling) dimensionne chaque Deployment entre le
@@ -157,7 +157,7 @@ nombre minimal et maximal de réplicas (tous deux fixés à 1 par défaut).
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de
 charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Dify stocke toutes les données de l'application (workflows, bases de connaissances, comptes utilisateurs, clés d'API) dans une
 instance gérée Cloud SQL for PostgreSQL 15. Les pods se connectent de manière privée via le sidecar **Cloud SQL
@@ -178,7 +178,7 @@ Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret 
 tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et
 la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
-### C. Filestore (NFS) and Cloud Storage {#c-filestore-nfs-and-cloud-storage}
+### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
 Un partage **Filestore (NFS)** est monté dans chaque pod. La machine virtuelle du serveur NFS exécute également le processus Redis utilisé comme broker Celery lorsqu'aucun hôte Redis externe n'est configuré. Un bucket **Cloud Storage** dédié (`gcs-dify<resource-prefix>-storage`) est provisionné pour les fichiers et assets importés ; le pilote `google-storage` de Dify y accède via Workload Identity — aucun fichier de clé de compte de service n'est nécessaire.
 
@@ -226,7 +226,7 @@ Le `SECRET_KEY` de Dify (utilisé pour la signature JWT et le chiffrement des se
 
 Le nom du secret contenant le mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation CSI Secret Store.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, le service Dify est exposé via une adresse IP externe Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée afin que l'adresse persiste lors des redéploiements.
 
@@ -239,7 +239,7 @@ Par défaut, le service Dify est exposé via une adresse IP externe Cloud Load B
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 La sortie standard et l'erreur standard (stdout/stderr) des pods sont acheminées vers Cloud Logging ; les métriques de GKE et de Cloud SQL vont vers Cloud Monitoring. Des tests de disponibilité et des politiques d'alerte facultatifs sont disponibles.
 
@@ -252,7 +252,7 @@ La sortie standard et l'erreur standard (stdout/stderr) des pods sont acheminée
 
 ---
 
-## 3. Dify Application Behaviour {#3-dify-application-behaviour}
+## 3. Comportement de l'application Dify {#3-dify-application-behaviour}
 
 - **Configuration initiale de la base de données lors du premier déploiement.** Un job d'initialisation (`db-init`) se connecte à Cloud SQL via l'Auth Proxy et crée de manière idempotente l'utilisateur et la base de données Dify. Il s'exécute automatiquement et peut être relancé sans risque.
 - **Migrations au démarrage.** Chaque pod exécute les migrations de base de données Flask-Migrate de Dify au démarrage (`MIGRATION_ENABLED=true`), de sorte que la mise à niveau de la version de l'application applique automatiquement les modifications de schéma. Aucun job de migration séparé n'est nécessaire.
@@ -267,18 +267,18 @@ La sortie standard et l'erreur standard (stdout/stderr) des pods sont acheminée
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Dify sont répertoriés ; chaque autre entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs par défaut.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -286,7 +286,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts et de la propriété. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -296,9 +296,9 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `application_version` | `0.15.0` | Tag de version de l'image Dify ; s'applique aux conteneurs API et web. Fixez une version spécifique en production. |
 | `admin_email` | `admin@example.com` | E-mail de connexion du premier administrateur. Utilisé uniquement sur un nouveau site. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définit `false` pour provisionner l'infrastructure uniquement. |
 | `cpu_limit` | `2000m` | CPU par réplica (pod) ; 2 vCPU minimum — gunicorn et Celery se partagent cette allocation. |
@@ -311,16 +311,16 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `enable_pod_disruption_budget` | `false` | Crée un PodDisruptionBudget pour assurer une disponibilité minimale lors de la maintenance des nœuds. |
 | `pdb_min_available` | `1` | Nombre minimal de réplicas (pods) disponibles en cas de perturbation. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires. À utiliser pour surcharger `WEB_API_CORS_ALLOW_ORIGINS`, `LOG_LEVEL`, etc. |
 | `secret_environment_variables` | `{}` | Correspondance entre variable d'environnement et nom de secret Secret Manager. À utiliser pour les clés d'API des fournisseurs de LLM. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `service_type` | `LoadBalancer` | Mode d'exposition du Service. |
 | `session_affinity` | `ClientIP` | Routage persistant (sticky routing) — recommandé pour l'état de session de Dify. |
@@ -330,33 +330,33 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `namespace_name` | `""` | Espace de noms (namespace) Kubernetes. Généré automatiquement s'il est vide. |
 | `termination_grace_period_seconds` | `60` | Secondes d'attente par Kubernetes après SIGTERM avant un arrêt forcé. |
 
-### Group 7 — StatefulSet Configuration {#group-7--statefulset-configuration}
+### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `null` | Activer les PVC par réplica (pod). Le paramètre `true` sélectionne automatiquement le type de charge de travail `StatefulSet`. |
 | `stateful_pvc_size` | `10Gi` | Taille de stockage pour chaque PVC. |
 | `stateful_pvc_mount_path` | `/data` | Chemin du conteneur où le PVC par réplica (pod) est monté. |
 | `stateful_pvc_storage_class` | `standard-rwo` | StorageClass Kubernetes pour le provisionnement des PVC. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe_config` / `startup_probe` | HTTP `/health`, 30 s de délai | Sonde de démarrage (startup) — le conteneur ne reçoit aucun trafic tant que `/health` ne renvoie pas 200. |
 | `health_check_config` / `liveness_probe` | HTTP `/health` | Sonde de vivacité. |
 | `uptime_check_config` | désactivé | Test de disponibilité Cloud Monitoring optionnel. |
 | `alert_policies` | `[]` | Politiques d'alerte sur métriques optionnelles. |
 
-### Group 11 — Jobs & Scheduled Tasks {#group-11--jobs--scheduled-tasks}
+### Groupe 11 — Jobs et tâches planifiées {#group-11--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laissez vide pour utiliser le job `db-init` intégré. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Deployments Kubernetes supplémentaires aux côtés de Dify (le front-end Web est configuré automatiquement). |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
@@ -365,36 +365,36 @@ Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir
 
 Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : le contenu actuel du site reste là où il est et n'est pas copié.
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Volume Filestore partagé ; fournit également l'hôte Redis par défaut lorsqu'aucun Redis externe n'est défini. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
 | `nfs_instance_name` | `""` | Nom d'une VM GCE NFS existante. Laissez vide pour une découverte automatique. |
 | `nfs_instance_base_name` | `app-nfs` | Nom de base pour une VM GCE NFS intégrée (inline) lorsqu'aucune n'existe. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-### Group 14 — Cloud Storage & Artifact Registry {#group-14--cloud-storage--artifact-registry}
+### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Provisionner des buckets GCS supplémentaires. Le bucket `gcs-dify<resource-prefix>-storage` est toujours provisionné par Dify_Common. |
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Buckets supplémentaires au-delà du bucket de stockage provisionné automatiquement. |
 | `gcs_volumes` | `[]` | Montages GCS Fuse via le pilote CSI. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `db_name` | `dify_db` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `dify_user` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service (zero-downtime). |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
@@ -408,13 +408,13 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 > `files/` du bucket des anciennes sauvegardes, et pas seulement l'archive, sinon les plugins seront listés mais ne s'exécuteront pas. Les sauvegardes effectuées
 > avant cette modification ne contiennent aucune base de données de plugins : réinstallez les plugins après une restauration.
 
-### Group 18 — Custom SQL Scripts {#group-18--custom-sql-scripts}
+### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`,
 `custom_sql_scripts_use_root` — exécutez du SQL à partir d'un bucket GCS après le provisioning. Voir
 [App_GKE](App_GKE.md).
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -422,7 +422,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `application_domains` | `[]` | Noms d'hôtes à desservir. |
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements. **Ne définissez pas `false` pour Dify** — voir le piège Critique à la section [§6](#6-configuration-pitfalls--sensible-defaults) : sans cela, les appels API du frontend Web se résolvent vers un nom d'hôte interne inaccessible. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -433,7 +433,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 > Une personne autorisée sur une application avec IAP passe également la connexion Google des autres applications avec IAP du même projet :
 > n'en prévoyez qu'une par projet, ou les mêmes personnes sur toutes. Plus d'informations dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -442,7 +442,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -452,7 +452,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de
 localiser et d'explorer les ressources en cours d'exécution.
@@ -487,7 +487,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -520,7 +520,7 @@ avec la variante Cloud Run est décrite dans **[Dify_Common](Dify_Common.md)**.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Dify sur GKE Autopilot](../labs/Dify_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Dify sur Google Cloud Run](Dify_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

@@ -166,7 +166,7 @@ des déploiements sécurisés.
 Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement
 d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Evolution API stocke toutes les données applicatives (instances WhatsApp, contacts, discussions,
 historique des messages) dans une instance Cloud SQL for PostgreSQL 15 gérée. Le service

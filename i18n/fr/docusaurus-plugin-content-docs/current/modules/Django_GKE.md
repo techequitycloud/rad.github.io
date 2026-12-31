@@ -169,7 +169,7 @@ nombre minimum et maximum de répliques.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail
 (Deployment vs StatefulSet).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Django stocke toutes les données de l'application dans une instance Cloud SQL pour PostgreSQL 15 gérée.
 Les pods s'y connectent de manière privée via le sidecar **Cloud SQL Auth Proxy** par le biais d'un
@@ -248,7 +248,7 @@ Le mot de passe du superutilisateur (si vous en créez un via `DJANGO_SUPERUSER_
 Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Voir
 [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé via `enable_custom_domain`, et une IP statique peut être réservée afin que l'adresse persiste lors des redéploiements.
 
@@ -275,7 +275,7 @@ Monitoring. Des vérifications de disponibilité et des stratégies d'alerte opt
 
 ---
 
-## 3. Django Application Behaviour {#3-django-application-behaviour}
+## 3. Comportement de l'application Django {#3-django-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job `db-init` crée la base de données PostgreSQL
   et l'utilisateur, accorde les privilèges et installe les quatre extensions requises (`pg_trgm`,
@@ -366,9 +366,9 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `service_type` | `LoadBalancer` | Mode d'exposition du Service. |
 | `session_affinity` | `ClientIP` | Routage persistant recommandé pour le stockage de session en mémoire (in-process). |
@@ -410,15 +410,15 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `uptime_check_config` | désactivé, chemin `/` | Vérification de disponibilité Cloud Monitoring optionnelle ; désactivée par défaut. |
 | `alert_policies` | `[]` | Politiques d'alerte métrique optionnelles. |
 
-### Group 11 — Jobs & Scheduled Tasks {#group-11--jobs--scheduled-tasks}
+### Groupe 11 — Jobs et tâches planifiées {#group-11--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` (utilise les `db-init` + `db-migrate` intégrés) | Laissez vide pour utiliser la configuration de base de données et les jobs de migration par défaut. Les jobs que vous ajoutez s'exécutent en parallèle des intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés (par ex., `clearsessions`, `cleartokens`). |
 | `additional_services` | `[]` | Services GKE sidecar ou auxiliaires déployés aux côtés de Django. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
@@ -466,7 +466,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_postgres_extensions` | `false` | Définir `true` uniquement pour installer des extensions **supplémentaires** au-delà de `pg_trgm`, `unaccent`, `hstore` et `citext` (qui sont toujours installées). |
 | `postgres_extensions` | `[]` | Extensions PostgreSQL supplémentaires (par exemple, `postgis`, `uuid-ossp`). |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -488,9 +488,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Exiger une connexion Google devant Django. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
@@ -552,7 +552,7 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

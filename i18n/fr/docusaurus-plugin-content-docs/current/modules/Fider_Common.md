@@ -158,7 +158,7 @@ Pour la configuration spécifique à Fider et orientée utilisateur (variables p
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Fider sur Google Cloud Run](Fider_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Fider sur GKE Autopilot](Fider_GKE.md) — cette configuration déployée sur GKE.

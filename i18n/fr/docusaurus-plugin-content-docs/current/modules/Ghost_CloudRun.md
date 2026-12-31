@@ -48,7 +48,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le véritable compromis ici est entre la limite et le contrôle, pas le prix : un plan SaaS géré est moins cher à cette échelle, et le coût d'exécution de RAD est ce que coûtent réellement Cloud SQL, le calcul et le réseau au prix catalogue de Google, sans rien de caché dans un prix de siège groupé.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Ghost s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans pour autant le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression isolée du module Ghost, cette opération ne supprime pas un par un Cloud SQL, les machines virtuelles ou la ressource de calcul : l'ensemble du projet s'arrête simplement et aucun frais n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.
 
@@ -111,7 +111,7 @@ Ghost s'exécute en tant que conteneur Node.js sur Cloud Run v2. Le déploiement
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de service et de ressource sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Ghost service {#a-cloud-run--the-ghost-service}
+### A. Cloud Run — le service Ghost {#a-cloud-run--the-ghost-service}
 
 Ghost s'exécute en tant que service Cloud Run v2 qui met à l'échelle en fonction de la charge des requêtes, entre le nombre minimal et maximal d'instances. Les valeurs par défaut sont 0 et 1 : Ghost passe à l'échelle zéro et s'exécute sur au plus une instance, car Ghost ne prend pas en charge plusieurs instances (chacune exécuterait son propre planificateur pour les articles planifiés et les newsletters). Le maximum peut être augmenté avec `max_instance_count` si vous l'acceptez. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements sécurisés.
 
@@ -125,7 +125,7 @@ Ghost s'exécute en tant que service Cloud Run v2 qui met à l'échelle en fonct
 
 Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 Ghost stocke toutes les données de l'application (articles, membres, paramètres) dans une instance Cloud SQL for MySQL 8.0 gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'adresse IP publique). Lors du premier déploiement, un job `db-init` crée la base de données et l'utilisateur de l'application.
 
@@ -154,7 +154,7 @@ Le contenu importé (images, thèmes, fichiers) est écrit sur un partage **File
 
 Consultez [App_CloudRun](App_CloudRun.md) pour le montage NFS, GCS Fuse et CMEK.
 
-### D. Redis cache {#d-redis-cache}
+### D. Cache Redis {#d-redis-cache}
 
 Redis prend en charge la mise en cache des pages de Ghost. Lorsqu'aucun hôte Redis externe n'est configuré et que NFS est activé, l'adresse IP de l'hôte NFS est utilisée comme point de terminaison Redis.
 
@@ -234,7 +234,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -244,7 +244,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `6.83.0` | Tag de version de l'image Ghost ; incrémentez-le pour déclencher une nouvelle révision. |
 | `admin_email` | `admin@example.com` | Adresse e-mail de connexion du propriétaire, créé avec un mot de passe généré. Utilisé uniquement sur un site qui n'a pas encore de propriétaire. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -278,15 +278,15 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Attente de réplication après la création du secret. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmentez cette valeur pour la production ou la conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. **La restauration ne s'effectue que dans une base de données vide**, effectuez donc la restauration sur un nouveau site. Sur un site contenant des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique (one-time) qui permet de remplacer intentionnellement les données. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
@@ -314,9 +314,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(défini)_ | Buckets supplémentaires / montages GCS Fuse. Le bucket `ghost-content` est toujours provisionné automatiquement. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Ghost requiert MySQL 8.0 — ne modifiez pas cette valeur. |
 | `db_name` | `ghost` | Nom de la base de données MySQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
@@ -360,7 +360,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -390,7 +390,7 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

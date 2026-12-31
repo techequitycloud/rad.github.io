@@ -61,7 +61,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce prix inférieur n'inclut pas le temps de l'administrateur : patcher le système d'exploitation, faire tourner les sauvegardes de base de données, renouveler les certificats TLS et surveiller les temps d'arrêt. Cloud SQL géré par RAD, Secret Manager et la surveillance le font pour vous, ce qui est le véritable échange, pas le prix affiché.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Gatus s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire pour autant. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (via la suppression logique (« soft delete ») récupérable de 30 jours propre à Google). Contrairement à la suppression du module Gatus seul, cela ne supprime pas un par un Cloud SQL, ni les machines virtuelles, ni la ressource de calcul : le projet entier s'arrête simplement et rien n'est facturé pendant cette période d'attente, la facturation ayant déjà été dissociée.
 

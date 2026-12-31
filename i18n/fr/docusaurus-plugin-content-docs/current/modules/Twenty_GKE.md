@@ -402,7 +402,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `uptime_check_config` | désactivé, chemin `/healthz` | Vérification de disponibilité Cloud Monitoring. |
 | `alert_policies` | `[]` | Politiques d'alerte métrique facultatives. |
 
-### Group 15 — Database Backend {#group-15--database-backend}
+### Groupe 15 — Backend de base de données {#group-15--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -413,7 +413,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_postgres_extensions` | `false` | Installer des extensions PostgreSQL supplémentaires pendant `db-init`. |
 | `postgres_extensions` | `[]` | Liste des extensions à installer (par ex. `['pgvector', 'pg_trgm']`). |
 
-### Group 16 — Stateful Workload (PVC) {#group-16--stateful-workload-pvc}
+### Groupe 16 — Charge de travail avec état (PVC) {#group-16--stateful-workload-pvc}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

@@ -63,7 +63,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 | [Lab 21](#lab-21--redis-cache-group-21) | 21 | Examiner les variables Redis dont dépend Penpot et la manière dont un mot de passe Redis parvient au backend ; lire ce que couvrirait Cloud Armor | 15 min | Non | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit du projet ; parcourir un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de journaux) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -72,7 +72,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Reconnaître les paramètres que ce module affiche mais n'utilise pas, ainsi que l'adresse sur laquelle le site est servi.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, la VM du serveur NFS qui exécute également Redis, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même au préalable : la plateforme détecte automatiquement si le service existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -118,7 +118,7 @@ echo "Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  SQL=$INSTANCE  Penp
 `NS`, `SERVICE`, `PREFIX`, `DB_SECRET` et `FRONT` sont vides jusqu'à ce que le premier déploiement soit terminé ; réexécutez le bloc après la Tâche 1. La Tâche 1 ajoute `HOST` et `URL`, l'adresse HTTPS de la Gateway. Une fois que le site est passé en https (Lab 19), `$FRONT` ne répond plus que par une redirection : définissez
 `export FRONT="$URL"` à la place.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres nommés dans le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les fragments HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Modifiable sans risque (Update-safe) ou non.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées du module. Un champ marqué comme modifiable sans risque peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce repère affiche un avertissement avant sa modification, car le changement peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est réglé sur **Enforce Update Safe**, les champs non marqués sont en lecture seule : il s'agit d'une protection de la plateforme pour un déploiement de production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -129,7 +129,7 @@ echo "Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  SQL=$INSTANCE  Penp
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base de référence (baseline) correspond aux valeurs par défaut du module. Le Groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -165,7 +165,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `project_id` | *(requis)* | **Non** | L'ID du projet Google Cloud dans lequel toutes les ressources du module sont déployées (par ex., 'my-project-123'). |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex., prod, dev, t1) — la limite est fixée par la limite de 30 caractères des ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que l'application web de Penpot répond à l'adresse du frontend :
 
@@ -224,23 +224,23 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs disposant d'un accès IAM et recevant les notifications d'alerte de surveillance. |
 | `resource_labels` | `{}` | Oui | Libellés sous forme de paires clé-valeur appliqués à toutes les ressources. |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -250,11 +250,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service (Service account) et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -276,17 +276,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Résultat attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$FRONT/" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de CPU.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles de nommage des libellés GCP). Un libellé invalide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -297,7 +297,7 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier ce que voient les opérateurs sans perturber aucun nom de ressource, faire passer Penpot à une version épinglée (pinned), et identifier quel champ d'identité ne doit jamais changer.
 
@@ -307,7 +307,7 @@ fixe.
 **Durée :** 10 à 15 min · **Coût :** aucun · **Prérequis / configuration externe :** `support_users` du Lab 2
 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -323,7 +323,7 @@ permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage 
 - `application_version` est le tag des **trois** images — `penpotapp/backend`,
   `penpotapp/frontend` et `penpotapp/exporter`. Elles sont préconstruites et mises en miroir, et non compilées.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Penpot (lab)"
@@ -331,13 +331,13 @@ description         = "Penpot lab deployment"
 application_version = "<a Penpot release tag>"   # 2.20.0 or newer; published for penpotapp/backend, frontend and exporter
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Les images sont mises en miroir et les trois Deployments subissent un rolling update ; le backend est remplacé par
 `Recreate` (NFS est monté), ce qui rend Penpot brièvement indisponible, et applique les nouvelles migrations au
 démarrage. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; la gestion des images préconstruites est *vérifiée sur `Homepage`* (exécution représentative du 18-11-2026). Cette étape n'a pas été réexécutée sur ce module.
 
@@ -351,7 +351,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$FRONT/"       # 200
 
 Vos projets et fichiers sont préservés : ils résident dans Cloud SQL et sur le disque partagé, et non dans les pods.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés
   dans chaque nom de ressource ; une modification crée un nouvel espace de noms (namespace), une nouvelle base de données, un nouveau bucket, une nouvelle IP frontend et
@@ -359,7 +359,7 @@ Vos projets et fichiers sont préservés : ils résident dans Cloud SQL et sur l
 - Les migrations de Penpot ne s'exécutent pas en arrière ; effectuez une sauvegarde (Lab 17) avant de modifier la version.
 - `latest` installe **2.20.0**, la version avec laquelle le module a été testé, et non la toute dernière version de Penpot.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "Penpot - Open Source Design Tool"
@@ -367,14 +367,14 @@ description         = "Penpot - Open-source design and prototyping tool for team
 application_version = "latest"   # 2.20.0. If you installed a newer release, keep that tag instead
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** contrôler le nombre de réplicas de pods de backend en cours d'exécution et leur taille, ajouter un budget de perturbation et redimensionner le backend actif.
 
 **Vous allez :** augmenter le plancher et le plafond du HPA · ajouter un PodDisruptionBudget · redimensionner le backend actif · constater que le plan refuse l'autoscaling VPA (Vertical Pod Autoscaling) avec un minimum supérieur à 1.
 **Temps :** 30 min · **Coût :** chaque pod supplémentaire est facturé pour son CPU/sa mémoire demandée (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -401,7 +401,7 @@ lors du prochain **Update**, ce qui remplace ses pods.
 frontend ; l'exportateur conserve toujours un seul pod. Gardez `jvm_max_heap` (Lab 5) à l'intérieur de `memory_limit`.
 `container_port` doit rester à 6060 : le backend de Penpot est configuré pour écouter sur ce port.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count           = 2      # HPA floor: a second backend pod starts
@@ -411,12 +411,12 @@ pdb_min_available            = 1
 memory_limit                 = "4Gi"  # resizes the backend: its pods are replaced
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le HPA est mis à jour sur place, un PDB est créé, et les pods du backend sont remplacés par la
 nouvelle taille (`Recreate`, Penpot est donc brièvement indisponible). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -431,18 +431,18 @@ les chiffres). Ouvrez Penpot dans
 deux navigateurs et modifiez un fichier depuis les deux ; les modifications de l'un doivent apparaître chez l'autre, car
 les deux pods de backend partagent Redis (la collaboration multi-pod n'a pas été testée sur ce module).
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Prouver la protection du plan :** définissez `enable_vertical_pod_autoscaling = true` alors que `min_instance_count = 2` ; la mise à jour échoue au stade du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` s'appliquent **uniquement lors de la création** sur le Service en cours d'exécution : apply
   vert, pas de diff, aucun changement.
 - `max_instance_count` × les connexions à la base de données par pod de backend doit rester inférieur au maximum de Cloud SQL
   `max_connections`.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count           = 1
@@ -453,14 +453,14 @@ memory_limit                 = "2Gi"
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre en toute sécurité des configurations et des secrets au pod (valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod).
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · observer une valeur nommée comme un jeton (token) devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -485,7 +485,7 @@ memory_limit                 = "2Gi"
   désigne l'adresse du site lui-même : `http://<frontend IP>`, et l'adresse https de la Gateway après le déplacement
   (Lab 19). Laissez vide sauf si un autre de vos composants sert le frontend.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica sur votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -508,11 +508,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -537,7 +537,7 @@ gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotatio
 
 Un pod `2/2 Running` constitue en soi une preuve ici : une variable `secretKeyRef` impossible à résoudre empêche un pod de démarrer.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes prend environ **120 s**, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double underscore (`LAB__KEY`) et observez le rejet de la synchronisation.
@@ -545,13 +545,13 @@ Un pod `2/2 Running` constitue en soi une preuve ici : une variable `secretKeyRe
   puis relisez-les : `kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $PENPOT_FLAGS; echo $JVM_OPTS'`.
   Le lien **Créer un compte** apparaît sur `$FRONT` ; remettez-le à `false` ensuite.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait tourner (rotate) rien du tout — il planifie uniquement des notifications.
 - Les valeurs mises à jour atteignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'en cas de redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -563,7 +563,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** configurer la manière dont la charge de travail est exposée dans le cluster et dont elle se met à jour, et isoler l'espace de noms avec une NetworkPolicy sans couper le trafic réel.
 
@@ -648,7 +648,7 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** donner à chaque réplica son propre disque de bloc persistant en basculant la charge de travail vers un StatefulSet, et prouver que les données survit au remplacement d'un pod.
 
@@ -743,14 +743,14 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 8 — Module settings (Group 8) {#lab-8--module-settings-group-8}
+### Lab 8 — Paramètres du module (Groupe 8) {#lab-8--module-settings-group-8}
 
 Donnez à Penpot un serveur SMTP pour les invitations, la réinitialisation des mots de passe et les notifications, et fournissez le mot de passe dont il a besoin.
 
 **Vous allez :** activer le SMTP · transmettre le mot de passe SMTP sous forme de secret · relire les paramètres de messagerie depuis le pod du backend · envoyer un e-mail de test via Penpot.
 **Durée :** 15 à 20 min · **Coût :** aucun · **Prérequis / configuration externe :** **un compte auprès d'un fournisseur de messagerie** (hôte, port, nom d'utilisateur et mot de passe). Non testé sur ce module.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -765,7 +765,7 @@ Donnez à Penpot un serveur SMTP pour les invitations, la réinitialisation des 
 
 **Ce que fait réellement chaque paramètre.** Avec `smtp_enabled = false` (la valeur par défaut), le backend reçoit uniquement `PENPOT_SMTP_ENABLED = "false"`. Avec `true`, le backend reçoit également `PENPOT_SMTP_DEFAULT_FROM`, `PENPOT_SMTP_DEFAULT_REPLY_TO`, `PENPOT_SMTP_HOST`, `PENPOT_SMTP_PORT`, `PENPOT_SMTP_USERNAME`, `PENPOT_SMTP_USE_TLS` et `PENPOT_SMTP_USE_SSL`. **Il n'y a pas de variable de mot de passe SMTP** : fournissez `PENPOT_SMTP_PASSWORD` via `secret_environment_variables` (lab 5), comme indiqué ci-dessous.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Stockez d'abord le mot de passe dans Secret Manager, épinglé à votre région :
 
@@ -786,11 +786,11 @@ smtp_reply_to = "penpot@<your-domain>"
 secret_environment_variables = { PENPOT_SMTP_PASSWORD = "penpot-smtp-password" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Le composant de synchronisation Secret Manager récupère le mot de passe et le backend effectue un retour arrière (roll) (`Recreate`). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_GKE`* pour voir comment les valeurs en clair et secrètes parviennent à un pod ; la distribution des e-mails de Penpot n'a pas été testée sur ce module.
 
@@ -801,12 +801,12 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 
 Attendez-vous aux valeurs `PENPOT_SMTP_*`, `PENPOT_SMTP_PASSWORD=<set>`, et au mot de passe transmis par un Secret Kubernetes. Utilisez ensuite **Forgot password** sur la page de connexion de Penpot pour votre compte et vérifiez la boîte de réception, ou invitez un collègue dans votre équipe.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le port et le mode TLS doivent correspondre : 587 avec `smtp_use_tls = true`, ou 465 avec `smtp_use_ssl = true`.
 - Si la segmentation réseau est activée (lab 6), le trafic SMTP sortant sur les ports 587/465 ne figure pas dans la liste des flux de sortie autorisés.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 smtp_enabled                 = false
@@ -821,14 +821,14 @@ Supprimez ensuite le secret : `gcloud secrets delete penpot-smtp-password --proj
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** voir quels paramètres de sonde sont actifs sur ce module et ajouter une surveillance synthétique et basée sur des métriques.
 
 **Vous allez :** lire les sondes actives du backend · voir les deux variables de sonde inertes de ce groupe · créer un test de disponibilité (uptime check) ciblant l'hôte de la Gateway · ajouter une règle d'alerte personnalisée.
 **Durée :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** le paramètre `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -841,7 +841,7 @@ Supprimez ensuite le secret : `gcloud secrets delete penpot-smtp-password --proj
 
 **Où pointe un test de disponibilité.** Lorsque la Gateway est activée, le test sonde l'hôte de la Gateway, ce qui mène au frontend. Le chemin par défaut de `uptime_check_config`, `/api/health`, n'existe pas dans Penpot ; utilisez `/`, auquel le frontend répond avec l'application Web.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Vérifiez d'abord le chemin à travers la Gateway (une fois le certificat `ACTIVE`) :
 
@@ -866,11 +866,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Un test de disponibilité et une règle d'alerte sont créés ; aucune modification de charge de travail. ~3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -886,17 +886,17 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** affiche le résultat du test provenant de plusieurs régions.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Modifiez `health_check_config.path` en `/nope` et appliquez : les sondes sur le pod ne changent pas — ce qui confirme que la variable est ici inerte.
 - Le test de disponibilité surveille uniquement l'application Web : `/` répond même si le backend est potentiellement arrêté. Surveillez le backend via ses pods et ses logs (tâche 4).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un test de disponibilité dont le chemin renvoie une erreur 404 déclenche des alertes en continu alors que Penpot est sain ; vérifiez d'abord le chemin, comme indiqué ci-dessus.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/health" }
@@ -905,14 +905,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié et un service auxiliaire que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'init (avec un remplacement à l'identique de la valeur par défaut `db-init`) · ajouter un CronJob et l'exécuter à la demande · ajouter un service auxiliaire `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -922,7 +922,7 @@ alert_policies      = []
 
 **Sur ce module**, deux jobs s'exécutent toujours : le job `db-init` (`postgres:15-alpine`) de Penpot, qui crée le rôle et la base de données, et le job `penpot-first-admin`, qui s'exécute après lui et crée le premier compte sur un site qui n'en a pas. Les jobs que vous listez s'ajoutent à ceux-ci ; un job portant le même nom remplace celui intégré. Un chemin relatif `script_path` est résolu à partir du répertoire du socle (`modules/App_GKE`). Vos services auxiliaires sont ajoutés après le frontend et l'exportateur propres à Penpot, qui sont conservés.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -959,11 +959,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif de l'application (elle reçoit `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -984,20 +984,20 @@ kubectl run lab-curl -n "$NS" --rm -i --restart=Never --image=curlimages/curl:8.
 # 200
 ```
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` force Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle provoque une erreur du plan en mentionnant les jobs non positionnés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - L'un de vos jobs nommé `db-init` ou `penpot-first-admin` **remplace** le job intégré. Sans le job `db-init` de Penpot, un déploiement neuf ne dispose d'aucun utilisateur de base de données, et le backend ne peut pas démarrer.
 - Les jobs ne sont recréés que lorsque leur définition ou le script monté change ; un apply sans modification laisse les jobs terminés tranquilles.
 - Les pods auxiliaires sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 initialization_jobs = []     # your jobs go; Penpot's own stay
@@ -1005,14 +1005,14 @@ cron_jobs           = []
 additional_services = []
 ```
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, observer ses effets, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
 **Ce que vous allez faire :** activer Binary Authorization et consulter la configuration du cluster et la règle du projet · constater que la règle par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token) (`repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1025,17 +1025,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien par soi-même : la règle par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque le cluster les vérifie et que la règle du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour** (le formulaire prévient : non sécurisé pour les mises à jour). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La règle du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1050,7 +1050,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien par soi-même.** Avec la règle par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la règle du projet exige des attestations **et** que le cluster vérifie les images. Ces deux éléments sont configurés dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un token, vous configureriez :
 
@@ -1063,17 +1063,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** builder et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Une règle qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestateur de la règle, y compris les retours arrière. `Services_GCP` possède son propre attestateur, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. Ne testez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La règle Binary Authorization est un **singleton à l'échelle du projet** : son renforcement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur de CI/CD est refusé lors du plan — les releases proviennent exclusivement du pipeline.
 - Avec Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans les espaces de noms propres à chaque étape.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 enable_binary_authorization = false
@@ -1081,14 +1081,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS mutualisé utilisé par l'application, prouver que les fichiers survivent au remplacement d'un pod, et constater que la VM NFS héberge également Redis.
 
 **Ce que vous allez faire :** déplacer le point de montage vers un nouveau chemin et un nouveau nom de volume · écrire, redémarrer, lire · comparer `NFS_SERVER_IP` à `REDIS_HOST` · définir l'échéance (deadline) du Job.
 **Durée :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1103,7 +1103,7 @@ et le frontend les sert depuis ce même partage, qui y est monté en lecture seu
 NFS fait également office d'hôte Redis par défaut pour Penpot ; l'étape 3 montre que `NFS_SERVER_IP` est égal à `REDIS_HOST`. Déplacer le
 montage modifie uniquement le chemin à l'intérieur du backend : les fichiers restent sur le partage.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_nfs                  = true
@@ -1112,11 +1112,11 @@ nfs_volume_name             = "lab-nfs-vol"
 job_active_deadline_seconds = 1800
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Le modèle de pod est modifié et le pod est recréé (stratégie Recreate). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1135,17 +1135,17 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$R
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
 ```
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `enable_nfs = false` alors que `enable_redis = true` est défini et sans `redis_host` : le plan échoue, car l'hôte Redis par défaut **est** le serveur NFS. Des valeurs `NFS_SERVER_IP` et `REDIS_HOST` identiques montrent que NFS transporte à la fois Redis et les fichiers importés.
 - Avec `enable_nfs = false` (et Redis désactivé ou pointé ailleurs), la stratégie inférée devient `RollingUpdate` — vérifiez `.spec.strategy.type`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Montez le partage là où l'application **écrit réellement**. Un montage au mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seule une séquence écriture–redémarrage–lecture le prouve.
 - Les stockages basés sur des verrous (SQLite, LevelDB, bbolt, LMDB) se comportent mal sur NFS ; utilisez plutôt un disque par pod (Lab 7) pour ceux-ci.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 nfs_mount_path              = "/mnt/nfs"
@@ -1157,7 +1157,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** voir où Penpot conserve les fichiers importés, ajouter un bucket et un point de montage GCS Fuse, et chiffrer les buckets du module avec une clé gérée par le client (CMEK).
 
@@ -1257,7 +1257,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** identifier l'identité de la base de données de Penpot, l'exposer sous des noms de variables d'environnement supplémentaires, et faire pivoter son mot de passe sans interrompre Penpot.
 
@@ -1344,14 +1344,14 @@ Connectez-vous ensuite sur `$FRONT` et ouvrez votre liste de projets, qui lit la
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** planifier l'export de la base de données, effectuer une sauvegarde à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le planning du CronJob de sauvegarde et la durée de rétention · exécuter un export immédiat et retrouver le fichier dans le bucket de sauvegarde · voir quel fichier une restauration lit réellement.
 **Durée :** 25 min · **Coût :** faible (stockage dans le bucket de sauvegarde) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1364,18 +1364,18 @@ Connectez-vous ensuite sur `$FRONT` et ouvrez votre liste de projets, qui lit la
 
 **`backup_file` est le fichier lu lors d'une restauration**, sous forme de nom de fichier simple dans `gs://gcs-$SERVICE-backups/` (valeur par défaut `backup.sql`). Rien ne prépare ce fichier pour Penpot ; par conséquent, une restauration nécessite que vous ayez préalablement téléversé votre propre dump sous ce nom. La sauvegarde couvre la base de données, le disque partagé contenant les images et polices téléversées par Penpot, ainsi que les buckets du module (`backup_include_buckets`, activés par défaut).
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Le planning du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1389,19 +1389,19 @@ kubectl wait --for=condition=complete job/lab-export-now -n "$NS" --timeout=600s
 gcloud storage ls -l "gs://gcs-$SERVICE-backups/"            # a new timestamped export
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - **Restaurer via le module (non exécuté sur ce module).** Téléversez un dump PostgreSQL en tant que `gs://gcs-$SERVICE-backups/backup.sql`, définissez `enable_backup_import = true` (avec `backup_source = "gcs"`, `backup_format = "sql"`) et appliquez, puis remettez-le à `false`. Une restauration ne s'effectue que sur une base de données sans tables ; utilisez-la donc sur un nouveau site.
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et mettez à jour à nouveau.
 - Un dump de la base de données seul ne contient pas les images téléversées ; l'archive écrite par le job de sauvegarde, en revanche, les contient.
 - `backup_file` est un nom de fichier, et non une URI `gs://`.
 - Supprimez votre Job manuel ensuite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1410,14 +1410,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données Penpot pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre a de l'importance · les exécuter en tant qu'utilisateur de l'application · lire les logs du Job prouvant l'ordre d'exécution.
 **Durée :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (Étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à ce bucket.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1426,7 +1426,7 @@ backup_retention_days = 7
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécuter les scripts SQL en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1445,11 +1445,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1461,18 +1461,18 @@ kubectl logs -n "$NS" job/"$SERVICE"-custom-sql-scripts --all-containers
 kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLETIONS 1/1
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez n'importe quel script pour que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent dans quels cas root est nécessaire.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les par `01-`, `02-`…
 - Ne modifiez pas les tables propres de Penpot de cette manière : ses migrations gèrent ce schéma.
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fera en sorte que le Job ne trouve rien.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1484,14 +1484,14 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** inspecter la passerelle (Gateway) que ce module déploie par défaut, voir ce qu'elle dessert réellement et contrôler son IP statique.
 
 **Vous allez :** lire la passerelle (Gateway), la route et le certificat · voir le site répondre en https et l'ancienne adresse y rediriger · voir ce que change la désactivation de la passerelle.
 **Durée :** 30 à 40 min · **Coût :** la passerelle (un équilibreur de charge applicatif externe global et une IP statique globale) est déjà facturée dans la configuration de base · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1509,15 +1509,15 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 
 **Modifier le domaine d'un site déjà en https** l'interrompt le temps de la mise à jour : l'ancien nom cesse de fonctionner immédiatement. Si cette mise à jour échoue, relancez-la ; d'ici là, le site sera inaccessible. Ensuite, le site est en http jusqu'à ce que le nouveau certificat soit prêt, et la mise à jour suivante le fait passer en https.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 Rien à modifier pour la première partie : inspectez la configuration de base.
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 Aucune.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1539,17 +1539,17 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/"                  # 200
 
 Résultat attendu : la passerelle dessert Penpot, et l'ancienne adresse du frontal redirige uniquement vers celle-ci.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - **Désactiver la passerelle** (`enable_custom_domain = false`, non compatible avec la mise à jour sécurisée) : la passerelle, le certificat et l'IP globale sont supprimés. Le Service dorsal suit alors `service_type` (`LoadBalancer`) avec sa propre IP régionale réservée — une seconde adresse publique pour l'API. Définissez `service_type = "ClusterIP"` en même temps si vous ne le souhaitez pas. L'application Web revient à son adresse http non chiffrée.
 - `static_ip_name` renomme l'IP de la passerelle (nouvelle adresse, nouvel hôte `nip.io`, nouveau certificat).
 - Définissez `network_tags = ["lab-tag", "nfsserver"]` et confirmez que rien ne change.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Une nouvelle passerelle peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à 15 minutes après avoir indiqué `PROGRAMMED`, et le certificat prend généralement 10 à 60 minutes.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_custom_domain = true
@@ -1560,14 +1560,14 @@ network_tags         = ["nfsserver"]
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant qu'un utilisateur n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée aboutir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement, la création programmatique est dépréciée) ; la Gateway active (l'élément `enable_custom_domain = true` du lab 19, ou l'élément `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans configuration externe : les vérifications au moment du plan de l'étape 2 s'exécutent même sans cela.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1579,13 +1579,13 @@ network_tags         = ["nfsserver"]
 
 **Ce qui est couvert.** IAP se place sur la Gateway, en amont des pages et de l'API. L'ancienne adresse http du frontend ne fait que rediriger tant qu'IAP est activé, et ce également avant que https ne soit prêt. La connexion Google en elle-même n'a pas été testée sur ce module.
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Interne* si votre projet se trouve dans une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Application Web**. Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1600,7 +1600,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client et le secret : le plan échoue avec l'erreur *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et lancez un **Update**. Environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1614,17 +1614,17 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous arrivez sur Penpot. Un utilisateur ne figurant pas sur la liste voit s'afficher une page d'accès refusé d'IAP.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue avec l'erreur *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un Service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de deuxième adresse (voir la section *Explore further* du lab 19) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les associez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, ce qui donne également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée au moment du plan plutôt que de bloquer l'accès à tout le monde.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_iap              = false
@@ -1638,14 +1638,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** Pointer l'application vers un serveur Redis et comprendre exactement quelles variables le module injecte, avec et sans mot de passe.
 
 **Vous allez :** définir `redis_auth` et voir `REDIS_URL` disparaître et `REDIS_AUTH` apparaître en tant que secret.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1662,18 +1662,18 @@ iap_support_email       = ""
 
 **Cloud Armor et le CDN** (`enable_cloud_armor`, `admin_ip_ranges`, `enable_cdn`) se trouvent également dans ce groupe. Ils s'attachent à la Gateway, en amont des pages et de l'API ; l'ancienne adresse http ne fait que rediriger tant que Cloud Armor est activé. L'élément `cloud_armor_policy_name` n'est pas utilisé. Pour observer le mécanisme, définissez `enable_cloud_armor = true` avec votre plage dans `admin_ip_ranges` et lisez la règle en retour avec `gcloud compute security-policies list --project="$PROJECT"`. L'application d'une règle prend quelques minutes.
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_redis = true
 redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update**. Le Secret explicite est mis à jour et le pod est redémarré (rolling update). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1687,30 +1687,30 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 
 Comparez avec la configuration de référence, où `REDIS_URL` était présent et `REDIS_AUTH` absent.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Ne définissez pas `enable_redis = false` : le backend de Penpot se replie alors de toute façon sur l'IP du serveur NFS pour Redis, et la collaboration en dépend.
 - Pointez `redis_host` vers l'IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour utiliser un service Redis géré.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Une application qui lit `REDIS_URL` doit le construire elle-même une fois que `redis_auth` est défini, car le module cesse de composer une URL plutôt que d'y intégrer le mot de passe.
 - Pointer `redis_host` vers une adresse inexistante se déploie sans erreur et ne provoque d'échec qu'au sein de l'application. Lorsque la segmentation réseau (lab 6) est activée, la NetworkPolicy autorise le trafic sortant vers l'hôte Redis configuré.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 redis_auth = ""
 ```
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les Cloud Audit Logs détaillés pour le projet et comprendre comment le module crée — ou refuse honnêtement de créer — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé ou non.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'activation des journaux d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1720,7 +1720,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la règle Access Context Manager VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les Cloud Audit Logs détaillés pour tous les services GCP du projet. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 ```hcl
 enable_audit_logging = true
@@ -1731,11 +1731,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Update** (avertissement sur `enable_audit_logging`). Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1750,17 +1750,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et violations en mode simulation sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Dans **IAM & Admin → Audit Logs**, consultez les cases à cocher par service configurées par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violation avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux du mode simulation (dry-run) peut perturber simultanément les tirages d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_audit_logging = false
@@ -1769,7 +1769,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter la charge de travail** — contrôleur, pods, autoscaler, budget de perturbation et volumes :
 
@@ -1817,7 +1817,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1842,7 +1842,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lorsque ce module a été testé groupe par groupe sur un projet en direct.
 
@@ -1965,7 +1965,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré. Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget calendaire pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB — et non à partir du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, le premier job après une période d'inactivité attend donc qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, donc la valeur par défaut propre à App_GKE s'applique — selon le même schéma inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

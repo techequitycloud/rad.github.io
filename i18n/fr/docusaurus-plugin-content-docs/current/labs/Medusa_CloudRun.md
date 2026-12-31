@@ -111,7 +111,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
 1. Confirmez que le service est sain :
 
@@ -137,7 +137,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions :**
 
@@ -247,7 +247,7 @@ pièges propres à chaque paramètre.
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille
 (**Delete**). La suppression s'exécute `terraform destroy` et est irréversible (l'enregistrement du

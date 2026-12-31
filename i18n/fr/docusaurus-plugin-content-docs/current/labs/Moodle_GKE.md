@@ -85,7 +85,7 @@ catalogue. Chaque étape n'a pas été réexécutée sur ce module. Chaque étap
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attacher une WAF Cloud Armor qui bloque les injections SQL/XSS et limite le débit, et voir ce que `enable_cdn` fait et ne fait pas | 35 min | Oui (politique Armor, équilibreur de charge) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'audit des logs du projet ; examiner un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -94,7 +94,7 @@ catalogue. Chaque étape n'a pas été réexécutée sur ce module. Chaque étap
 - Reconnaître les paramètres affichés par ce module mais non utilisés, ainsi que ceux qui ne s'appliquent qu'au moment de la création de la charge de travail.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Filestore NFS, Redis, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -134,7 +134,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 `NS`, `SERVICE`, `PREFIX` et `DB_SECRET` sont vides jusqu'à ce que le premier déploiement soit terminé ; réexécutez le bloc après la tâche 1. La tâche 1 ajoute `HOST` et `URL` (l'adresse HTTPS publique). Plusieurs labs ci-dessous ont été écrits pour le formulaire générique du socle et font référence à `LB_IP` ; sur ce module, l'équivalent est l'adresse de la Gateway, de sorte que la tâche 1 définit également `LB_IP` sur cette adresse.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Mises à jour sécurisées ou non.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées du module. Un champ signalé comme sécurisé pour la mise à jour (update-safe) peut être modifié sur un déploiement en cours d'exécution. Un champ **ne disposant pas** de ce fanion (flag) affiche un avertissement avant que vous ne le modifiiez, car la modification peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non signalés sont en lecture seule — c'est la plateforme qui protège un déploiement de production, il ne s'agit pas d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -145,7 +145,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle de base correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc traité ici plutôt que dans son propre lab.
 
@@ -180,7 +180,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `project_id` | *(requis)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez accorder le rôle Propriétaire au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe (par exemple, 'my-project-123'). |
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple, prod, dev, t1) — la limite supérieure est fixée par la contrainte de GCP limitant à 30 caractères l'ID du compte de service. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Moodle fonctionne via la passerelle (Gateway) :
 
@@ -237,23 +237,23 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet Google Cloud, aux alertes de surveillance et aux notifications (par ex., ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés fusionnés avec les libellés de chaque ressource (aux côtés des propres libellés `application`, `deployment`, `tenant`, `managed-by`, `module` du module). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -263,11 +263,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les compartiments. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -289,17 +289,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/health.php" >/dev/null; done`) pour voir les panneaux de requêtes et de processeur bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles de nommage des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -310,14 +310,14 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** versionner Moodle de manière délibérée, suivre une montée de version jusqu'à un nouveau build et un nouveau pod, et savoir quels champs d'identité ce module ignore.
 
 **Vous allez :** épingler `application_version` et observer un nouveau build, la mise à niveau de la base de données et le déploiement (rollout) · confirmer que `application_display_name`, `application_description` et `description` ne changent rien.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -332,17 +332,17 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 - `application_version` est transmis au build de l'image en tant qu'argument `MOODLE_VERSION` ; le Dockerfile télécharge l'archive GitHub pour le tag `v<application_version>`, de sorte que la valeur sélectionne la version de Moodle (par défaut `4.5.17` ; `latest` est associé à `4.5.17`, car GitHub n'a pas d'archive `vlatest`). Il étiquette également l'image. Une version sans tag correspondant fait échouer Cloud Build.
 - `application_display_name`, `application_description` et `description` ne sont **pas utilisés**. Les deux premiers ne configurent que l'application d'exemple intégrée du socle. `description` atteint la configuration de Moodle, et le socle le copie dans une valeur interne que rien ne lit. Le tableau de bord de surveillance tire son titre de la configuration de l'application, qui ne définit aucun nom d'affichage, il conserve donc la valeur par défaut du socle `GKE Application`.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "<moodle-release>"   # a Moodle release newer than the default 4.5.17
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Le changement de version exécute Cloud Build (environ 5 à 10 minutes ; il télécharge et décompresse l'archive Moodle), puis le job `moodle-install` met à niveau la base de données, et le pod est remplacé (Recreate, entraînant une courte interruption). Les visiteurs voient une page de maintenance entre-temps ; lors du test du 24/12/2026, le site a été indisponible un peu plus de deux minutes. **Effectuez d'abord un export** (Lab 17). Les migrations au sein de la version 4.5 ont été testées ; une version 5.x ne l'a pas été.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -355,17 +355,17 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/health.php"               # 200
 
 Vos cours et vos utilisateurs survivent : ils résident dans Cloud SQL, et les fichiers importés résident dans `moodledata` sur le partage NFS, et non dans le pod. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, de sorte qu'une image reconstruite sous un tag réutilisé est tout de même récupérée. *Administration du site → Notifications* affiche la version de Moodle désormais en cours d'exécution.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_display_name = "Lab Moodle"` et appliquez : le titre du tableau de bord (Lab 2) reste tel qu'il était, ce qui confirme que le champ est inerte sur ce module.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un nouvel espace de noms, une nouvelle base de données, de nouveaux secrets et un nouveau répertoire NFS, et rend les anciens orphelins.
 - Une montée de version reconstruit l'image ; si le build échoue, la charge de travail conserve l'image précédente.
 - Moodle ne peut pas être rétrogadé (downgrade) : le job `moodle-install` refuse une version `application_version` plus ancienne que la base de données et ne modifie rien. Effectuez une sauvegarde (Lab 17) avant de changer de version.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Moodle LMS"
@@ -375,14 +375,14 @@ application_description  = "Moodle Learning Management System on GKE Autopilot"
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** contrôler le nombre de réplicas de pods en cours d'exécution et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et découvrir quels paramètres de runtime ne sont appliqués qu'au moment de la création de la charge de travail.
 
 **Vous allez :** augmenter le minimum et le maximum du HPA et observer l'apparition d'un deuxième pod · allonger le délai d'expiration de l'équilibreur de charge · modifier la taille du pod et le voir remplacé · constater que le plan refuse un VPA avec un minimum supérieur à 1.
 **Durée :** 30 min · **Coût :** chaque pod supplémentaire est facturé pour ses requêtes CPU/mémoire demandées (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans recréation | Ce qu'elle fait |
 |---|---|---|---|
@@ -409,7 +409,7 @@ application_description  = "Moodle Learning Management System on GKE Autopilot"
 **Remarques spécifiques au module.** Sur ce module, `cpu_limit` et `memory_limit` sont les paramètres de taille en direct ; ils atteignent le pod par le biais de la configuration de Moodle, et le paramètre `container_resources` du socle (ici une variable de câblage de la plateforme) est ignoré. Les valeurs par défaut sont 2 vCPU et 4 Gio ; les recommandations du module préconisent au moins 2 Gio. `container_port` doit rester `8080` : le script de démarrage lie Apache à `PORT` ou, lorsque cela n'est pas défini, à 8080, et rien ne définit `PORT` sur GKE.
 Plusieurs pods peuvent fonctionner sans problème pour Moodle ici : ils partagent `moodledata` sur NFS et les sessions dans Redis.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts
@@ -419,11 +419,11 @@ cpu_limit          = "3000m"   # the pod is replaced with this size (see Verify)
 memory_limit       = "6Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le HPA est mis à jour sur place et met à l'échelle le Deployment à 2 pods en une minute ou deux. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -438,19 +438,19 @@ kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 
 Résultat attendu : le HPA indique `2/5` et deux pods s'exécutent. Les colonnes de ressources affichent les tailles que vous avez définies (Autopilot peut arrondir une taille à une valeur qu'il autorise) : les pods sont remplacés par la nouvelle taille. *Lu à partir du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Preuve de la protection du plan :** définissez `enable_vertical_pod_autoscaling = true` alors que `min_instance_count = 2`. La mise à jour échoue au plan avec le message *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Essayez ensuite `min_instance_count = 1` avec le VPA activé : l'application réussit, `kubectl get vpa -n "$NS"` indique `$SERVICE-vpa`, et `kubectl get hpa -n "$NS"` affiche **No resources found**.
 - **Image pré-construite :** `container_image_source = "prebuilt"` avec un `container_image` vide fait échouer le plan — essayez-le pour voir le message. Une véritable image pré-construite doit écouter sur `container_port` et répondre au chemin de la sonde, sinon le déploiement ne devient jamais Ready.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` ne sont pris en compte qu'**au moment de la création** sur un déploiement en cours d'exécution : apply vert, pas de diff, pas de modification.
 - Sur Autopilot, vous payez pour les **requêtes**. Si vous ne définissez pas de requêtes, elles deviennent égales aux limites.
 - `max_instance_count` × les connexions à la base de données par pod doit rester inférieur à la limite `max_connections` de Cloud SQL.
 - Les tâches planifiées ne dépendent pas du nombre de pods : un job Cloud Scheduler appelle le cron de Moodle chaque minute (Lab 11).
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count = 0
@@ -465,14 +465,14 @@ Le HPA redimensionne le nombre de pods à un seul.
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — des valeurs textuelles sous forme de variables d'environnement, des secrets Secret Manager via la synchronisation Secret Manager de GKE, et des valeurs textuelles ressemblant à des identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement textuelles · observer une valeur nommée comme un jeton devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -482,7 +482,7 @@ Le HPA redimensionne le nombre de pods à un seul.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création ou la mise à jour d'un secret avant l'exécution des étapes dépendantes. |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est requise. Spécifié sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation (par ex., '2592000s' pour 30 jours, '7776000s' pour 90 jours). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -505,11 +505,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod fait l'objet d'un retour arrière/redémarrage (roll). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -536,18 +536,18 @@ Moodle ignore les variables `LAB_*` ; elles servent uniquement à illustrer le m
 
 Un pod dont tous les conteneurs sont `Running` constitue en soi un indice ici : un `secretKeyRef` impossible à résoudre empêche un pod de démarrer.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes effectue une rotation toutes les **120 s** environ, de sorte qu'en ~1 à 2 minutes, `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom comportant un double tiret bas (`LAB__KEY`) et observez le rejet par la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait l'objet d'aucune rotation — il planifie uniquement des notifications.
 - Les valeurs ayant fait l'objet d'une rotation atteignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -559,14 +559,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** Définir la manière dont la charge de travail est exposée au sein du cluster et la façon dont elle se déploie, et isoler l'espace de noms à l'aide d'une NetworkPolicy sans couper le trafic réel.
 
 **Vous allez :** ajouter un deuxième port de Service · changer l'affinité de session · définir le délai de grâce et le délai d'attente du déploiement · activer la segmentation réseau et prouver que l'application dessert toujours le trafic et accède toujours à sa base de données et à Redis.
 **Durée :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** le service mesh nécessite Cloud Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD ; les CIDR `prereq_*` s'appliquent uniquement à un cluster intégré (et non au chemin du socle de ce lab).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -589,7 +589,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 **`enable_multi_cluster_service`** se trouve également dans ce groupe, mais il est **inerte** : le wrapper le transmet au socle, qui déclare la variable sans jamais l'utiliser, de sorte qu'aucun `ServiceExport` n'est créé quel que soit votre paramétrage. Ce lab ne le modifie pas.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 extra_service_ports = [{
@@ -604,11 +604,11 @@ deployment_timeout               = 1800
 enable_network_segmentation      = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Le Service est mis à jour sur place, une NetworkPolicy est créée, et la modification du modèle de pod déclenche un déploiement. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -629,19 +629,19 @@ Connectez-vous ensuite à Moodle et ouvrez un cours : la connexion prouve que le
 
 La NetworkPolicy autorise explicitement les plages de l'équilibreur de charge et des sondes de santé, le trafic client sur le port du conteneur (un équilibreur de charge L4 conserve l'adresse IP du client), le DNS, HTTPS vers les API Google, l'accès sortant vers l'IP privée Cloud SQL réelle et vers l'hôte Redis.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `deployment_strategy = "RollingUpdate"` et effectuez une montée de version : deux pods se chevauchent brièvement. Avec NFS monté, c'est précisément la situation que l'élément `Recreate` déduit évite.
 - `service_type` n'a aucun effet visible lorsque la Gateway est active : le Service est créé en tant que `ClusterIP` de toute façon (Lab 19). Accédez-y directement avec `kubectl port-forward -n "$NS" svc/"$SERVICE" 8080:80`.
 - `namespace_name = "lab-shared"` (sur un déploiement neuf) place l'application dans un espace de noms que vous nommez ; `NS` et `SERVICE` diffèrent alors.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Activez la segmentation uniquement après avoir cartographié le trafic réel de l'application. Le module couvre la base de données, Redis, le DNS, les API Google et l'équilibreur de charge ; tout le reste (une API tierce sur un port autre que le 443, un autre espace de noms) est bloqué. Pour Moodle, cela inclut les e-mails sortants sur le port 587 ou 25 une fois que vous configurez SMTP, ainsi que les téléchargements de plugins ou de packs de langues à partir d'hôtes non-Google — déduit des règles de politique, non testé.
 - `extra_service_ports` doit rester en mode TCP uniquement sur un Service LoadBalancer — mélanger UDP bloque définitivement le Service.
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors de l'apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 extra_service_ports              = []
@@ -652,14 +652,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** attribuer à chaque réplica son propre disque de bloc persistant en basculant la charge de travail vers un StatefulSet, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en un StatefulSet avec un PVC HDD de 10 Gio · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod, puis relire le marqueur depuis le réplica de remplacement.
 **Durée :** 35 min · **Coût :** un disque persistant standard de 10 Gio par réplica (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -677,7 +677,7 @@ enable_network_segmentation      = false
 rien dans `/srv/appdata` ; le fichier marqueur ci-dessous est le vôtre. Des disques par pod ne constitueraient pas non plus la bonne
 destination pour `moodledata`, que chaque pod doit partager.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -691,7 +691,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1000            # kubectl exec runs as root, so the marker writes either way
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne sont pas sécurisés pour les mises à jour (update-safe). Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une brève interruption. ~10 minutes. Ensuite :
 
@@ -699,7 +699,7 @@ Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne sont pas 
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -717,20 +717,20 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- cat /srv/appdata/marker.txt   # 
 curl -s -o /dev/null -w "%{http_code}\n" "$URL/health.php"   # 200: still serving
 ```
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Essayez `stateful_pvc_mount_path = "/mnt/nfs"` (le chemin NFS) : le plan échoue — *"A container cannot mount two volumes at one path."*
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue avec les compagnons de taille/chemin s'ils sont absents.
 - Augmentez `min_instance_count` à 2 : un second pod `$SERVICE-1` démarre uniquement une fois que `-0` est Ready (`OrderedReady`) et obtient son **propre** PVC `data-$SERVICE-1` — le stockage par pod n'est pas un stockage partagé (utilisez le NFS, Lab 13, pour cela).
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` s'applique uniquement à la création sur un StatefulSet : le modifier ultérieurement s'affiche en vert (apply) mais ne change rien.
 - Modifier `stateful_pvc_storage_class` ultérieurement n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans différence dans le plan.
 - La classe par défaut s'appuie sur des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; passer l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue parfois avec le message *"Missing Resource Identity After Update"* (un bogue du provider). Le changement a généralement été appliqué : relancez **Apply** à l'identique ; l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = null       # back to Deployment
@@ -748,14 +748,14 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** plafonner le total du CPU, de la mémoire et du nombre d'objets que l'espace de noms peut utiliser, avec un dimensionnement permettant aux déploiements normaux de tenir.
 
 **Vous allez :** créer un ResourceQuota avec de la marge · lire l'utilisation en direct par rapport à celui-ci · constater que le plan rejette une valeur mémoire sous forme d'entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -768,7 +768,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 | `quota_max_services` | `""` | Oui | Nombre maximal de Services. |
 | `quota_max_pvcs` | `""` | Oui | Nombre maximal de PVC. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -781,11 +781,11 @@ quota_max_services    = "10"
 quota_max_pvcs        = "5"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Apply**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -794,30 +794,30 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Attendu : `Used` affiche le ou les pods en cours d'exécution — application plus sidecar proxy — largement en dessous de `Hard`.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue sur la validation des variables avant que quoi que ce soit ne change.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par ex. `quota_cpu_requests` égal à la valeur utilisée) et effectuez une montée de version ou `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surtension (surge) est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota comptabilise **chaque** pod de l'espace de noms, y compris les Jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, pas pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les mises à jour progressives (rolling updates).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
 ```
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objective :** Maintenir l'application accessible lors de perturbations volontaires telles que les mises à niveau de nœuds Autopilot, et répartir les réplicas entre domaines de pannes.
 
 **Vous allez :** exécuter deux réplicas avec un PDB autorisant exactement une éviction · ajouter des contraintes de répartition topologique (topology spread constraints) et les observer sur la spécification des pods · découvrir quelles valeurs de PDB bloquent définitivement les vidanges (drains).
 **Temps :** 20 min · **Coût :** un second pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -826,7 +826,7 @@ enable_resource_quota = false
 | `enable_topology_spread` | `false` | Oui | Ajoute des contraintes de zone et de nœud `topologySpreadConstraints` à la spécification du pod. |
 | `topology_spread_strict` | `false` | Oui | `true` = `DoNotSchedule` (les pods peuvent rester en attente [Pending]) ; `false` = `ScheduleAnyway`. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -837,11 +837,11 @@ enable_topology_spread       = true
 topology_spread_strict       = false  # safe with few replicas/zones
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le PDB est mis à jour, le modèle de pod intègre les contraintes de répartition (un rollout) et le HPA passe à 2. ~5–10 minutes. Sur un StatefulSet (si vous avez conservé le lab 7), vous pouvez rencontrer l'erreur du fournisseur "Missing Resource Identity" — relancez **Update**.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -853,18 +853,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 # kubernetes.io/hostname       ScheduleAnyway
 ```
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` vaut `0` — 50 % d'un réplica s'arrondit à un, de sorte qu'un seul pod ne peut jamais être évincé volontairement.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant chaque réplica bloquerait définitivement les vidanges de nœuds.
 - `topology_spread_strict = true` avec deux réplicas parvient généralement à se planifier sur Autopilot ; avec plus de réplicas que de zones, surveillez les événements `FailedScheduling`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque toutes les vidanges et mises à niveau GKE. Conservez une marge.
 - `pdb_min_available = "1"` sur un réplica unique autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 min_instance_count     = 0
@@ -875,7 +875,7 @@ enable_topology_spread = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objective :** comprendre les sondes de Moodle et pourquoi son chemin de vivacité détermine si la Gateway le dessert, voir ce que son fichier de santé statique prouve et ne prouve pas, puis ajouter une surveillance synthétique et basée sur des métriques.
 
@@ -884,7 +884,7 @@ actives sur ce module · créer un test de disponibilité (uptime check) ciblant
 **Temps :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :**
 l'élément `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -902,7 +902,7 @@ l'élément `support_users` du lab 2 si vous souhaitez que les alertes notifient
 
 `/health.php` est un fichier PHP statique qui renvoie toujours `200 OK`, de sorte que la sonde de santé de la Gateway reçoit son code 200 littéral. Les pages de Moodle ne conviendraient pas : elles redirigent lorsqu'elles sont interrogées sous un autre nom d'hôte que `wwwroot`, comme le fait une sonde. Le revers de la médaille est que ni les sondes ni la Gateway ne remarquent lorsque Moodle lui-même est défaillant (pas de base de données, pas de Redis, `moodledata` saturé) : les descriptions des deux variables de sonde affirment que le chemin reflète l'état de la base de données, ce qui n'est pas le cas. L'élément `config.php` de Moodle répond également à toute requête dont l'agent utilisateur (user agent) contient `GoogleHC` par un simple `ok`, mais `/health.php` ne charge pas `config.php`, de sorte que cette branche n'est pas ce qui maintient la Gateway en bonne santé ici.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 uptime_check_config = {
@@ -921,11 +921,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Un test de disponibilité et une règle d'alerte sont créés ; le pod n'est pas modifié. ~3–5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -944,33 +944,33 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** (tests de disponibilité) indique que le test réussit depuis plusieurs régions.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Modifiez `health_check_config` et appliquez : les sondes du pod et l'élément `HealthCheckPolicy` ne changent pas — ce qui confirme quelle variable est active.
 - Exécutez la sonde de la même manière que kubelet (tâche 2, étape 3) sur `/` et `/health.php` et comparez les codes d'état.
 - Une page Moodle telle que `/login/index.php` constituerait un test de disponibilité plus robuste ; confirmez avec `curl` via `$URL` qu'elle renvoie 200 (et non une redirection) avant de l'utiliser. Conservez la sonde de **vivacité** sur `/health.php` : Moodle répond par une erreur 503 sur ses propres pages lors des mises à niveau, ce qui entraînerait le redémarrage du pod.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne définissez pas `liveness_probe.path` sur `/`**, ni sur aucun chemin qui redirige ou renvoie 204. Le pod reste prêt (Ready) et l'élément `kubectl` a l'air sain, tandis que la Gateway renvoie une erreur 503.
 - Un test de disponibilité n'accepte que les codes 2xx. Son élément `uptime_check_config.path` par défaut est `/` ; `/health.php` est le chemin qui ne dépend pas des propres redirections de Moodle.
 - Voir `gcloud compute backend-services get-health` afficher `EMPTY` n'apporte aucune information utile ; seule la réponse HTTP via la Gateway constitue le signal pertinent.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
 alert_policies      = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objective :** exécutez des jobs d'installation ponctuels dans un ordre contrôlé, un CronJob planifié et un service complémentaire (sibling) que l'application joint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs à côté des jobs par défaut (`db-init` et `nfs-init` sont illustrés dans l'exemple) · ajouter un CronJob et l'exécuter à la demande · ajouter un service complémentaire `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -978,7 +978,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Oui | Jobs planifiés (cron) exécutés dans le cluster selon une périodicité récurrente. |
 | `additional_services` | `[]` | **Non** | Services compagnons supplémentaires déployés aux côtés de l'application. Supprimer une entrée disposant d'un persistent_volume supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -1036,11 +1036,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. Nouveaux jobs, CronJob, Deployment + Service pour `nginx`, et déploiement progressif (rollout) de l'application (qui intègre `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1060,13 +1060,13 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'curl -s -o /dev/null -w "%{http_
 # 200
 ```
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** du job ; seul `execute_on_apply = true` oblige Terraform à attendre son **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → chaîné → profond). Un cinquième niveau ou un cycle provoque un échec du plan en nommant les jobs non positionnés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les éléments `db-init`, `nfs-init` et `moodle-install` propres au module s'exécutent toujours, que vous les listiez ou non. Un job personnel portant le même nom **remplace** celui intégré, modifiez donc ces entrées avec précaution. Un job personnel sans `depends_on_jobs` est créé après `db-init` et `nfs-init` ; nommez `moodle-install` à cet endroit s'il nécessite un Moodle installé.
 - Le cron Moodle propre au module n'est pas une entrée `cron_jobs` : il s'agit d'un job Cloud Scheduler (`…-moodle-cron`, chaque minute, `POST $URL/admin/cron.php` avec le mot de passe du cron dans le corps de la requête) qu'aucune variable ne contrôle. C'est ce qui exécute les tâches planifiées de Moodle : l'élément `config.php` de l'image active le cron web et configure son mot de passe, il n'y a donc rien à paramétrer dans Moodle. L'image possède également sa propre entrée `cron` horaire, mais celle-ci est lancée sans les paramètres de base de données ; ne vous y fiez donc pas (d'après le code ; non testé).
@@ -1075,7 +1075,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'curl -s -o /dev/null -w "%{http_
 - Le job `db-init` crée le rôle, la base de données et `pg_trgm` de Moodle, et applique les attributions de propriété et de schéma. Un job personnel nommé `db-init` doit faire de même.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []           # back to the module's own definitions
@@ -1085,14 +1085,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objective :** activez Binary Authorization pour cette application, observez ce qu'elle fait et ne fait pas, et comprenez comment sont configurés le pipeline Cloud Build déclenché par GitHub et le pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour le CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour le CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour le CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1106,18 +1106,18 @@ additional_services = []
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images sont refusées uniquement lorsque le cluster les vérifie et que la politique du projet exige des attestations. Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 | `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Oui | `ALWAYS_ALLOW`, `REQUIRE_ATTESTATION`, `ALWAYS_DENY`. |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
 binauthz_evaluation_mode    = "ALWAYS_ALLOW"   # every image runs; nothing is blocked
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (l'interface avertit : non update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1132,7 +1132,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images sont refusées uniquement lorsque la politique du projet exige des attestations **et** que le cluster vérifie les images. Ces deux éléments sont configurés dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un token, vous définiriez :
 
@@ -1145,17 +1145,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Une politique exigeant des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image n'ayant pas été signée par chaque attestor de la politique, retours arrière (rollbacks) compris. `Services_GCP` possède son propre attestor, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. Testez ceci uniquement dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte l'ensemble des charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 binauthz_evaluation_mode    = "ALWAYS_ALLOW"
@@ -1164,14 +1164,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Constater que le partage NFS constitue la solution `moodledata` de Moodle, prouver qu'un fichier de cours importé survit au remplacement d'un réplica, et comprendre que la VM NFS héberge également le serveur Redis de Moodle.
 
 **Ce que vous allez faire :** déplacer le point de montage vers un nouveau chemin et un nouveau nom de volume et observer `moodledata` suivre le mouvement · importer, redémarrer, lire · comparer `NFS_SERVER_IP` avec l'hôte Redis · définir le délai d'expiration du job.
 **Durée :** 20 min · **Coût :** nul (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1185,7 +1185,7 @@ enable_binary_authorization = false
 
 Le job `nfs-init` crée `filedir`, `temp`, `cache` et `localcache` sous `nfs_mount_path` sur le partage et les attribue à l'utilisateur du serveur web.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs                  = true
@@ -1194,11 +1194,11 @@ nfs_volume_name             = "lab-nfs-vol"
 job_active_deadline_seconds = 1800
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour (Update)**. Le modèle de réplica (pod template) change et le réplica est recréé (stratégie Recreate). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1218,17 +1218,17 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$R
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définir `enable_nfs = false` : le plan échoue, car Moodle n'aurait aucun endroit où stocker ses fichiers (et l'hôte Redis par défaut **est** le serveur NFS).
 - Explorer le contenu de `moodledata` avec `kubectl exec … -- du -sh "$MOODLE_DATA_DIR"/*` pour voir quelles parties augmentent (`filedir` stocke les fichiers importés par hachage de contenu).
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **`enable_nfs` ne peut pas être désactivé sur Moodle** : le plan le refuse (*"Moodle keeps its uploaded files in nfs_mount_path, and nothing is mounted there"*).
 - Le déploiement (rollout) consécutif à une modification de montage attend la vérification des propriétaires et les sondes ; patientez avant de conclure qu'il est bloqué.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 nfs_mount_path              = "/mnt/nfs"
@@ -1240,14 +1240,14 @@ Les fichiers de Moodle restent sur le partage (`/share/<SERVICE>`) pendant toute
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket applicatif, le monter dans le réplica à l'aide du pilote CSI GCS Fuse, y écrire en tant qu'utilisateur applicatif sans privilèges (non-root), et le chiffrer à l'aide d'une clé gérée par le client.
 
 **Ce que vous allez faire :** créer un bucket `assets` avec versionnement · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le réplica et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1262,7 +1262,7 @@ Les fichiers de Moodle restent sur le partage (`/share/<SERVICE>`) pendant toute
 
 **Moodle ne lit ni n'écrit dans ces buckets par défaut.** Le bucket par défaut `data` et le bucket `moodle-data` de la configuration de Moodle sont créés mais non montés ; Moodle conserve ses lignes dans PostgreSQL et ses fichiers dans `moodledata` sur NFS (Lab 13). L'élément `config.php` de Moodle peut charger des thèmes ou des plugins à partir d'un bucket monté si vous définissez `MOODLE_THEME_DIR` ou `MOODLE_PLUGIN_DIR` (Lab 5) sur le chemin de montage. Ne pointez jamais `moodledata` vers un bucket : Moodle nécessite un verrouillage de fichiers que le stockage d'objets ne fournit pas.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1285,11 +1285,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour (Update)** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas protégés contre les mises à jour). Un bucket et potentiellement une clé KMS sont créés, et le réplica est recréé avec le conteneur secondaire (sidecar) Fuse. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1305,20 +1305,20 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 
 L'écriture doit atteindre le **bucket** et ne pas se limiter à réussir dans le conteneur — la dernière commande le prouve.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Le pilote GKE Fuse ne définit pas par défaut un propriétaire inscriptible pour les utilisateurs sans privilèges (non-root), ce à quoi servent les options `uid`/`gid`. `kubectl exec` s'exécute en tant que root, de sorte que l'écriture de la sonde ci-dessus réussit dans les deux cas ; le code PHP propre à Moodle s'exécute en tant que `www-data` (UID 33) sous Apache et nécessite `uid=33`/`gid=33` pour écrire. Vérifiez avec `kubectl exec … -- su -s /bin/sh www-data -c 'touch /srv/gcs/www.txt'`.
 - Importez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et répertoriez-le depuis le réplica après l'expiration du cache de statistiques (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` n'est **pas** sécurisé contre les mises à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient en rien un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1328,14 +1328,14 @@ manage_storage_kms_iam = false
 
 Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GCP ; la clé reste (inutilisée) dans le projet.
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** Découvrir quelles variables Redis sont lues par le gestionnaire de sessions de Moodle, celles que le module socle ajoute en plus, et comment un mot de passe parvient jusqu'à Moodle.
 
 **Vous allez :** lire les variables Redis de Moodle et du socle dans le pod · prouver que les sessions fonctionnent de bout en bout · voir (sans appliquer les modifications sur le serveur Redis partagé) ce que changeraient `redis_port` et `redis_auth`.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** `enable_nfs = true` (par défaut) ou `redis_host`, car l'hôte Redis par défaut est le serveur NFS.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1344,7 +1344,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 | `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis écoute. Doit correspondre au port configuré sur l'instance Redis. Moodle l'utilise pour se connecter lors des opérations de session et de cache (ex. : '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements en production utilisant Memorystore avec l'authentification activée (AUTH), définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform ; restreignez donc l'accès à cet état. Définir une valeur MODIFIE également ce que le socle injecte : tant qu'il est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois défini, le socle injecte REDIS_AUTH sous forme de SECRET plutôt que de simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Conservez les valeurs par défaut — Redis est déjà actif pour Moodle, hébergé par la VM du serveur NFS :
 
@@ -1357,11 +1357,11 @@ redis_auth   = ""
 
 **Ce que Moodle fait avec Redis ici.** Sessions uniquement : le paramètre `config.php` de Moodle bascule sur le gestionnaire de sessions Redis lorsque `MOODLE_REDIS_ENABLED` est défini sur `true`, en utilisant `MOODLE_REDIS_HOST`, `MOODLE_REDIS_PORT` et `MOODLE_REDIS_PASSWORD`. Cela ne configure pas le cache d'application de Moodle (MUC) ; celui-ci se paramètre dans les pages d'administration de Moodle. Le wrapper définit `MOODLE_REDIS_HOST` sur `redis_host`, ou sur `$(NFS_SERVER_IP)` si cette dernière est vide, ce que Kubernetes développe à partir de la variable `NFS_SERVER_IP` du pod (et que le point d'entrée de l'image résout en repli). Le Redis par défaut écoute sur le port 6379. Sur un nouveau locataire (tenant), il demande un mot de passe ; la plateforme transmet d'elle-même le mot de passe du locataire à Moodle (`RAD_REDIS_PASSWORD`), vous pouvez donc laisser `redis_auth` vide. Modifier `redis_port` ou `redis_auth` par rapport au Redis par défaut interrompt toutes les connexions tant que les sondes restent au vert. Ne les modifiez qu'en faisant pointer `redis_host` vers un serveur Redis qui utilise réellement ces valeurs.
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Rien à appliquer si les valeurs sont inchangées ; sinon, cliquez sur **Update** (le pod redémarre, environ 5 minutes).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1378,17 +1378,17 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo MOODLE_REDIS_HOST=$MOODLE_R
 
 Vérifiez que `MOODLE_REDIS_HOST` est égal à `NFS_SERVER_IP` à l'intérieur du pod. Connectez-vous ensuite à Moodle et ouvrez une deuxième page : rester connecté — y compris après `kubectl rollout restart "$WL" -n "$NS"` — prouve que les sessions résident dans Redis et non dans le pod.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = false` : `MOODLE_REDIS_ENABLED` devient `false`, les variables `REDIS_*` du socle disparaissent, tous les utilisateurs sont déconnectés une fois, et Moodle conserve les nouvelles sessions sous forme de fichiers dans `moodledata` sur le partage NFS (ce qui fonctionne toujours entre les pods).
 - Faites pointer `redis_host` vers l'adresse IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour utiliser un Redis managé. Avec un mot de passe, `redis_auth` parvient à Moodle sous la forme `MOODLE_REDIS_PASSWORD` via le Secret explicite du module (et le socle bascule `REDIS_URL` en `REDIS_AUTH`). Lu à partir du code ; non testé.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une panne de Redis interrompt toutes les connexions pendant que `/health.php`, les sondes et la Gateway restent opérationnels.
 - Faire pointer `redis_host` vers une adresse inexistante se déploie correctement et échoue uniquement au sein de l'application. Si la segmentation réseau (Lab 6) est active, la NetworkPolicy autorise le trafic sortant (egress) vers l'hôte Redis configuré.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = true
@@ -1399,14 +1399,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 16 — Database Configuration (Group 16) {#lab-16--database-configuration-group-16}
+### Lab 16 — Configuration de la base de données (Groupe 16) {#lab-16--database-configuration-group-16}
 
 > **Objectif :** Adapter la connexion à la base de données aux noms de variables attendus par une application, comprendre quelles configurations de base de données sont inactives ou dangereuses, et exécuter une rotation réelle de mot de passe.
 
 **Vous allez :** ajouter des variables d'environnement alias pour l'hôte, l'utilisateur, le nom, le port et le mot de passe · confirmer que `application_database_name`/`user` ne renomment rien · activer la rotation automatique des mots de passe, la déclencher et confirmer que l'application se reconnecte.
 **Durée :** 40 min · **Coût :** faible (un Cloud Run Job de rotation, un service de répartition et un déclencheur Eventarc) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1438,7 +1438,7 @@ redis_auth   = ""
 - `database_type` est **inactif** : le socle récupère le moteur à partir de la configuration de Moodle (`POSTGRES_15`), et `config.php` force en dur `dbtype = 'pgsql'`. `enable_mysql_plugins` et `mysql_plugins` ne s'appliquent pas.
 - Moodle n'a pas besoin des alias `DB_*` ; ceux présentés ci-dessous illustrent uniquement le mécanisme.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 db_name                        = "labgkedb"          # set to prove it is inert
@@ -1452,11 +1452,11 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 120
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update**. Le pod redémarre avec les nouvelles variables d'environnement ; le job de rotation, le répartiteur et le déclencheur sont créés. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1491,18 +1491,18 @@ Connectez-vous ensuite à Moodle et ouvrez un cours — cette page interroge la 
 gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --format="table(name,state)" | head -3
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - `database_type = "NONE"` avec `enable_cloudsql_volume = true` provoque l'échec du plan — lisez l'erreur ; rien n'est modifié.
 - `enable_postgres_extensions = true` avec `database_type = "MYSQL"` provoque l'échec du plan.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours d'exécution.** Cela écrit une nouvelle version de secret alors que la base de données conserve l'ancien mot de passe, et l'ancienne version est détruite — toutes les connexions échouent jusqu'à ce que `db-create` soit réexécuté. Utilisez plutôt la rotation.
 - Après une rotation, les pods conservent le mot de passe avec lequel ils ont démarré. Les nouvelles connexions à la base de données provenant d'un pod non redémarré échouent dès que l'ancien mot de passe cesse de fonctionner ; redémarrez la charge de travail après l'intervalle de synchronisation (l'étape ci-dessus s'en charge).
 - Sur GKE, toutes les variables d'hôte de base de données, y compris `DB_IP` et l'alias d'hôte, se résolvent en `127.0.0.1` (le proxy). Sur Cloud Run, le même alias se résume à l'adresse IP privée de l'instance — ne présumez pas qu'elles correspondent d'une plateforme à l'autre.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 db_name                       = "moodle"
@@ -1518,14 +1518,14 @@ rotation_propagation_delay_sec = 90
 
 La désactivation de la rotation supprime le job, le répartiteur et le déclencheur ; le mot de passe actuel (ayant subi la rotation) reste valide.
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** planifier l'export de la base de données, effectuer une sauvegarde à la demande et restaurer un fichier de sauvegarde dans la base de données.
 
 **Vous allez :** modifier le planning et la rétention du CronJob de sauvegarde · lancer un export immédiat et retrouver le fichier dans le bucket de sauvegarde · voir quel fichier une restauration lit.
 **Temps :** 25 min · **Coût :** faible (stockage dans le bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Rien ne prépare une sauvegarde d'exemple pour Moodle.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1536,7 +1536,7 @@ La désactivation de la rotation supprime le job, le répartiteur et le déclenc
 | `backup_format` | `"sql"` | Yes | Format du fichier de sauvegarde : 'sql', 'tar', 'gz', 'tgz', 'tar.gz', 'zip' ou 'auto'. Le format 'auto' le détecte à partir de l'extension du fichier. (par exemple, 'sql' ou 'tar') |
 | `backup_file` | `"backup.sql"` | Yes | Nom du fichier de sauvegarde à restaurer, dans le bucket de sauvegardes de ce déploiement (gs://gcs-&lt;service>-backups/). Un nom de fichier simple, pas un URI gs:// : le module construit lui-même l'URI. Téléchargez le fichier dans ce bucket avant d'activer l'importation. Utilisé uniquement lorsque enable_backup_import est défini sur true. (par exemple, 'backup.sql', '2024-01-15-dump.sql.gz') |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
@@ -1550,11 +1550,11 @@ ne contient que la base de données de Moodle (cours, utilisateurs, notes et *m�
 se trouvent dans `moodledata` sur le partage NFS et n'y figurent pas ; par conséquent, une base de données restaurée sans son
 partage `moodledata` correspondant affichera des fichiers manquants.
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. Le planning du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1568,18 +1568,18 @@ kubectl wait --for=condition=complete job/lab-export-now -n "$NS" --timeout=600s
 gcloud storage ls -l "gs://gcs-$SERVICE-backups/"            # a new timestamped export
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Téléchargez l'export que vous venez de faire (`gcloud storage cp gs://gcs-$SERVICE-backups/<file> .`) et examinez son contenu.
 - **Restauration (lu dans le code, non exécuté sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant déjà des données, l'importation s'arrête et ne modifie rien. Créez donc un deuxième déploiement avec d'autres valeurs pour `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement en configurant `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom de fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`. Moodle vérifie la version de la base de données au chargement de la page suivante ; un dump provenant d'une version de Moodle plus récente que celle de l'image ne s'exécutera pas.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"* (contient déjà des tables, la sauvegarde n'a donc pas été restaurée) et la mise à jour échoue. Définissez `enable_backup_import = false` et relancez la mise à jour.
 - `backup_file` est un nom de fichier, pas un URI `gs://`.
 - Supprimez votre Job manuel par la suite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1589,14 +1589,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre a de l'importance · les exécuter en tant qu'utilisateur de l'application · lire les journaux du Job prouvant le respect de l'ordre.
 **Temps :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à ce bucket.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1605,7 +1605,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe de chemin dans le bucket GCS pour les scripts SQL (par exemple, 'scripts/init/'). Les scripts seront exécutés par ordre alphabétique. Nommez les scripts avec des préfixes numériques pour définir l'ordre (par exemple, 001_schema.sql, 002_data.sql). Par exemple, 'backup.sql'. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécuter les scripts SQL personnalisés en tant qu'utilisateur root de la base de données au lieu de l'utilisateur de l'application. Activez cette option pour les scripts qui nécessitent des privilèges élevés (par exemple, la création d'utilisateurs ou l'installation d'extensions). (par exemple, false) |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1624,11 +1624,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1640,17 +1640,17 @@ kubectl logs -n "$NS" job/"$SERVICE"-custom-sql-scripts --all-containers
 kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLETIONS 1/1
 ```
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez un script quelconque de sorte que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez vos scripts réels de manière à ce qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent dans quels cas le compte root est nécessaire.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les par `01-`, `02-`...
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fera en sorte que le Job ne trouve rien.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1662,14 +1662,14 @@ Supprimez ensuite le bucket préparé (la tâche 6 le mentionne également) : `g
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre le load balancer de l'API Gateway derrière lequel Moodle s'exécute déjà, le déplacer (ainsi que la variable `wwwroot` de Moodle) vers votre propre domaine si vous en avez un, et contrôler son IP statique.
 
 **Vous allez :** inspecter la Gateway, le certificat et le test de santé créés par le socle · éventuellement basculer sur votre propre domaine et voir la variable `wwwroot` de Moodle suivre ce changement · apprendre l'effet d'un renommage de l'IP statique.
 **Durée :** 30 min · **Coût :** un Application Load Balancer externe global et une IP statique globale — déjà inclus dans le socle · **Prérequis / configuration externe :** aucun pour la variable `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1681,7 +1681,7 @@ Supprimez ensuite le bucket préparé (la tâche 6 le mentionne également) : `g
 | `gateway_backend_stage` | `"dev"` | Oui | Étape Cloud Deploy vers laquelle la Gateway route le trafic ; ignoré si Cloud Deploy n'est pas utilisé. |
 | `network_name` | `""` | Oui | VPC à utiliser ; requis uniquement si plusieurs réseaux Services_GCP existent. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate
@@ -1693,11 +1693,11 @@ reserve_static_ip    = true
 
 **Comment l'adresse de Moodle suit la Gateway.** La variable `wwwroot` de Moodle correspond à `GKE_SERVICE_URL`, que le socle définit sur `https://<first application domain>` (ou l'hôte `nip.io`). Par conséquent, un nouveau domaine déplace les liens de Moodle avec lui lors du prochain démarrage des pods, et Moodle redirige vers lui les requêtes destinées à tout autre hôte. Lorsqu'un domaine est défini, le wrapper configure également `ENABLE_REVERSE_PROXY = TRUE`, ce qui active le mode `reverseproxy` de Moodle. **Attendez-vous à ce que cela casse le site :** le cœur de Moodle refuse les requêtes dont l'hôte est égal à `wwwroot` lorsque `reverseproxy` est activé (*« Reverse proxy enabled so the server cannot be accessed directly »* — c'est ce qu'indique le commentaire `config.php` du module), or ici la Gateway transmet précisément cet hôte. Cela découle du code et n'a pas été testé ; si vous voyez ce message, définissez `environment_variables = { ENABLE_REVERSE_PROXY = "FALSE" }` et vérifiez dans le pod que la modification a bien pris effet, car la fusion de ces valeurs n'a pas non plus été vérifiée.
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 Uniquement si vous avez défini un domaine : **Update** (attention : `enable_custom_domain` n'est pas update-safe). La Gateway `$PREFIX-gateway`, la ressource HTTPRoute, `HealthCheckPolicy`, `GCPBackendPolicy` et l'IP globale `$SERVICE-gateway-ip` existent déjà ; un certificat pour votre domaine y est ajouté. Comptez environ 10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1715,20 +1715,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $GKE_SERVICE_URL $ENABLE_RE
 
 L'enregistrement de test du 12/08/2026 a atteint l'application à travers cette Gateway ; avec `/health.php` comme chemin de sonde, le test de disponibilité obtient bien son code 200 littéral.
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - **Confirmer qu'il n'y a pas de seconde porte.** `kubectl get svc "$SERVICE" -n "$NS"` affiche `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé sous la forme `ClusterIP`, de sorte que rien n'atteint les pods via IAP ou Cloud Armor. L'élément `NodePort` n'est pas converti et ses node ports ne se trouvent pas derrière la Gateway — évitez-le avec IAP ou Cloud Armor.
 - **Désactiver la Gateway** à l'aide de `enable_custom_domain = false` : le Service devient un véritable `LoadBalancer` doté de sa propre IP, et `GKE_SERVICE_URL` suit la nouvelle adresse au prochain démarrage des pods. La variable `wwwroot` de Moodle suit le mouvement, et les navigateurs y accèdent en HTTP simple (`sslproxy` est alors désactivé, car `config.php` ne l'active que pour un `https` `wwwroot`) — non testé sur ce module.
 - **Renommage de l'IP statique (non update-safe) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat et nouvelle URL publique pour Moodle.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - La modification de l'adresse publique déplace la variable `wwwroot` de Moodle en même temps qu'elle. Les liens déjà présents dans le contenu des cours, les e-mails et les exportations de calendrier pointent vers l'ancienne adresse ; l'outil d'administration *Rechercher et remplacer* de Moodle permet de corriger les liens stockés.
 - Le job cron Cloud Scheduler est créé avec l'URL du service au moment de l'apply ; après un changement d'adresse, vérifiez sa cible avec `gcloud scheduler jobs describe` (Lab 11).
 - Utilisez la forme avec **tiret** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec point résout également le nom mais ne possède pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste à l'état `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = true
@@ -1741,14 +1741,14 @@ Il s'agit de l'état du socle. Si vous avez désactivé la Gateway, le fait de l
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** exiger une connexion Google, restreinte à des utilisateurs ou groupes nommés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la Gateway · observer une requête anonyme redirigée vers la connexion Google et la réussite d'une session de navigateur autorisée.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (via la console uniquement — la création programmatique est dépréciée) ; la Gateway active (variable `enable_custom_domain = true` du Lab 19 ou `enable_cloud_armor = true` du Lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les vérifications au moment du plan de l'étape 2 se déclencheront dans le cas contraire.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1759,13 +1759,13 @@ Il s'agit de l'état du socle. Si vous avez désactivé la Gateway, le fait de l
 | `iap_oauth_client_secret` | `""` | Oui | Secret du client OAuth pour IAP. Requis lorsque enable_iap est défini sur true. Créez-le dans la console Google Cloud > APIs & Services > Credentials. |
 | `iap_support_email` | `""` | Oui | Adresse e-mail du support affichée sur l'écran de consentement OAuth lorsque les utilisateurs sont redirigés pour s'authentifier via IAP. Requis lorsque enable_iap est défini sur true. Doit être une adresse e-mail valide ou une adresse de groupe Google (par ex., 'help@example.com'). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** : configurez-le (sélectionnez *Internal* si votre projet se trouve au sein d'une organisation, sinon *External*), en y indiquant votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, sélectionnez **Web application**. Créez-le, puis modifiez-le pour ajouter l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant l'ID client par le nouveau).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1780,7 +1780,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client et le secret : le plan échoue avec l'erreur *« When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication. »* — ainsi que le contrôle associé recherchant une identité autorisée. Renseignez-les ensuite et cliquez sur **Update**. Comptez 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1794,19 +1794,19 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez l'URL `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous accédez à la propre page de connexion de Moodle. Un utilisateur ne figurant pas sur la liste se voit présenter une page d'accès refusé par IAP.
 
-#### Explore further {#explore-further-18}
+#### Pour aller plus loin {#explore-further-18}
 
 - **IAP bloque toute personne ne disposant pas d'une identité Google figurant sur la liste**, y compris les étudiants et les invités. IAP convient donc à un Moodle interne, et non à un Moodle ouvert au public.
 - Le job cron Cloud Scheduler appelle la Gateway sans informations d'identification IAP. Par conséquent, lorsque IAP est activé, ses appels sont rejetés et les tâches planifiées de Moodle s'interrompent. Cela découle du code ; non testé.
 - Essayez de définir `enable_cdn = true` avec IAP activé : le plan échoue — *« Cloud CDN and IAP cannot be enabled together. »*
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est active, un Service `LoadBalancer` est créé sous la forme `ClusterIP`, de sorte qu'il n'y a pas de seconde adresse (voir la section *Explore further* du Lab 19) ; l'élément `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, ce qui ouvre également aux mêmes personnes les autres applications protégées par IAP dans le même projet.
 - Une liste d'autorisations vide est refusée au moment du plan plutôt que de risquer de bloquer tout le monde.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1818,14 +1818,14 @@ iap_support_email       = ""
 
 La transition de `curl` à `https://$HOST/health.php` permet à nouveau de recevoir le code 200. Supprimez le client OAuth dans la console si vous n'en avez plus l'utilité.
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément le comportement de `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la passerelle (Gateway) avec un certificat `nip.io` même sans le lab 19) · trouver la règle (policy) associée au service backend de la passerelle · observer les sondes SQLi/XSS passer de 200 à 403 · activer le CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une règle Cloud Armor (frais mensuels et par règle) et l'équilibreur de charge mondial (global load balancer) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1834,7 +1834,7 @@ La transition de `curl` à `https://$HOST/health.php` permet à nouveau de recev
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Cloud Armor est activé, le module crée et attache toujours sa propre `<SERVICE>-waf-policy` ; lorsqu'il est désactivé, aucune règle n'est attachée. |
 | `enable_cdn` | `false` | Oui | Définissez sur true pour activer Cloud CDN via GCPBackendPolicy afin d'accélérer la diffusion de contenu à l'échelle mondiale. Configure automatiquement l'API Gateway avec les paramètres CDN. (par ex., false) |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1842,11 +1842,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Mise à jour (Update)** (attention : `enable_cloud_armor` n'est pas update-safe). Si la passerelle n'était pas déjà active (lab 19 annulé), elle est créée maintenant avec un certificat `nip.io`, et l'IP de l'équilibreur de charge régional est libérée. ~10 minutes, plus le temps de délivrance du certificat.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1876,19 +1876,19 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-19}
+#### Pour aller plus loin {#explore-further-19}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/health.php"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles du WAF.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque ne signifie pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de règle — seule la règle propre au module est systématiquement attachée.
 - Cloud Armor protège uniquement la passerelle (Gateway). Une IP L4 externe restante sur le Service (*Explore further* du lab 19) n'est pas protégée.
 - Un paramètre CDN que vous ajoutez hors bande est géré par le contrôleur de passerelle de GKE, qui peut le réinitialiser lors d'une réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1900,14 +1900,14 @@ La règle est détachée et supprimée ; si aucune autre fonctionnalité des gro
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud (Cloud Audit Logs) détaillés pour le projet, et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé ou non.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, l'auteur du déploiement a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1917,7 +1917,7 @@ La règle est détachée et supprimée ; si aucune autre fonctionnalité des gro
 | `organization_id` | `""` | Oui | Nécessaire pour les projets imbriqués dans un dossier ; découvert automatiquement sinon. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de l'événement par défaut ADMIN_WRITE. Recommandé pour les environnements sensibles soumis à des exigences de conformité. Augmente le volume des journaux et les coûts de stockage Cloud Logging associés. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1928,11 +1928,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Mise à jour (Update)** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1947,24 +1947,24 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'application (apply) contient un avertissement lorsque le périmètre est ignoré, et les sorties (outputs) de la plateforme indiquent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et violations en mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-20}
+#### Pour aller plus loin {#explore-further-20}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-20}
+#### Points de vigilance {#watch-out-for-20}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut perturber simultanément les téléchargements d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
 enable_vpc_sc        = false
 ```
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspect the workload** — controller, pods, autoscaler, disruption budget and volumes:
 
@@ -2012,7 +2012,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'explorateur de logs (Logs Explorer) :
 
@@ -2037,7 +2037,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lorsque ce module a été testé groupe par groupe sur un projet en direct.
 
@@ -2064,7 +2064,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail Kubernetes
 et l'espace de noms, la base de données et l'utilisateur, les secrets Secret Manager, les buckets GCS,
@@ -2098,7 +2098,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
 
 ---
 
-### Moodle-specific notes for Tasks 3–6 {#moodle-specific-notes-for-tasks-36}
+### Notes propres à Moodle pour les tâches 3 à 6 {#moodle-specific-notes-for-tasks-36}
 
 - **The pod does not become Ready, and its log says `Waiting for the moodle-install job to finish`.**
   L'installation ne s'est pas terminée. Lisez le log du job :
@@ -2133,7 +2133,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ces éléments ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
@@ -2161,7 +2161,7 @@ Ces éléments ne s'affichent jamais sur le formulaire ; la plateforme les défi
 | `prereq_gke_master_cidr_override` | `""` | **No** | Plan de contrôle du cluster intégré `/28`. Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Yes | Budget de temps réel pour un Job Kubernetes, mesuré à partir de la CRÉATION DU JOB — et non du démarrage du pod. Sur Autopilot, cette distinction importe : le cluster se met à l'échelle à zéro, de sorte que le premier job après une période d'inactivité attend qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, de sorte que la valeur par défaut propre à App_GKE s'applique — le même modèle inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

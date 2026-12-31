@@ -49,7 +49,7 @@ Si Cyclos n'est nécessaire qu'occasionnellement — une démo, un essai, une ch
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, plus la possibilité de mettre Cyclos en pause gratuitement plutôt que de payer pour la capacité inactive (voir ci-dessous).
 - La majeure partie du coût d'exécution ci-dessus est la base de données PostgreSQL gérée (et, le cas échéant, le serveur de fichiers partagé) — la partie qu'une comparaison avec un VPS nu doit exécuter et sauvegarder manuellement.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Cyclos s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un usage occasionnel de Cyclos qu'un fonctionnement continu.
 
@@ -79,7 +79,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Cyclos s'exécute en tant que charge de travail web Java/Tomcat. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -127,7 +127,7 @@ les nombres de réplicas minimum et maximum.
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Cyclos stocke toutes les données applicatives (comptes, transactions, membres) dans une instance Cloud SQL pour PostgreSQL 15 managée. Lors du premier déploiement, un job d'initialisation se connecte en tant que superutilisateur `postgres`, crée la base de données et l'utilisateur de l'application, et installe les six extensions PostgreSQL requises. Les démarrages ultérieurs utilisent l'utilisateur applicatif.
 
@@ -177,7 +177,7 @@ Le mot de passe de la base de données Cyclos et le superutilisateur PostgreSQL 
 
 Le nom du secret du mot de passe de la base de données se trouve dans la section [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour l'intégration de Secret Store CSI et la rotation.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée afin que l'adresse persiste lors des redéploiements.
 
@@ -206,7 +206,7 @@ politiques d'alerte optionnels sont disponibles.
 
 ---
 
-## 3. Cyclos Application Behaviour {#3-cyclos-application-behaviour}
+## 3. Comportement de l'application Cyclos {#3-cyclos-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` s'exécute en tant que superutilisateur PostgreSQL et, de manière idempotente, crée l'utilisateur de base de données `cyclos`, crée la base de données de l'application, installe les six extensions requises (`pg_trgm`, `uuid-ossp`, `cube`, `earthdistance`, `postgis`, `unaccent`) et accorde les privilèges nécessaires. Il peut être relancé sans risque.
 - **Première connexion et configuration.** Ouvrez le site et saisissez le nom d'utilisateur `setup` ainsi que le mot de passe provenant du secret désigné par la sortie `setup_password_secret`. Terminez ensuite la configuration de Cyclos, qui nécessite un compte sur le serveur de licences Cyclos, et créez l'administrateur. Après cela, le mot de passe de configuration n'est plus demandé et la propre authentification de Cyclos protège le site.
@@ -257,7 +257,7 @@ par défaut standard.
 | `display_name` | `Cyclos Community Edition` | Nom passé à Cyclos_Common pour l'objet de configuration de l'application. |
 | `description` | `Cyclos Banking System on GKE` | Description passée à Cyclos_Common. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -279,7 +279,7 @@ par défaut standard.
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets. SMTP et `CYCLOS_OPTIONS` sont configurés ici. Les variables Cyclos Core sont injectées automatiquement. |
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -333,7 +333,7 @@ par défaut standard.
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires déployés avec Cyclos. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
@@ -355,9 +355,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `gcs_volumes` | `[]` | Montages GCS Fuse. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES` | Moteur Cloud SQL. Cyclos requiert PostgreSQL. Ne le modifiez pas pour MySQL ou `NONE`. |
 | `db_name` | `cyclos` | Nom de la base de données PostgreSQL transmis au propre job `db-init` de `Cyclos_Common` et injecté dans la configuration de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
@@ -390,7 +390,7 @@ Remarque : `application_database_name` / `application_database_user` (valeurs pa
 | `application_domains` | `[]` | Noms d'hôte à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -421,7 +421,7 @@ Remarque : `application_database_name` / `application_database_user` (valeurs pa
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -455,7 +455,7 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

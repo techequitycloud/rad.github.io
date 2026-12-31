@@ -381,7 +381,7 @@ IAP du groupe 20, Cloud Armor du groupe 21, VPC-SC du groupe 22) se comportent e
 
 ---
 
-### Group 17 — Backup & Restore {#group-17--backup--restore}
+### Groupe 17 — Sauvegarde et restauration {#group-17--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

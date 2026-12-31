@@ -63,7 +63,7 @@ Si ClassicPress s'exécute dans **un projet géré par RAD pour vous**, vous dis
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : le solde de vos crédits achetés doit toujours respecter le plancher du palier (100 crédits pour le palier bac à sable [sandbox] utilisé par la plupart des études et démos conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 - **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ClassicPress et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un bucket externe au projet) avant de supprimer. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Cloud Run passe déjà à zéro entre les requêtes. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -72,7 +72,7 @@ Cloud Run passe déjà à zéro entre les requêtes. L'option ci-dessus ne s'app
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement et sont supprimées avec lui ; par conséquent, copiez la dernière sauvegarde vers l'extérieur avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation s'interrompt et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire remet le projet et les déploiements deviennent ceux du client.
@@ -81,7 +81,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix catalogués Google Cloud issus de l'API Cloud Billing Catalog ; tarifs propres à RAD et estimations de crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle indique concernant les objets Cloud Storage sans suppression différée. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 ClassicPress s'exécute sous la forme d'un conteneur PHP/Apache unique construit à partir d'une image personnalisée légère
 `FROM classicpress/classicpress`. Le déploiement relie un ensemble ciblé de
@@ -135,12 +135,12 @@ services Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont
 indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the ClassicPress service {#a-cloud-run--the-classicpress-service}
+### A. Cloud Run — le service ClassicPress {#a-cloud-run--the-classicpress-service}
 
 ClassicPress s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement en fonction de la charge des requêtes entre
 les nombres d'instances minimal et maximal. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des lancements en toute sécurité.
@@ -157,7 +157,7 @@ les nombres d'instances minimal et maximal. Chaque déploiement crée une révis
 Voir [App_CloudRun](App_CloudRun.md) pour le dimensionnement, la concurrence, l'environnement
 d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 ClassicPress stocke toutes les données de l'application (articles, pages, utilisateurs, options, paramètres de plugins/thèmes)
 dans une instance Cloud SQL pour MySQL 8.0 gérée. Par défaut, le service
@@ -216,7 +216,7 @@ Un secret spécifique à ClassicPress est généré automatiquement et stocké d
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Le service est accessible par défaut via son URL `run.app` (`ingress_settings =
 "all"`). Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, de Cloud CDN et de Cloud Armor peut être ajouté en amont. Les paramètres d'ingress (trafic entrant) et de contrôle d'egress (trafic sortant) du VPC gèrent la connectivité.
@@ -230,7 +230,7 @@ Le service est accessible par défaut via son URL `run.app` (`ingress_settings =
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les logs des conteneurs sont acheminés vers Cloud Logging. Les métriques de Cloud Run et Cloud SQL sont transmises à Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des politiques d'alerte facultatifs.
 
@@ -242,7 +242,7 @@ Les logs des conteneurs sont acheminés vers Cloud Logging. Les métriques de Cl
 
 ---
 
-## 3. ClassicPress Application Behaviour {#3-classicpress-application-behaviour}
+## 3. Comportement de l'application ClassicPress {#3-classicpress-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`, `mysql:8.0-debian`) attend que la connectivité soit établie (socket Unix si `enable_cloudsql_volume = true`, sinon TCP via `DB_IP`), crée de manière idempotente la base de données de l'application et l'utilisateur avec `CREATE USER IF NOT EXISTS` / `GRANT ALL PRIVILEGES`, vérifie que l'utilisateur de l'application peut se connecter, puis arrête proprement le sidecar Cloud SQL Auth Proxy si celui-ci a été démarré. Le job peut être relancé en toute sécurité (`execute_on_apply = true`, `max_retries = 3`).
 - **Pas de job de migration séparé — installation manuelle au premier lancement.** Il n'existe pas d'indicateur d'installation automatique pour ClassicPress. Une fois que `db-init` a provisionné la base de données vide, ClassicPress crée son propre schéma et son compte administrateur via l'installateur Web du premier lancement (`/wp-admin/install.php` dans l'image amont). Visitez l'URL du service après le premier déploiement et terminez l'installation pour définir le nom d'utilisateur, le mot de passe et l'e-mail de l'administrateur. Aucun secret de mot de passe administrateur n'est généré.
@@ -275,7 +275,7 @@ Avant de supprimer l'ancien site :
 
 Ne remplacez pas l'adresse avec du SQL brut : ClassicPress conserve certains paramètres sous forme de listes qui contiennent la longueur de chaque texte, et une telle liste est corrompue lorsque la longueur change. Le plugin les réécrit correctement.
 
-### Setting up a new site: the setup password {#setting-up-a-new-site-the-setup-password}
+### Configurer un nouveau site : le mot de passe de configuration {#setting-up-a-new-site-the-setup-password}
 
 ClassicPress n'a pas d'administrateur tant que quelqu'un n'a pas terminé sa page de configuration, et quiconque le fait devient propriétaire du site. Ce module demande donc d'abord un **mot de passe de configuration** (setup password). Vous en avez besoin une seule l'fois :
 
@@ -286,18 +286,18 @@ Les sites déjà configurés n'ont besoin de rien et ne remarquent rien. La page
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement (par leur tag `{{UIMeta group=N}}`, et non par les commentaires de section du fichier `.tf`, qui sont parfois désynchronisés des tags). Seuls les paramètres spécifiques ou notables pour ClassicPress sont répertoriés ; tous les autres paramètres sont hérités de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -305,7 +305,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -316,7 +316,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `php_memory_limit` | `512M` | Mémoire maximale qu'une requête de page ClassicPress peut utiliser. Doit être inférieure à la mémoire du conteneur (memory_limit). (par ex. '256M', '512M', '1G') |
 | `upload_max_filesize` / `post_max_size` | `64M` / `64M` | Fichier unique le plus volumineux et requête de téléchargement la plus volumineuse ; le premier ne doit pas dépasser le second. Sur Cloud Run, 32 Mio maximum par requête. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -334,7 +334,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `traffic_split` | `[]` | Diviser le trafic entre les révisions pour les déploiements progressifs. |
 | `max_revisions_to_retain` | `7` | Déclaré par parité de convention ; non référencé par le déploiement de ce module. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -343,7 +343,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_iap` | `false` | Exiger une connexion Google pour l'ensemble du service (y compris le site public). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder via IAP. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -352,7 +352,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence des notifications de rotation Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -360,19 +360,19 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaure un dump MySQL depuis GCS ou Google Drive lors du déploiement. **Restaure uniquement dans une base de données vide**, effectuez donc la restauration sur un nouveau site. Sur un site contenant déjà des données, l'importation s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation ponctuelle qui permet de remplacer les données intentionnellement. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
 Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
-### Group 9 — Custom SQL Scripts {#group-9--custom-sql-scripts}
+### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Exécuter du SQL à partir d'un bucket GCS après le provisionnement. |
 
-### Group 10 — Load Balancer, CDN & Image Retention {#group-10--load-balancer-cdn--image-retention}
+### Groupe 10 — Équilibreur de charge, CDN et conservation des images {#group-10--load-balancer-cdn--image-retention}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -382,7 +382,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend du LB HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Politique de nettoyage d'Artifact Registry pour l'image buildée. |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -393,9 +393,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `gcs_volumes` | `[]` | Montages de volumes GCS Fuse (nécessite gen2) ; ajoutez une entrée montée sur `/var/www/html/wp-content/uploads` pour une réelle persistance des médias. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `MYSQL_8_0` | Figé en dur par `ClassicPress_Common` ; modifier la variable ne change pas le moteur de base de données déployé. |
 | `db_name` | `classicpress` | Nom de la base de données MySQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
@@ -404,34 +404,34 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 | `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Déclaré uniquement pour la mise en miroir des conventions — `main.tf` intègre des alias vides en dur pour cette variante, donc définir ces valeurs n'a aucun effet ; le propre point d'entrée de ClassicPress gère l'aliasing `CLASSICPRESS_DB_*`. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré de `ClassicPress_Common`. |
 | `cron_jobs` | `[]` | Aucune tâche récurrente planifiée par la plateforme par défaut. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` | TCP port 80, premier check at once, puis toutes les secondes, 330 tentatives | Seuil généreux pour le peuplement initial de `/var/www/html` au premier démarrage. |
 | `liveness_probe` | HTTP `/`, délai initial de 300 s | Un code 200 ou une redirection 302 vers l'installateur comptent tous deux comme un état sain. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring ; désactivé par défaut. |
 | `alert_policies` | `[]` | Politiques d'alerte sur les métriques. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Active le backend de cache d'objets de style WordPress de ClassicPress. |
 | `redis_host` | `""` | Laisser vide pour utiliser l'injection `REDIS_HOST` propre au socle (l'IP Redis de la VM NFS si `enable_nfs = true`) ; à définir explicitement pour une instance Redis/Memorystore externe. |
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_vpc_sc` | `false` | Appliquer un périmètre VPC-SC (nécessite `organization_id`). |
 | `vpc_cidr_ranges` / `vpc_sc_dry_run` | _(set)_ | CIDR des niveaux d'accès / mode simulation (dry-run). |
@@ -439,11 +439,11 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -469,13 +469,13 @@ Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localise
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan (plan-time) — un réplica de lecture sans son maître, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, ou un `redis_port`/`backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée. ClassicPress exécute également sa propre précondition (`validations.tf`) pour `upload_max_filesize ≤ post_max_size`.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | Persistance des médias/plugins sur `/var/www/html/wp-content` | Conserver `enable_nfs = true` (par défaut) | Faible | Avec `enable_nfs = true`, Filestore est monté sur `/var/www/html/wp-content` et la logique de copie du point d'entrée amont l'ignore au démarrage, de sorte que les médias importés et les plugins/thèmes installés via wp-admin survivent aux démarrages à froid (cold starts). Désactiver `enable_nfs` supprime cette persistance — chaque instance démarrée à froid repartirait alors d'un dossier `wp-content` vide. |
 | `CLASSICPRESS_SALT_SEED` (généré automatiquement) | Ne jamais faire de rotation après le premier démarrage | Critique | Le faire pivoter invalide tous les cookies signés et les sessions connectées sur l'ensemble des instances. |
@@ -497,7 +497,7 @@ Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : ClassicPress sur Cloud Run](../labs/ClassicPress_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [ClassicPress sur GKE Autopilot](ClassicPress_GKE.md) — la même application sur Kubernetes, pour les cas où vous avez besoin de l'autre cible de déploiement.

@@ -118,7 +118,7 @@ frais propres de RAD et estimations de crédits quotidiens de [radmodules.dev/pr
 [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects)
 pour les mécanismes et la fenêtre de pause/restauration. [Tarification Emby Premiere](https://emby.media/premiere.html) pour les chiffres de licence du module complémentaire ;
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Emby s'exécute en tant que charge de travail avec état (stateful). Sur GKE, c'est **l'emplacement recommandé pour une véritable médiathèque** : un StatefulSet adossé à un véritable **PVC en mode bloc** sur `/config` offre des sémantiques de système de fichiers POSIX correctes pour SQLite et le cache de transcodage. Le déploiement orchestre un ensemble ciblé de services Google Cloud :
 
@@ -206,7 +206,7 @@ Le bucket **Cloud Storage** provisionné automatiquement (suffixe de nom `storag
 
 Consultez [App_GKE](App_GKE.md) pour les options CMEK et le pilote CSI GCS FUSE.
 
-### D. First sign-in & the media library {#d-first-sign-in--the-media-library}
+### D. Première connexion et médiathèque {#d-first-sign-in--the-media-library}
 
 L'assistant de configuration est déjà terminé à l'ouverture d'Emby. Connectez-vous sur `/web` (ou `/`) en tant que `admin` avec le mot de passe provenant du secret nommé dans la sortie `admin_password_secret`, modifiez-le et ajoutez les bibliothèques de médias (Films, Séries, Musique, Photos) dans le **Dashboard** (tableau de bord).
 
@@ -219,7 +219,7 @@ Les bibliothèques de médias pointent vers des chemins à l'intérieur du conte
   # then open http://localhost:8096/web
   ```
 
-### E. Secret Manager & the optional API key {#e-secret-manager--the-optional-api-key}
+### E. Secret Manager et la clé API facultative {#e-secret-manager--the-optional-api-key}
 
 Le module génère toujours un secret : le mot de passe du premier administrateur (`secret-<prefix>-<app>-admin-password`, sortie `admin_password_secret`). Il n'est lu que tant que le site n'a pas d'administrateur : modifier le secret ne modifie pas le mot de passe dans Emby, et un mot de passe modifié dans Emby n'est pas réécrit. Il n'y a pas de clé de chiffrement ni de JWT à gérer. Lorsque `enable_api_key = true`, le module génère une valeur aléatoire de 32 caractères et la stocke dans Secret Manager sous le nom `secret-<prefix>-<app>-api-key` (affichée comme la sortie `emby_api_key_secret_id`), injectée en tant que `EMBY_API_KEY` via le chemin normal `module_secret_env_vars`/SecretSync (un nom de variable d'environnement avec un seul underscore, valide comme `targetKey` SecretSync). Emby lui-même n'a pas de variable d'environnement qui consomme cela au démarrage — la seule façon d'obtenir une clé API utilisable dans Emby se fait dans l'application sous **Dashboard → API Keys** (Tableau de bord → Clés API) ; ce secret existe en tant que valeur d'identification stable adossée à Secret Manager que les opérateurs peuvent référencer en externe. L'authentification principale reste assurée par les comptes d'utilisateurs.
 
@@ -232,7 +232,7 @@ Le module génère toujours un secret : le mot de passe du premier administrateu
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration CSI Secret Store et la rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, `service_type = LoadBalancer` (Emby est un serveur multimédia interactif destiné aux clients), ce qui attribue une adresse IP externe au Service. Définissez `service_type = ClusterIP` et `enable_custom_domain = false` si vous prévoyez de le garder strictement en interne, ou activez un domaine personnalisé avec un certificat géré par Google via l'API Kubernetes Gateway. Une adresse IP statique est réservée par défaut afin que l'adresse persiste lors des redéploiements.
 
@@ -259,7 +259,7 @@ Des tests de disponibilité et des stratégies d'alerte facultatifs sont disponi
 
 ---
 
-## 3. Emby Application Behaviour {#3-emby-application-behaviour}
+## 3. Comportement de l'application Emby {#3-emby-application-behaviour}
 
 - **Pas de job d'initialisation.** Emby n'a pas besoin d'étape `db-init` — il crée et
   migre ses propres bases de données SQLite sous `/config` lors de son premier démarrage. Laissez
@@ -346,9 +346,9 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `service_type` | `LoadBalancer` | Mode d'exposition du Service Kubernetes ; par défaut externe car Emby est interactif / orienté client. |
 | `workload_type` | `null` → `StatefulSet` | Résout vers StatefulSet lorsque `stateful_pvc_enabled = true`. |
@@ -358,9 +358,9 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `termination_grace_period_seconds` | `60` | Secondes après SIGTERM avant SIGKILL — permet l'écriture des données en cours d'acheminement. |
 | `enable_network_segmentation` | `false` | Créer des ressources NetworkPolicy Kubernetes. |
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `true` | Activer le modèle de PVC. **Conservez `true`** — les bases de données SQLite d'Emby ne peuvent pas s'exécuter sur GCS FUSE ; résolution automatique en StatefulSet. |
 | `stateful_pvc_size` | `20Gi` | Taille de PVC par réplica (pod) ; dimensionner pour contenir `/config` (SQLite, métadonnées, cache de transcodage). |
@@ -405,7 +405,7 @@ les valeurs de mémoire, si utilisées ailleurs, doivent porter des suffixes d'u
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés (par exemple, tâches de maintenance). |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires déployés avec Emby. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
@@ -445,9 +445,9 @@ Emby** (pas de base de données SQL) ; conservés et transmis pour la compatibil
 Emby**, qui n'utilise ni cache ni file d'attente. Transmis à la fondation uniquement pour
 compatibilité ; laisser les valeurs par défaut.
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (en UTC) du volume `/config`. |
 | `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production. |
@@ -462,7 +462,7 @@ compatibilité ; laisser les valeurs par défaut.
 | `reserve_static_ip` | `true` | IP externe stable lors des redéploiements. |
 | `static_ip_name` | `""` | Auto-généré lorsqu'il est vide. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 > **Attention :** L'activation d'IAP nécessite une authentification par identité Google pour **toutes**
 > les requêtes entrantes. Nécessite que `enable_custom_domain` ou `enable_cdn` soit à true.
@@ -495,7 +495,7 @@ compatibilité ; laisser les valeurs par défaut.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -526,7 +526,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

@@ -81,7 +81,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics Google Cloud issus de l'API Cloud Billing Catalog ; tarifs de RAD et estimation des crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Suppression et restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restoration ; [Tarifs de Zapier](https://zapier.com/pricing). Les prix sont sujets à modification ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Activepieces s'exécute sous la forme d'un conteneur Node.js sur Cloud Run v2. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -115,7 +115,7 @@ Activepieces s'exécute sous la forme d'un conteneur Node.js sur Cloud Run v2. L
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Activepieces service {#a-cloud-run--the-activepieces-service}
+### A. Cloud Run — le service Activepieces {#a-cloud-run--the-activepieces-service}
 
 Activepieces s'exécute sous la forme d'un service Cloud Run v2 qui s'adapte automatiquement en fonction de la charge des requêtes entre les nombres d'instances minimal et maximal. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements progressifs en toute sécurité.
 
@@ -129,7 +129,7 @@ Activepieces s'exécute sous la forme d'un service Cloud Run v2 qui s'adapte aut
 
 Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Activepieces stocke toutes les données applicatives (flux, connexions, historique d'exécution, utilisateurs) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée via le **proxy d'authentification Cloud SQL** sur un socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données applicative ainsi que l'utilisateur, et installe l'extension `pgvector`.
 
@@ -185,7 +185,7 @@ Deux secrets cryptographiques sont générés automatiquement et stockés dans S
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Le service est accessible par défaut via son URL `run.app`, ce qui autorise l'accès public requis pour les points de terminaison de webhook. Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, de Cloud CDN et de Cloud Armor peut être superposé ; les paramètres de trafic entrant (ingress) et le contrôle de sortie (egress) VPC gèrent la connectivité.
 
@@ -198,7 +198,7 @@ Le service est accessible par défaut via son URL `run.app`, ce qui autorise l'a
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les journaux des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL affluent vers Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels.
 
@@ -210,7 +210,7 @@ Les journaux des conteneurs affluent vers Cloud Logging ; les métriques de Clou
 
 ---
 
-## 3. Activepieces Application Behaviour {#3-activepieces-application-behaviour}
+## 3. Comportement de l'application Activepieces {#3-activepieces-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il se connecte via le proxy d'authentification Cloud SQL et crée de manière idempotente la base de données applicative et l'utilisateur, accorde les privilèges et installe l'extension `pgvector` pour les composants de flux alimentés par l'IA. Le job peut être réexécuté sans risque.
 - **Migrations de base de données au démarrage.** Activepieces applique automatiquement ses propres migrations de schéma à chaque démarrage, de sorte que la mise à niveau de la version de l'application applique les modifications de schéma sans étape de migration séparée.
@@ -234,18 +234,18 @@ Les journaux des conteneurs affluent vers Cloud Logging ; les métriques de Clou
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Activepieces sont répertoriés ; toutes les autres entrées sont héritées de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -253,7 +253,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -262,7 +262,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `description` | _(défini)_ | Description du service. |
 | `application_version` | `latest` | Version d'Activepieces à compiler, par ex. `0.50.0`. `latest` installe la version la plus récente à chaque build ; épinglez une version en production. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -280,7 +280,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `traffic_split` | `[]` | Répartir le trafic entre les révisions pour des déploiements progressifs. |
 | `max_revisions_to_retain` | `7` | Déclaré pour des raisons de conformité avec les conventions ; non référencé par le déploiement de ce module. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -289,7 +289,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `enable_iap` | `false` | Exiger la connexion Google. **Bloque les points de terminaison de webhook publics.** |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder via IAP. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -298,7 +298,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence des notifications de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -309,13 +309,13 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 **Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `AP_ENCRYPTION_KEY` : les identifiants des connexions enregistrées dans Activepieces (clés d'API et jetons des services connectés). Cette clé ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { AP_ENCRYPTION_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Clés après une restauration ».
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — consultez [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
 Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusque-là reste où il est et n'est pas copié.
 
-### Group 9 — Load Balancer, CDN & Image Retention {#group-9--load-balancer-cdn--image-retention}
+### Groupe 9 — Équilibreur de charge, CDN et conservation des images {#group-9--load-balancer-cdn--image-retention}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -325,7 +325,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire p
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'équilibreur de charge HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | _(défini)_ | Politique de nettoyage d'Artifact Registry. |
 
-### Group 10 — Storage & Filesystem {#group-10--storage--filesystem}
+### Groupe 10 — Stockage et système de fichiers {#group-10--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -336,11 +336,11 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire p
 | `gcs_volumes` | `[]` | Montages de volumes GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 11 — Custom SQL Scripts {#group-11--custom-sql-scripts}
+### Groupe 11 — Scripts SQL personnalisés {#group-11--custom-sql-scripts}
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`, `custom_sql_scripts_use_root` — exécuter du code SQL à partir d'un compartiment GCS après le provisionnement. Consultez [App_CloudRun](App_CloudRun.md).
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -349,14 +349,14 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire p
 | `database_password_length` | `32` | Longueur du mot de passe généré (16 à 64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. |
 | `cron_jobs` | `[]` | Non transmis — Activepieces ne comporte pas de tâches récurrentes planifiées par la plateforme. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -367,7 +367,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire p
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring ; désactivé par défaut, activez-le explicitement pour l'utiliser. |
 | `alert_policies` | `[]` | Politiques d'alerte sur les métriques. |
 
-### Group 21 — Redis Cache & Queue {#group-21--redis-cache--queue}
+### Groupe 21 — Cache et file d'attente Redis {#group-21--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -376,7 +376,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire p
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -386,7 +386,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire p
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -416,7 +416,7 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -448,7 +448,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Hands-on lab : Activepieces sur Cloud Run](../labs/Activepieces_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Activepieces sur GKE Autopilot](Activepieces_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

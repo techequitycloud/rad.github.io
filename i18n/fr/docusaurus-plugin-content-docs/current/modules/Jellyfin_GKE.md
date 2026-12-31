@@ -219,7 +219,7 @@ volume Filestore partagé.
 
 Voir [App_GKE](App_GKE.md) pour les options CMEK et le pilote CSI GCS FUSE.
 
-### D. First sign-in & the media library {#d-first-sign-in--the-media-library}
+### D. Première connexion et médiathèque {#d-first-sign-in--the-media-library}
 
 L'assistant de configuration est déjà terminé à l'ouverture de Jellyfin. Connectez-vous sur `/web` (ou `/`) en tant que
 `admin` avec le mot de passe du secret indiqué dans la sortie `admin_password_secret`, modifiez-le et ajoutez

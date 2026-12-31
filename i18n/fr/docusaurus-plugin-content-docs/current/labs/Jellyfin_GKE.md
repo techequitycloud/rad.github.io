@@ -9,7 +9,7 @@ description: "Hands-on lab: deploy Jellyfin on GKE Autopilot in your own Google 
 
 📖 **[Configuration Guide](https://docs.radmodules.dev/docs/modules/Jellyfin_GKE)**
 
-## Overview {#overview}
+## Vue d'ensemble {#overview}
 
 **Temps estimé :** parcours principal (tâches 1 et 2) environ 45 à 60 minutes, la majeure partie étant consacrée à l'attente du build de l'image, du premier déploiement et du certificat de la Gateway ; chaque lab de fonctionnalité prend 5 à 40 minutes ; l'ensemble des labs de bout en bout prend environ 7 heures.
 
@@ -19,20 +19,20 @@ Jellyfin est un serveur multimédia open-source : il analyse des bibliothèques 
 
 Ce lab porte sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur les fonctionnalités multimédias de Jellyfin. Il s'agit de plusieurs labs en un : tout le monde déploie et vérifie une base de référence, puis vous choisissez les labs de fonctionnalité qui vous intéressent dans le menu ci-dessous.
 
-### How this lab is organised {#how-this-lab-is-organised}
+### Comment ce lab est organisé {#how-this-lab-is-organised}
 
 - **Partie 1 — Cœur (tâches 1 et 2).** Déployez une base de référence avec les valeurs par défaut, connectez-vous en tant qu'administrateur et vérifiez l'emplacement de ses données. Tout le monde réalise cette étape.
 - **Partie 2 — Labs de fonctionnalités.** Un lab par groupe de variables sur le formulaire de déploiement, numéroté par groupe (Lab 4 = Groupe 4). Après la base de référence, ils sont indépendants les uns des autres et peuvent être exécutés dans n'importe quel ordre. Chacun indique son objectif, sa durée, son coût et ses prérequis, puis vous guide à travers les étapes de configuration → apply → vérification → exploration → retour arrière. Deux groupes (base de données, SQL personnalisé) ne nécessitent aucune action car il n'y a pas de base de données ; leurs labs expliquent pourquoi.
 - **Partie 3 — Exploitation, observation, dépannage et suppression (tâches 3 à 6).**
 
-### What was tested, and how {#what-was-tested-and-how}
+### Ce qui a été testé et comment {#what-was-tested-and-how}
 
 Ce lab a été élaboré à partir de tests du code de socle partagé et de déploiements antérieurs de ce catalogue. Toutes les étapes n'ont pas été réexécutées sur ce module. Chaque étape de *vérification* indique sur quoi elle s'appuie :
 
 - *Vérifié sur* un autre module : l'étape a y été exécutée, et ce module utilise le même code de socle.
 - *Code uniquement* : l'étape décrit ce que fait le code et n'a pas été exécutée.
 
-### Lab menu {#lab-menu}
+### Menu des labs {#lab-menu}
 
 | Lab | Groupe | Objectif (ce que vous saurez faire) | Durée | Ajoute un coût ? | Configuration externe |
 |---|---|---|---|---|---|
@@ -59,7 +59,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Associer un WAF Cloud Armor pour bloquer les attaques SQLi/XSS et limiter le taux de requêtes, et observer le rôle exact de `enable_cdn` | 35 min | Oui (politique Armor, équilibreur de charge) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit du projet ; étudier un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de journaux) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -68,7 +68,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution et prouver que chaque modification a pris effet en relisant la charge de travail, le job, le bucket, le secret ou la stratégie déployés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée** et un quota régional `DISKS_TOTAL_GB` pour un disque de 20 GiB `rad-hdd-rwo` (HDD).
@@ -106,7 +106,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX"
 
 Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois que l'espace de noms existe. Deux variables supplémentaires proviennent du déploiement en cours et sont définies dans la tâche 1 : `HOST` (le nom d'hôte HTTPS public) et `URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Modifiable en toute sécurité (Update-safe) ou non.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées propres au module. Un champ marqué comme modifiable en toute sécurité peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce repère affiche un avertissement avant sa modification, car le changement peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non marqués sont en lecture seule : il s'agit d'une protection de la plateforme pour un déploiement en production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -117,7 +117,7 @@ Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois que 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base de référence (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -157,7 +157,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **Non** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'identifiant d'un projet GCP externe. Vous devez octroyer le rôle de propriétaire (Owner) au compte de service de l'agent du projet GCP RAD lors d'un déploiement dans un projet externe (par exemple, 'my-project-123'). |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple : prod, dev, t1) — la limite est fixée par la contrainte de GCP limitant à 30 caractères l'ID du compte de service. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Sign in first.** Le module a déjà créé l'administrateur `admin`, de sorte que personne d'autre ne peut revendiquer le serveur. Lisez son mot de passe (le nom du secret correspond également à la sortie de déploiement `admin_password_secret`) :
 
@@ -192,23 +192,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet Google Cloud, aux alertes de surveillance et aux notifications (par ex. ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés fusionnés avec les propres libellés de chaque ressource (aux côtés des libellés `application`, `deployment`, `tenant`, `managed-by`, `module` du module). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -218,11 +218,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour en place** sur l'espace de noms, le Deployment, les objets de compte de service (service account) et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -244,17 +244,17 @@ Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notifi
 
 *Vérifié sur `App_GKE`, Group 2 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/health" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de processeur.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -265,14 +265,14 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils s'affichent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** l'élément `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -282,7 +282,7 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif du déploiement Jellyfin. Remplit la description de la charge de travail (workload) GKE et la documentation de la plateforme. (Par ex. 'Serveur multimédia auto-hébergé Jellyfin pour les films, les séries et la musique') |
 | `application_display_name` | `"Jellyfin Media Server"` | Oui | Nom d'application lisible par l'homme à des fins d'affichage. (Par ex. "Jellyfin Media Server") |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Jellyfin (lab)"                   # shows up in the dashboard title
@@ -292,11 +292,11 @@ application_version      = "10.10.7"    # an exact tag; the same release `latest
 
 `application_display_name` nomme le tableau de bord de surveillance. `description` correspond à la description de la charge de travail. `application_version` alimente l'argument de build `JELLYFIN_VERSION`, le tag dans la ligne `FROM` du wrapper ; `latest` est traduit vers le tag épinglé `10.10.7`, de sorte que passer de `latest` à `10.10.7` compile la même version sous un tag que vous pouvez lire.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Le changement de version exécute Cloud Build (~3 à 5 min) et le StatefulSet remplace son pod ; `/config` reste sur le PVC. Le tableau de bord est mis à jour en place. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Jellyfin (lab)"
@@ -307,19 +307,19 @@ curl -s "$URL/System/Info/Public"; echo      # Version 10.10.7; the same Id; wiz
 
 *Vérifié sur `App_GKE`, Group 3 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **`enable_api_key`** (non update-safe) génère une valeur de 32 caractères dans Secret Manager en tant que `secret-<tenant><hash>-jellyfin-api-key` et l'insère dans le pod — sous le nom de `QDRANT__SERVICE__API_KEY`, un paramètre d'un autre produit. Jellyfin ne le lit pas, il n'authentifie donc rien. Définissez-le et constatez-le par vous-même : `kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'printenv | cut -d= -f1 | grep API_KEY'`.
   Les propres clés API de Jellyfin sont créées dans **Dashboard → API Keys**.
 - Relancez l'apply avec la même version : aucun nouveau build — une recompilation nécessite un changement de version. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, de sorte qu'une image recompilée sous un tag réutilisé est tout de même récupérée (pull).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement.** Tous deux figurent dans chaque nom de ressource, y compris l'espace de noms et le PVC ; un changement démarre un nouveau Jellyfin vide.
 - **Ne passez pas à une version plus ancienne** que celle en cours d'exécution : Jellyfin migre ses bases de données SQLite au démarrage. Effectuez d'abord un instantané (snapshot) du disque (Lab 17).
 - Une modification de version reconstruit l'image — si le build échoue, la charge de travail conserve l'image précédente.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Jellyfin Media Server"
@@ -328,14 +328,14 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 enable_api_key           = false
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le pod Jellyfin pour les scans de bibliothèque et le transcodage, comprendre pourquoi il s'exécute avec exactement un réplica, et apprendre quels paramètres d'exécution ne prennent effet qu'à la création de la charge de travail.
 
 **Vous allez :** augmenter le délai d'expiration (timeout) de l'équilibreur de charge · modifier `cpu_limit`/`memory_limit` et voir le pod être remplacé · comprendre pourquoi `max_instance_count` doit rester à 1.
 **Durée :** 20 min · **Coût :** le pod plus grand est facturé à sa taille jusqu'à ce que vous fassiez un retour arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -357,7 +357,7 @@ démarrerait avec un stockage `/config` vide — un deuxième Jellyfin vide derr
 répondant aux requêtes que l'équilibreur de charge lui envoie. Conservez
 `min_instance_count = max_instance_count = 1`.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit       = "2000m"    # transcoding and library scans are CPU-bound
@@ -369,11 +369,11 @@ timeout_seconds = 3600       # LB backend timeout: long-lived streams (visible f
 en ressources pour le conteneur. `container_resources` est un champ masqué du groupe 0 que ce wrapper
 ne transmet pas.
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le délai d'expiration du backend est mis à jour sur place, et le pod est remplacé par la nouvelle taille : l'ancien pod s'arrête avant que le nouveau ne démarre, prévoyez donc une courte interruption. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o custom-columns=\
@@ -385,14 +385,14 @@ Résultat attendu : les colonnes de ressources affichent les tailles que vous av
 à une valeur qu'il autorise) : le pod est remplacé par la nouvelle taille. *La nouvelle taille est lue à partir du code
 (`App_GKE/container_sizes.tf`) ; le reste est vérifié sur `App_GKE`, Groupe 4 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` : le plan échoue sur la propre
   vérification du module (`Jellyfin_GKE/validation.tf`).
 - `enable_vertical_pod_autoscaling = true` (avec un seul réplica) remplace le HPA par un VPA :
   `kubectl get vpa -n "$NS"`.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` sont **uniquement applicables à la création**
   sur un déploiement en cours d'exécution : apply vert, aucun diff, aucun changement.
@@ -400,7 +400,7 @@ Résultat attendu : les colonnes de ressources affichent les tailles que vous av
 - Le transcodage accéléré par matériel nécessite un GPU, que ce module ne demande pas ; Jellyfin
   effectue le transcodage sur le CPU.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit       = "1000m"
@@ -412,14 +412,14 @@ timeout_seconds = 300
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre la configuration et les secrets au pod en toute sécurité — les valeurs en clair sous forme de variables d'environnement, les secrets de Secret Manager via la synchronisation Secret Manager de GKE, et les valeurs en clair ayant l'apparence d'identifiants extraites automatiquement de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · voir une valeur nommée comme un jeton (token) devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -429,7 +429,7 @@ timeout_seconds = 300
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de procéder aux opérations dépendantes. (ex. : 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Calendrier de rotation des secrets. (ex. : '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Fixez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -452,11 +452,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (rolling update). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -478,18 +478,18 @@ gcloud secrets get-iam-policy lab-gke-api-key --project="$PROJECT" \
 
 Un pod qui est `1/1 Running` constitue en soi une preuve ici : un `secretKeyRef` indéchiffrable empêche un pod de démarrer. Jellyfin ignore les variables `LAB_*` ; elles servent uniquement à démontrer la transmission. La plupart des paramètres de Jellyfin résident dans des fichiers XML sous `/config` et sont modifiés dans le tableau de bord ; ne remplacez pas `JELLYFIN_CONFIG_DIR`. *Vérifié sur `App_GKE`, Groupe 5 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes effectue une rotation toutes les **120 s** environ, donc en 1 à 2 minutes environ, `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double underscore (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait aucune rotation — il planifie uniquement des notifications.
 - Les valeurs mises en rotation atteignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'en cas de redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -501,7 +501,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** isoler l'espace de noms Jellyfin avec une NetworkPolicy et ajuster le minutage
 > d'arrêt et de déploiement, tout en maintenant le fonctionnement du chemin de l'équilibreur de charge.
@@ -510,7 +510,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 **Durée :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** le maillage de services nécessite Cloud
 Service Mesh — optionnel et non requis pour ce lab.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -529,7 +529,7 @@ Service Mesh — optionnel et non requis pour ce lab.
 | `prereq_gke_service_cidr_override` | `""` | **Non** | Remplacement pour le CIDR de la plage secondaire des services GKE intégrés. |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de démarrer le nouveau). Laissez à null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 enable_network_segmentation      = true    # default-deny with explicit allow rules
@@ -538,11 +538,11 @@ deployment_timeout               = 2400    # first boots on a large library take
 session_affinity                 = "None"
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Crée une NetworkPolicy ; si le modèle de pod change, le StatefulSet remplace son pod (ses données restent sur le PVC). 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"
@@ -555,12 +555,12 @@ La règle autorise le trafic à l'intérieur de l'espace de noms, depuis l'équi
 Jellyfin n'utilise aucun des trois derniers. Ses propres appels sortants — fournisseurs de métadonnées et d'illustrations, le dépôt de plugins — vont vers des hôtes tiers que la règle peut ne pas autoriser ; actualisez les métadonnées d'une bibliothèque après l'avoir activé et consultez le journal de Jellyfin. *Code uniquement pour ce cas.*
 *Vérifié sur `Odoo_GKE`, Groupe 6 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Lancez un pod jetable dans un autre espace de noms et essayez d'atteindre Jellyfin directement — la connexion doit expirer : `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/health`
   (ajoutez le port du service provenant de `kubectl get svc "$SERVICE" -n "$NS"` s'il n'est pas 80).
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `deployment_strategy` s'applique uniquement à un Deployment. Jellyfin est un StatefulSet, qui remplace son
   pod unique sur place : l'ancien pod s'arrête et libère le disque avant que le nouveau ne le monte.
@@ -568,7 +568,7 @@ Jellyfin n'utilise aucun des trois derniers. Ses propres appels sortants — fou
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors du apply avec
   `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 enable_network_segmentation      = false
@@ -581,7 +581,7 @@ deployment_timeout               = 1800
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** lire le StatefulSet et le disque `/config` que la base de référence possède déjà, et prouver
 > que l'état de Jellyfin survit au remplacement d'un pod.
@@ -590,7 +590,7 @@ deployment_timeout               = 1800
 le marqueur, votre compte et le même serveur `Id`.
 **Durée :** 25 min · **Coût :** la base de référence paie déjà pour un disque HDD de 20 Gio (conservé jusqu'à ce que vous le supprimiez) · **Prérequis / configuration externe :** la première connexion effectuée (Tâche 2).
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -609,7 +609,7 @@ et tout le reste. C'est le choix par défaut car SQLite a besoin d'un véritable
 puise dans le quota étendu `DISKS_TOTAL_GB` plutôt que dans le quota restreint `SSD_TOTAL_GB`. `stateful_fs_group
 = 3000` rend le disque accessible en écriture par le groupe pour le pod.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Commencez par l'étape 3 pour relire la base de référence. Ensuite, facultativement, ajoutez un Service sans tête (headless Service) :
 
@@ -620,12 +620,12 @@ stateful_headless_service = true
 Laissez `stateful_pvc_enabled`, `stateful_pvc_mount_path`, `stateful_pvc_size` et
 `stateful_pvc_storage_class` tels quels.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour** (avertissement : `stateful_headless_service` n'est pas "update-safe"). Un Service sans tête est ajouté ;
 le PVC existant demeure inchangé. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 20Gi rad-hdd-rwo
@@ -646,14 +646,14 @@ fichier de sonde survivant et le serveur `Id` lisant des données strictement id
 preuve de persistance dans la base de référence du 12/09/2026. Le Service sans tête est vérifié sur `App_GKE`
 (Groupe 7).*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Essayez `enable_nfs = true` avec `nfs_mount_path = "/config"` : le plan échoue — *"A container cannot
   mount two volumes at one path"* (Un conteneur ne peut pas monter deux volumes sur un même chemin).
 - Définissez `workload_type = "Deployment"` alors que le PVC est toujours actif : le plan échoue au lieu de
   supprimer silencieusement le disque.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **Ne définissez jamais `stateful_pvc_enabled = false` et ne modifiez jamais `stateful_pvc_mount_path`** sur un Jellyfin en cours d'exécution. Avec le PVC désactivé, la configuration de Jellyfin monte le compartiment (bucket) `storage` à `/config`
   avec GCS Fuse — la configuration qu'un test antérieur a révélé corrompre les écritures SQLite — et le nouveau pod
@@ -667,7 +667,7 @@ preuve de persistance dans la base de référence du 12/09/2026. Le Service sans
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un
   bug du fournisseur). Le changement a généralement été appliqué : réexécutez **Update** sans modification.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 stateful_headless_service = null
@@ -677,20 +677,20 @@ Supprimez le marqueur si vous le souhaitez : `kubectl exec -n "$NS" "$SERVICE-0"
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les totaux de CPU, de mémoire et de nombre d'objets que l'espace de noms peut utiliser, dimensionnés de sorte que les déploiements normaux tiennent toujours.
 
 **Vous allez :** créer une ResourceQuota avec une marge de sécurité · lire l'utilisation en direct par rapport à celle-ci · voir le plan rejeter une valeur de mémoire en entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `enable_resource_quota` | `false` | **Non** | Crée un ResourceQuota Kubernetes dans l'espace de noms de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -700,11 +700,11 @@ Il s'agit du seul champ de quota que ce module propose. Les tailles (`quota_cpu_
 `quota_memory_limits`, `quota_max_pods` et le reste) sont déclarées comme des champs masqués du groupe 0 mais
 **ne sont pas transmises** par `Jellyfin_GKE/main.tf`, de sorte que les valeurs par défaut du socle s'appliquent toujours : 4 vCPU en requêtes, 4 vCPU en limites, 4Gi en requêtes mémoire, 8Gi en limites mémoire, 20 pods, 10 Services, 5 PVC.
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. Un objet ResourceQuota est créé ; le pod n'est pas affecté. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -714,7 +714,7 @@ kubectl describe resourcequota app-quota -n "$NS"
 Attendu : `Used` montre le pod Jellyfin en cours d'exécution (1 vCPU / 1Gi, sans sidecar) bien en deçà de `Hard`.
 *Vérifié sur `App_GKE`, Groupe 8 ; non réexécuté sur Jellyfin.* Les tailles fixes sont lues depuis `App_GKE/variables.tf` — *code uniquement*.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, les CronJobs et les services
   supplémentaires (Lab 11). Si vous augmentez `cpu_limit`/`memory_limit` (Lab 4) au-delà de la moitié du quota
@@ -722,7 +722,7 @@ Attendu : `Used` montre le pod Jellyfin en cours d'exécution (1 vCPU / 1Gi, san
 - Un StatefulSet arrête son pod avant de démarrer le nouveau, il a donc besoin de moins de marge de sécurité qu'un
   déploiement par roulement (rolling Deployment).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -730,7 +730,7 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** comprendre ce que les paramètres de fiabilité peuvent et ne peuvent pas faire pour un
 > Jellyfin à réplica unique.
@@ -739,7 +739,7 @@ enable_resource_quota = false
 pas une option de haute disponibilité ici.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -755,11 +755,11 @@ courte interruption lorsque Autopilot draine son nœud ; le pod de remplacement 
 disque et monte le même PVC. (`enable_topology_spread` et `topology_spread_strict` sont des champs
 masqués du groupe 0 que ce wrapper ne transmet pas.)
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Rien à modifier. Lisez l'état actuel à l'étape 3.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                                    # No resources found (one replica)
@@ -769,20 +769,20 @@ kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{.spec.nodeName}{"\n"}'
 L'omission du PDB à réplica unique est lue à partir du code (`App_GKE/pdb.tf`) — *code uniquement* ; le comportement
 du PDB avec plusieurs réplicas est vérifié sur `App_GKE`, Groupe 9.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - `pdb_min_available` n'est lu que lorsqu'un PDB est créé, ce qui nécessite plus d'un réplica.
 - Un disque persistant zonal épingle le pod à la zone du disque.
 - Un drainage au milieu d'un scan de bibliothèque l'interrompt ; Jellyfin reprend les scans planifiés selon son
   propre calendrier, et vous pouvez en relancer un depuis **Tableau de bord → Tâches planifiées** (**Dashboard → Scheduled Tasks**).
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Rien à rétablir.
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** lire et ajuster les sondes qui déterminent quand le pod Jellyfin est démarré, vivant et
 > prêt — ce qui pilote également la vérification de santé de la Gateway — et ajouter une surveillance synthétique et basée sur des métriques.
@@ -791,7 +791,7 @@ Rien à rétablir.
 **Durée :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :**
 `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -802,7 +802,7 @@ Rien à rétablir.
 | `startup_probe` | voir `variables.tf` | Oui | Configuration de la sonde de démarrage. Jellyfin expose /health une fois entièrement prêt à traiter les requêtes. Exemple : &#123; enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 15, timeout_seconds = 5, period_seconds = 10, failure_threshold = 10 }. |
 | `liveness_probe` | voir `variables.tf` | Oui | Configuration de la sonde de vivacité. Utilise /health (l'endpoint de vivacité dédié de Jellyfin). Ne le changez pas en /health — Jellyfin se déclare non-prêt lors du chargement de grandes collections, ce qui provoquerait des redémarrages de pods intempestifs. Exemple : &#123; enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 30, timeout_seconds = 5, period_seconds = 30, failure_threshold = 3 }. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 **Quels champs de sonde sont actifs sur ce module.** Les sondes de Jellyfin proviennent de `startup_probe` et
 `liveness_probe`, que la configuration de Jellyfin transmet au socle. `liveness_probe` pilote
@@ -840,12 +840,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le modèle de pod change (le StatefulSet remplace le pod), un test de disponibilité et une
 règle d'alerte sont créés. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -861,7 +861,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 *Vérifié sur `App_GKE`, Groupe 10 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Modifiez `health_check_config.path` en `/nope` et appliquez : les sondes du pod ne changent pas — relisez-les
   comme indiqué ci-dessus.
@@ -869,7 +869,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
   `curl -s -o /dev/null -w '%{http_code}\n' "$URL/health"` doit être un littéral `200` ; un code 3xx maintient
   kubelet satisfait mais fait échouer la vérification de santé de la Gateway.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un test de disponibilité n'est créé que lorsque l'endpoint dispose d'un hôte public stable — ici, la Gateway
   avec `enable_custom_domain = true`.
@@ -877,7 +877,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
   sans erreur et la valeur par défaut est utilisée.
 - Ne pointez pas les sondes vers `/` ou `/web/` : il s'agit du client web, qui peut rediriger.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 startup_probe = {
@@ -888,14 +888,14 @@ uptime_check_config = { enabled = false, path = "/health" }
 alert_policies      = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié et un service auxiliaire (sibling) avec une URL injectée aux côtés de Jellyfin.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'initialisation (Jellyfin n'en a aucun par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un service auxiliaire `nginx` et l'appeler via son URL injectée.
 **Temps :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -903,7 +903,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Yes | Liste de CronJobs à déployer aux côtés de Jellyfin (par exemple, pour des instantanés de collection ou des tâches de maintenance). |
 | `additional_services` | `[]` | **No** | Liste de services Kubernetes supplémentaires à déployer aux côtés de Jellyfin (par exemple, sidecars, services d'assistance). La suppression d'une entrée dotée d'un persistent_volume supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -936,11 +936,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. Nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et remplacement du pod Jellyfin (il intègre `NGINX_URL` ; `/config` reste sur le PVC). L'apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -960,20 +960,20 @@ kubectl run nginx-test -n "$NS" --rm -it --image=curlimages/curl:8.11.1 --restar
 
 *Vérifié sur `App_GKE`, Groupe 11 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` oblige Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur. Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Jellyfin n'a **aucun job d'initialisation par défaut**, il n'y a donc rien à reformuler.
 - **Les jobs ne peuvent pas lire `/config`.** Le disque est `ReadWriteOnce` et monté par le pod Jellyfin en cours d'exécution ; un job ne peut pas le monter également. Sauvegardez `/config` à l'aide d'un instantané de disque (Lab 17).
 - Jellyfin ignore `NGINX_URL` ; le service auxiliaire sert uniquement à démontrer l'URL injectée. Si la segmentation réseau est activée (Lab 6), l'appel au sein de l'espace de noms reste autorisé.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -983,14 +983,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, observer son fonctionnement, et comprendre comment sont configurés le pipeline Cloud Build déclenché par GitHub et le pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (PAT) (`repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1003,17 +1003,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets correspondants. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque le cluster les vérifie et que la politique du projet exige des attestations. Ces deux éléments sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour** (le formulaire avertit que ce paramètre n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1026,7 +1026,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images sont refusées uniquement lorsque la politique du projet exige des attestations **et** que le cluster vérifie les images. Ces deux éléments sont configurés dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à l'ensemble des pods du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous configureriez :
 
@@ -1041,17 +1041,17 @@ Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGI
 
 *Vérifié sur `App_GKE`, Groupe 12 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Une politique qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestateur de la politique, y compris les retours arrière. `Services_GCP` possède son propre attestateur, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. Ne testez ceci que dans un projet jetable et vérifiez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte l'ensemble des charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms spécifiques à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1204,14 +1204,14 @@ manage_storage_kms_iam = false
 
 Supprimez d'abord la bibliothèque dans Jellyfin. Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GCP ; la clé reste (inutilisée) dans le projet.
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** comprendre pourquoi le seul champ Redis du formulaire de ce module ne change rien.
 
 **Vous allez :** lire la configuration Redis du wrapper · confirmer qu'aucune variable `REDIS_*` ne parvient au pod.
 **Temps :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1222,7 +1222,7 @@ inconditionnellement (les champs `enable_redis`, `redis_host` et `redis_port` so
 qu'il ne transmet pas). `redis_auth` est transmis, mais le socle ne l'utilise que lorsque Redis est activé,
 de sorte que sa modification ne change rien.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'printenv | grep -c "^REDIS_"'   # 0
@@ -1232,7 +1232,7 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'printenv | grep -c "^REDI
 l'ancienne valeur par défaut de `enable_redis = true` comme étant inerte : aucun `REDIS_HOST` n'est parvenu au conteneur.* Le
 comportement d'injection lorsque Redis est activé est vérifié sur `App_GKE`, Groupe 15.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 Rien à annuler ; laissez `redis_auth` vide.
 
@@ -1241,7 +1241,7 @@ Rien à annuler ; laissez `redis_auth` vide.
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Jellyfin et constater que, sur ce module, les paramètres de base de données sont acceptés avant d'être ignorés.
 
@@ -1249,7 +1249,7 @@ Rien à annuler ; laissez `redis_auth` vide.
 réussite de l'apply sans qu'aucun élément ne soit créé · identifier les champs de ce groupe qui sont sans effet sur Jellyfin.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1279,18 +1279,18 @@ la rotation, le SQL personnalisé et le proxy lorsque son entrée `database_type
 sauvegarde ne fait pas partie de ces cas : pour un site sans base de données, elle restaure la sauvegarde de fichiers (Lab
 17).
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_auto_password_rotation = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. L'apply réussit et ne crée rien : la rotation nécessite une instance Cloud SQL détectée.
 Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[*]}{.name}{"\n"}{end}'   # no cloud-sql-proxy
@@ -1302,13 +1302,13 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.
 *Vérifié sur Homepage_GKE (exécuté de manière représentative le 2026-11-18), qui utilise le même socle sans base de données ; non réexécuté sur Jellyfin.* La vérification manquante est lue à partir de `Jellyfin_GKE/main.tf` et `App_GKE/validation.tf` —
 *code uniquement*.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Un apply réussi ici prouve qu'aucune rotation n'a eu lieu — il n'y a pas de mot de passe. Ne l'interprétez pas comme
   une fonctionnalité active.
 - `database_type` est un champ masqué du groupe 0 qui n'est pas transmis ; Jellyfin n'a pas besoin de base de données.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1319,7 +1319,7 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** découvrir comment le socle sauvegarde le disque de Jellyfin sans base de données, et
 > apprendre à protéger `/config` à l'aide d'un instantané (snapshot) personnel.
@@ -1328,7 +1328,7 @@ enable_auto_password_rotation = false
 disque `/config`.
 **Temps :** 15 min · **Coût :** un instantané de disque (quelques centimes par Go-mois) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1372,17 +1372,17 @@ job-type=files-export`.
 *Lu à partir du code du socle (le [guide d'App_GKE](../modules/App_GKE.md), Groupe 17, le
 décrit) ; non exécuté sur Jellyfin.*
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps its archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Seul le paramètre de conservation du job de sauvegarde est modifié ; la charge de travail n'est pas touchée. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                                                        # $SERVICE-files-export (no …-db-export)
@@ -1404,13 +1404,13 @@ gcloud compute snapshots create "jellyfin-lab-$(date +%Y%m%d)" --source-disk="$D
 Un instantané d'un serveur Jellyfin en cours d'exécution est cohérent au niveau des crashs (crash-consistent), et non au niveau de l'application (application-consistent) : SQLite peut être
 en cours d'écriture. Pour obtenir une copie propre, réalisez l'opération lorsqu'aucun utilisateur ne streame et qu'aucun scan n'est en cours. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Les instantanés ne sont **pas** supprimés avec le déploiement — supprimez-les vous-même (Tâche 6).
 - Le bucket de sauvegardes est supprimé avec le déploiement, de même que les archives planifiées qu'il contient : veillez à copier
   celles que vous souhaitez conserver vers un autre emplacement au préalable.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_retention_days = 7
@@ -1422,14 +1422,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** constater que les scripts SQL personnalisés n'ont aucune base de données sur laquelle s'exécuter avec Jellyfin.
 
 **Vous allez :** soumettre la fonctionnalité et constater qu'elle ne crée rien.
 **Temps :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1440,7 +1440,7 @@ enable_backup_import  = false
 
 Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de l'application. Jellyfin n'en a pas — ses fichiers SQLite se trouvent dans `/config`.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -1448,11 +1448,11 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update**. Comme dans le lab 16, la garde `database_type` du socle ne se déclenche pas sur ce module, et le job de script a besoin d'une base de données découverte, donc l'apply réussit et ne crée aucun job. `custom_sql_scripts_use_root` est lu uniquement par ce job.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 kubectl get jobs -n "$NS" | grep -i sql      # nothing
@@ -1461,7 +1461,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/health"   # 200
 
 *Vérifié sur Homepage_GKE (exécution représentative du 18/11/2026), qui exécute le même socle sans base de données ; non réexécuté sur Jellyfin.*
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1471,14 +1471,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre le répartiteur de charge global (load balancer) de l'API Gateway par lequel Jellyfin est publié par défaut — son certificat `nip.io`, sa sonde de santé (health check) et son IP statique — et le déplacer vers votre propre domaine.
 
 **You will :** relire le Gateway déjà créé par la ligne de base · voir sa sonde de santé refléter la sonde de vivacité de Jellyfin · ajouter votre propre domaine · apprendre l'effet du renommage de l'IP statique.
 **Temps :** 40 min (l'émission du certificat prend l'essentiel du temps) · **Coût :** un équilibreur de charge d'application externe global et une IP statique globale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1489,7 +1489,7 @@ custom_sql_scripts_path   = ""
 | `static_ip_name` | `""` | **Non** | Nom de l'IP statique réservée. Laisser vide pour une génération automatique. |
 | `gateway_backend_stage` | `"dev"` | Oui | Étape Cloud Deploy dont le Service est ciblé par le HTTPRoute de la Gateway. Uniquement pertinent lorsque enable_cloud_deploy est à true. (ex. : 'dev') |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 La ligne de base a déjà le Gateway activé (`enable_custom_domain = true`, `application_domains = []`, `reserve_static_ip = true`), commencez donc directement par l'étape 3 pour le relire. Pour ajouter votre propre domaine :
 
@@ -1499,11 +1499,11 @@ application_domains  = ["media.example.com"]   # your domain
 reserve_static_ip    = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (attention : `application_domains` n'est pas update-safe). Un certificat Certificate Manager pour votre domaine est ajouté à la mappe de certificats de la Gateway ; l'IP de la Gateway ne change pas. Après l'apply, créez un enregistrement `A` pour le domaine pointant vers l'IP de la Gateway (`$GW_IP`) et parcourez le nouvel hôte une fois le DNS résolu. Jellyfin dessert l'hôte que vous utilisez ; les clients qui découvrent le serveur peuvent annoncer l'adresse apprise depuis la requête, connectez-les donc en utilisant l'hôte que vous conservez.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1518,19 +1518,19 @@ kubectl get svc "$SERVICE" -n "$NS"                                # ClusterIP, 
 
 Une nouvelle Gateway peut renvoyer `404`/`502` ou refuser le protocole TLS pendant 5 à 15 minutes après avoir signalé `PROGRAMMED`, et le certificat prend généralement 10 à 60 minutes. *Vérifié sur `App_GKE`, Groupe 19 ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - **Désactiver le Gateway** (`enable_custom_domain = false`) : le Gateway, le certificat et l'IP globale sont supprimés, une IP régionale `$SERVICE-lb-ip` est réservée, et le Service devient un `LoadBalancer` L4 en HTTP simple. Lisez la nouvelle adresse avec `kubectl get svc "$SERVICE" -n "$NS"`. Réactivez-le ensuite. *Code uniquement sur Jellyfin.*
 - **Privé uniquement :** `service_type = "ClusterIP"` avec `enable_custom_domain = false` ne laisse aucune adresse externe ; accédez à Jellyfin avec `kubectl port-forward`. *Code uniquement sur Jellyfin.*
 - **Renommage de l'IP statique (non update-safe) :** `static_ip_name = "lab-gke-ip"` réadresse le Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - **Le Gateway rend Jellyfin public.** Rien en amont ne vérifie l'identité à moins d'activer l'IAP (Lab 20). Les comptes propres de Jellyfin constituent le contrôle d'accès — changez d'abord le mot de passe généré (Tâche 2) et utilisez des mots de passe robustes.
 - `network_tags` est fusionné dans une valeur que rien ne lit ; le modifier n'a aucun effet.
 - Utilisez la forme avec des **tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec des points résout également mais n'a pas de certificat.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = true
@@ -1544,14 +1544,14 @@ Supprimez tout enregistrement DNS que vous auriez créé.
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** placer une authentification Google, limitée à des utilisateurs ou des groupes nommés, en amont de Jellyfin.
 
 **Vous allez :** créer un client OAuth · activer l'IAP sur le Gateway · voir une requête anonyme redirigée vers la connexion Google.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement).
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1563,13 +1563,13 @@ Supprimez tout enregistrement DNS que vous auriez créé.
 
 **Ce dont l'IAP a besoin ici.** Le Gateway, que ce module possède par défaut, et un client OAuth personnel. L'e-mail de support appartient à l'écran de consentement de ce client, il n'y a donc pas de champ dédié dans le formulaire.
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **API et services → Écran de consentement OAuth** : configurez-le (type *Interne* si votre projet est dans une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **API et services → Identifiants → Créer des identifiants → ID client OAuth**, type **Application Web**. Créez-le, puis modifiez-le pour ajouter l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (avec le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_cdn              = false                      # IAP and CDN are mutually exclusive
@@ -1582,7 +1582,7 @@ iap_oauth_client_secret = "<client-secret>"
 
 Essayez d'abord **sans** l'ID client et le secret : le plan échoue avec l'erreur *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided …"*, et rien n'est modifié. Une liste vide d'utilisateurs et de groupes est également refusée. Renseignez ensuite tous les champs et effectuez un **Update**. Comptez environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1594,13 +1594,13 @@ Ouvrez `$URL` dans un navigateur en tant qu'utilisateur autorisé : après la co
 
 *Vérifié sur `App_GKE`, Groupe 20 ; non réexécuté sur Jellyfin.*
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Le droit de traverser l'IAP est accordé au niveau du **projet**, ce qui ouvre également d'autres applications protégées par l'IAP dans le même projet aux mêmes personnes.
 - L'IAP protège uniquement le chemin du **Gateway**. `service_type = "NodePort"` ne se trouve pas derrière.
 - Les applications mobiles et TV de Jellyfin ne peuvent pas finaliser une connexion Google en amont de l'API, l'IAP est donc destiné à un usage exclusif via navigateur.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1615,7 +1615,7 @@ Supprimez le client OAuth dans la console si vous n'en avez plus l'utilité.
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor en amont de l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément le rôle de `enable_cdn` sur GKE.
 
@@ -1684,7 +1684,7 @@ La stratégie est détachée et supprimée. La passerelle reste en place, car `e
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit (ou refuse honnêtement de construire) un périmètre VPC Service Controls.
 
@@ -1787,7 +1787,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — from `kubectl` or the Logs Explorer:
 
@@ -1811,7 +1811,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lors des tests de ce module groupe par groupe sur un projet réel.
 
@@ -1839,7 +1839,7 @@ Consultez la section *Configuration Pitfalls* (Pièges de configuration) du guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de **corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail et l'espace de noms Kubernetes, **ainsi que le disque `/config` (tout l'état de Jellyfin)**, les secrets Secret Manager, les buckets GCS y compris tout bucket de média ajouté dans le Lab 14, les Jobs Kubernetes, la Gateway et les IP statiques, la politique Cloud Armor et les objets de surveillance. Les ressources possédées par **Services_GCP** (le VPC, le cluster GKE, le Cloud SQL partagé, le serveur NFS, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1869,7 +1869,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
 
 ---
 
-### Jellyfin-specific notes for Tasks 3–6 {#jellyfin-specific-notes-for-tasks-36}
+### Notes propres à Jellyfin pour les tâches 3 à 6 {#jellyfin-specific-notes-for-tasks-36}
 
 - **`/config` est le déploiement.** Les utilisateurs, les bibliothèques, l'historique de visionnage, les plugins et les paramètres résident tous sur le PVC `data-$SERVICE-0`. Ne désactivez jamais le PVC et ne déplacez jamais son chemin de montage (Lab 7), et effectuez un instantané de celui-ci avant les mises à niveau (Lab 17).
 - **Public dès le premier déploiement.** L'administrateur `admin` existe déjà ; modifiez son mot de passe généré immédiatement (Task 2).
@@ -1940,7 +1940,7 @@ Plusieurs d'entre elles sont déclarées mais **non transmises** par `Jellyfin_G
 | `prereq_gke_master_cidr_override` | `""` | **No** | `/28` du plan de contrôle du cluster intégré. Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget temporel pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non à partir du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, le premier job après une période d'inactivité attend donc qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. Il s'agit également d'un budget unique partagé entre toutes les tentatives backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, c'est donc la valeur par défaut d'App_GKE qui s'applique — le même motif inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

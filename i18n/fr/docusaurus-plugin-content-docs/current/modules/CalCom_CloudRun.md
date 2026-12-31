@@ -150,7 +150,7 @@ pour la fenêtre de pause/restauration et la mise en garde sur le bucket de
 sauvegarde ; [Tarification Cal.com](https://cal.com/pricing) ; les prix
 changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Cal.com s'exécute sous forme de conteneur Next.js sur Cloud Run v2. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -212,7 +212,7 @@ révisions pour des déploiements sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Cal.com stocke toutes les données de l'application (utilisateurs, types d'événements, réservations, identifiants de calendrier connectés) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application, et Cal.com applique son schéma via Prisma au démarrage.
 
@@ -242,7 +242,7 @@ personnalisées.
 
 Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
-### D. Redis (optional cache) {#d-redis-optional-cache}
+### D. Redis (cache facultatif) {#d-redis-optional-cache}
 
 Redis est **désactivé par défaut** (`enable_redis = false`). Lorsqu'il est activé, Cal.com l'utilise
 comme cache / backend de limitation de débit. Lorsque `redis_host` est laissé vide et que `enable_nfs`
@@ -310,7 +310,7 @@ et des politiques d'alerte optionnels.
 
 ---
 
-## 3. Cal.com Application Behaviour {#3-calcom-application-behaviour}
+## 3. Comportement de l'application Cal.com {#3-calcom-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation s'exécute en utilisant `db-init.sh` via `postgres:15-alpine`. Il se connecte via le Cloud SQL Auth Proxy, crée de manière idempotente le rôle et la base de données de l'application et accorde les privilèges sur le schéma `public`. Il ne crée **pas** le schéma de l'application — c'est le rôle de Cal.com.
 - **Migrations de schémas au démarrage.** Le script de démarrage de l'image exécute `prisma migrate deploy` à chaque démarrage, ce qui crée le schéma au premier démarrage et applique les nouvelles migrations lors des montées de version — aucune étape de migration séparée n'est requise. Prévoyez plusieurs minutes pour le premier démarrage avant que le service ne devienne Ready.
@@ -346,7 +346,7 @@ Cal.com sont listés ; toutes les autres entrées sont héritées de
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -407,7 +407,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -429,9 +429,9 @@ Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Activer Redis comme backend de cache / de limitation de débit (rate-limit). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application n'utilise pas Redis. |
 | `redis_host` | `""` | Point de terminaison Redis. Laissez vide pour utiliser l'IP du serveur NFS (nécessite `enable_nfs = true`). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application n'utilise pas Redis. |
@@ -440,9 +440,9 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_vpc_sc` | `false` | Appliquer un périmètre VPC-SC (nécessite `organization_id`). |
 | `enable_audit_logging` | `false` | Cloud Audit Logs détaillés. |
@@ -453,11 +453,11 @@ Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -483,13 +483,13 @@ Retournées en cas de déploiement réussi — le moyen le plus rapide de locali
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan (plan time) — IAP sans identités autorisées, runtime `gen1` avec montages NFS/GCS, `database_type` ne correspondant pas à une extension activée, `redis_port`/`backup_retention_days` hors limites. Une configuration non valide provoque l'échec du **plan** avec une erreur claire et explicite avant la création de la moindre ressource ; la plupart des erreurs ci-dessous sont ainsi détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `CALENDSO_ENCRYPTION_KEY` (généré automatiquement) | Ne jamais faire pivoter après le premier démarrage | Critique | Sa rotation rend indéchiffrables tous les identifiants de calendrier/OAuth stockés — chaque intégration doit être réautorisée. |
 | `NEXTAUTH_SECRET` (généré automatiquement) | Ne faire pivoter que pendant une fenêtre de maintenance | Critique | Sa rotation invalide toutes les sessions utilisateur actives et force une reconnexion immédiate. |

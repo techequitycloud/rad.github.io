@@ -9,7 +9,7 @@ description: "Référence de configuration partagée pour le module Formbricks �
 
 Le module `Formbricks Common` définit la configuration de la plateforme de sondages Formbricks pour l'écosystème RAD Modules. Il s'agit d'un **module de configuration d'application partagé** — il crée des identifiants HMAC GCS, provisionne des secrets dans Secret Manager et produit les sorties `config`, `secret_ids` et `storage_buckets` consommées par les modules wrappers spécifiques à chaque plateforme (`Formbricks CloudRun` et `Formbricks GKE`).
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 **Objectif** : Centraliser toute la configuration spécifique à Formbricks (image de conteneur, configuration de la base de données PostgreSQL, secrets d'application générés automatiquement, intégration du stockage compatible S3 GCS, mappage des variables d'environnement, sondes de santé et définition du job `db-init`) dans un unique module partagé par les déploiements Cloud Run et GKE.
 
@@ -42,7 +42,7 @@ Layer 1: App_Common (networking, database, storage, secrets, IAM)
 
 ---
 
-## 2. Outputs {#2-outputs}
+## 2. Sorties {#2-outputs}
 
 ### `config` {#config}
 
@@ -250,7 +250,7 @@ Contrairement à Ghost Common (qui ne crée aucun secret), Formbricks Common cr�
 
 ---
 
-## 8. Platform-Specific Differences {#8-platform-specific-differences}
+## 8. Différences propres à chaque plateforme {#8-platform-specific-differences}
 
 | Aspect | Formbricks CloudRun | Formbricks GKE |
 |---|---|---|
@@ -267,7 +267,7 @@ Contrairement à Ghost Common (qui ne crée aucun secret), Formbricks Common cr�
 
 ---
 
-## 9. Implementation Pattern {#9-implementation-pattern}
+## 9. Modèle d'implémentation {#9-implementation-pattern}
 
 ```hcl
 # Example: how Formbricks_CloudRun instantiates Formbricks_Common
@@ -321,7 +321,7 @@ module "app_cloudrun" {
 }
 ```
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Formbricks sur Google Cloud Run](Formbricks_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Guide de configuration du module Formbricks GKE](Formbricks_GKE.md) — cette configuration déployée sur GKE.

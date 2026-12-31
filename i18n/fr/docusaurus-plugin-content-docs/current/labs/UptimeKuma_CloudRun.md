@@ -17,7 +17,7 @@ Uptime Kuma est un outil de surveillance de la disponibilité auto-hébergé pou
 
 Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Uptime Kuma. Pour la liste complète des services provisionnés et de chaque entrée de configuration (organisée par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/UptimeKuma_CloudRun) — ce lab ne duplique délibérément pas ces détails afin qu'ils restent précis au fil du temps.
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous serez capable de :
 
@@ -48,7 +48,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **UptimeKuma (Cloud Run)** depuis la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id`, puis examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [guide de configuration](https://docs.radmodules.dev/docs/modules/UptimeKuma_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page de statut du déploiement affichant les logs en temps réel.
 
@@ -67,7 +67,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
 1. Vérifiez que le service est sain. Le chemin de santé d'Uptime Kuma est `/` sur le port 3001, ce qui renvoie un code HTTP 200 une fois que le serveur Node.js est démarré (le premier démarrage crée également le schéma SQLite sur le volume NFS — prévoyez jusqu'à une minute lors d'un premier déploiement) :
 
@@ -155,7 +155,7 @@ Sur la page **Déploiements**, ouvrez le déploiement et cliquez sur l'icône **
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|

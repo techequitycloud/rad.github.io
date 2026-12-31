@@ -235,7 +235,7 @@ avec des tests de disponibilité (uptime checks) et des politiques d'alerte opti
 
 ---
 
-## 3. Navidrome Application Behaviour {#3-navidrome-application-behaviour}
+## 3. Comportement de l'application Navidrome {#3-navidrome-application-behaviour}
 
 - **Aucun job d'initialisation.** Navidrome ne nécessite aucune étape `db-init` — il crée et
   migre sa propre base de données SQLite sous `/data` lors de son premier démarrage. Laissez
@@ -350,7 +350,7 @@ hérités de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restaurer `/data` à partir d'une archive du job de sauvegarde (sur `backup_source = "gcs"` uniquement) dans un **nouveau** site, avant que Navidrome ne démarre ; un site dont le dossier contient déjà des fichiers sera refusé. Voir [App_CloudRun](App_CloudRun.md). |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

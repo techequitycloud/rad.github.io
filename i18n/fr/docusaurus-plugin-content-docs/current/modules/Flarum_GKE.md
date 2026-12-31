@@ -329,7 +329,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le
 plus rapide de localiser et d'explorer les ressources en cours d'exécution.
@@ -363,7 +363,7 @@ plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
 > dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -411,7 +411,7 @@ Run est décrite dans **[Flarum_Common](Flarum_Common.md)**.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Flarum sur GKE Autopilot](../labs/Flarum_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Flarum sur Google Cloud Run](Flarum_CloudRun.md) — la même application sur Cloud Run, si vous avez besoin de l'autre cible de déploiement.

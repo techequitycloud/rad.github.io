@@ -154,7 +154,7 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant du tenant utilisé pour la nomenclature des ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex., prod, dev, t1) ; la limite est fixée par la contrainte de GCP limitant à 30 caractères l'ID du compte de service. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirm the service is up :
 
@@ -217,9 +217,9 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > Speedtest Tracker sous son propre compte de service à moindre privilège dans un projet partagé.
@@ -231,7 +231,7 @@ l'organisation.
 `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être
 accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -241,7 +241,7 @@ accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (deny policy) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du locataire perd son accès à l'échelle du projet à ces ressources. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources cloisonnées (fenced) de cette application lorsque fence_enabled est activé : quiconque le déploie, et les administrateurs d'urgence (break-glass). (par ex., ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -251,13 +251,13 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification
 et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision**
 (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -281,7 +281,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/healthcheck"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du locataire : listez les rôles de `cloudrun-sa-*` de la même manière. Le
   compte partagé a un accès à l'échelle du projet à tous les secrets de toutes les applications du locataire ; le compte dédié
@@ -295,7 +295,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/healthcheck"   # expe
   ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de
   `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réoriente tous les jobs et le service ; effectuez
   cette opération pendant une période calme. Le vider ramène Speedtest Tracker sur le compte partagé.
@@ -303,7 +303,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/healthcheck"   # expe
   compte partagé du locataire ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, et non de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -321,14 +321,14 @@ est supprimé par l'apply.
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre la montée en version jusqu'à une nouvelle image et un nouveau réplica.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'un nouveau réplica · confirmer quel nom ne doit jamais changer.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | What it does |
 |---|---|---|---|
@@ -339,7 +339,7 @@ est supprimé par l'apply.
 | `speedtest_schedule` | `"0 * * * *"` | Oui | Expression cron contrôlant la fréquence à laquelle le planificateur Laravel intégré déclenche un test de vitesse automatisé. Voir crontab.guru pour la syntaxe. Ce planificateur s'exécute indépendamment des requêtes HTTP entrantes — il ne se déclenche de manière fiable que parce que ce module définit par défaut cpu_always_allocated=true et min_instance_count=1 (voir le Groupe 4) ; un passage à l'échelle à zéro ou une facturation basée sur les requêtes l'arrêterait silencieusement. (ex. : '0 * * * *' = toutes les heures, '*/30 * * * *' = toutes les 30 minutes) |
 | `prune_results_older_than` | `"0"` | Oui | Supprime automatiquement les résultats de test de vitesse datant de plus de ce nombre de jours. 0 désactive la purge (conserve tous les résultats indéfiniment). (ex. : '90', '365', '0') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name             = "Speedtest Tracker (lab)"   # free text, safe to change any time
@@ -364,7 +364,7 @@ correspond à la version testée `v1.16.1-ls190` et ne bouge pas lorsque LinuxSe
   ne comporte aucune description et ce wrapper n'en transmet aucune au service, de sorte que la description du service Cloud Run
   reste vide quel que soit le texte saisi.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** (update) en mode avancé. L'image est préconstruite, donc un changement de version ne lance
 aucun build : le service est pointé vers le nouveau tag Docker Hub et un nouveau réplica est créé ; les modifications de planification et de purge
@@ -372,7 +372,7 @@ sont des variables d'environnement et déploient également un réplica. Rien n'
 d'une nouvelle image, l'application exécute ses migrations, de sorte qu'une version plus récente de Speedtest Tracker met à jour la base de données.
 Effectuez d'abord une sauvegarde (Lab 7) — un retour arrière (rollback) de réplica n'annule pas une migration.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # The image the revision runs, and the tag behind it
@@ -395,14 +395,14 @@ tableau de bord. Vos résultats précédents sont toujours là : ils se trouvent
 le chemin du miroir préconstruit vérifié sur la page d'accueil (exécution représentative du 18-11-2026). Le déclenchement
 du planificateur au nouvel intervalle n'a pas été mesuré lors des tests — c'est ainsi que vous pouvez le mesurer.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Lisez l'image exacte qu'exécute un réplica à partir de son empreinte (digest)
   (`gcloud run revisions describe <rev> --project="$PROJECT" --region="$REGION" --format="value(status.imageDigest)"`).
 - Définissez `speedtest_schedule = ""` et confirmez sur le tableau de bord qu'aucun nouveau résultat planifié n'apparaît ;
   les tests à la demande fonctionnent toujours.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un service, une base de données, des buckets et des secrets flambant neufs, et rend orphelins ou détruit les anciens. Un nouveau `APP_KEY` serait également généré, et les données chiffrées par Speedtest Tracker avec l'ancienne clé ne pourraient plus être lues.
 - `application_name` plus `tenant_id` doivent respecter la limite de 63 caractères pour les noms — une vérification au moment du plan (plan-time) rejette les noms trop longs.
@@ -410,7 +410,7 @@ du planificateur au nouvel intervalle n'a pas été mesuré lors des tests — c
   l'instance. Restez mesuré.
 - Le passage à un tag plus ancien que celui ayant migré la base de données n'est pas pris en charge en amont.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name             = "Speedtest Tracker"
@@ -422,7 +422,7 @@ Laissez `application_version` sur le tag épinglé (recommandé). Rétablissez-l
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Speedtest Tracker, comprendre pourquoi son planning nécessite une instance
 > active, et déployer en toute sécurité avec une répartition du trafic.
@@ -433,7 +433,7 @@ règles de protection du planificateur au moment du plan · tagger et répartir 
 toujours alloué facturée 24h/24) ; doubler le CPU et la mémoire double grossièrement ce coût ·
 **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | What it does |
 |---|---|---|---|
@@ -457,7 +457,7 @@ toujours alloué facturée 24h/24) ; doubler le CPU et la mémoire double grossi
 | `enable_image_mirroring` | `true` | Oui | Met en miroir l'image du conteneur dans Artifact Registry avant le déploiement. Recommandé pour éviter les limitations de taux (rate limits) de Docker Hub et améliorer la fiabilité des téléchargements dans les environnements de production. À désactiver uniquement si l'image est déjà disponible dans un registre privé. |
 | `traffic_split` | `[]` | Oui | Définit la répartition du trafic entre les réplicas Cloud Run pour les déploiements labellisés (canary) ou bleu-vert. Chaque entrée affecte un pourcentage de trafic à un réplica spécifique ou au réplica le plus récent. La somme de toutes les entrées doit être exactement égale à 100. Laissez vide pour envoyer tout le trafic vers le réplica le plus récent. Exemple : [&#123; type = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent = 90 }, &#123; type = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision = "app-00002", percent = 10 }]. |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # 2 vCPU: a speed test is CPU-heavy while it runs
@@ -470,11 +470,11 @@ service_labels       = { tier = "monitoring" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **un nouveau réplica**. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -491,7 +491,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/healthcheck"
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur Speedtest Tracker.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les réplicas, puis envoyez 10 % vers le plus récent et conservez 90 % sur
   le précédent, avec un tag stable pour chacun :
@@ -528,7 +528,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/healthcheck"
   `cpu_always_allocated = false` — conservez la valeur par défaut à moins de le mesurer vous-même.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` doit rester supérieur ou égal à 512Mi : Cloud Run de 2e génération refuse toute valeur inférieure.
 - `container_port` doit rester à 80 — le serveur Web de l'image LinuxServer écoute sur ce port.
@@ -541,7 +541,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/healthcheck"
 - `min_instance_count = 1` est également ce qui rend le test de disponibilité (uptime check) possible dans le Lab 14.
 - Conservez `max_instance_count = 1` sauf si vous désactivez `speedtest_schedule` et ne souhaitez qu'un tableau de bord.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -559,7 +559,7 @@ Le retour arrière (revert) crée un réplica supplémentaire ; l'instance reste
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Speedtest Tracker et exiger une
 > connexion Google avant que quiconque n'affiche la page de connexion de Speedtest Tracker.
@@ -571,7 +571,7 @@ configuration externe :** l'IAP nécessite un **écran de consentement OAuth (ma
 la console Cloud (API et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux
 projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -581,7 +581,7 @@ projets. Une marque ne peut pas être supprimée une fois créée.
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs individuels ou comptes de service autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'user:email@example.com' ou 'serviceAccount:sa@project.iam.gserviceaccount.com'. Les utilisateurs doivent posséder un compte Google. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'group:name@example.com' par_exemple. Préféré aux utilisateurs individuels pour la gestion des accès au niveau de l'équipe. Au moins l'un des paramètres iap_authorized_users ou iap_authorized_groups doit être spécifié lorsque l'IAP est activé. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -590,11 +590,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -606,7 +606,7 @@ curl -s "$SERVICE_URL/api/healthcheck" | grep -o "<title>[^<]*</title>"
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api/healthcheck` renvoie de nouveau 200. *Vérifié sur
 `App_CloudRun` ; non réexécuté sur Speedtest Tracker.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -629,7 +629,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
   que le service renvoie toujours 200, puis lancez un test de débit : le résultat reflète désormais le chemin NAT
   plutôt que l'egress direct de Cloud Run. *Non mesuré dans les tests.*
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ;
   la page `Error 404 (Not Found)!!1` de Google = autorisation d'invocation manquante ; la page 404
@@ -638,7 +638,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
 - L'IAP ajoute une étape de connexion en amont de Speedtest Tracker ; Speedtest Tracker nécessite toujours sa propre authentification derrière.
 - L'IAP n'affecte pas les tests planifiés : ils s'exécutent à l'intérieur de l'instance et ne nécessitent aucune requête entrante.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -652,14 +652,14 @@ La désactivation de l'IAP rétablit la liaison d'invocation publique.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre correctement la configuration et les identifiants au conteneur, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en texte clair nommée comme un identifiant en un secret · ajouter une annotation de service personnalisée et des labels de service.
 **Durée :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -669,7 +669,7 @@ La désactivation de l'IAP rétablit la liaison d'invocation publique.
 | `secret_propagation_delay` | `30` | Yes | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de procéder aux opérations dépendantes. Permet à la réplication globale de Secret Manager de se terminer avant que l'application n'essaie de lire la valeur du secret. Augmentez cette valeur si les déploiements échouent avec des erreurs de secret introuvable. Plage valide : 0–300. (par ex., 30) |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation pour les secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est requise. Spécifié sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours, '7776000s' pour 90 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -691,11 +691,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -720,25 +720,25 @@ Speedtest Tracker lit ses paramètres facultatifs — par exemple les paramètre
 de variables d'environnement ; ce groupe est donc la méthode pour les configurer. Placez tout mot de passe dans
 `secret_environment_variables`, ou laissez ce groupe le déplacer pour vous.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le suffixe `s` pour observer la vérification du format lors du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` programme uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien ne subit de rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de la base de données de Speedtest Tracker, en effectuer une à la demande, découvrir le contenu d'une sauvegarde et savoir comment en restaurer une.
 
@@ -824,7 +824,7 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, voir ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
@@ -906,14 +906,14 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de Speedtest Tracker dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts MySQL interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont bien été exécutés dans l'ordre, en tant qu'utilisateur de l'application.
 **Temps :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** un bucket pour les scripts. Ce lab utilise le propre bucket de sauvegardes du module, qui existe toujours.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -924,7 +924,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `nfs_instance_name` | `""` | **Non** | Cible une machine virtuelle NFS spécifique au lieu de la découverte automatique. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour une machine virtuelle NFS intégrée (inline) (mode autonome uniquement). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, afin qu'un mauvais ordre échoue clairement :
 
@@ -941,11 +941,11 @@ custom_sql_scripts_path     = "sql/"
 custom_sql_scripts_use_root = false                     # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job `$SERVICE-custom-sql` (environ 2 à 3 minutes) ; l'apply échoue si l'un des scripts échoue.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -960,21 +960,21 @@ WordPress, la référence MySQL (voir le [lab WordPress](Wordpress_CloudRun.md),
 ouvrez **Cloud SQL Studio** sur `$SQL_INSTANCE`, connectez-vous à la base de données Speedtest Tracker avec l'utilisateur et
 le mot de passe de la tâche 2 et exécutez `SELECT * FROM lab_order;`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-user.sql` avec `CREATE USER IF NOT EXISTS 'labreader'@'%' IDENTIFIED BY '<pw>';` et
   exécutez-le avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe
   vide ne lancerait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute. Écrivez des scripts
   idempotents (`IF NOT EXISTS`).
 - Ne modifiez pas les tables internes de Speedtest Tracker à partir de SQL ; les migrations Laravel s'attendent à trouver son schéma. Utilisez plutôt les pages de paramètres de l'application. La lecture de la table de résultats est autorisée.
 - `use_root = true` exécute du SQL arbitraire avec des privilèges globaux à l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket et le chemin ; faites un apply. Supprimez les fichiers
 préparés avec `gcloud storage rm "gs://gcs-$SERVICE-backups/sql/**"`. La table `lab_order` reste dans
@@ -982,7 +982,7 @@ la base de données ; supprimez-la depuis Cloud SQL Studio si vous le souhaitez.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Speedtest Tracker derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'application Web,
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -992,7 +992,7 @@ Speedtest Tracker sur un nom d'hôte automatique `nip.io` · prouver que les son
 le CDN.
 **Temps :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert mondiale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS dont vous contrôlez la gestion.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1004,7 +1004,7 @@ le CDN.
 | `enable_cloud_armor` | `false` | **Non** | Active une politique de sécurité de pare-feu d'application Web (WAF) Cloud Armor placée devant un équilibreur de charge HTTPS mondial. Offre une protection contre les menaces du Top 10 de l'OWASP, une atténuation des attaques par déni de service (DDoS) et des contrôles de liste blanche/noire d'adresses IP. Lorsqu'il est activé, configurez application_domains avec vos noms de domaine personnalisés. |
 | `admin_ip_ranges` | `[]` | Oui | Liste des plages CIDR IP autorisées à contourner certaines restrictions réseau pour l'accès administratif. À utiliser pour mettre sur liste blanche les plages IP de bureau ou de VPN pour un accès direct au service Cloud Run ou à Cloud SQL. (ex. : ['203.0.113.0/24', '198.51.100.0/24']) |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -1013,11 +1013,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (politique de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -1040,7 +1040,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE et un blocage basé sur le taux, et les deux URLs de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non rejoué sur Speedtest Tracker.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `speed.<your-domain>` pointant vers `LB_IP`, puis configurez
   `application_domains = ["speed.<your-domain>"]`. Surveillez le certificat avec
@@ -1051,14 +1051,14 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
   lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 d'ici là. Patientez avant de conclure que la politique ne fonctionne pas.
 - **`APP_URL` suit l'équilibreur de charge.** Lorsqu'il est activé, la plateforme définit `APP_URL` sur le nom d'hôte de l'équilibreur de charge (votre première entrée `application_domains`, ou l'hôte `nip.io`), car l'adresse `run.app` est fermée. Les liens dans les notifications planifiées l'utilisent. *Code uniquement* : non exécuté sur Speedtest Tracker.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec l'IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1071,7 +1071,7 @@ Le retour arrière supprime l'équilibreur de charge, la politique, le certifica
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et des montages GCS Fuse, et observer ce que l'activation du partage NFS persiste — ou non — pour Speedtest Tracker.
 
@@ -1236,7 +1236,7 @@ Remettez les deux champs `*_env_var_name` à `""` et `enable_auto_password_rotat
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et périodiques autour de Speedtest Tracker sans perdre
 > les propres jobs `db-init` et `secure-admin` du module.
@@ -1245,14 +1245,14 @@ Remettez les deux champs `*_env_var_name` à `""` et `enable_auto_password_rotat
 vérifie le `/api/healthcheck` de Speedtest Tracker · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `initialization_jobs` | `[]` | Oui | Liste des jobs Cloud Run exécutés une fois pendant ou après le déploiement pour initialiser l'application. Les usages courants incluent la configuration de la base de données et la configuration initiale. Chaque job s'exécute séquentiellement dans l'ordre indiqué, sauf si depends_on_jobs est spécifié. Définissez execute_on_apply = true pour exécuter le job à chaque apply Terraform. Exemple : [&#123; name = "db-init", image = "mysql:8.0-debian", command = [], execute_on_apply = true }]. |
 | `cron_jobs` | `[]` | Oui | Liste des tâches planifiées récurrentes déployées en tant que jobs Cloud Run déclenchés par Cloud Scheduler. Chaque entrée définit le conteneur du job, le planning au format cron, les limites de ressources et les montages de volume NFS ou GCS optionnels. Définissez paused = true pour désactiver un job sans le supprimer. Remarque : Speedtest Tracker exécute déjà son propre planning de test de vitesse en interne via SPEEDTEST_SCHEDULE — utilisez cette variable uniquement pour des tâches de maintenance externe sans rapport (par exemple, un export de sauvegarde périodique). Exemple : [&#123; name = "db-backup", schedule = "0 2 * * *", image = "mysql:8.0-debian", command = ["mysqldump"] }]. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1274,11 +1274,11 @@ cron_jobs = [{
 
 Ces jobs ne sont **pas** la façon dont Speedtest Tracker exécute ses tests de vitesse — ceux-ci s'exécutent dans le planificateur de l'application sur l'instance toujours active (always-on) (`speedtest_schedule`, Lab 3). Une entrée `cron_jobs` est un Cloud Run Job séparé qui démarre son propre conteneur.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-health-check` et le déclencheur du planificateur, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in db-init lab-marker; do
@@ -1300,14 +1300,14 @@ Attendu : les jobs d'initialisation ont réussi, `lab-marker` après `db-init` ;
 avec votre cron ; et l'exécution manuelle a réussi. *Vérifié sur `Odoo_CloudRun` et sur WordPress (voir le [lab WordPress](Wordpress_CloudRun.md), Lab 13) ;
 non réexécuté sur Speedtest Tracker.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Une requête vers `/api/healthcheck` constitue du trafic entrant. Ce module est déjà toujours actif, la
   vérification ne coûte donc rien de plus ici, mais sur une application à mise à l'échelle à zéro (scale-to-zero), un cron plus fréquent qu'environ
   toutes les 15 minutes la maintiendrait active et la facturerait comme si `min_instance_count = 1`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les propres jobs du module s'exécutent toujours ; votre liste s'ajoute à eux, vous n'avez donc pas à les redéfinir. Un job
   qui porte votre nom `db-init` ou `secure-admin` **remplace** celui intégré, utilisez donc d'autres noms.
@@ -1315,7 +1315,7 @@ non réexécuté sur Speedtest Tracker.*
 - Les jobs d'initialisation contournent le point d'entrée (entrypoint) de l'image ; ce sont des conteneurs simples avec votre commande.
 - Les Cloud Run Jobs nécessitent au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1326,7 +1326,7 @@ Les propres jobs du module restent ; vos jobs et le déclencheur sont supprimés
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de Speedtest Tracker à son temps de démarrage, obtenir un test de disponibilité (uptime check) qui vous alerte,
 > et ajouter votre propre alerte de métrique.
@@ -1337,7 +1337,7 @@ volume de requêtes.
 pour le test de disponibilité (la base de référence l'inclut déjà), et `support_users` (Lab 2) si vous souhaitez
 des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1346,7 +1346,7 @@ des notifications.
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité (uptime check) Google Cloud Monitoring qui envoie périodiquement des requêtes HTTP à l'application Speedtest Tracker à partir de plusieurs emplacements mondiaux. Déclenche une alerte si l'endpoint devient inaccessible. Les valeurs check_interval et timeout doivent être spécifiées en secondes avec un suffixe 's'. Exemple : &#123; enabled = true, path = "/api/healthcheck", check_interval = "60s", timeout = "10s" }. |
 | `alert_policies` | `[]` | Oui | Politiques d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/api/healthcheck", check_interval = "60s", timeout = "10s" }
@@ -1369,12 +1369,12 @@ Les sondes que ce module applique réellement sont `startup_probe` (TCP sur le p
 premier démarrage de l'image puissent se terminer). `startup_probe_config` et `health_check_config` sont déclarées
 mais ne sont pas lues ici.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (quand `support_users` est défini) et votre politique d'alerte,
 et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1389,7 +1389,7 @@ Attendu : la sonde de vivacité indique `path: /api/healthcheck` et `periodSecon
 le Lab 10 est appliqué) ; une politique `$SERVICE-speedtest-request-volume`. *Tests de disponibilité et politiques d'alerte vérifiés sur `Odoo_CloudRun` ; non
 réexécutés sur Speedtest Tracker. `/api/healthcheck` renvoyant 200 provient de l'enregistrement du test Speedtest Tracker.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - **Un test de disponibilité ne prouve pas que le produit fonctionne.** `/api/healthcheck` répond 200 alors que le
   planificateur est bloqué, et le test de disponibilité lui-même constitue du trafic entrant qui maintient une instance
@@ -1399,7 +1399,7 @@ réexécutés sur Speedtest Tracker. `/api/healthcheck` renvoyant 200 provient d
 - Modifiez `startup_probe_config` et observez que rien ne change sur la révision — ce qui confirme quels champs
   sont pris en compte en direct.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal (front end) de Cloud Run répond lui-même à ce chemin, donc
   un test externe échouerait indéfiniment alors que le service est sain.
@@ -1411,7 +1411,7 @@ réexécutés sur Speedtest Tracker. `/api/healthcheck` renvoyant 200 provient d
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/healthcheck" }
@@ -1424,14 +1424,14 @@ liveness_probe = {
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module transmet à l'application concernant Redis et l'impact de la définition d'un mot de passe.
 
 **Ce que vous allez faire :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1440,7 +1440,7 @@ liveness_probe = {
 | `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis est à l'écoute. Doit correspondre au port configuré sur l'instance Redis. Speedtest Tracker l'utilise pour se connecter lors des opérations de cache (par ex. '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec l'authentification activée (AUTH), définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform ; restreignez donc l'accès à cet état. Définir une valeur MODIFIE également ce que le socle (Foundation) injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hôte:port) ; une fois défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement simple et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se trouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1448,11 +1448,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 Lisez les variables avant et après :
 
@@ -1468,11 +1468,11 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a aucun hôte vers lequel se replier.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Des valeurs erronées donnent une application qui ne peut pas se connecter tandis que le déploiement réussit.
@@ -1484,7 +1484,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
   `environment_variables` (Lab 6) — *code uniquement*, non exécuté dans les tests. Avec une seule instance et aucun
   besoin de cache partagé, laisser Redis désactivé constitue la valeur par défaut judicieuse.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 redis_port = "6379"
@@ -1495,14 +1495,14 @@ redis_auth = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1512,7 +1512,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID d'organisation numérique ; requis pour les projets nichés dans des dossiers. |
 | `enable_audit_logging` | `false` | **Non** | Active Cloud Audit Logs détaillés pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de l'événement par défaut ADMIN_WRITE. Recommandé pour les environnements sensibles en matière de conformité. Augmente le volume des journaux et les coûts de stockage Cloud Logging associés. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1523,11 +1523,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1548,18 +1548,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
 *La journalisation d'audit et le chemin d'évitement de VPC-SC ont été vérifiés sur `App_CloudRun` ; non réexécutés sur Speedtest Tracker.*
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1739,7 +1739,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `sql_instance_name` | `""` | **Non** | Cible une instance spécifique au lieu de la découvrir. |
 | `startup_probe_config` | voir `variables.tf` | Oui | Porte d'accès (gate) avant qu'une instance ne recoive du trafic. Champs : `type` (HTTP/TCP), `path`, `initial_delay_seconds` (10), `timeout_seconds` (5), `period_seconds` (10), `failure_threshold` (10). |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

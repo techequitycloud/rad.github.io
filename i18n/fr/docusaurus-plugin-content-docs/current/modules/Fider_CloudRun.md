@@ -15,13 +15,13 @@ Ce guide se concentre sur les services cloud utilisés par Fider et sur la mani�
 
 ---
 
-## What Fider costs on RAD, and how that compares {#what-fider-costs-on-rad-and-how-that-compares}
+## Ce que Fider coûte sur RAD, et comparaison {#what-fider-costs-on-rad-and-how-that-compares}
 
 **Dans un projet Google Cloud qui vous appartient, Fider sur le module Cloud Run de RAD coûte environ 89 $ par mois, plus 11 $ une seule fois par déploiement et sans licence par utilisateur.** GKE Autopilot est l'alternative pour les charges de travail qui doivent rester disponibles en continu ou s'exécuter à côté d'autres applications Kubernetes ; consultez le [guide GKE](Fider_GKE.md), environ 136 $ par mois. Fider est un tableau de bord open source de retours et de votes sur les fonctionnalités où les clients suggèrent, discutent et votent sur des idées. Les chiffres sont datés du 8 octobre 2026 ; les sources sont listées à la fin de cette section.
 
 Si cela s'exécute dans un projet géré par RAD pour vous, il peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires au lieu de tourner en permanence — un déploiement à usage occasionnel ne coûte donc que quelques dollars par mois, et non les 183 $ par mois nécessaires pour le maintenir actif. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD pour vous |
 |---|---|---|
@@ -45,7 +45,7 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 | **Total** | **environ 89 $** |
 
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 Fider propose sa propre formule hébergée officielle, **Fider Pro** : la formule Pro hébergée propre à Fider coûte 25 $/mois (éléments de rétroaction illimités plus modération de contenu, de mois en mois) — consulté le 8 octobre 2026.
 
@@ -61,7 +61,7 @@ Le prix de Fider Pro a été relevé sur sa propre page de tarification le 8 oct
 - **Fider Pro est la comparaison fixe ; un serveur auto-géré est l'option flexible.** Sur votre propre serveur Hetzner ou DigitalOcean (2 vCPU/4 Go, environ 24 $/mois) ou un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go, environ 49 $/mois), vous paieriez moins en espèces que l'une ou l'autre option, mais vous gérez vous-même le système d'exploitation, la base de données, les sauvegardes, les correctifs de sécurité et les mises à niveau — exactement ce que Cloud SQL géré par RAD, Secret Manager et la surveillance font pour vous.
 - **Un serveur bon marché ne l'est que jusqu'à ce que quelque chose casse.** Sur RAD, les sauvegardes, la récupération à un instant précis (point-in-time recovery), la rotation des mots de passe via Secret Manager, ainsi que la journalisation et la surveillance sont assurées par défaut par Google Cloud. Sur votre propre serveur, ou sur une formule hébergée à prix fixe sans contrôle de l'infrastructure, chacune de ces tâches reste à la charge de quelqu'un ou constitue une limite que vous ne pouvez pas modifier.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Fider s'exécute dans **un projet géré par RAD**, vous disposez d'une option au-delà de la réduction de l'échelle : **supprimer le projet entier et le restaurer dans les 30 jours pour presque rien.** Cela convient beaucoup mieux à un déploiement dont vous n'avez besoin qu'occasionnellement — préparation d'une certification, démo, besoin saisonnier — que de le faire tourner en continu.
 
@@ -73,7 +73,7 @@ Si Fider s'exécute dans **un projet géré par RAD**, vous disposez d'une optio
 - **Ce dont cela a besoin.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins pour lequel RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours respecter le plancher du palier (100 crédits pour le palier bac à sable utilisé par la plupart des études/démos). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
 - **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment hors du projet) avant la suppression. Pour une installation par défaut sans élément irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Cloud Run passe déjà à zéro entre les requêtes, de sorte que la majeure partie de ses coûts de calcul s'arrête d'elle-même lorsque personne ne l'utilise. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la solution pour arrêter de payer consiste à supprimer le déploiement et à le déployer à nouveau lorsque vous en avez besoin.**
 
@@ -82,7 +82,7 @@ Cloud Run passe déjà à zéro entre les requêtes, de sorte que la majeure par
 - **Conserver les données en premier.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui. Veillez donc à copier la dernière sauvegarde hors du système avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab pour la formation.** Un formateur lance une session pour une classe. Chaque participant obtient Fider dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota fixé par le formateur. Alternativement, le formateur crée un environnement partagé pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits inutilisés sont restitués au formateur.
 - **Environnements gérés pour les sociétés de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le solde du portefeuille baisse, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de facture imprévue. À la fin, le partenaire remet le projet et les déploiements deviennent ceux du client.
@@ -91,7 +91,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF
 
 **Sources (8 octobre 2026) :** Liste des prix de Google Cloud provenant de l'API Cloud Billing Catalog ; frais propres à RAD et estimation des crédits quotidiens sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration ; [Tarification de Fider Pro](https://fider.io/pricing). Les prix changent ; consultez chaque chiffre source avant de vous y fier.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Fider s'exécute sous la forme d'un conteneur Go unique sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -118,11 +118,11 @@ Fider s'exécute sous la forme d'un conteneur Go unique sur Cloud Run v2. Le dé
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Fider service {#a-cloud-run--the-fider-service}
+### A. Cloud Run — le service Fider {#a-cloud-run--the-fider-service}
 
 Fider s'exécute en tant que service Cloud Run v2 qui met à l'échelle automatiquement selon la charge des requêtes entre les nombres d'instances minimal et maximal. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements progressifs en toute sécurité.
 
@@ -137,7 +137,7 @@ Fider s'exécute en tant que service Cloud Run v2 qui met à l'échelle automati
 
 Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Fider stocke toutes les données de l'application (publications, votes, commentaires, utilisateurs, paramètres) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en mode privé via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, le Job `db-init` crée le rôle applicatif ainsi que la base de données et accorde les privilèges ; Fider exécute ensuite ses propres migrations au démarrage.
 
@@ -194,7 +194,7 @@ Deux secrets sont générés automatiquement et stockés dans Secret Manager : `
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Le service est accessible par défaut via son URL `run.app` (`ingress_settings = "all"`).
 Un équilibreur de charge HTTPS externe avec un domaine personnalisé, Cloud CDN et Cloud Armor peut être superposé ; les paramètres d'ingress et le trafic sortant (egress) VPC contrôlent la connectivité. Définissez un `BASE_URL` personnalisé via `environment_variables` lors d'un service depuis un domaine personnalisé.
@@ -211,7 +211,7 @@ Un équilibreur de charge HTTPS externe avec un domaine personnalisé, Cloud CDN
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les logs de conteneur sont acheminés vers Cloud Logging ; les métriques de Cloud Run et de Cloud SQL vont vers Cloud Monitoring, avec des tests de disponibilité et des règles d'alerte optionnels.
 
@@ -223,7 +223,7 @@ Les logs de conteneur sont acheminés vers Cloud Logging ; les métriques de Clo
 
 ---
 
-## 3. Fider Application Behaviour {#3-fider-application-behaviour}
+## 3. Comportement de l'application Fider {#3-fider-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il se connecte via le proxy d'authentification Cloud SQL et crée de manière idempotente le rôle et la base de données `fider`, accorde les privilèges et réattribue la propriété du schéma `public` au rôle de l'application. Le job peut être relancé sans risque.
 - **Migrations de schéma au démarrage.** Le point d'entrée personnalisé exécute `./fider migrate` avant de lancer le serveur (le `CMD` de l'image est remplacé uniquement par `./fider`). Les migrations sont idempotentes, de sorte que la mise à niveau de la version de l'application applique les modifications de schéma au prochain démarrage sans étape de migration séparée.
@@ -257,11 +257,11 @@ Les logs de conteneur sont acheminés vers Cloud Logging ; les métriques de Clo
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Fider sont répertoriés ; tous les autres inputs sont hérités de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -270,9 +270,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | Version (release) de Fider à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v0.42.0`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `stable` suit chaque nouvelle version sans test préalable et n'est pas recommandé. |
 | `admin_email` | `admin@example.com` | Adresse e-mail de l'administrateur du site. Fider n'utilise pas de mots de passe : les utilisateurs se connectent avec un lien envoyé par e-mail. Sur un site qui n'a pas d'utilisateur, le module crée cet administrateur ainsi qu'un premier lien de connexion (Secret Manager, sortie `admin_sign_in_link_secret` : ajoutez sa valeur à l'adresse du site ; il fonctionne une fois, dans un délai de sept jours). Chaque connexion ultérieure nécessite un serveur de messagerie (par exemple, `you@example.com`). |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Set `false` to provision infrastructure only. |
 | `cpu_limit` | `2000m` | CPU par instance. |
@@ -285,50 +285,50 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy pour les connexions par socket. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Fider dans Artifact Registry. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `ingress_settings` | `all` | Accès public ; requis pour accéder au site depuis les navigateurs. |
 | `enable_iap` | `false` | Exiger la connexion Google devant Fider. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via IAP. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires. Configurez un vrai SMTP (`EMAIL_SMTP_*`, `EMAIL_NOREPLY`) ou un `BASE_URL` personnalisé ici. Ne définissez pas `DATABASE_URL`, `JWT_SECRET` ou `PORT`. |
 | `secret_environment_variables` | `{}` | Correspondance variable d'env → nom du secret Secret Manager. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Créer les buckets GCS définis dans `storage_buckets`. |
 | `enable_nfs` | `false` | Laisser désactivé — Fider stocke les pièces jointes dans PostgreSQL, pas sur un système de fichiers. |
 | `nfs_mount_path` | `/opt/fider/storage` | Chemin de montage à l'intérieur du conteneur. |
 | `gcs_volumes` | `[]` | Montages de volumes GCS Fuse (nécessite gen2). |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — Fider nécessite PostgreSQL. |
 | `db_name` | `fider` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `fider` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/_health`, délai de 30s | Prévoyez environ 7 minutes au premier démarrage. |
 | `liveness_probe` | HTTP `/_health`, période de 30s | Sonde de vivacité. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring optionnel. |
 
-### Group 21 — Redis Cache & Queue {#group-21--redis-cache--queue}
+### Groupe 21 — Cache et file d'attente Redis {#group-21--redis-cache--queue}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Fider utilise Postgres ; laisser désactivé sauf externalisation vers Redis. |
 | `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Uniquement pertinent si Redis est activé. |
@@ -337,11 +337,11 @@ Tous les autres inputs suivent le comportement standard de [App_CloudRun](App_Cl
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -367,14 +367,14 @@ Retournées en cas de déploiement réussi — le moyen le plus rapide de locali
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un réplica de lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un `redis_port`/`backup_retention_days` hors limites. Une configuration non valide provoque l'échec du **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `JWT_SECRET` (généré automatiquement) | Ne jamais faire pivoter après le premier démarrage | Critique | Faire pivoter ce secret invalide toutes les sessions actives et les liens de connexion par e-mail en attente. |
 | `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |

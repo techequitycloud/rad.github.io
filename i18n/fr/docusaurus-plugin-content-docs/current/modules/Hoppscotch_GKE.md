@@ -72,7 +72,7 @@ Dans votre propre projet, ou une fois la période de 30 jours susmentionnée éc
 - **Quand est-ce intéressant :** la suppression permet de réaliser des économies uniquement si Hoppscotch devait autrement rester inutilisé pendant environ 6 jours ou plus dans votre propre projet (moins d'un jour dans un projet géré par RAD, étant donné que le tarif journalier géré de GKE est relativement élevé pour cette application). La majeure partie du coût de fonctionnement provient ici des frais de gestion du cluster GKE partagé et du NAT ; par conséquent, la suppression de Hoppscotch seul ne permet d'économiser que la part de son propre pod si d'autres applications partagent le cluster.
 - **Conservez vos données au préalable.** Les sauvegardes nocturnes sont écrites dans un bucket inclus dans le déploiement, et ce bucket est supprimé avec lui — veillez à copier la dernière sauvegarde (sur Google Drive ou dans un bucket que vous conservez) avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation).** Un formateur anime une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance l'ensemble des places, soit chaque participant règle sa part. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements gérés (pour les cabinets de conseil).** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il alimente, et règle les comptes directement avec le client. Si le solde du portefeuille faibli, la facturation s'interrompt et les données sont conservées, de sorte que personne ne reçoit de facturation imprévue. À la fin, le partenaire transfère le projet et les déploiements deviennent ceux du client.
@@ -82,7 +82,7 @@ Dans votre propre projet, ou une fois la période de 30 jours susmentionnée éc
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Hoppscotch s'exécute sous la forme d'une application web monopage statique (servie par Caddy) au sein d'un Deployment sur GKE Autopilot. Elle est délibérément **sans état (stateless)** — pas de base de données, pas de cache, pas de stockage persistant —, de sorte que le déploiement assemble un ensemble réduit de services Google Cloud :
 
@@ -114,7 +114,7 @@ Services délibérément **non** utilisés : **Cloud SQL** (`database_type = "NO
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Hoppscotch workload {#a-gke-autopilot--the-hoppscotch-workload}
+### A. GKE Autopilot — la charge de travail Hoppscotch {#a-gke-autopilot--the-hoppscotch-workload}
 
 Les pods Hoppscotch sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par les pods. Le Horizontal Pod Autoscaling dimensionne le Deployment entre le nombre minimal (`1`) et maximal de réplicas. Le conteneur écoute sur le **port 3000** et répond à `GET /` en renvoyant l'interface utilisateur de l'application (HTTP 200).
 
@@ -155,7 +155,7 @@ Hoppscotch ne provisionne **aucun secret applicatif** — `secret_ids` est vide,
 
 Consultez [App_GKE](App_GKE.md) pour en savoir plus sur l'intégration et la rotation de Secret Store CSI.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing (`service_type = "LoadBalancer"`), et une adresse IP statique est réservée (`reserve_static_ip = true`) afin que l'adresse survive aux redéploiements. Un domaine personnalisé doté d'un certificat géré par Google peut être activé.
 
@@ -168,7 +168,7 @@ Par défaut, la charge de travail est exposée via une IP externe Cloud Load Bal
 
 Consultez [App_GKE](App_GKE.md) pour plus de détails sur les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriques GKE sont transmises à Cloud Monitoring. Des tests de disponibilité (uptime checks) facultatifs (visant l'hôte du LoadBalancer) ainsi que des règles d'alerte sont disponibles.
 
@@ -181,7 +181,7 @@ Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriq
 
 ---
 
-## 3. Hoppscotch Application Behaviour {#3-hoppscotch-application-behaviour}
+## 3. Comportement de l'application Hoppscotch {#3-hoppscotch-application-behaviour}
 
 - **Aucune configuration de base de données au premier déploiement.** Il n'y a aucun job `db-init`, aucune instance Cloud SQL et aucun schéma. Les pods servent immédiatement un bundle statique.
 - **Aucune persistance côté serveur.** Les collections, les environnements, l'historique des requêtes et les paramètres résident dans le **stockage local du navigateur** de la machine de chaque utilisateur. Le redémarrage des pods, la mise à l'échelle ou le redéploiement ne font perdre aucune donnée utilisateur — il n'y en a aucune sur le serveur à perdre. La SPA étant sans état, la stratégie par défaut `RollingUpdate` est sûre (aucun verrou NFS/DB partagé susceptible de provoquer un interblocage).
@@ -198,25 +198,25 @@ Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriq
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Hoppscotch sont répertoriés ; tous les autres paramètres sont hérités de [App_GKE](App_GKE.md) avec leur comportement standard et leurs valeurs par défaut.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région de la charge de travail et des ressources régionales. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `hoppscotch` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Tag de l'image Hoppscotch ; `latest` se résout vers un tag `hoppscotch-frontend` épinglé et validé au moment du build. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -230,7 +230,7 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 
 Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -239,7 +239,7 @@ Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
 Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -251,7 +251,7 @@ Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
 Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -259,7 +259,7 @@ Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
 Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
-### Group 15 — Redis Cache & Queue {#group-15--redis-cache--queue}
+### Groupe 15 — Cache et file d'attente Redis {#group-15--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -268,7 +268,7 @@ Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
 Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -278,7 +278,7 @@ Tous les autres paramètres suivent le comportement standard d'App_GKE.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -306,7 +306,7 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -332,7 +332,7 @@ La configuration de l'application spécifique à Hoppscotch et partagée avec la
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Hands-on lab: Hoppscotch on GKE Autopilot](../labs/Hoppscotch_GKE.md) — déployez l'application étape par étape, avec les captures d'écran de la console et les commandes à chaque phase.
 - [Hoppscotch on Google Cloud Run](Hoppscotch_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

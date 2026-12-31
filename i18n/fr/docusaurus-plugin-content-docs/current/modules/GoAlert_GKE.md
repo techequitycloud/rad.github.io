@@ -49,7 +49,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce prix inférieur n'inclut pas le temps de l'administrateur : patcher le système d'exploitation, faire tourner les sauvegardes de base de données, renouveler les certificats TLS et surveiller les temps d'arrêt. Cloud SQL, Secret Manager et la surveillance gérés par RAD le font pour vous, ce qui est le véritable échange, et non le prix affiché.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si GoAlert s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression isolée du module GoAlert, cela ne détruit pas Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : l'ensemble du projet s'arrête simplement, et plus aucun frais n'est facturé pendant cette période d'attente, puisque la facturation est déjà dissociée.
 
@@ -300,7 +300,7 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application & Database Identity {#group-3--application--database-identity}
+### Groupe 3 — Identité de l'application et de la base de données {#group-3--application--database-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -364,7 +364,7 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `enable_redis` | `false` | Non requis par GoAlert ; présent pour la compatibilité de la plateforme. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -381,12 +381,12 @@ hérités de `App_GKE` avec leur comportement standard — voir
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les
 ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |

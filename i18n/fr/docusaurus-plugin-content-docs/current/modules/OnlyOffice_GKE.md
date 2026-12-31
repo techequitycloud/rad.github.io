@@ -121,7 +121,7 @@ avez besoin.**
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées
   avec lui, pensez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions), pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient
   OnlyOffice dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota défini par
@@ -136,7 +136,7 @@ avez besoin.**
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud provenant de l'API Cloud Billing Catalog ; [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle indique sur les objets Cloud Storage sans suppression logique ; frais RAD et estimations de crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Tarifs ONLYOFFICE DocSpace](https://www.onlyoffice.com/docspace-prices.aspx). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 L'image `onlyoffice/documentserver` fonctionne "clés en main" (batteries included) : elle intègre ses propres
 convertisseurs, nginx et RabbitMQ (AMQP) sous `supervisord`. Ce module externalise
@@ -224,7 +224,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont indiqués dans les [Sorties](#5-outputs) (Outputs) du déploiement.
 
-### A. GKE Autopilot — the OnlyOffice workload {#a-gke-autopilot--the-onlyoffice-workload}
+### A. GKE Autopilot — la charge de travail OnlyOffice {#a-gke-autopilot--the-onlyoffice-workload}
 
 Les pods OnlyOffice sont planifiés sur Autopilot, qui facture le processeur et la mémoire que les pods
 demandent réellement. Comme `stateful_pvc_enabled = true` par défaut, la charge de travail est un
@@ -243,7 +243,7 @@ demandent réellement. Comme `stateful_pvc_enabled = true` par défaut, la charg
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, l'autoscaling et le type de
 charge de travail (Deployment vs StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 OnlyOffice stocke les métadonnées de documents, les versions et l'état de l'application dans une instance
 Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent via le sidecar **Cloud SQL Auth
@@ -317,7 +317,7 @@ socle. Sur GKE, les secrets sont projetés dans les pods via le pilote Secret St
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration de Secret Store CSI et la rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing
 (`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse persiste lors
@@ -333,7 +333,7 @@ par Google une fois que `application_domains` est renseigné.
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; les métriques GKE et Cloud SQL sont acheminées vers Cloud
 Monitoring. Des tests de disponibilité et des politiques d'alerte facultatifs sont disponibles.
@@ -347,7 +347,7 @@ Monitoring. Des tests de disponibilité et des politiques d'alerte facultatifs s
 
 ---
 
-## 3. OnlyOffice Application Behaviour {#3-onlyoffice-application-behaviour}
+## 3. Comportement de l'application OnlyOffice {#3-onlyoffice-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement, pas de job de migration séparé.** Le job `db-init` s'exécute
   en utilisant `postgres:15-alpine`. Il résout l'hôte Cloud SQL (sidecar proxy sur
@@ -388,21 +388,21 @@ Monitoring. Des tests de disponibilité et des politiques d'alerte facultatifs s
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent dans `variables.tf` (`{{UIMeta
 group=N}}`). Seuls les paramètres spécifiques ou notables pour OnlyOffice sont listés ; toutes
 les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement standard et leurs
 valeurs par défaut.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `onlyoffice` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Tag d'image `onlyoffice/documentserver` ; `latest` est épinglé à `9.3.1` au moment du build via l'ARG de build `ONLYOFFICE_VERSION`. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -411,7 +411,7 @@ valeurs par défaut.
 | `min_instance_count` / `max_instance_count` | `1` / `1` | Nombre de pods. Maintenez le maximum à 1. |
 | `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy (bouclage `127.0.0.1:5432`) — requis sur GKE. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -419,7 +419,7 @@ valeurs par défaut.
 | `workload_type` | `null` → `StatefulSet` | Sélectionné automatiquement car `stateful_pvc_enabled = true`. |
 | `session_affinity` | `ClientIP` | Routage persistant (sticky routing) pour qu'un client accède au même pod pendant une session. |
 
-### Group 7 — StatefulSet Configuration {#group-7--statefulset-configuration}
+### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -445,27 +445,27 @@ cette archive est manquante, le pod ne démarre pas et l'étape l'indique ; un o
 [App_GKE](App_GKE.md), Groupe 17. *Validé en production sur Vaultwarden, qui utilise le même
 code de socle ; non exécuté sur OnlyOffice.*
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/healthcheck`, délai de 90 s, période de 15 s, 40 échecs | Marge généreuse au premier démarrage — la pile intégrée met du temps à devenir opérationnelle. |
 | `liveness_probe` | HTTP `/healthcheck`, délai de 120 s, période de 30 s, 3 échecs | Redémarre un pod bloqué après le démarrage. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Stockage partagé des pièces jointes ; sert également de source d'hôte Redis par défaut lorsque `redis_host` est vide. |
 | `nfs_mount_path` | `/opt/onlyoffice/storage` | Emplacement où OnlyOffice stocke les pièces jointes partagées. |
 
-### Group 14 — Cloud Storage {#group-14--cloud-storage}
+### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `false` | Désactivé par défaut — la persistance réside sur le PVC de blocs et le NFS, et non sur GCS. Ne définissez `true` que si vous avez besoin d'un bucket simple supplémentaire. |
 
-### Group 15 — Redis {#group-15--redis}
+### Groupe 15 — Redis {#group-15--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -473,7 +473,7 @@ code de socle ; non exécuté sur OnlyOffice.*
 | `redis_host` | `""` (→ IP du serveur NFS) | Laissez vide pour utiliser le serveur Redis colocalisé de la VM NFS ; `enable_nfs` doit alors être défini sur `true`. |
 | `redis_port` | `6379` | Port TCP Redis. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -481,7 +481,7 @@ code de socle ; non exécuté sur OnlyOffice.*
 | `application_database_name` | `onlyoffice` | Nom de la base de données. Immuable après le premier déploiement. |
 | `application_database_user` | `onlyoffice` | Utilisateur de la base de données applicative ; mot de passe généré automatiquement dans Secret Manager. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -499,7 +499,7 @@ title: OnlyOffice_GKE
 description: OnlyOffice_GKE
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -531,7 +531,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -562,7 +562,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : OnlyOffice sur GKE Autopilot](../labs/OnlyOffice_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [OnlyOffice sur Google Cloud Run](OnlyOffice_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

@@ -280,14 +280,14 @@ est supprimé par l'apply.
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de Penpot, et suivre un changement de version à travers les trois images et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · épingler `application_version` et observer le déploiement d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -303,7 +303,7 @@ est supprimé par l'apply.
 - `display_name` parvient au socle (foundation) en tant que nom d'affichage de l'application (tableaux de bord).
 - `description` devient la description du service Cloud Run.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Penpot (lab)"
@@ -311,11 +311,11 @@ description         = "Penpot lab deployment"
 application_version = "<a Penpot release tag>"   # 2.20.0 or newer; a tag published for penpotapp/frontend, backend and exporter
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. L'image du front-end est mise en miroir dans Artifact Registry, et une nouvelle révision démarre avec les trois nouvelles images ; lors de son premier démarrage, le back-end applique d'éventuelles nouvelles migrations de base de données. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; la gestion des images préconstruites est *vérifiée sur `Homepage`* (exé représentative du 18/11/2026). Cette étape n'a pas été réexécutée sur ce module.
 
@@ -331,17 +331,17 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"       # 200
 
 Vos projets et fichiers survivent : ils résident dans Cloud SQL et sur le disque partagé, et non dans la révision.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - `latest` installe **2.20.0**, la release avec laquelle le module a été testé, de sorte que les images de la révision portent ce tag.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un nouveau service, une nouvelle base de données, un nouveau bucket et `PENPOT_SECRET_KEY`, et rend les anciens obsolètes (orphans).
 - Les migrations de Penpot ne sont pas rétrogrades ; effectuez une sauvegarde (Lab 9) avant de modifier la version.
 - `latest` ne suit pas la toute dernière release de Penpot : il reste sur celle testée jusqu'à ce que le module ne la change.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "Penpot - Open Source Design Tool"
@@ -351,14 +351,14 @@ application_version = "latest"   # 2.20.0. If you installed a newer release, kee
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Penpot dans les limites de sa disposition à trois conteneurs, supprimer les démarrages à froid (cold starts), et déployer en toute sécurité avec du découpage de trafic (traffic splitting).
 
 **Vous allez :** augmenter la mémoire du back-end · voir quel paramètre de CPU est fixe · maintenir une instance active (warm) · tagger et répartir le trafic entre révisions.
 **Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance active (4 vCPU répartis sur les trois conteneurs) 24h/24 · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -389,7 +389,7 @@ Penpot écoute ici : l'entrée (ingress) est le front-end sur le port 8080, fix�
 par le socle répertorie Penpot parmi les modules devant la définir sur `true` ; cela n'a pas été mesuré sur ce
 module.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 memory_limit         = "4Gi"     # backend container
@@ -400,11 +400,11 @@ service_labels       = { tier = "design" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -421,7 +421,7 @@ Confirmez ensuite qu'une instance reste active : attendez 20 minutes sans trafic
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Découpage du trafic / canary.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur
   la précédente, avec un tag stable pour chacune :
@@ -440,7 +440,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   caractère inerte ici.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan (plan-time).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Plus d'une instance n'a pas été testée.** La collaboration en temps réel entre instances passe
   par la publication/abonnement Redis (pub/sub) ; gardez `max_instance_count = 1` en dehors d'un canary.
@@ -448,7 +448,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   le supprime.
 - Chaque instance détient quatre vCPU, de sorte qu'une instance active grève sensiblement le quota de CPU régional Cloud Run.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 memory_limit         = "2Gi"
@@ -462,14 +462,14 @@ service_annotations  = {}
 
 ---
 
-### Lab 5 — Module settings (Group 5) {#lab-5--module-settings-group-5}
+### Lab 5 — Paramètres du module (Groupe 5) {#lab-5--module-settings-group-5}
 
 Modifiez les feature flags de Penpot et le tas (heap) JVM du backend, puis lisez ces deux éléments depuis les conteneurs en cours d'exécution.
 
 **Vous allez :** ajouter un feature flag · redimensionner le tas JVM au sein de la mémoire du backend · relire `PENPOT_FLAGS` et `JVM_OPTS` à partir de la révision.
 **Durée :** 15–20 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -483,7 +483,7 @@ Modifiez les feature flags de Penpot et le tas (heap) JVM du backend, puis lisez
 - `jvm_max_heap` et `jvm_min_heap` deviennent `JVM_OPTS = "-Xmx<max> -Xms<min>"` sur le backend.
   Le tas doit tenir dans la limite `memory_limit` du backend (Lab 4) en laissant de la marge pour les propres besoins de la JVM ; les valeurs par défaut (1 Go dans 2 GiB) respectent cette règle.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 ```hcl
 registration_open = true   # visitors can create an account
@@ -491,11 +491,11 @@ jvm_max_heap = "1536m"
 jvm_min_heap = "768m"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Une nouvelle révision ; le backend redémarre avec le nouveau tas. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_CloudRun`* concernant la manière dont les valeurs d'environnement parviennent à une révision ; ces deux paramètres Penpot n'ont pas été testés sur ce module.
 
@@ -506,16 +506,16 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendez-vous à voir `PENPOT_FLAGS` avec votre liste sur les conteneurs qui l'emportent, et `JVM_OPTS -Xmx1536m -Xms768m` sur le backend. Ouvrez Penpot dans une fenêtre de navigation privée : le lien **Create an account** y figure désormais.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Définissez `jvm_max_heap` à une valeur supérieure à `memory_limit` et observez le démarrage du backend dans les journaux de la révision ; le conteneur est arrêté pour dépassement de mémoire plutôt que par une erreur signalée par la JVM.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Un drapeau mal orthographié est ignoré par Penpot sans générer d'erreur ; consultez les noms des drapeaux dans la documentation officielle de Penpot pour votre version.
 - Lorsque l'inscription est ouverte, toute personne disposant de l'adresse peut créer un compte. Refermez-la après le test.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 registration_open = false
@@ -525,14 +525,14 @@ jvm_min_heap = "512m"
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre correctement la configuration et les identifiants au conteneur, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · voir une variable en texte clair portant un nom d'identifiant être convertie en secret · ajouter une annotation de service et des étiquettes de service personnalisées.
 **Durée :** 20–30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -544,7 +544,7 @@ jvm_min_heap = "512m"
 
 **Où vont les valeurs.** `environment_variables` atteint le frontend (le conteneur principal) et, via la configuration Penpot, le backend également, où une clé que vous définissez surcharge la valeur propre du module. Les clés destinées au backend de Penpot utilisent les noms `PENPOT_` de Penpot.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -566,11 +566,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -593,32 +593,32 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et observez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` provoque l'échec de l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'est pas pris en compte par les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), aucune rotation n'est effectuée.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis effectuez un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret créé par le module `LAB_PASSWORD` est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Module settings (Group 7) {#lab-7--module-settings-group-7}
+### Lab 7 — Paramètres du module (Groupe 7) {#lab-7--module-settings-group-7}
 
 Fournissez à Penpot un serveur SMTP pour les invitations, les réinitialisations de mot de passe et les notifications, ainsi que le mot de passe requis.
 
 **Vous allez :** activer le SMTP · transmettre le mot de passe SMTP en tant que secret · relire les paramètres de messagerie depuis le backend · envoyer un e-mail de test via Penpot.
 **Durée :** 15–20 min · **Coût :** aucun · **Prérequis / configuration externe :** **un compte auprès d'un fournisseur de messagerie** (hôte, port, nom d'utilisateur et mot de passe). Non testé sur ce module.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -633,7 +633,7 @@ Fournissez à Penpot un serveur SMTP pour les invitations, les réinitialisation
 
 **Ce que fait réellement chaque paramètre.** Avec `smtp_enabled = false` (la valeur par défaut), le backend reçoit uniquement `PENPOT_SMTP_ENABLED = "false"`. Avec `true`, le backend reçoit également `PENPOT_SMTP_DEFAULT_FROM`, `PENPOT_SMTP_DEFAULT_REPLY_TO`, `PENPOT_SMTP_HOST`, `PENPOT_SMTP_PORT`, `PENPOT_SMTP_USERNAME`, `PENPOT_SMTP_USE_TLS` et `PENPOT_SMTP_USE_SSL`. **Il n'y a pas de variable pour le mot de passe SMTP** : fournissez vous-même `PENPOT_SMTP_PASSWORD` via `secret_environment_variables` (Lab 6), comme décrit ci-dessous.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Stockez d'abord le mot de passe dans Secret Manager, épinglé à votre région :
 
@@ -654,11 +654,11 @@ smtp_reply_to = "penpot@<your-domain>"
 secret_environment_variables = { PENPOT_SMTP_PASSWORD = "penpot-smtp-password" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Une nouvelle révision. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_CloudRun`* concernant la manière dont les valeurs en clair et les secrets parviennent à une révision ; l'envoi d'e-mails de Penpot n'a pas été testé sur ce module.
 
@@ -669,12 +669,12 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendez-vous à ce que le backend contienne les valeurs de `PENPOT_SMTP_*` et `PENPOT_SMTP_PASSWORD` sous forme de référence de secret. Utilisez ensuite **Forgot password** sur la page de connexion de Penpot pour votre compte et vérifiez votre boîte de réception, ou invitez un collègue dans votre équipe.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Si le mot de passe ne parvient qu'au frontend, le backend ne peut pas s'authentifier auprès du serveur de messagerie : vérifiez quels conteneurs listent `PENPOT_SMTP_PASSWORD` dans la sortie ci-dessus.
 - Le port et le mode TLS doivent correspondre : 587 avec `smtp_use_tls = true`, ou 465 avec `smtp_use_ssl = true`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 smtp_enabled                 = false
@@ -689,14 +689,14 @@ Supprimez ensuite le secret : `gcloud secrets delete penpot-smtp-password --proj
 
 ---
 
-### Lab 8 — Ingress, VPC & IAP (Group 8) {#lab-8--ingress-vpc--iap-group-8}
+### Lab 8 — Entrée réseau, VPC et IAP (Groupe 8) {#lab-8--ingress-vpc--iap-group-8}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Penpot et exiger une authentification Google avant que quiconque ne voie Penpot.
 
 **Vous allez :** restreindre le trafic entrant (ingress) et observer la 404 distincte · choisir un mode de trafic sortant (egress) · lire (ou appliquer) IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** nul · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -706,7 +706,7 @@ Supprimez ensuite le secret : `gcloud secrets delete penpot-smtp-password --proj
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs ou comptes de service autorisés à accéder via IAP. |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés à accéder via IAP. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Commencez par le trafic entrant (ingress) (pas de configuration externe) :
 
@@ -715,11 +715,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 Mise sur place, environ 2 minutes. Pas de modification de la base de données ni du stockage.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code du module socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -732,7 +732,7 @@ curl -s "$SERVICE_URL/api/health" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` renvoie 200.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -749,14 +749,14 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` r
 - **Garde-fous, sans marque :** définissez `enable_iap = true` sans aucun utilisateur, ou dans un projet sans écran de consentement. Le plan échoue avant que quoi que ce soit ne change. C'est intentionnel : l'activation d'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Penpot inaccessible à tout le monde.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Penpot (SMTP, récupérations de polices et d'images) via Cloud NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Les trois 404 se ressemblent mais signifient des choses différentes : `404 Page not found` = trafic entrant interne ; la page `Error 404 (Not Found)!!1` de Google = autorisation d'appel (invoker) manquante ; la propre page 404 de Penpot = chemin erroné.
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec le composant `enable_cdn` du Lab 14.
 - IAP ajoute une connexion en amont de Penpot ; Penpot requiert toujours sa propre connexion en aval.
 - La collaboration en temps réel de Penpot utilise un WebSocket sur `/ws` ; vérifiez que deux utilisateurs connectés modifiant un fichier voient toujours les modifications de l'autre lorsque IAP est activé (non testé sur ce module).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 ingress_settings      = "all"
@@ -770,14 +770,14 @@ La désactivation d'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 9 — Backup & Maintenance (Group 9) {#lab-9--backup--maintenance-group-9}
+### Lab 9 — Sauvegarde et maintenance (Groupe 9) {#lab-9--backup--maintenance-group-9}
 
 > **Objectif :** planifier des sauvegardes de base de données, en effectuer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le calendrier de sauvegarde et la rétention · exécuter une sauvegarde à la demande et trouver le fichier · voir quel fichier une restauration lit réellement.
 **Durée :** 20–30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -790,18 +790,18 @@ La désactivation d'IAP rétablit la liaison d'invoker public.
 
 **`backup_file` est le fichier qu'une restauration lit**, sous forme de simple nom de fichier dans le bucket de sauvegardes du module. `enable_backup_import = true` restaure `gs://gcs-$SERVICE-backups/<backup_file>` (par défaut `backup.sql`) ; rien ne prépare ce fichier pour Penpot, vous devez donc d'abord télécharger votre dump sous ce nom (voir *Explore further*). La sauvegarde couvre la base de données, le disque partagé contenant les images et polices importées par Penpot, ainsi que les buckets du module (`backup_include_buckets`, activés par défaut).
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du module socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -816,33 +816,33 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau calendrier, à une règle de cycle de vie unique qui efface uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : à partir de sa prochaine exécution, il supprime dans `backups/` les archives de plus de 21 jours et conserve les trois plus récentes), ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes après l'exportation.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration via le module (non exécutée sur ce module).** Téléchargez un dump PostgreSQL en tant que `gs://gcs-$SERVICE-backups/backup.sql`, puis définissez `enable_backup_import = true` (avec `backup_source = "gcs"`, `backup_format = "sql"`) et appliquez ; remettez-le à `false` par la suite. Une restauration ne s'effectue que sur une base de données sans tables, utilisez-la donc sur un nouveau site. Penpot applique toutes les migrations plus récentes lors de son prochain démarrage.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et relancez la mise à jour.
 - Un dump de la base de données seule ne contient pas les images importées ; l'archive écrite par le job de sauvegarde, si.
 - Activer `enable_backup_import` sans avoir téléchargé le fichier au préalable crée un job d'importation sans fichier à lire, ce qui fait échouer l'apply.
 - Une importation qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données et le secret ont divergé (voir Lab 13, `database_password_length`) ; relancez `$SERVICE-db-create`.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
 backup_retention_days = 7
 ```
 
-### Lab 10 — CI/CD & GitHub Integration (Group 10) {#lab-10--cicd--github-integration-group-10}
+### Lab 10 — CI/CD et intégration GitHub (Groupe 10) {#lab-10--cicd--github-integration-group-10}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et lire le paramètre sur le service et ses équivalents · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40 min et plus (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portée `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -855,7 +855,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. Supprimer une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien par défaut : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et se définit dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -872,11 +872,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -900,31 +900,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : tous deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : avec le déclencheur fonctionnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Cela ne bloque rien par défaut.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconfiguré Cloud Deploy met en miroir son image comme le chemin direct.
 - Le token GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 11 — Custom Initialisation & SQL (Group 11) {#lab-11--custom-initialisation--sql-group-11}
+### Lab 11 — Initialisation personnalisée et SQL (Groupe 11) {#lab-11--custom-initialisation--sql-group-11}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données Penpot dans le cadre d'un déploiement.
 
 **Vous allez :** placer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour les scripts. Ce lab utilise le bucket de sauvegardes du module, `gcs-$SERVICE-backups` — et non `gcs-$SERVICE-assets`, qui appartient à la configuration de Penpot.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -933,7 +933,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 Placez deux scripts dont le second dépend du premier, de sorte qu'un mauvais ordre provoque un échec explicite.
 Ils utilisent leur propre table et ne modifient pas les tables de Penpot :
@@ -951,11 +951,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. Crée et exécute le job (~2-3 min).
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -968,22 +968,22 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à voir `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et réexécutez avec `use_root = false`, puis `true`, pour observer quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Chaque `.sql` situé sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - Ne modifiez pas les tables internes de Penpot de cette manière : ses migrations gèrent ce schéma.
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 Définissez `enable_custom_sql_scripts = false` et effacez le bucket/chemin ; faites un apply. Supprimez les fichiers mis en stage : `gcloud storage rm "gs://gcs-$SERVICE-backups/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
-### Lab 12 — Cloud Storage & NFS (Group 12) {#lab-12--cloud-storage--nfs-group-12}
+### Lab 12 — Cloud Storage et NFS (Groupe 12) {#lab-12--cloud-storage--nfs-group-12}
 
 > **Objectif :** découvrir où Penpot conserve ses fichiers téléversés, ajouter un bucket et un point de montage GCS Fuse, et comprendre pourquoi le partage NFS doit rester activé.
 
@@ -1080,7 +1080,7 @@ Ceci supprime `gcs-$SERVICE-media`.
 
 ---
 
-### Lab 13 — Database Backend (Group 13) {#lab-13--database-backend-group-13}
+### Lab 13 — Backend de base de données (Groupe 13) {#lab-13--database-backend-group-13}
 
 > **Objectif :** trouver l'identité de la base de données de Penpot, voir quels paramètres la nomment réellement, et faire pivoter son mot de passe automatiquement sans perturber Penpot.
 
@@ -1151,14 +1151,14 @@ gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION"
 
 Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
-### Lab 14 — Cloud Armor, Domains & Artifact Registry (Group 14) {#lab-14--cloud-armor-domains--artifact-registry-group-14}
+### Lab 14 — Cloud Armor, domaines et Artifact Registry (Groupe 14) {#lab-14--cloud-armor-domains--artifact-registry-group-14}
 
 > **Objectif :** créer un équilibreur de charge HTTPS global avec un pare-feu d'application web et un CDN optionnel devant le service, et constater pourquoi l'adresse publique fixe de Penpot le limite.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · accéder au service sur un nom d'hôte `nip.io` automatique · prouver que les sondes d'attaque XSS et d'injection SQL sont bloquées · voir ce qu'il advient de l'adresse propre de Penpot.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé requiert un DNS que vous maîtrisez.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1172,7 +1172,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rota
 
 **À lire en premier.** L'adresse publique de Penpot (`PENPOT_PUBLIC_URI`) est fixée par le module à l'URL prévue `run.app`, et ce lab ferme cette URL (le trafic entrant ne passe plus que par l'équilibreur de charge). L'application web Penpot effectue ses appels d'API vers cette adresse, par conséquent **attendez-vous à ce que Penpot cesse de fonctionner via l'équilibreur de charge** — la page se charge, mais la connexion et l'édition appellent l'URL fermée. Le module ne propose aucun paramètre pour modifier cette adresse ; contourner `PENPOT_PUBLIC_URI` via `environment_variables` (lab 6) n'a pas été testé. Utilisez ce lab pour comprendre le fonctionnement de l'équilibreur de charge et du WAF, puis faites un retour arrière.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_cloud_armor  = true
@@ -1181,11 +1181,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Prévoyez environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et une modification du trafic entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1210,21 +1210,21 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Résultat attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un blocage basé sur le débit, et les deux URLs de sonde renvoient **403**.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `penpot.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["penpot.<your-domain>"]`. Surveillez le certificat à l'aide de `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le trafic HTTP sur le port 80 est redirigé vers HTTPS tout en préservant l'hôte : `curl -sI "http://$LB_HOST/" | grep -i location`.
 - Vérifiez les accès au CDN avec `curl -sI "https://$LB_HOST/" | grep -i -E "age|cache"` lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection en action.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - **Les règles du WAF mettent environ 5 à 10 minutes à se propager** après l'apply ; les sondes peuvent renvoyer 200 jusque-là. Patientez avant de conclure que la règle ne fonctionne pas.
 - Penpot ne tient pas compte de l'hôte transmis : il continue d'utiliser l'URL fermée `run.app` (voir la remarque ci-dessus).
 - Le test de disponibilité (lab 16) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (lab 8).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1237,14 +1237,14 @@ Le retour arrière supprime l'équilibreur de charge, la règle, le certificat e
 
 ---
 
-### Lab 15 — Initialization Jobs & Health Checks (Group 15) {#lab-15--initialization-jobs--health-checks-group-15}
+### Lab 15 — Jobs d'initialisation et contrôles de santé (Groupe 15) {#lab-15--initialization-jobs--health-checks-group-15}
 
 > **Objectif :** ajouter votre propre job unique après `db-init` de Penpot.
 
 **Vous allez :** enchaîner un job après `db-init` · lire l'ordre d'exécution des jobs · constater que les propres jobs du module restent en place.
 **Durée :** 20 min · **Coût :** faible · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1252,7 +1252,7 @@ Le retour arrière supprime l'équilibreur de charge, la règle, le certificat e
 
 Le module exécute toujours deux jobs qui lui sont propres : `db-init` (`postgres:15-alpine`), qui crée le rôle de base de données et la base de données de Penpot, et `penpot-first-admin` (l'image du backend), qui s'exécute ensuite et crée le premier compte sur un site qui n'en a aucun. Penpot applique lui-même son schéma au démarrage du backend. Les jobs que vous listez ici sont **ajoutés** à ceux-ci ; un job portant le même nom remplace le job intégré.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 # Added to the module's own jobs
@@ -1262,11 +1262,11 @@ initialization_jobs = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Exécute les jobs du module et `post-init`, qui attend `db-init` (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1283,17 +1283,17 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 Résultat attendu : `penpot-first-admin` et `post-init` s'exécutent après `db-init`, et le log `db-init` indique `PostgreSQL DB init
 complete.` — et **non** `Sample DB Init complete.`, qui correspond au texte fictif (placeholder) du module socle et signifierait que le script de Penpot ne s'est pas exécuté.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `execute_on_apply = false` sur `post-init` : le job est toujours créé, mais l'apply ne l'exécute plus ; exécutez-le vous-même avec `gcloud run jobs execute "$SERVICE-post-init" --project="$PROJECT" --region="$REGION" --wait`.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **L'un de vos jobs nommé `db-init` ou `penpot-first-admin` remplace le job intégré.** Sans `db-init` de Penpot, un déploiement frais ne dispose d'aucun utilisateur de base de données et Penpot ne peut pas démarrer.
 - Un chemin `script_path` relatif est résolu à partir du répertoire du module socle (`modules/App_CloudRun`).
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512 Mo ; les jobs d'initialisation s'exécutent entièrement avant la création du service sur Cloud Run.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 initialization_jobs = []
@@ -1301,7 +1301,7 @@ initialization_jobs = []
 
 `post-init` est supprimé ; les propres jobs du module sont conservés.
 
-### Lab 16 — Observability & Health (Group 16) {#lab-16--observability--health-group-16}
+### Lab 16 — Observabilité et santé (Groupe 16) {#lab-16--observability--health-group-16}
 
 > **Objectif :** comprendre comment les sondes de Penpot sont configurées, obtenir un test de disponibilité qui vous envoie des alertes,
 > et ajouter votre propre alerte sur une métrique.
@@ -1312,7 +1312,7 @@ sur `/` · ajouter une alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1334,7 +1334,7 @@ vérification de démarrage TCP), de sorte qu'une révision prête signifie que 
 Le chemin par défaut de `uptime_check_config` est `/api/health` ; utilisez plutôt `/`, auquel le frontend
 répond avec l'application web.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1349,12 +1349,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1372,7 +1372,7 @@ du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 14 est appli
 `$SERVICE-penpot-request-volume`. Dans la console, **Monitoring → Uptime checks** montre que le test
 réussit depuis plusieurs régions en quelques minutes.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est délibéré — un
   test ciblant un service à mise à l'échelle à zéro (scale-to-zero) signale soit qu'il est arrêté pendant qu'il dort, soit le maintient actif
@@ -1380,14 +1380,14 @@ réussit depuis plusieurs régions en quelques minutes.
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision — ce qui confirme quels champs
   sont actifs.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Ne pointez pas un test de disponibilité sur `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin.
 - Prévoyez une marge généreuse pour le démarrage : le backend est une JVM et exécute des migrations lors de son premier démarrage.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/health" }
@@ -1397,7 +1397,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 17 — Redis Cache (Group 17) {#lab-17--redis-cache-group-17}
+### Lab 17 — Cache Redis (Groupe 17) {#lab-17--redis-cache-group-17}
 
 > **Objectif :** découvrir les variables Redis dont dépend Penpot, et la manière dont un mot de passe Redis parvient au backend.
 
@@ -1405,7 +1405,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 découvrir ce que modifie `redis_auth`.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1428,7 +1428,7 @@ découvrir ce que modifie `redis_auth`.
 `redis_auth` décrit un serveur Redis qui vous appartient : définissez-le conjointement avec `redis_host`. Avec un mot de passe
 que le serveur ne connaît pas, Penpot ne peut pas se connecter. Cela a été déduit du code, et non testé.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_redis = true
@@ -1436,11 +1436,11 @@ redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is w
 # Penpot cannot use Redis while this made-up password is set: read the variables, then revert
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1458,17 +1458,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Une application qui lit uniquement `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application incapable de se connecter tandis que le déploiement réussit.
 - Ne définissez pas `enable_redis = false` : Penpot a besoin de Redis.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 redis_port = "6379"
@@ -1479,14 +1479,14 @@ redis_auth = ""
 
 ---
 
-### Lab 18 — VPC Service Controls & Audit Logging (Group 18) {#lab-18--vpc-service-controls--audit-logging-group-18}
+### Lab 18 — VPC Service Controls et journalisation d'audit (Groupe 18) {#lab-18--vpc-service-controls--audit-logging-group-18}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Temps :** 20–30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1496,7 +1496,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les Cloud Audit Logs détaillés pour tous les services GCP du projet. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_audit_logging = true
@@ -1507,11 +1507,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1534,16 +1534,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'Explorateur de journaux (Logs Explorer) — elle n'existe qu'avec la journalisation d'audit activée.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1553,7 +1553,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la plus récente et saine) :
@@ -1586,7 +1586,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis l'interface de ligne de commande ou l'Explorateur de journaux :
 
@@ -1607,7 +1607,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Ce sont des
 diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée dans
@@ -1642,7 +1642,7 @@ le conteneur.
 Consultez la section *Pièges de configuration* (Configuration Pitfalls) du Guide de configuration pour connaître
 les subtilités propres à chaque paramètre.
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete** [Supprimer]). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** [Supprimer]) : cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : le service Cloud Run, la base de données et l'utilisateur de l'application, les secrets Secret Manager, les buckets GCS, les jobs Cloud Run et les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1717,7 +1717,7 @@ Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les défin
 | `sql_instance_base_name` | `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | `""` | **Non** | Cible une instance spécifique au lieu d'effectuer une découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

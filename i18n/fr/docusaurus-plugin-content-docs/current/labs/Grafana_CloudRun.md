@@ -79,7 +79,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La Tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update with advanced mode.** Sur la page **Deployments** (Déploiements), ouvrez votre déploiement, cliquez sur **Update** (Mettre à jour), cochez **Enable advanced mode** (Activer le mode avancé) pour afficher tous les groupes, modifiez les valeurs selon les noms du lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des logs en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms des champs correspondent aux noms de variables.
 - **Update-safe vs not.** Les champs signalés comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** génère un avertissement indiquant que le changement peut détruire ou remplacer des ressources (par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez la section *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** (Appliquer la sécurité des mises à jour) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -90,7 +90,7 @@ La Tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Grafana (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -120,7 +120,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant de locataire (tenant) utilisé pour nommer les ressources. Partagé par tous les modules déployés pour le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex. prod, dev, t1) — la limite est fixée par la limite de 30 caractères des ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Grafana est opérationnel et peut joindre sa base de données :
 
@@ -163,16 +163,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Grafana sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière IAM-deny facultative et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Durée :** 20–25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — le seul propriétaire (Owner) d'un projet ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'il fait |
 |---|---|---|---|
@@ -182,7 +182,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, service et jobs sont étiquetés, et une politique de refus IAM (deny policy) permet uniquement à son propre compte de service et aux fence_administrators d'y accéder, de sorte que le compte partagé du locataire perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur doit disposer des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources isolées de cette application lorsque fence_enabled est activé : la personne qui effectue le déploiement et les administrateurs de secours (break-glass). (par ex., ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -192,11 +192,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et à la création du compte dédié (créé lors de la première utilisation), à des canaux de notification et trois stratégies d'alerte, à des modifications d'étiquettes sur les ressources existantes ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -222,20 +222,20 @@ curl -s "$SERVICE_URL/api/health"; echo   # "database": "ok"
 
 *Vérifié le `Odoo_CloudRun` ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du locataire : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet aux secrets de toutes les applications du locataire ; le compte dédié est limité aux secrets de cette application, ce qui l'empêche de lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour observer l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (visite guidée en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan commence par sonder les permissions de l'identité qui effectue le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **l'opération échoue au moment du plan** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une politique de refus qui bloque tous les principals à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération pendant une période creuse. Effacer ce champ remet Grafana sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié au cycle de vie de l'application) ; le compte partagé du locataire ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, et non de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -248,14 +248,14 @@ Le retour arrière (revert) du compte crée une nouvelle révision s'exécutant 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre le déploiement d'une mise à niveau de version jusqu'à obtenir une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -264,7 +264,7 @@ Le retour arrière (revert) du compte crée une nouvelle révision s'exécutant 
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. |
 | `application_version` | `"13.4.1"` | Oui | Tag de version de Grafana. À incrémenter pour déclencher un nouveau build d'image et une nouvelle révision. (ex. : '13.4.1') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Grafana (lab)"                       # see below: accepted but not used
@@ -272,13 +272,13 @@ description         = "Grafana lab walkthrough"             # becomes the Cloud 
 application_version = "NEW_TAG"                             # was 13.4.1 — forces a new build + revision
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update** avec le mode avancé. Le changement de version lance Cloud Build (~3–5 min) et crée une nouvelle révision ; la description met à jour le service en place. Au premier démarrage, la nouvelle version migre le schéma de base de données de Grafana. Rien n'est détruit.
 
 Remplacez `NEW_TAG` ici et ci-dessous par un tag Grafana plus récent que 13.4.1 présent sur Docker Hub (`grafana/grafana`), sinon le build échouera. S'il n'y en a pas encore, omettez cette ligne. Ne revenez jamais à une version plus ancienne : la base de données est migrée au premier démarrage de la nouvelle version.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -302,24 +302,24 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 **`display_name` est accepté mais n'est pas utilisé.** Le wrapper le transmet à une entrée du socle (foundation) que les déploiements appelés par le wrapper ignorent, et la configuration de Grafana ne définit aucun nom d'affichage propre ; par conséquent, le tableau de bord de surveillance du socle conserve le titre générique *Cloud Run Application*. *Code uniquement : lu depuis `Grafana_CloudRun/main.tf` et `App_CloudRun/modules.tf`.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et appliquez à nouveau (*re-apply*) : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute d'après le tag. Lisez plutôt le **digest** (condensé) de l'image à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Appliquez à nouveau avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une recompilation nécessite un changement de version.
 - **Ne déplacez pas `application_version` en arrière** au-delà d'une version qui a déjà démarré : Grafana migre sa base de données vers l'avant au démarrage et ne prend pas en charge l'exécution d'une version plus ancienne avec un schéma plus récent. Faites d'abord un instantané de la base de données (Lab 7).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un service, une base de données, des buckets et des secrets flambant neufs, tout en abandonnant ou en détruisant les anciens.
 - La somme de `application_name` et `tenant_id` doit respecter la limite de 63 caractères pour les noms — une vérification lors de l'établissement du plan (*plan-time*) rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `display_name = "Grafana Dashboards"` et `description = "Grafana - Open-source observability and analytics platform"`. Laissez `application_version` à la valeur incrémentée ; ne la rétablissez pas (voir ci-dessus).
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Grafana, maintenir l'évaluation de ses règles d'alerte, supprimer les démarrages à froid (cold starts) et effectuer un déploiement sécurisé avec répartition du trafic (traffic splitting).
 
@@ -328,7 +328,7 @@ ce que signifie la présence de plusieurs instances pour les alertes · étiquet
 **Temps :** 30–40 min · **Coût :** oui — `min_instance_count = 1` avec un CPU toujours alloué facture
 une instance 24h/24 (environ 40 $ US supplémentaires par mois pour 1 vCPU) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -353,7 +353,7 @@ une instance 24h/24 (environ 40 $ US supplémentaires par mois pour 1 vCPU) · *
 
 **Ce qui s'applique ici.** Grafana rend les tableaux de bord à la demande, de sorte que le mode par défaut *scale-to-zero* ne coûte rien en cas d'inactivité. Le système d'**alerte** de Grafana fonctionne différemment : les règles d'alerte sont évaluées selon une minuterie au sein du processus en cours d'exécution. Avec `min_instance_count = 0`, aucune instance n'existe après environ 15 minutes sans trafic ; par conséquent, aucune règle n'est évaluée et aucune notification n'est envoyée tant qu'un utilisateur n'ouvre pas Grafana. Si vous utilisez les alertes, maintenez une instance chaude **et** allouez-lui du CPU entre les requêtes.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # 2 vCPU: faster dashboards with many panels
@@ -366,11 +366,11 @@ service_labels       = { tier = "observability" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -387,7 +387,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/health"
 Pour vérifier le fonctionnement des alertes sans trafic, créez une règle d'alerte dans Grafana avec un point de contact que vous pouvez surveiller, laissez le navigateur fermé et vérifiez que le point de contact reçoit la notification.
 *Non mesuré sur Grafana. Les paramètres de runtime eux-mêmes sont vérifiés sur `Odoo_CloudRun`.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et maintenez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -407,7 +407,7 @@ Pour vérifier le fonctionnement des alertes sans trafic, créez une règle d'al
 - **`enable_cloudsql_volume = false`** supprime le montage du socket `/cloudsql`. Grafana se connecte de toute façon via l'IP privée, le fonctionnement reste donc assuré. *Code uniquement : lu depuis `Grafana_Common/scripts/entrypoint.sh`.*
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation lors de l'établissement du plan (*plan-time validation*).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Plus d'une instance duplique les notifications d'alerte.** Chaque instance Grafana évalue les règles d'alerte ; en l'absence des paramètres de haute disponibilité de Grafana pour les alertes (des pairs capables de se découvrir mutuellement, ce que les instances Cloud Run ne peuvent pas faire par défaut), chaque instance envoie sa propre notification.
 - La valeur par défaut `max_instance_count = 5` convient parfaitement pour les tableaux de bord seuls. *D'après la documentation de Grafana ; non mesuré sur ce module.*
@@ -416,7 +416,7 @@ Pour vérifier le fonctionnement des alertes sans trafic, créez une règle d'al
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du Lab 14 ; un retour à 0 supprime le test de disponibilité.
 - `container_image_source`, `container_image` et `enable_image_mirroring` basculent du build personnalisé vers une image précompilée. Une image `grafana/grafana` standard ne contient pas le script de démarrage, ce qui empêcherait Grafana d'être informé de sa base de données. Conservez le build personnalisé.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -434,14 +434,14 @@ Le retour arrière (*revert*) crée une révision supplémentaire et stoppe la f
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Grafana et exiger une connexion Google avant qu'une personne ne voie la page de connexion de Grafana.
 
 **Vous allez :** restreindre l'accès entrant et observer l'erreur 404 spécifique · choisir un mode de trafic sortant · lire (ou appliquer) IAP et voir les garde-fous lors du plan.
 **Durée :** 15 min (entrées/sorties) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -451,7 +451,7 @@ Le retour arrière (*revert*) crée une révision supplémentaire et stoppe la f
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels autorisés à accéder via IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés à accéder via IAP. (ex. : ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par les accès entrants (aucune configuration externe) :
 
@@ -460,11 +460,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -477,7 +477,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
 
 *Vérifié sur `Odoo_CloudRun` ; non rejoué sur Grafana.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -494,14 +494,14 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
 - **Garde-fous, sans marque :** configurez `enable_iap = true` sans utilisateur, ou dans un projet sans écran de consentement. Le plan échoue avant toute modification. C'est voulu : activer IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Grafana accessible à personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Grafana (requêtes de sources de données, webhooks de notification, téléchargements de plugins) via Cloud NAT. Vérifiez que `/api/health` répond toujours. Les sources de données sur des IP privées dans le VPC sont accessibles dans les deux modes.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = accès entrant interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; la page *Page not found* de Grafana = chemin incorrect.
 - IAP et Cloud CDN sont mutuellement exclusifs — ne combinez pas IAP avec `enable_cdn` du lab 10.
 - IAP ajoute une connexion en amont de Grafana ; Grafana requiert toujours sa propre authentification derrière (ou peut faire confiance à l'en-tête d'identité d'IAP avec les paramètres d'authentification JWT de Grafana — *non couvert ici*).
 - Avec IAP activé, les clients API et tout autre élément appelant Grafana en dehors d'un navigateur ont besoin d'identifiants IAP.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -515,14 +515,14 @@ La désactivation d'IAP restaure la liaison d'invocation publique.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en texte clair nommée comme un identifiant en un secret · ajouter une annotation de service personnalisée et des labels de service.
 **Durée :** 20-30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -532,7 +532,7 @@ La désactivation d'IAP restaure la liaison d'invocation publique.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création du secret avant de continuer. Plage valide : 0–300. (ex. : 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation des secrets dans Secret Manager. (ex. : '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui respecte les stratégies d'organisation restreignant l'emplacement) :
 
@@ -554,11 +554,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -581,33 +581,33 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 
 *Vérifié sur `App_CloudRun` ; non rejoué sur Grafana.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - **Paramètres Grafana.** Chaque option Grafana peut être définie comme `GF_<SECTION>_<KEY>`. Deux options à connaître ici : `GF_SERVER_ROOT_URL`, uniquement lorsque des utilisateurs utilisent une adresse autre que `$SERVICE_URL` (tâche 2), et `GF_SECURITY_ADMIN_PASSWORD` dans `secret_environment_variables` (un secret que vous créez) afin que le mot de passe administrateur d'une base de données fraîchement créée ne soit pas `admin`. Grafana applique le second uniquement lors de la création de l'utilisateur administrateur. *Code uniquement.*
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` par `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format lors du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (lab 12), aucune rotation n'est effectuée.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de la base de données de Grafana, en lancer une à la demande et voir comment se déroulerait une restauration.
 
 **Vous allez :** modifier le planning et la conservation des sauvegardes · lancer une sauvegarde à la demande et trouver le fichier · découvrir l'impact d'un import sur un Grafana en production.
 **Durée :** 20 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -620,18 +620,18 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 **Ce qui s'applique ici.** Tout l'état de Grafana (utilisateurs, tableaux de bord, sources de données, règles d'alerte) se trouve dans sa base de données Cloud SQL, l'export `pg_dump` nocturne du socle constitue donc la sauvegarde de Grafana. Contrairement aux modules de référence, Grafana ne fournit pas de dump de validation, donc rien n'est importé sauf si vous envoyez un fichier vous-même. `backup_uri` est déclaré sur le formulaire de ce module mais n'est jamais transmis au socle ; l'import lit `backup_file` (un simple nom de fichier dans le bucket de sauvegardes) à la place.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job du planificateur et le paramètre de conservation du job de sauvegarde ; le service n'est pas touché (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud scheduler jobs describe "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION" --format="value(schedule)"
@@ -646,18 +646,18 @@ Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supp
 
 *Vérifié sur `App_CloudRun` ; non rejoué sur Grafana.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (à lire avant d'essayer).** Envoyez un dump dans le bucket de sauvegardes, puis définissez `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<its filename>"` et `backup_format` pour correspondre au fichier. L'import s'exécute sur la base de données **en production** pendant que Grafana tourne ; ne restaurez que sur un déploiement que vous pouvez vous permettre de perdre, et définissez `enable_backup_import = false` juste après. *Code uniquement sur Grafana.*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"*, et l'update échoue. Définissez `enable_backup_import = false` et relancez l'update.
 - `backup_file` est un nom de fichier, pas un URI ; `backup_uri` n'a aucun effet sur ce module.
 - Prenez un instantané avant une mise à niveau de version de Grafana (Lab 3) : la version suivante migre le schéma au démarrage.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -666,14 +666,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, voir ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une règle de validation au moment du plan sur les bascules Cloud Deploy · *(external)* connecter un dépôt GitHub et lancer un build sur un push · *(external)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Deploy GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -686,7 +686,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Étapes de promotion ordonnées pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique de Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (sans configuration externe) :
 
@@ -703,11 +703,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le trigger (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -731,31 +731,31 @@ Attendez-vous à un trigger dont le nom contient votre tenant et le nom de votre
 
 *Vérifié sur `App_CloudRun` ; non rejoué sur Grafana.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Règles de garde.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au plan avec un message explicite.
 - **Cloud Deploy** *(external)* : avec le trigger en état de marche, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des environnements `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image comme le chemin direct.
 - Le token GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le trigger et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab en crée un (`gs://<your-project-id>-lab-sql`).
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -766,7 +766,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `nfs_instance_name` | `""` | **Non** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour une découverte automatique. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour la VM GCE NFS intégrée (inline) créée lorsqu'aucun serveur NFS existant n'est trouvé. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, afin qu'un ordre incorrect échoue clairement :
 
@@ -784,11 +784,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -801,24 +801,24 @@ Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE
 
 **`nfs_instance_name` et `nfs_instance_base_name`** se trouvent dans ce groupe mais appartiennent à NFS (Lab 11) : le premier épingle un serveur NFS spécifique au lieu de celui découvert, le second nomme un serveur NFS que le module crée pour lui-même lorsqu'aucun n'existe. Tous deux n'importent qu'avec `enable_nfs = true`. *Code uniquement.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec des privilèges globaux à l'instance sur une instance **partagée**.
 - Ne modifiez jamais les tables de Grafana de cette façon ; une migration ultérieure de Grafana pourrait échouer dessus. Utilisez l'API HTTP de Grafana pour ses données.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez le bucket que vous avez créé : `gcloud storage rm -r "gs://$PROJECT-lab-sql"`. La table `lab_order` reste dans la base de données ; elle est inoffensive.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Grafana derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web (WAF),
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -830,7 +830,7 @@ le CDN.
 de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis /
 configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -842,7 +842,7 @@ configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécess
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc AUCUN effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de Services_GCP (30). |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. Définissez sur 0 pour désactiver la suppression basée sur l'âge. (par ex., 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc AUCUN effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de Services_GCP (30). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -851,13 +851,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale,
 certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -884,7 +884,7 @@ URL de sonde renvoient **403**.
 
 *Vérifié sur `Odoo_CloudRun` ; non re-exécuté sur Grafana.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `grafana.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["grafana.<your-domain>"]`. Surveillez le certificat avec
@@ -895,7 +895,7 @@ URL de sonde renvoient **403**.
   lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles du WAF mettent environ 5 à 10 minutes à se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la politique ne fonctionne pas.
@@ -904,7 +904,7 @@ URL de sonde renvoient **403**.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas CDN et IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -918,14 +918,14 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse, et prouver que les tableaux de bord de Grafana survivent à une nouvelle révision parce qu'ils résident dans Cloud SQL, et non sur un volume.
 
 **Vous allez :** ajouter un bucket et le monter · relire les points de montage · effectuer une séquence écriture-redémarrage-lecture sur un tableau de bord · comprendre le rôle des champs NFS pour Grafana.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** le mot de passe administrateur défini à la Tâche 2. Les deux options CMEK créent un trousseau de clés et des clés KMS ; elles n'ont pas été utilisées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -939,7 +939,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 **Ce qui s'applique ici.** Grafana n'a besoin d'aucun volume : son état se trouve dans Cloud SQL. Le module crée tout de même `gcs-$SERVICE-grafana-data`, que rien ne monte, et `enable_nfs` est désactivé. La description du NFS (« partager des tableaux de bord ou des plugins entre instances ») est exagérée : les tableaux de bord sont déjà partagés via la base de données, et Grafana lit les plugins depuis `/var/lib/grafana/plugins`, et non depuis le `/mnt/nfs` par défaut.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -952,11 +952,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-lab` et déploie une nouvelle révision dotée du volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -978,18 +978,18 @@ curl -s -u "admin:$GF_PW" "$SERVICE_URL/api/search?query=lab-durability"; echo  
 
 Le tableau de bord survit car il correspond à une ligne dans Cloud SQL. (La **mise à jour** suivante supprime à nouveau la variable `LAB_RESTART` ; c'est sans conséquence.) *Non mesuré sur Grafana ; le montage GCS Fuse est vérifié sur `Odoo_CloudRun`.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - **NFS.** `enable_nfs = true` monte le serveur NFS partagé sur `nfs_mount_path` (`/mnt/nfs`).
   Grafana ne lit pas ce chemin, rien ne change donc dans Grafana ; il est principalement requis comme hôte Redis de repli (Lab 21). `execution_environment` doit rester `gen2`.
 - `manage_storage_kms_iam = true` chiffre les buckets à l'aide d'une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-lab" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les plugins installés depuis l'interface utilisateur de Grafana ou `GF_INSTALL_PLUGINS` sont écrits à l'intérieur du conteneur et sont perdus lorsque l'instance est remplacée ; intégrez-les plutôt dans une image personnalisée.
 - La suppression d'une entrée de `storage_buckets` entraîne la suppression de ce bucket et de son contenu (`force_destroy` est à true par défaut).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1000,14 +1000,14 @@ Ceci supprime `gcs-$SERVICE-lab` et retire le point de montage. Supprimez le tab
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** identifier et utiliser l'identité de base de données de l'application, l'exposer sous les noms attendus par une application, et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
 **Vous allez :** identifier quelles variables nomment réellement la base de données · ajouter des alias de variables d'environnement et les comparer avec `DB_HOST` · activer la rotation automatique des mot de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1018,7 +1018,7 @@ Ceci supprime `gcs-$SERVICE-lab` et retire le point de montage. Supprimez le tab
 | `enable_auto_password_rotation` | `false` | Yes | Déploie un job automatisé de rotation des mots de passe de base de données à l'aide de Cloud Run et Eventarc. |
 | `rotation_propagation_delay_sec` | `90` | Yes | Secondes à attendre après la rotation du mot de passe avant de redémarrer Cloud Run. (ex. : 90) |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 db_host_env_var_name     = "MYAPP_DB_HOST"
@@ -1031,11 +1031,11 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Ajoute les alias (nouvelle révision), le job de rotation, le service de répartition, le déclencheur Eventarc et un compte de service dédié au gestionnaire de rotation (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 # Aliases next to the canonical variables
@@ -1062,31 +1062,31 @@ Attendez-vous à `=== Rotation complete. New=… Old=… ===`, une nouvelle vers
 
 La rotation s'exécute également selon son propre calendrier : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `application_database_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `DB_NAME` reste inchangé. Un bloc de validation sur une variable ne prouve pas qu'elle est consommée.
 - `database_type = "NONE"` est proposé dans le formulaire, mais ne l'utilisez pas sur Grafana : le wrapper définit toujours `GF_DATABASE_TYPE=postgres` sans base de données vers laquelle pointer, ce qui ferait échouer le démarrage de Grafana au lieu de basculer sur sa base SQLite intégrée. *Code uniquement : lecture depuis `Grafana_CloudRun/grafana.tf`.*
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt les connexions en cas de modification sur un déploiement en cours d'exécution.** Cette action écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données conserve l'ancien mot de passe. Pour rétablir la situation, réexécutez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - **Ne modifiez pas `database_type` sur un déploiement en cours d'exécution.** Le formulaire l'autorise, mais cela bascule l'application vers un autre moteur (ou aucun), or Grafana est configuré exclusivement pour PostgreSQL ; vous redémarreriez avec un Grafana vide. Sur un socle `Services_GCP`, `MYSQL` exige également que le socle fournisse une instance MySQL, faute de quoi le plan échoue.
 - Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à la nouvelle tentative sans SSL de psql, et non à un défaut TLS — corrigez les identifiants.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Rétablissez les six champs `*_env_var_name` à `""` et `enable_auto_password_rotation = false`, puis appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte de service du gestionnaire de rotation sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajoutez vos propres jobs uniques et récurrents autour de Grafana.
 
 **Vous allez :** ajouter un job d'initialisation · ajouter un job planifié qui vérifie la santé de Grafana · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1095,7 +1095,7 @@ Rétablissez les six champs `*_env_var_name` à `""` et `enable_auto_password_ro
 
 **Ce qui s'applique ici.** Grafana n'embarque aucun job d'initialisation : le job `db-create` du socle prépare la base de données (il ne fait pas partie de cette liste), et Grafana crée son schéma lui-même au démarrage. Votre liste est donc complète ; rien d'autre n'est requis.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [{
@@ -1112,11 +1112,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-health-check` ainsi que le déclencheur du planificateur, et exécute le job d'initialisation. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-lab-marker" --project="$PROJECT" --region="$REGION" \
@@ -1136,18 +1136,18 @@ Attendu : le job d'initialisation a réussi, le planificateur est `ENABLED` avec
 
 *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et appliquez de nouveau : le job du planificateur devient `PAUSED`.
 - Un job qui a besoin du mot de passe administrateur de Grafana peut le récupérer depuis un secret avec `secret_env_vars`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Une requête planifiée vers Grafana ne maintient **pas** les alertes actives entre les exécutions (Lab 4).
 - Les jobs d'initialisation contournent le point d'entrée du conteneur Grafana ; ce sont des conteneurs simples dotés de votre commande.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512 Mio ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1158,14 +1158,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de Grafana, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter votre propre alerte sur métrique.
 
 **Vous allez :** inspecter et ajuster les sondes en direct · créer un test de disponibilité sur `/api/health` · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité ; une instance toujours active est requise — voir ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1176,7 +1176,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 **Ce qui s'applique ici.** Les sondes actives sont `startup_probe` (HTTP `/api/health`, délai de 30 s, jusqu'à 12 échecs) et `liveness_probe` (HTTP `/api/health` toutes les 30 s). `/api/health` est public et vérifie la base de données, de sorte qu'un échec de sonde indique que Grafana ou sa base de données est en mauvaise santé. `health_check_config` et `startup_probe_config` ne sont pas utilisés par ce module.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1195,11 +1195,11 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte, et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1213,18 +1213,18 @@ Attendu : la sonde de vivacité indique `periodSeconds: 60` ; un test de disponi
 
 *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et appliquez de nouveau : le test de disponibilité est supprimé. C'est voulu — un test ciblant un service mis à l'échelle à zéro le signale soit comme arrêté pendant qu'il dort, soit le maintient actif et le facture silencieusement comme toujours en marche.
 - Modifiez `startup_probe_config` et constatez qu'aucun changement n'apparaît sur la révision, ce qui confirme quels champs sont mis à jour en direct.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte qu'un test externe échouerait indéfiniment alors que le service est en bonne santé.
 - `/api/health` échoue lorsque la base de données est inaccessible, ce qui fait qu'une panne Cloud SQL redémarre les instances Grafana via la sonde de vivacité. Augmentez `failure_threshold` si de brefs incidents de base de données provoquent des redémarrages.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/health" }
@@ -1238,14 +1238,14 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module indique à l'application concernant Redis, et comment la définition d'un mot de passe modifie ce comportement.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1254,7 +1254,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis (par exemple '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour Redis. Laissez vide si l'authentification n'est pas requise. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1262,11 +1262,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 Lisez les variables avant et après :
 
@@ -1284,18 +1284,18 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui lit uniquement `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application incapable de se connecter alors que le déploiement réussit.
 - **Grafana ne lit aucune variable `REDIS_*`.** Activer Redis ici ne change rien dans Grafana. Pour utiliser Redis comme cache distant de Grafana, configurez-le vous-même dans le Lab 6 : `GF_REMOTE_CACHE_TYPE = "redis"` et `GF_REMOTE_CACHE_CONNSTR = "addr=<REDIS_HOST>:6379,pool_size=100,db=0"`. Grafana conserve ses sessions dans sa base de données, de sorte que plusieurs instances fonctionnent sans Redis. *Code uniquement.*
 - La valeur par défaut `redis_host = ""` se replie sur le serveur NFS, de sorte que `enable_redis = true` nécessite `enable_nfs = true` ou un hôte explicite.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 redis_port = "6379"
@@ -1304,14 +1304,14 @@ redis_auth = ""
 
 `REDIS_URL` est rétabli et le secret d'authentification est supprimé.
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id` et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1321,7 +1321,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1332,11 +1332,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal indique `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1359,16 +1359,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
 
 *Vérifié le `App_CloudRun` ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'Explorateur de journaux — elle n'existe qu'avec la journalisation d'audit activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP est absente des niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1378,7 +1378,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la plus récente et saine) :
@@ -1412,7 +1412,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'Explorateur de journaux :
 
@@ -1435,7 +1435,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de
 diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur
@@ -1546,7 +1546,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; elles sont définies par la 
 | `sql_instance_name` | `""` | **Non** | Cible une instance spécifique au lieu d'utiliser la découverte. |
 | `startup_probe_config` | voir `variables.tf` | Oui | Contrôle préalable avant qu'une instance ne reçoive du trafic. Champs : `type` (HTTP/TCP), `path`, `initial_delay_seconds` (10), `timeout_seconds` (5), `period_seconds` (10), `failure_threshold` (10). |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

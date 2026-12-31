@@ -71,7 +71,7 @@ Dans votre propre projet, ou une fois la période de 30 jours ci-dessus écoulé
 - **Quand cela en vaut la peine :** la suppression ne permet de faire des économies qu'à partir du moment où Infisical serait resté inutilisé pendant environ 4 jours ou plus dans votre propre projet (environ 3 jours ou plus dans un projet géré par RAD). La base de données et le serveur de fichiers NFS représentent la majeure partie du coût de fonctionnement ici. Par conséquent, la suppression d'Infisical seul permet d'économiser l'intégralité de la facture ci-dessus, sauf si une autre application du projet les partage.
 - **Conservez d'abord les données.** Les sauvegardes nocturnes sont écrites dans un compartiment situé à l'intérieur du déploiement, et ce compartiment est supprimé avec lui — copiez la dernière sauvegarde (sur Google Drive ou dans un compartiment que vous conservez) avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation).** Un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie le sien. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements gérés (pour les cabinets de conseil).** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -81,7 +81,7 @@ Dans votre propre projet, ou une fois la période de 30 jours ci-dessus écoulé
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Infisical s'exécute sous la forme d'un conteneur Node.js (une image personnalisée intégrant l'image officielle `infisical/infisical`) sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -108,7 +108,7 @@ Infisical s'exécute sous la forme d'un conteneur Node.js (une image personnalis
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans la section [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Infisical service {#a-cloud-run--the-infisical-service}
+### A. Cloud Run — le service Infisical {#a-cloud-run--the-infisical-service}
 
 Infisical s'exécute en tant que service Cloud Run v2 dont la mise à l'échelle automatique s'effectue en fonction de la charge de requêtes entre les nombres d'instances minimal et maximal. Chaque déploiement crée une révision immuable.
 
@@ -122,7 +122,7 @@ Infisical s'exécute en tant que service Cloud Run v2 dont la mise à l'échelle
 
 Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Infisical stocke toutes les données applicatives (secrets, projets, organisations, utilisateurs, journaux d'audit) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte via le proxy **Cloud SQL Auth Proxy** sur un socket Unix (`enable_cloudsql_volume =
 true` par défaut) ; aucune IP publique n'est exposée. Lors du premier déploiement, le job d'initialisation `db-init` crée la base de données et le rôle applicatifs.
@@ -164,7 +164,7 @@ Trois secrets cryptographiques sont générés automatiquement et stockés dans 
 
 Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Le service est joignable via son URL `run.app` par défaut. Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, de Cloud CDN et de Cloud Armor peut être superposé.
 
@@ -173,7 +173,7 @@ Le service est joignable via son URL `run.app` par défaut. Un équilibreur de c
   gcloud run services describe <service-name> --region "$REGION" --format='value(status.url)'
   ```
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL sont acheminées vers Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des règles d'alerte optionnels.
 
@@ -184,7 +184,7 @@ Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques 
 
 ---
 
-## 3. Infisical Application Behaviour {#3-infisical-application-behaviour}
+## 3. Comportement de l'application Infisical {#3-infisical-application-behaviour}
 
 - **Configuration de la base de données lors du premier déploiement.** Le job d'initialisation `db-init` exécute `postgres:15-alpine`, se connecte via le socket du Cloud SQL Auth Proxy et crée de manière idempotente le rôle et la base de données applicatifs (en faisant correspondre `DB_USER`/`DB_NAME` injectés par le socle). `execute_on_apply = true`, ce qui permet à cette étape de s'exécuter à chaque apply et d'être relancée en toute sécurité.
 - **La chaîne de connexion à la base de données est assemblée au démarrage du conteneur, et non intégrée à la compilation au moment du plan.** Infisical accepte une seule variable `DB_CONNECTION_URI`, mais la variable d'exécution `DB_PASSWORD` (une valeur de Secret Manager) n'est pas connue lorsque Terraform génère l'image — `entrypoint.sh` l'encode en URL et construit l'URI à partir des valeurs distinctes `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASSWORD`/`DB_NAME`, en ramifiant `sslmode` selon la forme de `DB_HOST` (chemin de socket Unix → `disable` ; boucle locale [loopback] → `disable` ; IP privée brute → `require`).
@@ -206,18 +206,18 @@ Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Infisical sont répertoriés ; chaque autre paramètre d'entrée est hérité de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -225,7 +225,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes (labels) appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -239,7 +239,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 > Un site initialement installé avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -254,7 +254,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `max_instance_count` | `3` | Sécurisé au-dessus de 1 — les migrations utilisent un verrou d'avis Postgres distribué et l'authentification est basée sur JWT (aucun état de session persistant en mémoire / sticky). |
 | `enable_image_mirroring` | `true` | Met en miroir l'image compilée dans Artifact Registry. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -263,7 +263,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_iap` | `false` | Exiger une connexion Google en amont d'Infisical. |
 | `smtp_host` / `smtp_port` / `smtp_user` / `smtp_password` / `smtp_secure_enabled` / `mail_from` | divers | **Déclarées mais non transmises à `Infisical_Common` — inertes, aucun effet sur le déploiement.** |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -272,24 +272,24 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence des notifications de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 Entrées standard de sauvegarde/restauration `App_CloudRun` — voir [App_CloudRun](App_CloudRun.md).
 Entrées clés : `backup_schedule`, `backup_retention_days`, `enable_backup_import`.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard `App_CloudRun` Cloud Build / Cloud Deploy — voir [App_CloudRun](App_CloudRun.md).
 
-### Group 9 — Custom SQL Scripts {#group-9--custom-sql-scripts}
+### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`, `custom_sql_scripts_use_root` — exécuter du code SQL à partir d'un compartiment GCS après le provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 
-### Group 10 — Load Balancer, CDN & Image Retention {#group-10--load-balancer-cdn--image-retention}
+### Groupe 10 — Équilibreur de charge, CDN et conservation des images {#group-10--load-balancer-cdn--image-retention}
 
 Entrées standard `App_CloudRun` Cloud Armor / CDN / rétention Artifact Registry — voir [App_CloudRun](App_CloudRun.md).
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -298,7 +298,7 @@ Entrées standard `App_CloudRun` Cloud Armor / CDN / rétention Artifact Registr
 | `enable_nfs` | (Valeur par défaut du socle) | Pertinent ici uniquement en tant que source par défaut de l'IP de l'hôte Redis lorsque `redis_host` est vide. |
 | `gcs_volumes` | `[]` | Compartiments GCS montés via GCS Fuse. Vides par défaut et non utilisés par Infisical. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -307,14 +307,14 @@ Entrées standard `App_CloudRun` Cloud Armor / CDN / rétention Artifact Registr
 | `db_user` | `infisical` | Utilisateur de la base de données applicative. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16 à 64 caractères). |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser les jobs par défaut `db-init` + `admin-bootstrap` de `Infisical_Common`. |
 | `cron_jobs` | `[]` | Tâches récurrentes déclenchées par Cloud Scheduler. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -322,7 +322,7 @@ Entrées standard `App_CloudRun` Cloud Armor / CDN / rétention Artifact Registr
 | `liveness_probe` | **désactivé** | Transmis à `Infisical_Common`. Désactivé pour la même raison que la sonde de démarrage. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring — envisagez de pointer `path` vers `/api/status` pour obtenir un signal de santé externe pertinent. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -332,7 +332,7 @@ Entrées standard `App_CloudRun` Cloud Armor / CDN / rétention Artifact Registr
 | `redis_auth` | `""` (sensible) | Lorsqu'il est défini, bascule Infisical sur le propre secret `REDIS_URL` de `Infisical_Common` au lieu de l'injection en clair de l'environnement du socle. |
 | `cubejs_api_url` / `hub_api_url` | URL localhost | **Déclarées mais non transmises à `Infisical_Common` — inertes, aucun effet.** |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
 Entrées standard — voir [App_CloudRun](App_CloudRun.md).
 
@@ -340,7 +340,7 @@ Entrées standard — voir [App_CloudRun](App_CloudRun.md).
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -367,7 +367,7 @@ Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -392,7 +392,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Infisical sur Cloud Run](../labs/Infisical_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Infisical sur GKE Autopilot](Infisical_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

@@ -376,7 +376,7 @@ des politiques d'alerte facultatifs.
 - **Connexion administrateur.** Le nom d'utilisateur administrateur initial est
   configurable ; le mot de passe est récupéré de Secret Manager (voir §2.E).
 
-### Settings and apps {#settings-and-apps}
+### Paramètres et applications {#settings-and-apps}
 
 Avec le stockage partagé (`enable_nfs = true`, la valeur par défaut), ces éléments survivent aux redémarrages et aux mises à jour :
 

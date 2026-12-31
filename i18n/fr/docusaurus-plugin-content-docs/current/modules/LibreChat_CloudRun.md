@@ -108,7 +108,7 @@ LibreChat s'exécute en tant que conteneur Node.js sur Cloud Run v2. Le déploie
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans
 les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the LibreChat service {#a-cloud-run--the-librechat-service}
+### A. Cloud Run — le service LibreChat {#a-cloud-run--the-librechat-service}
 
 LibreChat s'exécute en tant que service Cloud Run v2 qui effectue un passage à l'échelle automatique (autoscaling) en fonction de la charge de requêtes, entre les nombres minimal et maximal d'instances. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements en douceur (rollouts).
 
@@ -141,7 +141,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~mongo-uri"
 gcloud secrets versions access latest --secret=<mongo-uri-secret> --project "$PROJECT"
 ```
 
-### C. Uploaded files {#c-uploaded-files}
+### C. Fichiers téléversés {#c-uploaded-files}
 
 Les images et les documents importés par les utilisateurs sont conservés sur le disque partagé, dans le dossier `librechat-files` (`enable_nfs = true`, par défaut). Ils survivent aux redémarrages et aux mises à jour. Avec `enable_nfs = false`, ils restent à l'intérieur du conteneur et sont perdus lors de son prochain redémarrage.
 
@@ -207,7 +207,7 @@ Les logs des conteneurs affluent vers Cloud Logging ; les métriques Cloud Run a
 
 ---
 
-## 3. LibreChat Application Behaviour {#3-librechat-application-behaviour}
+## 3. Comportement de l'application LibreChat {#3-librechat-application-behaviour}
 
 - **Aucun job de migration de base de données.** LibreChat migre automatiquement son schéma MongoDB au premier démarrage ; aucun job d'initialisation séparé n'est nécessaire.
 - **Sidecar MongoDB intégré au pod par défaut.** `mongodb_uri` est défini par défaut à `mongodb://127.0.0.1:27017/LibreChat`, pointant vers un conteneur officiel `mongo:7` ajouté en tant qu'entrée `additional_containers` dans le même service Cloud Run ; son répertoire de données réside sur le volume NFS partagé, c'est pourquoi le service est configuré par défaut en tant que singleton `min = max = 1`.
@@ -316,7 +316,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 - Une archive créée avant cette modification (qui contient les fichiers de la base de données en direct et aucun dump) est toujours restaurée en tant que fichiers ; le job le signale.
 - Avec un MongoDB externe (`mongodb_uri` défini), le job ne comporte pas de deuxième conteneur : cette base de données ne fait pas partie de la sauvegarde.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -352,7 +352,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `gcs_volumes` | `[]` | Buckets GCS à monter via GCS Fuse. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database / MongoDB {#group-12--database--mongodb}
+### Groupe 12 — Base de données / MongoDB {#group-12--database--mongodb}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

@@ -45,7 +45,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le coût d'exécution du projet propre de RAD ici comprend les tableaux de bord plus une base de données Postgres dédiée pour l'état propre de Grafana, que les niveaux hébergés de Grafana Cloud intègrent dans leur tarification d'utilisation au lieu de la facturer comme une instance Cloud SQL distincte.
 - Une alternative VPS autogérée, dimensionnée à ce module : Hetzner CPX22 (2 vCPU/4 Go) coûte environ 24 $/mois, un Droplet DigitalOcean 2 vCPU/4 Go coûte le même prix de 24 $/mois, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois — moins cher que le niveau Pro de Grafana Cloud ou la pile gérée de RAD en prix affiché, mais sans sauvegardes gérées ni correctifs inclus.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage phare d'un projet géré par RAD, et cela ne coûte rien tant qu'il est en pause.
 Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
@@ -82,7 +82,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les frais propres de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration ; [https://grafana.com/pricing/](https://grafana.com/pricing/) pour les chiffres de Grafana Cloud cités ci-dessus, vérifiés le 8 octobre 2026.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Grafana s'exécute en tant que conteneur Go sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -130,7 +130,7 @@ le trafic peut être réparti entre les révisions pour des déploiements sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement
 d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Grafana stocke toutes les données applicatives (tableaux de bord, utilisateurs, organisations, règles d'alerte, état des plugins) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix. Grafana migre automatiquement son schéma au démarrage — aucun job d'initialisation distinct n'est requis.
 
@@ -216,7 +216,7 @@ Monitoring. Grafana expose `/api/health` comme point de terminaison de santé, c
 
 ---
 
-## 3. Grafana Application Behaviour {#3-grafana-application-behaviour}
+## 3. Comportement de l'application Grafana {#3-grafana-application-behaviour}
 
 - **Migration de schématicisme au démarrage.** Grafana se connecte à PostgreSQL et applique toutes les
   migrations de schéma en attente lors du premier démarrage. Aucun Cloud Run Job séparé n'est requis.
@@ -284,7 +284,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses e-mail autorisées à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -319,7 +319,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_iap` | `false` | Exiger la connexion Google via Identity-Aware Proxy. Fortement recommandé pour les déploiements internes. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via IAP. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -327,7 +327,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_environment_variables` | `{}` | Correspondance variable d'env → nom du secret Secret Manager. Le mot de passe administrateur s'y trouve déjà. Ne définissez pas `GF_SECURITY_SECRET_KEY` sur un site qui contient des sources de données, voir la section 3. |
 | `secret_propagation_delay` / `secret_rotation_period` | _(set)_ | Attente de réplication / cadence de rotation. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -336,7 +336,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restaurer une sauvegarde lors du déploiement, uniquement dans une base de données vide. Remettez à `false` par la suite. |
 | `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site sur lequel vous restaurez : la clé du site qui a effectué la sauvegarde, voir la section 3. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -371,7 +371,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite Gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -417,7 +417,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -447,7 +447,7 @@ Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

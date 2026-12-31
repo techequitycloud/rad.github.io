@@ -54,7 +54,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 | [Lab 16](#lab-16--redis-cache-group-16) | 16 | Observer ce que le module injecte lorsque Redis est activé — sur une application qui ne l'utilise pas | 10 min | Non | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit détaillée et tenter de configurer un périmètre VPC-SC, puis vérifier s'il a réellement été créé | 20 à 30 min | Oui (volume de journaux) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -63,7 +63,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution, et prouver que chaque modification a bien pris effet en consultant le service, le job, le bucket, le secret ou la politique déployés.
 - Exploiter, observer, dépanné et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement si le service existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -82,7 +82,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La Tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les entrées indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms des variables.
 - **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -93,7 +93,7 @@ La Tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **AdGuard Home (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous possédez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue de confirmation du déploiement (**Deployment Confirmation**) et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -127,7 +127,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms (namespace) distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (ex. : prod, dev, t1) — la limite est fixée par la contrainte de GCP sur la longueur maximale de 30 caractères des ID de compte de service. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Vérifiez qu'AdGuard Home répond. Le site est déjà configuré, de sorte que le chemin racine redirige vers
    la page de connexion :
@@ -187,16 +187,16 @@ Attendez-vous à un job (`$SERVICE-files-export`, la sauvegarde des fichiers du 
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter AdGuard Home avec son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière IAM-deny facultative et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire (Owner) de projet seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -206,7 +206,7 @@ Attendez-vous à un job (`$SERVICE-files-export`, la sauvegarde des fichiers du 
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une stratégie de refus IAM (deny policy) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du locataire perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources cloisonnées de cette application lorsque fence_enabled est activé : quiconque la déploie, ainsi que les administrateurs d'urgence (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -216,11 +216,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois stratégies d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -245,19 +245,19 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect a 3xx (to th
 gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50 | grep -c "falling back"   # 0
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du locataire : répertoriez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet pour les secrets de chaque application dans le locataire ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la stratégie IAM du bucket de stockage pour voir l'attribution par bucket : `gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-conf"`. (AdGuard Home possède son propre secret, le mot de passe administrateur généré.)
 - **Barrière (procédure pas à pas en lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les autorisations de l'identité qui effectue le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant l'autorisation manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une stratégie de refus qui bloque tout principal à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération pendant une période calme. Le vider remet AdGuard Home sur le compte partagé. La nouvelle identité doit également pouvoir accéder aux buckets `conf` et `work` ; le module socle lui accorde l'accès aux propres buckets de l'application. Si elle ne le pouvait pas, le point d'entrée (entrypoint) se replierait sur `/tmp` et la configuration cesserait d'être persistante — vérifiez la présence de l'avertissement `falling back`.
 - Le compte dédié et ses rôles de projet **sont supprimés lors de la destruction** (il est limité à l'application) ; le compte partagé du locataire ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -272,14 +272,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre une mise à jour de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -288,7 +288,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 | `application_description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. (ex. : 'AdGuard Home web admin console on Cloud Run') |
 | `application_version` | `"latest"` | Oui | Tag de version appliqué à l'image de conteneur. Utilisez un tag préfixé par 'v' (ex. : 'latest', 'v1.0.3'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "AdGuard Home (lab)"              # free text
@@ -303,11 +303,11 @@ application_version      = "<an exact adguard/adguardhome tag, e.g. vX.Y.Z>"   #
 - `application_version` est le tag `adguard/adguardhome` avec lequel l'image conteneur wrapper est construite `FROM`. Il est transmis en tant qu'argument de build `ADGUARDHOME_VERSION` (et non `APP_VERSION`, que le module socle définit lui-même). La valeur `latest` est traduite vers le `v1.0.3` épinglé, de sorte que le build par défaut soit reproductible ; toute autre valeur est utilisée telle quelle. Les tags d'AdGuard Home comportent un préfixe `v`.
 - `application_name` (`adguardhome`) est la base de chaque nom de ressource — voir *Watch out for*.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** avec le mode avancé. Un changement de version lance un build **Cloud Build** de l'image wrapper (quelques minutes) et crée une nouvelle révision ; la description met à jour le service sur place. La configuration se trouve dans le bucket `conf`, et non dans le conteneur, de sorte qu'une nouvelle révision la conserve.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -320,18 +320,18 @@ gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$R
 
 Ouvrez ensuite l'URL : vous obtenez la page de connexion et le même administrateur, car `AdGuardHome.yaml` se trouve dans le bucket `conf`. *Augmentation de version, build et nouvelle révision vérifiés sur `App_CloudRun` ; non réexécuté sur AdGuard Home.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Le pied de page du tableau de bord indique la version d'AdGuard Home en cours d'exécution ; comparez-la avec le tag que vous avez défini. L'image s'exécute avec `--no-check-update`, de sorte que le propre système de mise à jour intégré d'AdGuard Home est désactivé — les mises à niveau s'effectuent uniquement via `application_version`.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Tous deux sont intégrés dans chaque nom de ressource ; une modification crée un service, des buckets et des secrets entièrement nouveaux et rend orphelins ou détruit les anciens — y compris `gcs-$SERVICE-conf`, qui contient toute la configuration.
 - `application_name` plus `tenant_id` doivent respecter la limite de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 - Un tag qui n'existe pas fait échouer l'étape Cloud Build ; le service conserve sa révision précédente.
 - AdGuard Home migre `AdGuardHome.yaml` vers son schéma actuel lorsqu'une version plus récente démarre (comportement en amont). Revenir à un `application_version` plus ancien après une mise à niveau n'est pas testé ; copiez d'abord le bucket `conf` (Lab 7).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "AdGuard Home"
@@ -341,14 +341,14 @@ application_version      = "latest"
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le conteneur d'AdGuard Home, choisir entre la mise à l'échelle à zéro et une instance chaude, et découvrir comment l'image est construite.
 
 **Vous allez :** augmenter le CPU/la mémoire et maintenir une instance chaude · étiqueter et annoter le service · lire la configuration du build et le sélecteur de source d'image · comprendre pourquoi une seule instance constitue la limite.
 **Durée :** 25–35 min · **Coût :** faible — uniquement tant que `min_instance_count = 1` maintient une instance chaude · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -381,7 +381,7 @@ application_version      = "latest"
 - `enable_image_mirroring` détermine si le socle copie les images dans l'Artifact Registry du projet.
 - `deploy_application = false` provisionne tout à l'exception du service Cloud Run lui-même.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -392,11 +392,11 @@ service_labels      = { tier = "network" }
 service_annotations = { "lab/owner" = "<your-name>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Une nouvelle révision est créée (les ressources, la mise à l'échelle, les étiquettes et les annotations font partie du modèle). Les buckets ne sont pas modifiés. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -405,20 +405,20 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendu : `memory: 1Gi`, `minScale: '1'`, `maxScale: '1'`, `cpu-throttling: 'true'` (CPU basé sur les requêtes), `execution-environment: gen2`, `timeoutSeconds: 600`, ainsi que votre étiquette et votre annotation. *Vérifié sur `App_CloudRun` ; non réexécuté sur AdGuard Home.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - Lisez le build qui a produit l'image en cours d'exécution : `gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3` et ouvrez le journal le plus récent pour voir `ADGUARDHOME_VERSION` transmis en tant qu'argument de build.
 - `cpu_always_allocated = true` maintient le CPU alloué entre les requêtes. La console ne fait rien entre les requêtes, cela ne fait donc qu'ajouter des coûts ici.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour observer la validation au moment du plan (plan-time validation).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `container_port` doit rester `3000` **et** correspondre au port de l'interface web dans `AdGuardHome.yaml`, que le module définit sur 3000 au premier démarrage. Le module transmet `container_port` à la configuration de l'application, de sorte que sa modification déplace le port Cloud Run ainsi que les deux sondes — vers un port sur lequel AdGuard Home n'écoute pas, à moins de le modifier également dans `AdGuardHome.yaml`.
 - N'augmentez pas `max_instance_count` et n'utilisez pas `traffic_split` : ces deux actions risquent de placer deux instances sur la même configuration et le même répertoire de travail.
 - `execution_environment = "gen1"` n'est pas pris en charge pour les volumes GCS Fuse ; conservez `gen2`.
 - `enable_cloudsql_volume = true` est rejeté au moment du plan (nécessite une base de données), et `cloudsql_volume_mount_path` ainsi que `container_protocol` n'ont rien sur quoi agir ici.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -429,7 +429,7 @@ service_labels      = {}
 service_annotations = {}
 ```
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL de la console d'administration `run.app`, exiger une
 > connexion Google avant d'y accéder et accorder un rôle supplémentaire au compte de service.
@@ -441,7 +441,7 @@ externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** 
 Console Cloud (API et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux
 projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -452,7 +452,7 @@ projets. Une marque ne peut pas être supprimée une fois créée.
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via l'IAP. S'applique uniquement lorsque enable_iap est à true (par ex. ['group:engineering@example.com']). |
 | `additional_cloudrun_sa_roles` | `[]` | Oui | Rôles IAM supplémentaires à accorder au compte de service Cloud Run en plus de l'ensemble standard. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (sans configuration externe) :
 
@@ -461,11 +461,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise sur place (in-place), environ 2 minutes. Aucun changement de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -476,7 +476,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` répond à nouveau avec sa redirection. *Vérifié sur `App_CloudRun` ; non réexécuté sur AdGuard Home.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -497,7 +497,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
 - `vpc_egress_setting = "ALL_TRAFFIC"` envoie les appels sortants d'AdGuard Home (téléchargements
   de listes de filtres, recherches DNS amont effectuées par la console) via Cloud NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais signifient des choses différentes : `404 Page not found` = ingress interne ;
   la page `Error 404 (Not Found)!!1` de Google = permission d'invoker manquante ; la réponse d'AdGuard Home elle-même =
@@ -507,7 +507,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
   connexion administrateur derrière. L'IAP est bien adapté ici : la console est la seule chose accessible, et seuls
   les administrateurs en ont besoin.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -540,14 +540,14 @@ le supprimer. *Code uniquement ; non testé lors d'un test enregistré.*
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair portant un nom d'identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -557,7 +557,7 @@ le supprimer. *Code uniquement ; non testé lors d'un test enregistré.*
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez à null pour désactiver les notifications de rotation (par ex. '2592000s' pour 30 jours). |
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création d'un secret avant de continuer. Plage valide : 0 à 300 (par ex. 30). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service va référencer (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les politiques d'organisation restreignant l'emplacement) :
 
@@ -579,11 +579,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -604,13 +604,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`. *Vérifié sur `App_CloudRun` ; non réexécuté sur AdGuard Home.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez le secret créé par le module pour `LAB_PASSWORD` : `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name.basename())" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le `s` pour voir la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — ce sont des annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -618,20 +618,20 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 - **AdGuard Home ne lit aucune de ses propres variables d'environnement.** Tous ses paramètres résident dans `AdGuardHome.yaml` (écrits au premier démarrage et par la console), de sorte que les variables de ce lab atteignent le conteneur mais ne modifient en rien le comportement d'AdGuard Home ; le lab démontre le mécanisme de la plateforme. Modifiez les paramètres d'AdGuard Home dans sa console.
 - **Ne définissez jamais `PORT`.** Cloud Run le définit à partir de `container_port` et rejette une révision qui le définit.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et faites un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** voir ce que la sauvegarde planifiée du socle copie sur un module sans base de données, et comment effectuer vous-même une copie de la configuration d'AdGuard Home.
 
 **Vous allez :** trouver le job de sauvegarde de fichiers et sa planification · voir ce que fait `backup_retention_days` ici · comprendre le rôle d'un import ici · copier les buckets `conf` et `work`.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucune.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -644,17 +644,17 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 **Ce qui s'applique ici.** Avec `database_type = "NONE"`, le socle ne trouve aucune instance Cloud SQL et ne crée donc aucun job `db-export`. Comme ce site possède ses propres buckets, il crée à la place le job `$SERVICE-files-export`, et le planificateur `$SERVICE-backup-schedule` le lance à `backup_schedule`. Le job copie les fichiers de `gcs-$SERVICE-conf` et `gcs-$SERVICE-work` dans `files/conf/` et `files/work/` du bucket de sauvegardes `gcs-$SERVICE-backups` ; un site sans dossier sur le disque partagé n'obtient aucune archive `backups/backup-<time>.tar.gz`, seulement cette copie. Les fichiers sont copiés tels quels ; contrairement à un disque partagé, les fichiers SQLite ne sont pas vérifiés. `backup_retention_days` n'a rien à supprimer sur ce site : le job de sauvegarde supprime les archives plus anciennes que ce nombre de jours, et un site ne comportant que des buckets n'en a aucune ; la copie active dans `files/` n'est jamais purgée. `enable_backup_import = true` n'est plus refusé lors du plan ; la fin de l'étape 3 indique son rôle ici. `backup_source` et `backup_format` ne sont lus que par un import, tout comme `backup_file` (un nom de fichier brut que le socle recherche dans le bucket de sauvegardes).
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps archives (this site has none)
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; le service n'est pas touché. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
@@ -673,13 +673,13 @@ gcloud storage ls -r "gs://gcs-$SERVICE-backups/"
 
 Pour restaurer, recopiez le fichier dans le bucket `conf` et forcez une nouvelle révision (le lab 11 montre comment faire). *Code uniquement ; non testé ici.*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `backup_retention_days` s'applique uniquement aux archives du job de sauvegarde dans `backups/` : une copie que vous placez vous-même dans le bucket de sauvegardes n'est jamais supprimée par celui-ci. Effectuez une copie ailleurs pour une conservation à long terme.
 - Le bucket de sauvegardes et le bucket de stockage sont tous deux supprimés lors de la suppression du déploiement (`force_destroy`). Téléchargez une copie avant de tout détruire.
 - `AdGuardHome.yaml` contient le hachage du mot de passe administrateur ; traitez toute copie de ce fichier comme une information d'identification (credential).
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -688,14 +688,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, voir ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les environnements de Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (scopes `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -709,7 +709,7 @@ enable_backup_import  = false
 | `cicd_enable_cloud_deploy` | `false` | Oui | Détermine si le déclencheur Cloud Build CI/CD crée des releases Google Cloud Deploy (true) ou met directement à jour le service Cloud Run (false). |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique de Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de chaque image. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (sans configuration externe) :
 
@@ -728,11 +728,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -756,31 +756,31 @@ Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de 
 
 AdGuard Home est déjà compilé à partir d'un Dockerfile (le wrapper et son script de point d'entrée dans la configuration d'AdGuard Home), de sorte qu'un dépôt contenant ces deux fichiers suffit pour que le déclencheur le compile.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Barrières de sécurité.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : lorsque le déclencheur fonctionne, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attesteur de la politique, y compris lors des retours arrière (rollbacks).
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque étape possède son propre service et ses propres jobs. Le fait de savoir si chaque étape bénéficie de ses propres montages `conf`/`work` sur AdGuard Home n'a pas été testé ; vérifiez les volumes des services d'étape avant de configurer une étape.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attesteur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données, et que le module les refuse au lieu de ne rien faire silencieusement.
 
 **Vous allez :** soumettre la fonctionnalité et lire le refus au moment du plan · apprendre à quoi servent les deux champs NFS renseignés dans ce groupe.
 **Temps :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -796,7 +796,7 @@ Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de
 
 Les trois champs NFS de ce groupe appartiennent au Lab 11 : `nfs_instance_name` cible une VM de serveur NFS spécifique au lieu de découvrir automatiquement celle de Services_GCP, `nfs_instance_base_name` nomme une VM NFS intégrée dans un déploiement autonome, et `nfs_volume_name` est le nom du volume dans la révision. Les trois sont transmis au socle mais ne sont lus que lorsque `enable_nfs = true`, que AdGuard Home laisse désactivé.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -804,15 +804,15 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Rien n'est modifié. `custom_sql_scripts_use_root` est lu uniquement par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement indique l'échec du plan et le service dessert toujours sa révision actuelle (`curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"` → la redirection habituelle). *La protection est assurée par la validation du socle ; "pas de base de données" est prouvé sur `App_CloudRun`.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -822,14 +822,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer la console d'administration d'AdGuard Home derrière un équilibreur de charge HTTPS global doté d'un pare-feu applicatif web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule les entrées) · accéder à la console sur un nom d'hôte `nip.io` automatique · prouver que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Temps :** 30–45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -841,7 +841,7 @@ custom_sql_scripts_path   = ""
 | `delete_untagged_images` | `true` | Oui | Lorsque défini à true, supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définir à 0 pour désactiver la suppression basée sur l'âge. (ex. 30)  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -850,11 +850,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (politique de sécurité, NEG, service backend, table de routage URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification des entrées sur le service. L'apply prend entre 5 et 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -877,14 +877,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un b bannissement basé sur le taux, et les deux URLs de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur AdGuard Home.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `adguard.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["adguard.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le trafic HTTP sur le port 80 est redirigé vers HTTPS tout en préservant l'hôte : `curl -sI "http://$LB_HOST/" | grep -i location`.
 - Vérifiez les accès au CDN avec `curl -sI "https://$LB_HOST/" | grep -i -E "age|cache"` lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 jusque-là. Patientez avant de conclure que la politique ne fonctionne pas.
 - Pointez votre navigateur vers le nom d'hôte de l'équilibreur de charge une fois que Cloud Armor est activé ; l'URL `run.app` est fermée.
@@ -895,7 +895,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 - Ne combinez pas le CDN avec IAP (Lab 5).
 - **L'équilibreur de charge ne rend pas le DNS accessible.** Il s'agit d'un équilibreur de charge HTTPS destiné uniquement à la console ; le port 53 n'est toujours pas desservi.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -908,14 +908,14 @@ Le retour arrière supprime l'équilibreur de charge, la politique, le certifica
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** relire les deux points de montage GCS Fuse qui conservent l'état d'AdGuard Home, ajouter un bucket sans les perdre, et prouver que la configuration survit à un nouveau réplica (revision).
 
 **Vous allez :** lire les montages `conf` et `work` du réplica · ajouter un bucket et un troisième montage à côté d'eux · effectuer une modification → nouveau réplica → relecture.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un anneau de clés et des clés KMS ; elles n'ont pas été testées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -939,7 +939,7 @@ module par `name`. Seule une entrée nommée `conf` ou `work` remplace le montag
 disque du conteneur (administrateur `admin`, mot de passe généré). Votre configuration réelle se trouve alors
 toujours dans le bucket. *À lire dans le code.*
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -952,11 +952,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-lab-files` et un nouveau réplica avec trois volumes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -981,14 +981,14 @@ règle se trouve également dans le bucket :
 sur `Odoo_CloudRun` ; le test
 du 15/08/2026 a appliqué le groupe 11 sur AdGuard Home et s'est soldé par un succès, mais n'a pas testé la persistance d'une modification.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-conf" --format="value(default_kms_key)"`.
 - `enable_nfs = true` monterait le partage NFS partagé sur `nfs_mount_path` (`/mnt/nfs`), que
   AdGuard Home n'utilise pas. *Non testé.*
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne nommez pas une entrée `gcs_volumes` `conf` ou `work`** (ci-dessus). Si vous le faisiez, sa suppression réafficherait les données du
   bucket lors du réplica suivant.
@@ -996,7 +996,7 @@ du 15/08/2026 a appliqué le groupe 11 sur AdGuard Home et s'est soldé par un s
   vaut par défaut true). Les buckets `conf` et `work` sont ajoutés par le module et ne sont pas affectés.
 - **Chevauchement de réplicas.** La version amont d'AdGuard Home conserve ses statistiques et ses sessions dans des fichiers de base de données bbolt dans le répertoire work, et bbolt détient un verrou de fichier exclusif pendant toute la durée de vie du processus. Sur Cloud Run, un réplica sortant peut rester actif pendant que le nouveau démarre ; sur un autre module utilisant bbolt, cela empêchait tous les réplicas suivants de démarrer. Si cela se produit ici via GCS Fuse, cela **n'a pas été testé**. La valeur par défaut `min_instance_count = 0` permet aux réplicas inactifs de s'arrêter ; si un nouveau réplica échoue à sa sonde de démarrage après une mise à jour, consultez ses journaux pour y déceler une erreur de verrouillage ou de délai d'attente (timeout) sur le répertoire work.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []     # DELETES gs://gcs-<SERVICE>-lab-files and its objects
@@ -1005,7 +1005,7 @@ gcs_volumes     = []     # the module's own conf and work mounts stay
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » du module et les mécanismes de protection qui garantissent sa cohérence.
 
@@ -1013,7 +1013,7 @@ gcs_volumes     = []     # the module's own conf and work mounts stay
 apprendre quels champs de ce groupe n'ont aucun effet sur ce module, et utiliser celui qui en a un.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1056,7 +1056,7 @@ sa modification ne provisionne rien. *Cela a été mesuré sur ce module lors du
 - **`service_url_env_var_name` est le seul champ actif** : il ajoute une variable contenant l'URL propre du service.
   AdGuard Home ne la lit pas, mais cela illustre le mécanisme.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 service_url_env_var_name = "LAB_PUBLIC_URL"   # live: injects the service URL
@@ -1069,12 +1069,12 @@ enable_auto_password_rotation = true     # refused: needs a database engine
 enable_postgres_extensions    = true     # refused: needs a PostgreSQL engine
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour (Update)**. Le premier changement crée un nouveau réplica avec la variable supplémentaire. Les deux autres échouent
 au plan avec les messages *"enable_auto_password_rotation = true requires database_type to be set to a valid database engine (not "NONE")."* et *"enable_postgres_extensions = true requires database_type to be a PostgreSQL variant …"*.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1087,13 +1087,13 @@ Résultat attendu : `LAB_PUBLIC_URL` défini sur l'URL `https://…run.app` du s
 champ `DB_HOST` vide (le socle injecte `DB_*` quel que soit le type de base de données — l'autre constatation du rapport du 15/08/2026), et aucun volume ni mot de passe Cloud SQL. *`database_type = "NONE"` avec
 `enable_cloudsql_volume = false` est prouvé le `App_CloudRun`.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les contrôles au moment du plan lisent la valeur `database_type` du formulaire. La définir sur un moteur permettrait à ces
   fonctionnalités de passer leurs vérifications alors que le socle ne provisionne toujours aucune base de données ; laissez-la à
   `NONE`.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 service_url_env_var_name      = ""
@@ -1103,7 +1103,7 @@ enable_postgres_extensions    = false
 
 ---
 
-### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
+### Lab 13 — Tâches cron, services additionnels et sidecars (Groupe 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
 
 > **Objectif :** exécuter vos propres travaux à côté d'AdGuard Home (des jobs ponctuels, un job planifié et
 > un service Cloud Run secondaire) et voir comment l'URL du service secondaire atteint le conteneur principal.
@@ -1112,7 +1112,7 @@ enable_postgres_extensions    = false
 bucket de configuration · déployer un service secondaire et voir son URL injectée.
 **Temps :** 30 à 40 min · **Coût :** faible (un service supplémentaire, mise à l'échelle à zéro) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1127,7 +1127,7 @@ remplissant les valeurs par défaut pour tout ce que vous omettez (1 vCPU / 512 
 nouvelle tentative, `execute_on_apply = false`). Les jobs peuvent monter les volumes du module par nom
 (`mount_gcs_volumes = ["conf"]`), mais ne doivent les lire que pendant que le service est en cours d'exécution.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1155,13 +1155,13 @@ additional_services = [{
 `execute_on_apply = true` est défini explicitement car la configuration d'AdGuard Home lui attribue par défaut
 `false` pour vos jobs.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-conf-check` avec son déclencheur
 scheduler, ainsi que le service secondaire, puis exécute les deux jobs d'initialisation dans l'ordre. Le service principal reçoit une
 nouvelle révision portant `LAB_HELLO_URL`. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1184,12 +1184,12 @@ des jobs et le planificateur ont été vérifiés sur `Odoo_CloudRun` ; le param
 été vérifié sur `App_CloudRun` ; non réexécuté sur
 AdGuard Home.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et ré-appliquez : le job du planificateur devient `PAUSED`.
 - L'ingress du service secondaire est configuré par défaut sur interne uniquement, de sorte que `curl` depuis votre ordinateur portable obtient une erreur 404 sur l'ingress interne, tandis qu'un job à l'intérieur du VPC l'atteint.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512 Mo ; les valeurs inférieures sont rejetées.
 - `mount_gcs_volumes` nomme un volume provenant de la liste des volumes GCS du service. Les volumes `conf` et
@@ -1198,7 +1198,7 @@ AdGuard Home.*
 - Une entrée `additional_services` hérite de `cpu_always_allocated` du service principal et fait l'objet d'une
   sonde HTTP sur `/` par défaut ; choisissez une image qui y répond.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1211,7 +1211,7 @@ sans `LAB_HELLO_URL`.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes d'AdGuard Home, voir quels champs de sonde sont actifs, puis ajouter un test de
 > disponibilité et votre propre alerte.
@@ -1220,7 +1220,7 @@ sans `LAB_HELLO_URL`.
 **Temps :** 20 min · **Coût :** faible (une instance active et le test de disponibilité) · **Prérequis :**
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1244,7 +1244,7 @@ acceptent — la version de référence 2026-08-15 s'est initialisée correcteme
 utilise plutôt les sondes de la configuration de l'application, de sorte que leur modification n'a aucun effet sur
 la révision.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1
@@ -1267,12 +1267,12 @@ comportement amont, non mesuré ici.*
 **Définissez également `min_instance_count = 1` (Lab 4).** AdGuard Home a une valeur par défaut de 0, et le socle
 ne crée aucun test de disponibilité sur un service avec mise à l'échelle à zéro (scale-to-zero). Avec 1, une instance est facturée en continu.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour**. Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre
 politique d'alerte ; la révision reste inchangée. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1285,12 +1285,12 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur AdGuard Home.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Modifiez `health_check_config.path` en `/nope` et appliquez : la sonde de vivacité de la révision
   appelle toujours `/`. C'est le champ inerte, ainsi démontré.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Un test de disponibilité sur `/` indique que le service est arrêté en permanence, car il reçoit une redirection.
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal (front-end) de Cloud Run répond lui-même à ce chemin, de sorte qu'
@@ -1300,7 +1300,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 min_instance_count  = 0
@@ -1308,14 +1308,14 @@ uptime_check_config = { enabled = false, path = "/" }
 alert_policies      = []
 ```
 
-### Lab 15 — Access & Networking (Group 15) {#lab-15--access--networking-group-15}
+### Lab 15 — Accès et réseau (Groupe 15) {#lab-15--access--networking-group-15}
 
 > **Objectif :** épingler le réseau VPC auquel le service se connecte, au lieu de s'en remettre à la découverte.
 
 **Vous allez :** trouver le réseau utilisé actuellement par la révision · l'épingler par son nom · voir ce qu'il se passe avec un nom inconnu.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1323,7 +1323,7 @@ alert_policies      = []
 
 `network_name` est le seul champ de ce groupe. S'il est laissé vide, le socle découvre le unique réseau géré par Services_GCP dans le projet et y rattache la révision pour le trafic sortant (accès VPC direct). Épinglez-le lorsque le projet contient plusieurs réseaux de ce type ; les modes d'entrée et de sortie se trouvent dans le lab 5.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Trouvez le réseau utilisé actuellement par le service :
 
@@ -1336,12 +1336,12 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 network_name = "<the network shown above>"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Épingler le même réseau que celui qu'utilise déjà le service ne modifie rien sur la révision.
 Environ 1 à 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1352,15 +1352,15 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"     # the usual redirec
 *Vérifié sur `App_CloudRun` ; non rejoué sur
 AdGuard Home.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Soumettez un nom de réseau qui n'existe pas et lisez l'erreur du plan ; rien ne change.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Épingler un réseau qui n'est pas celui de Services_GCP désactive la découverte du serveur NFS partagé et d'autres ressources partagées. AdGuard Home n'en utilise aucune, mais le mécanisme de secours Redis du lab 16, si.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 network_name = ""
@@ -1368,14 +1368,14 @@ network_name = ""
 
 ---
 
-### Lab 16 — Redis Cache (Group 16) {#lab-16--redis-cache-group-16}
+### Lab 16 — Cache Redis (Groupe 16) {#lab-16--redis-cache-group-16}
 
 > **Objectif :** voir exactement ce que le module transmet à l'application concernant Redis — sur une application qui ne l'utilise pas.
 
 **Vous allez :** activer Redis et lire les variables injectées · voir la vérification au moment du plan lorsqu'il n'y a pas d'hôte Redis · le désactiver à nouveau.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1385,7 +1385,7 @@ network_name = ""
 
 AdGuard Home n'utilise pas Redis, et le texte du formulaire indique de laisser `enable_redis = false`. Les trois champs sont transmis au socle, leur activation injecte donc bien les variables ; le conteneur les ignore tout simplement. `redis_auth` ne figure pas sur ce formulaire : le wrapper ne le transmet pas, aucun mot de passe n'est donc jamais injecté.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis = true
@@ -1393,11 +1393,11 @@ redis_host   = ""          # empty: the foundation falls back to the shared NFS 
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update**. `enable_redis` n'est pas update-safe : attendez-vous à une nouvelle révision dotée des variables supplémentaires (environ 2 minutes).
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1407,15 +1407,15 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 Attendu : `REDIS_HOST` (l'IP de la machine virtuelle NFS), `REDIS_PORT = 6379` et `REDIS_URL = redis://<ip>:6379`.
 Le comportement d'AdGuard Home demeure inchangé. *Vérifié sur `App_CloudRun` ; non rejoué sur AdGuard Home.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Dans un projet sans serveur NFS détectable, `enable_redis = true` avec un champ `redis_host` vide échoue lors du plan : *"enable_redis = true with an empty redis_host requires either an explicit redis_host, enable_nfs = true, or a discoverable NFS server …"*.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `redis_host` et `redis_port` décrivent un serveur ; ils n'en créent ni n'en reconfigurent un.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_redis = false
@@ -1425,14 +1425,14 @@ redis_port   = "6379"
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Temps :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1442,7 +1442,7 @@ redis_port   = "6379"
 | `organization_id` | `""` | Yes | ID d'organisation GCP pour la stratégie Access Context Manager VPC-SC. Découvert automatiquement à partir du projet lorsqu'il est vide. |
 | `enable_audit_logging` | `false` | **No** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1453,11 +1453,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 # Audit logging is real
@@ -1478,18 +1478,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - AdGuard Home possède son propre secret, le mot de passe administrateur généré. Lisez-le (tâche 2, étape 3), ou créez et lisez l'un des vôtres (lab 6), et trouvez l'entrée correspondante dans l'explorateur de journaux (Logs Explorer) — les entrées d'accès aux données n'existent que lorsque la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si le champ `admin_ip_ranges` est vide, VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
 *Vérifié sur `App_CloudRun`, avec la journalisation d'audit et le chemin d'évitement de VPC-SC ; non rejoué sur AdGuard Home.*
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1598,7 +1598,7 @@ Si la suppression échoue avec l'erreur `resourceInUseByAnotherResource` sur le 
 
 ---
 
-### AdGuard Home-specific notes for Tasks 3–6 {#adguard-home-specific-notes-for-tasks-36}
+### Notes propres à AdGuard Home pour les tâches 3 à 6 {#adguard-home-specific-notes-for-tasks-36}
 
 - **Il s'agit d'une console, pas d'un résolveur.** Rien dans les tâches 3 à 6 ne rend le DNS accessible sur Cloud Run.
   Pour un véritable service DNS, AdGuard Home a besoin d'un hôte capable d'exposer le port 53 (UDP et TCP), ce que
@@ -1643,7 +1643,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit. 
 | `prereq_subnet_cidr_override` | `""` | **Non** | **Non transmis par ce wrapper — la valeur par défaut du socle s'applique.** Substitution pour le CIDR du sous-réseau primaire VPC intégré (inline). Lorsqu'il est vide (par défaut), le socle dérive un /24 unique par déploiement à partir de l'ID de déploiement aléatoire. Définissez sur la valeur précédemment appliquée (par ex., '10.200.0.0/24') sur les déploiements existants pour éviter le remplacement de ressources. |
 | `redis_auth` | `""` | Oui | **Non transmis par ce wrapper — la valeur par défaut du socle s'applique.** Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec l'authentification activée (AUTH), définissez ceci sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux (logs), mais une copie peut être stockée dans l'état Terraform, restreignez donc l'accès à cet état. La définition d'une valeur MODIFIE également ce que le Socle injecte : tant que cette valeur est vide, le Socle injecte REDIS_URL (redis://host:port) ; une fois qu'elle est définie, le Socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement simple et CESSE d'injecter REDIS_URL, de sorte que le mot de passe n'est jamais placé dans une URL que la plateforme compose. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

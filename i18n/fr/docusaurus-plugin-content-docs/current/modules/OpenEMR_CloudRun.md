@@ -126,7 +126,7 @@ OpenEMR s'exécute en tant que conteneur Apache/PHP 8.3 FPM sur Cloud Run v2. Le
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de services et de ressources sont
 rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the OpenEMR service {#a-cloud-run--the-openemr-service}
+### A. Cloud Run — le service OpenEMR {#a-cloud-run--the-openemr-service}
 
 OpenEMR s'exécute en tant que service Cloud Run v2. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements progressifs. Le service requiert **l'environnement d'exécution gen2** pour la prise en charge des volumes NFS.
 
@@ -358,7 +358,7 @@ de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 | `backup_uri` | `""` | La partie fichiers lorsque vous déplacez un OpenEMR depuis un autre emplacement vers un **nouveau** site : une adresse `gs://` ou un ID de fichier Google Drive d'un fichier zip contenant son dossier `sites`, ou le contenu de ce dossier. Il doit contenir `default/sqlconf.php` ; sans ce fichier, le job s'arrête et ne modifie rien. Pour une adresse `gs://` située en dehors de ce projet, donnez au compte de service du site le droit de la lire. La partie base de données est un dump nommé dans `backup_file`, avec `enable_backup_import = true` ; fournissez les deux. Laissez ce champ vide pour une sauvegarde effectuée par ce module, qui contient les deux. `nfs-init` l'extrait une seule fois, dans un dossier sans site. Il ne supprime ni ne remplace jamais de fichiers : un site installé est ignoré, et d'autres fichiers arrêtent le job avec un message. |
 | `backup_format` | `sql` | Format de fichier de sauvegarde : `sql`, `tar`, `gz`, `tgz`, `tar.gz` ou `zip`. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

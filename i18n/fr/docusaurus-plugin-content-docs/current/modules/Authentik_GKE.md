@@ -52,7 +52,7 @@ Vous payez pour trois choses :
 - **RAD exécute le projet open source lui-même, et non une location hébergée par un fournisseur.** Vous obtenez le même logiciel, sur votre propre infrastructure (ou celle de RAD), au lieu d'un abonnement par siège ou par utilisation qui augmente indépendamment de ce que vous utilisez réellement.
 - **Par rapport à un serveur auto-géré nu :** Exécuter le même logiciel open source vous-même, un Hetzner CPX22 (2 vCPU/4 Go, environ 24 $/mois) ou un DigitalOcean 2 vCPU/4 Go Droplet (également 24 $/mois) est à peu près la même chose ; un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois. RAD n'est pas moins cher que cela en termes monétaires — la différence est la base de données gérée, Secret Manager et la surveillance qui viennent avec le module au lieu d'être votre propre travail.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Authentik s'exécute dans **un projet géré par RAD**, vous disposez d'une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette solution convient beaucoup mieux à un usage occasionnel — préparation à une certification, démonstration, besoin saisonnier — que de faire tourner Authentik en continu.
 
@@ -81,7 +81,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais de RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [Tarification Auth0](https://auth0.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 authentik s'exécute en tant que Deployment Python/Django sur GKE Autopilot, avec son worker d'arrière-plan (`ak worker`) co-localisé dans le même conteneur de pod. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -137,7 +137,7 @@ le serveur, le worker d'arrière-plan et le sidecar Cloud SQL Auth Proxy.
 Voir [App_GKE](App_GKE.md) pour Autopilot, la mise à l'échelle et la gestion des
 types de charges de travail.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 authentik y stocke *absolument tout* : utilisateurs, groupes, flux, fournisseurs, sessions, cache et file d'attente des tâches de fond. Les pods accèdent à l'instance en privé via le sidecar **Cloud SQL Auth Proxy** ; le point d'entrée du conteneur fait correspondre les variables injectées `DB_*` à la convention `AUTHENTIK_POSTGRESQL__*` d'authentik et définit le mode SSL selon le type de connexion — `disable` pour le TCP de boucle locale (loopback) du sidecar proxy (`127.0.0.1` / `localhost` ; le proxy gère la terminaison TLS mais ne prend pas en charge SSL lui-même, exiger SSL à cet endroit échoue donc avec l'erreur « server does not support SSL, but SSL was required »), `require` uniquement pour le TCP direct vers tout autre hôte. Lors du premier déploiement, un unique Job `db-init` crée la base de données et le rôle associés au tenant.
 
@@ -184,7 +184,7 @@ Deux secrets authentik sont générés automatiquement :
 Voir [Authentik_Common](Authentik_Common.md) pour le modèle de secret complet et
 [App_GKE](App_GKE.md) pour les détails de SecretSync.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP de LoadBalancer externe ; un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique est réservée par défaut afin que l'adresse persiste lors des redéploiements. Pour un IdP, un nom d'hôte stable sécurisé par TLS est essentiel : les URI de redirection OIDC/SAML que vous enregistrez dans les applications clientes doivent correspondre à l'URL par laquelle les utilisateurs accèdent à authentik.
 
@@ -258,7 +258,7 @@ plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour
 authentik sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -341,7 +341,7 @@ authentik sont listés ; toutes les autres entrées sont héritées de
 | `cron_jobs` | `[]` | Non nécessaire — le worker colocalisé exécute les tâches planifiées d'authentik. |
 | `additional_services` | `[]` | Utiliser pour des outposts supplémentaires (par exemple, LDAP/RADIUS) si nécessaire. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`,
@@ -379,7 +379,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `application_database_user` | `authentik` | Nom de base de l'utilisateur de la base de données de l'application (préfixé par le locataire). |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -395,9 +395,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `application_domains` | `[]` | Nom(s) d'hôte(s) à servir. Enregistrez les URI de redirection OIDC par rapport au domaine que les utilisateurs atteignent réellement. |
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements — important pour les noms d'hôtes IdP épinglés au DNS. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | L'IAP placé devant un IdP double les filtrages de connexion et bloque les retours (callbacks) OAuth/SAML — à désactiver, sauf si vous savez que vous en avez besoin. |
 
@@ -419,7 +419,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

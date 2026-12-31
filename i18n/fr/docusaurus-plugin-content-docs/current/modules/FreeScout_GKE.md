@@ -74,7 +74,7 @@ La majeure partie du coût de fonctionnement de FreeScout correspond à la base 
 
 Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec celui-ci ; copiez donc la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation) :** un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Le formateur peut également créer un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Le formateur finance toutes les places, ou chaque participant paie pour son propre compte. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés (pour les cabinets de conseil) :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il alimente, et règle les comptes directement avec le client. Si le solde du portefeuille baisse, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire transmet le projet et les déploiements deviennent ceux du client.
@@ -82,7 +82,7 @@ Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket �
 
 **Sources (8 octobre 2026) :** API Google Cloud Billing Catalog (prix publics) ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression et la restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 FreeScout s'exécute en tant que charge de travail web PHP unique (nginx + php-fpm), construite sous la forme d'une image personnalisée légère `FROM nfrastack/freescout`. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -111,11 +111,11 @@ FreeScout s'exécute en tant que charge de travail web PHP unique (nginx + php-f
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans la section [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the FreeScout workload {#a-gke-autopilot--the-freescout-workload}
+### A. GKE Autopilot — la charge de travail FreeScout {#a-gke-autopilot--the-freescout-workload}
 
 Les pods FreeScout sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par les pods. L'application reposant sur NFS, le socle la déploie avec une stratégie de mise à jour par `Recreate` (et non RollingUpdate) afin que deux pods ne se disputent jamais le même volume NFS et la même base de données partagée lors d'une mise à jour.
 
@@ -129,7 +129,7 @@ Les pods FreeScout sont planifiés sur Autopilot, qui facture le processeur et l
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment vs StatefulSet) sont gérés.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 FreeScout stocke toutes les données applicatives (conversations, boîtes aux lettres, utilisateurs, clients, paramètres) dans une instance gérée Cloud SQL for MySQL 8.0. Les pods y accèdent de manière privée via le conteneur secondaire **Cloud SQL Auth Proxy** lié à `127.0.0.1:3306` ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée la base de données applicative, l'utilisateur et les privilèges ; l'application exécute ensuite ses propres migrations de schéma au démarrage.
 
@@ -170,7 +170,7 @@ Un bucket de téléversements **Cloud Storage** dédié (`freescout-uploads`) es
 
 Consultez [App_GKE](App_GKE.md) pour en savoir plus sur les options CMEK et les montages GCS Fuse.
 
-### E. Redis (optional object cache) {#e-redis-optional-object-cache}
+### E. Redis (cache d'objets facultatif) {#e-redis-optional-object-cache}
 
 Redis est **désactivé par défaut**. Son activation ne modifie pas le comportement actuel de FreeScout : l'image conserve son cache de fichiers et n'active aucun client PHP Redis. Lorsque `enable_redis = true`, `REDIS_HOST`/`REDIS_PORT` sont injectés dans le pod en tant que backend de cache d'objets. Lorsque `redis_host` est laissé vide et que `enable_nfs` est défini sur true, l'adresse IP de la machine virtuelle du serveur NFS est utilisée comme point de terminaison Redis.
 
@@ -198,7 +198,7 @@ mot de passe administrateur initial généré lors du premier lancement). Ils so
 Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Consultez
 [App_GKE](App_GKE.md) pour en savoir plus sur l'intégration et la rotation du pilote CSI Secret Store.
 
-### G. Networking & ingress {#g-networking--ingress}
+### G. Réseau et entrée {#g-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing
 (`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré par Google
@@ -213,7 +213,7 @@ peut être activé, et une adresse IP statique peut être réservée afin que l'
 
 Consultez [App_GKE](App_GKE.md) pour plus de détails sur les domaines personnalisés, Cloud CDN et l'adresse IP statique.
 
-### H. Cloud Logging & Monitoring {#h-cloud-logging--monitoring}
+### H. Cloud Logging et Monitoring {#h-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriques de GKE et Cloud SQL sont acheminées vers Cloud Monitoring. Des tests de disponibilité et des politiques d'alerte facultatifs sont disponibles.
 
@@ -226,7 +226,7 @@ Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriq
 
 ---
 
-## 3. FreeScout Application Behaviour {#3-freescout-application-behaviour}
+## 3. Comportement de l'application FreeScout {#3-freescout-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide
   de `mysql:8.0-debian`. Il se connecte via le proxy d'authentification Cloud SQL, crée de manière idempotente
@@ -263,13 +263,13 @@ Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriq
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres
 spécifiques ou notables pour FreeScout sont listés ; tous les autres paramètres sont hérités de
 [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -278,7 +278,7 @@ spécifiques ou notables pour FreeScout sont listés ; tous les autres paramètr
 | `php_memory_limit` | `512M` | Limite de mémoire PHP ; à augmenter pour le traitement de pièces jointes volumineuses. |
 | `upload_max_filesize` / `post_max_size` | `64M` | Taille maximale des pièces jointes pour l'envoi / POST. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -289,7 +289,7 @@ spécifiques ou notables pour FreeScout sont listés ; tous les autres paramètr
 | `enable_cloudsql_volume` | `true` | Sidecar Proxy d'authentification pour MySQL sur boucle locale (loopback) (`DB_HOST = 127.0.0.1`) ; conserver `true`. |
 | `enable_image_mirroring` | `true` | Mettre l'image de base en miroir dans Artifact Registry avant le build léger. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -297,7 +297,7 @@ spécifiques ou notables pour FreeScout sont listés ; tous les autres paramètr
 | `secret_environment_variables` | `{}` | Association de variable d'environnement → nom de secret Secret Manager. `APP_KEY` et `ADMIN_PASS` sont configurés automatiquement — ne les définissez pas ici. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -306,7 +306,7 @@ spécifiques ou notables pour FreeScout sont listés ; tous les autres paramètr
 | `session_affinity` | `ClientIP` | Le routage persistant maintient un client sur un seul pod pour la session/l'interface PHP. |
 | `network_tags` | `["nfsserver"]` | `nfsserver` requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster décide des tags de ses machines. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -315,14 +315,14 @@ spécifiques ou notables pour FreeScout sont listés ; tous les autres paramètr
 | `uptime_check_config` | désactivé | Test de disponibilité Cloud Monitoring optionnel. |
 | `alert_policies` | `[]` | Politiques d'alerte sur métriques optionnelles. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | NFS est **activé** par défaut — conserve les pièces jointes et les fichiers d'exécution d'un pod à l'autre. |
 | `nfs_mount_path` | `/var/lib/freescout` | Chemin de montage à l'intérieur du conteneur. |
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -330,7 +330,7 @@ spécifiques ou notables pour FreeScout sont listés ; tous les autres paramètr
 | `redis_host` | `""` | Point de terminaison Redis. Laisser vide pour utiliser l'IP du serveur NFS (nécessite `enable_nfs = true`). |
 | `redis_port` | `6379` | Port Redis. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -343,7 +343,7 @@ Tous les autres paramètres suivent le comportement standard de [App_GKE](App_GK
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -377,7 +377,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -412,7 +412,7 @@ Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : FreeScout sur GKE Autopilot](../labs/FreeScout_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [FreeScout sur Google Cloud Run](FreeScout_CloudRun.md) — la même application sur Cloud Run, si vous avez besoin de l'autre cible de déploiement.

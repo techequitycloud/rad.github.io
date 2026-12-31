@@ -276,7 +276,7 @@ Les logs de conteneur (`RAILS_LOG_TO_STDOUT = "true"`) affluent vers Cloud Loggi
 
 ---
 
-## 3. Maybe Finance Application Behaviour {#3-maybe-finance-application-behaviour}
+## 3. Comportement de l'application Maybe Finance {#3-maybe-finance-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` à l'aide de `postgres:15-alpine`. Il se connecte via TCP sur IP privée (`sslmode=require`), crée de manière idempotente la base de données et l'utilisateur de l'application, accorde les privilèges, accorde le rôle applicatif `cloudsqlsuperuser` (les utilisateurs applicatifs de Cloud SQL n'étant pas de vrais superutilisateurs, cela permet à la migration propre de Maybe de créer des extensions Postgres), et pré-crée `pgcrypto` par mesure de sécurité. Le job peut être relancé sans risque.
 - **La migration de schéma est un job d'initialisation distinct.** `maybefinance-migrate` exécute `bundle exec rails db:prepare` sur l'image Maybe construite (`image = null` dans sa spécification de job, réutilisant ainsi l'image et la chaîne d'outils compilées pour l'application), attend que `db-init` se termine d'abord, et effectue jusqu'à 3 nouvelles tentatives (`max_retries = 3`, `timeout_seconds = 1200`, `memory_limit = 2Gi`).
@@ -380,7 +380,7 @@ Seuls les paramètres spécifiques ou notables pour Maybe sont répertoriés ; t
 
 **Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `SECRET_KEY_BASE` : les colonnes chiffrées de la base de données de Maybe (Rails en dérive leur clé). Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique comment procéder. Conservez la valeur là où vous conservez les copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SECRET_KEY_BASE = "..." }`. Une clé n'est générée que lors de la création du secret du site ; sur un site existant, ce paramètre ne change rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

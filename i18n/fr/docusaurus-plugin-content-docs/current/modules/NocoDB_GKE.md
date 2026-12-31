@@ -263,7 +263,7 @@ La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; 
 
 ---
 
-## 3. NocoDB Application Behaviour {#3-nocodb-application-behaviour}
+## 3. Comportement de l'application NocoDB {#3-nocodb-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`) crée la
   base de données NocoDB et l'utilisateur avant le démarrage de l'application. Il est idempotent et peut

@@ -62,7 +62,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 - Identifier les paramètres affichés par ce module mais non utilisés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement si ces éléments existent déjà dans le projet cible et les provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -83,7 +83,7 @@ export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format="value(proj
 
 La Tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ADMIN_SECRET` et `SQL_INSTANCE`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les entrées indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -94,7 +94,7 @@ La Tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ADMIN_SECRET` et `SQL
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle (baseline) correspond aux valeurs par défaut du module. Le Groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer ; il est donc traité ici plutôt que dans son propre lab.
 
@@ -129,7 +129,7 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms (namespace) séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (ex. prod, dev, t1) — la limite est fixée par la contrainte de GCP limitant à 30 caractères l'ID du compte de service. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (ex. 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé.** `/health` est public et non authentifié, et constitue le chemin d'accès des deux sondes :
 
@@ -202,9 +202,9 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > Unleash avec son propre compte de service à moindre privilège dans un projet partagé.
@@ -214,7 +214,7 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être
 attribué qu'au niveau de l'**organisation** (ou du dossier) — le propriétaire (Owner) d'un projet ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -224,7 +224,7 @@ attribué qu'au niveau de l'**organisation** (ou du dossier) — le propriétair
 | `fence_enabled` | `false` | **Non** | Isole cette application dans un projet partagé : ses secrets, buckets, service et jobs sont étiquetés, et une politique de refus IAM (IAM deny) permet uniquement à son propre compte de service et aux fence_administrators d'y accéder, de sorte que le compte partagé perd ses accès à l'échelle du projet sur ces ressources. Nécessite dedicated_service_account_id. L'acteur du déploiement a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources isolées de cette application lorsque fence_enabled est activé : la personne qui effectue le déploiement et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -234,11 +234,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM, à la création du compte dédié (lors de sa première utilisation), à des canaux de notification et trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -264,20 +264,20 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # expect 200
 
 Le compte dédié doit pouvoir lire les deux secrets d'Unleash — le mot de passe de la base de données et le jeton administrateur —, faute de quoi la révision ne pourra pas démarrer. *Vérifié sur `Odoo_CloudRun`, Groupe 2 (s'exécute sous le compte dédié ; la barrière a refusé sans le rôle au niveau de l'organisation) ; non rejoué sur Unleash.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet aux secrets de chaque application du tenant ; le compte dédié est limité aux secrets de cette application, ce qui l'empêche de lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$ADMIN_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours guidé en lecture seule si vous ne disposez pas des rôles au niveau de l'organisation).** Avec `fence_enabled = true`, le plan commence par sonder les autorisations de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant l'autorisation manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne tous les jobs ainsi que le service ; effectuez cette opération pendant une période creuse. Vider ce champ replace Unleash sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors d'une destruction** (le compte est propre à l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et pas seulement à des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -290,14 +290,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et le versionnage de l'application, et suivre la montée en version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -306,7 +306,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 | `application_description` | `"Unleash Analytics on Cloud Run"` | Oui | Brève description de l'objectif de l'application. (ex. : 'Unleash on Cloud Run') |
 | `application_version` | `"7.6.5"` | Oui | Tag de version pour l'image unleashorg/unleash-server. 'latest' est redirigé vers un tag épinglé au moment du build (ex. : '7.6.5', 'latest'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Unleash (lab)"                       # free text, safe to change any time
@@ -316,11 +316,11 @@ application_version      = "<a newer 7.x tag>"                   # was 7.6.5 —
 
 Choisissez un tag qui existe pour `unleashorg/unleash-server`, jamais un tag antérieur à la version déjà en cours d'exécution : Unleash modifie sa base de données au démarrage et ne peut pas revenir en arrière. À partir de la version 8.0, Unleash adopte une autre licence (AGPL) ; lisez-la avant de choisir cette version. Le build est `FROM unleashorg/unleash-server:<application_version>`, par conséquent un tag inexistant fera échouer Cloud Build. La valeur est transmise au Dockerfile en tant qu'argument de build `UNLEASH_VERSION` (et non le paramètre générique `APP_VERSION`, injecté par le socle et qui serait écrasé).
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** avec le mode avancé. Le changement de version exécute Cloud Build (~3–5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -343,31 +343,31 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # 200
 Le drapeau (flag) `welcome-banner` de la tâche 2 est toujours répertorié — il réside dans PostgreSQL et non dans la révision. Unleash applique toutes les migrations de schéma nécessaires pour la nouvelle version au démarrage.
 *Vérifié sur `Odoo_CloudRun`, Groupe 3 ; non rejoué sur Unleash.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et relancez l'apply : le module fait correspondre `latest` au tag épinglé `7.6.5` au moment du build (`UNLEASH_VERSION = … == "latest" ? "7.6.5" : …`), de sorte que `latest` **ne suit pas** l'amont (upstream). Lisez le condensé (digest) de l'image à partir de la révision pour voir ce qui s'exécute réellement.
 - Relancez l'apply avec la *même* version : aucun nouveau build ni aucune nouvelle révision ne sont créés — une recompilation nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans chaque nom de ressource ; une modification crée un tout nouveau service, une nouvelle base de données et de nouveaux secrets — y compris un nouveau jeton administrateur — tout en rendant les anciens orphelins ou en les détruisant.
 - **La rétrogradation (downgrade) n'est pas prise en charge par les migrations d'Unleash.** Rétrograder `application_version` fait démarrer un serveur plus ancien sur un schéma migré par un serveur plus récent ; conservez une sauvegarde (Lab 7) avant tout changement de version.
 - La valeur par défaut fournie `application_description`, `Unleash Analytics on Cloud Run`, provient d'un autre module ; Unleash n'est pas un produit d'analytique. Il s'agit uniquement d'un texte d'affichage.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Unleash"` et la description par défaut. Laissez `application_version` à la valeur incrémentée plutôt que de rétrograder.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Unleash, éliminer les démarrages à froid (cold starts), comprendre ce que fait l'image personnalisée que celle pré-compilée ne peut pas faire, et déployer en toute sécurité avec la répartition du trafic.
 
 **Vous allez :** augmenter le CPU/la mémoire · maintenir une instance active · autoriser davantage d'instances · lire la configuration de build derrière l'image personnalisée · tagguer et répartir le trafic entre les révisions.
 **Durée :** 30–40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance active 24h/24 · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -391,7 +391,7 @@ Restaurez `application_display_name = "Unleash"` et la description par défaut. 
 | `service_annotations` | `{}` | Yes | Annotations personnalisées appliquées à la ressource du service Cloud Run. |
 | `service_labels` | `{}` | Yes | Libellés personnalisés appliqués spécifiquement à la ressource du service Cloud Run. |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "2000m"   # 2 vCPU
@@ -405,11 +405,11 @@ service_annotations = { "lab/owner" = "<your-email>" }
 
 Laissez `cpu_always_allocated = false`. Le travail d'Unleash est piloté par les requêtes (évaluation des indicateurs et API d'administration) ; un examen préalable de ce module a conclu que son travail planifié est une consolidation de métriques (roll-up) et ne nécessite pas de CPU toujours alloué à `min = 0`.
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à **une nouvelle révision**. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -434,7 +434,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Le wrapper construit toujours `Dockerfile` à partir du répertoire `scripts` de la configuration d'Unleash (`FROM unleashorg/unleash-server:${UNLEASH_VERSION}` plus `unleash-entrypoint.sh`). Le paramètre `container_build_config` du formulaire est transmis au socle (foundation), où ses champs non vides remplacent ceux de la configuration d'Unleash et ses `build_args` sont fusionnés (avec `APP_VERSION` ajouté en dernier). La valeur par défaut, `{ enabled = true }`, laisse donc le build d'Unleash intact. Le point d'entrée convertit `DB_HOST`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` en `DATABASE_URL` (encodage URL du mot de passe) et sélectionne la forme socket, loopback ou IP privée à partir de `DB_HOST`.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -452,7 +452,7 @@ Le wrapper construit toujours `Dockerfile` à partir du répertoire `scripts` de
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ; chaque tag obtient sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée de révision sans `revision`, font échouer le plan. Les deux révisions communiquent avec la même base de données, de sorte qu'un déploiement canary qui migre le schéma affecte également la révision stable.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **`container_image_source = "prebuilt"` ignore le point d'entrée**, de sorte que rien ne construit `DATABASE_URL` et qu'Unleash ne peut pas joindre PostgreSQL à moins que vous ne le fournissiez vous-même (la description de la variable le précise). De plus, l'image pré-compilée utiliserait la valeur par défaut de `container_image`, `ghcr.io/unleash-software/unleash`, qui n'est **pas** l'image `unleashorg/unleash-server` utilisée par le build personnalisé. *Code uniquement — le chemin pré-compilé n'a jamais été déployé.* Conservez `custom`.
 - `container_port` doit rester `4242` ; le Dockerfile l'expose et les sondes le ciblent.
@@ -460,7 +460,7 @@ Le wrapper construit toujours `Dockerfile` à partir du répertoire `scripts` de
 - `enable_cloudsql_volume = false` fait de `DB_HOST` l'IP privée de l'instance ; le point d'entrée utilise ensuite `?ssl=true` avec la vérification des certificats **activée** (`DATABASE_SSL_REJECT_UNAUTHORIZED=true`) et aucune CA fournie, tandis que le certificat de serveur de Cloud SQL ne contient aucun SAN IP — attendez-vous à ce que la connexion échoue. *Code uniquement.* Conservez le socket.
 - `container_build_config` avec `enabled = false`, ou un `dockerfile_path`/`context_path` qui n'est pas l'élément `Dockerfile` d'Unleash, remplace le build d'Unleash — le point d'entrée, et avec lui `DATABASE_URL`, disparaît. Utilisez `build_args` uniquement pour des arguments supplémentaires ; `UNLEASH_VERSION` est piloté par `application_version`.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -474,14 +474,14 @@ service_annotations = {}
 
 Le retour arrière (revert) crée une révision supplémentaire et permet à nouveau au service de repasser à zéro instance.
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quelles réseaux peuvent atteindre l'URL `run.app` d'Unleash et exiger une authentification Google avant que quiconque n'affiche la page de connexion Unleash — et comprendre l'impact sur les SDK.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer un sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -491,7 +491,7 @@ Le retour arrière (revert) crée une révision supplémentaire et permet à nou
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (ex. : ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe nécessaire) :
 
@@ -500,11 +500,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Aucun changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -516,7 +516,7 @@ curl -s "$SERVICE_URL/health" | grep -o "<title>[^<]*</title>"
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/health` renvoie 200.
 *Vérifié sur `Odoo_CloudRun`, Groupe 5 (lecture de l'ingress et de l'egress ; barrière IAP refusée sans marque OAuth) ; non réexécuté sur Unleash.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -533,7 +533,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/hea
 - **Barrières de sécurité, sans marque :** définissez `enable_iap = true` sans aucun utilisateur, ou dans un projet sans écran de consentement. Le plan échoue avant que quoi que ce soit ne change. C'est intentionnel : activer IAP supprime l'accès public lors du même apply, donc un échec ultérieur laisserait Unleash injoignable par quiconque.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants d'Unleash (webhooks et intégrations que vous configurez, e-mails) via Cloud NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; le 404 propre d'Unleash = mauvais chemin.
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec le lab 10 (`enable_cdn`).
@@ -541,7 +541,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/hea
 - **IAP bloque également tous les SDK et clients côté serveur** appelant `/api/client/*` ou
   `/api/frontend/*` avec un jeton Unleash, car ces appelants ne peuvent pas terminer une connexion Google. N'utilisez IAP que lorsqu'aucun・e application n'a besoin d'atteindre cette URL directement ; préférez une restriction par ingress (ou Cloud Armor, lab 10) le cas échéant.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -555,14 +555,14 @@ Désactiver IAP restaure la liaison d'invocation publique.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre correctement la configuration et les identifiants au conteneur, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair portant un nom d'identifiant en secret · ajouter une annotation de service personnalisée et des libellés de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -572,7 +572,7 @@ Désactiver IAP restaure la liaison d'invocation publique.
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation des secrets gérés par Secret Manager. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (ex. : '2592000s' pour 30 jours) |
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création d'un secret avant de continuer. Plage valide : 0–300. (ex. : 30) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les politiques d'organisation restreignant l'emplacement) :
 
@@ -594,11 +594,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -621,25 +621,25 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 6 (variable d'env en clair et référence Secret Manager sur le conteneur) ; non réexécuté sur Unleash.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (lab 12), rien n'est soumis à rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de la base de données PostgreSQL d'Unleash, en exécuter une à la demande et savoir comment en restaurer une.
 
@@ -736,7 +736,7 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, voir ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
@@ -819,14 +819,14 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** stocker deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le bucket de sauvegardes du socle (`gcs-$SERVICE-backups`), que possède chaque déploiement ; n'importe quel bucket du projet convient.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -838,7 +838,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `nfs_instance_name` | `""` | **Non** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour la découvrir automatiquement ou en créer une. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour la VM GCE NFS intégrée. L'ID de déploiement est ajouté pour garantir l'unicité. (ex. : 'app-nfs') Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un ordre erroné échoue de manière flagrante :
 
@@ -855,11 +855,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -872,32 +872,32 @@ Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 9 (script exécuté) ; non réexécuté sur Unleash.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide ne ferait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec des privilèges globaux à l'instance sur une instance **partagée**.
 - **N'écrivez jamais dans les propres tables d'Unleash** à partir de ces scripts. Unleash gère son propre schéma et le migre à chaque changement de version ; une ligne créée manuellement peut casser une migration ultérieure.
 - `nfs_volume_name`, `nfs_instance_name` et `nfs_instance_base_name` se trouvent dans ce groupe sur le formulaire mais appartiennent à la fonctionnalité NFS (Lab 11). Ils sont transmis au socle et ne comptent que lorsque `enable_nfs = true` : le nom du volume Cloud Run, une VM NFS existante à utiliser et le nom de base pour une VM NFS intégrée lorsqu'aucun `Services_GCP` n'est trouvé. Unleash n'utilise pas NFS, laissez-les donc à leurs valeurs par défaut.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers stockés : `gcloud storage rm "gs://gcs-$SERVICE-backups/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Unleash derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'applications web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · accéder à Unleash sur un nom d'hôte automatique `nip.io` · prouver que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -909,7 +909,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; fait
 | `delete_untagged_images` | `true` | Oui | Si défini sur true, supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement avec socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définir sur 0 pour désactiver la suppression basée sur l'âge. (ex. : 30)  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement avec socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -918,11 +918,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -945,14 +945,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"                  
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur le taux, et les deux URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun`, Groupe 10 (HTTPS via nip.io, XSS/SQLi 403, CDN activé, run.app 404) ; non réexécuté sur Unleash.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `flags.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["flags.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le HTTP sur le port 80 redirige vers le HTTPS tout en préservant l'hôte : `curl -sI "http://$LB_HOST/health" | grep -i location`.
 - Vérifiez le comportement du CDN sur un asset d'interface statique : ouvrez l'interface via `https://$LB_HOST`, copiez l'URL d'un asset depuis le panneau Réseau du navigateur, et faites un `curl -sI` de celle-ci à deux reprises pour rechercher les en-têtes `age`/`cache`. Ne vous attendez pas à la mise en cache des réponses `/api/*` — l'état des indicateurs (flags) ne doit pas être servi de manière obsolète.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 jusque-là. Patientez avant de conclure que la règle ne fonctionne pas.
 - Une fois Cloud Armor activé, l'URL `run.app` est fermée : pointez l'interface **et chaque SDK** vers le nom d'hôte de l'équilibreur de charge. Le module ne définit aucun `UNLEASH_URL`, de sorte que les liens générés par Unleash lui-même (dans les e-mails, par exemple) ne sont pas réécrits vers le nouvel hôte — *code uniquement*.
@@ -960,7 +960,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -973,16 +973,16 @@ La réversion supprime l'équilibreur de charge, la règle, le certificat et l'I
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse au service Unleash, prouver qu'un fichier qui y est écrit est persistant et comprendre pourquoi Unleash n'a pas besoin de stockage de fichiers en soi.
 
 **Ce que vous allez faire :** ajouter un bucket versionné · le monter avec GCS Fuse · effectuer une séquence écriture-redémarrage-lecture sur le point de montage · voir où réside le véritable état d'Unleash.
 **Temps :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un anneau de clés et des clés KMS ; elles n'ont pas été testées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `create_cloud_storage` | `true` | **No** | Détermine si le module provisionne les buckets GCS définis dans storage_buckets. |
 | `storage_buckets` | `[]` | **No** | Liste des buckets GCS à provisionner en même temps que le déploiement d'Unleash. Unleash ne nécessite pas de stockage de fichiers ; conservez la valeur par défaut sauf si vous avez besoin de buckets supplémentaires. |
@@ -992,7 +992,7 @@ La réversion supprime l'équilibreur de charge, la règle, le certificat et l'I
 | `manage_storage_kms_iam` | `false` | **No** | Si défini sur true, crée un anneau de clés CMEK KMS et accorde au compte de service GCS le rôle de chiffreur/déchiffreur Cloud KMS. |
 | `enable_artifact_registry_cmek` | `false` | **No** | Si défini sur true, crée une clé KMS Artifact Registry et active le chiffrement au repos des images de conteneur avec une clé gérée par le client. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 Unleash stocke tout dans PostgreSQL ; la valeur par défaut `storage_buckets` du module est vide et
 rien n'est monté. Ce lab ajoute du stockage uniquement pour tester le socle :
@@ -1008,12 +1008,12 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-exports` avec le versionnement et déploie une nouvelle révision avec le volume. Comptez
 environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="table(name,versioning_enabled)" | grep "$SERVICE"
@@ -1040,14 +1040,14 @@ cela est sans conséquence.)
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 11 (bucket et volume GCS sur la révision ; options CMEK non testées) ; non réexécuté sur Unleash.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-exports" --format="value(default_kms_key)"`.
 - `enable_nfs = true` monterait le partage NFS partagé sur `nfs_mount_path` ; Unleash n'y écrit
   rien, cela ajoute donc uniquement une dépendance envers la machine virtuelle NFS.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket ainsi que son contenu
   (`force_destroy` a la valeur true par défaut). La variable n'est pas sécurisée pour les mises à jour pour cette raison.
@@ -1055,7 +1055,7 @@ cela est sans conséquence.)
   que le socle peut découvrir.
 - Rien ici ne sauvegarde Unleash. L'export de la base de données (Lab 7) constitue la sauvegarde.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1069,16 +1069,16 @@ Ceci supprime `gcs-$SERVICE-exports` et retire le point de montage.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver et utiliser l'identité de la base de données de l'application, l'exposer sous les noms attendus par une application et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
 **Ce que vous allez faire :** confirmer quelles variables nomment réellement la base de données · ajouter des alias de variables d'environnement et les comparer avec `DB_HOST` · activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
 **Temps :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `database_type` | `"POSTGRES_15"` | **No** | Moteur de base de données Cloud SQL à provisionner. Unleash nécessite PostgreSQL. (ex. : 'POSTGRES_15') |
 | `application_database_name` | `"unleash"` | Yes | Nom de la base de données à créer au sein de l'instance Cloud SQL. (ex. : 'unleash') REMARQUE : cette valeur ne nomme PAS la base de données. Les deux socles dérivent le nom réel de la base de données à partir du NOM DU SERVICE seul (database_name_full, les tirets étant remplacés par des underscores), de sorte que la base de données est toujours nommée d'après le déploiement et jamais d'après cette variable. Conservé par compatibilité et INERTE : sa modification ne crée aucune base de données et ne renomme rien. |
@@ -1099,7 +1099,7 @@ Ceci supprime `gcs-$SERVICE-exports` et retire le point de montage.
 | `enable_mysql_plugins` | `false` | Yes | Permet l'installation de plugins MySQL. Non applicable à Unleash (PostgreSQL uniquement). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application apporte sa propre liste de plugins de base de données. |
 | `mysql_plugins` | `[]` | Yes | Liste des plugins MySQL à installer. Non applicable à Unleash (PostgreSQL uniquement). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application apporte sa propre liste de plugins de base de données. |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 db_host_env_var_name     = "MYAPP_DB_HOST"
@@ -1118,11 +1118,11 @@ paramètre utilisé par Unleash pour les liens qu'il génère, et le module ne d
 Exposer l'URL du service sous ce nom donne à Unleash sa véritable adresse. *Code uniquement — non exécuté sur
 Unleash.*
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Ajoute les alias (nouvelle révision) et le job de rotation, le service de répartition, le déclencheur Eventarc et un compte de service de rotation dédié (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 # Aliases next to the canonical variables
@@ -1149,33 +1149,33 @@ Attendez-vous à `=== Rotation complete. New=… Old=… ===`, une nouvelle vers
 
 La rotation s'exécute également selon son propre calendrier : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `application_database_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `DB_NAME` reste inchangé. Un bloc de validation sur une variable ne prouve pas qu'elle est consommée.
 - `database_type = "NONE"` : soumettez-le alors que `enable_cloudsql_volume` est toujours à `true` et lisez l'erreur du plan. **N'allez pas plus loin sur Unleash** — il ne peut pas fonctionner sans PostgreSQL, et son point d'entrée se replierait sur `127.0.0.1:5432`, où rien n'écoute.
 - **Extensions et plugins.** `enable_postgres_extensions` + `postgres_extensions` installent des extensions PostgreSQL dans la base de données d'Unleash après le provisionnement (par exemple `["pg_stat_statements"]` pour le diagnostic des requêtes) ; Unleash n'en a pas besoin. `enable_mysql_plugins` / `mysql_plugins` s'appliquent uniquement à MySQL et n'ont aucun effet ici. *Extensions Cloud Run Postgres vérifiées sur `Wikijs_CloudRun` (exécuté de référence le 18/11/2026) ; non réexécuté sur Unleash.*
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` perturbe la connexion en cas de modification sur un déploiement en cours.** Il écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données détient toujours l'ancien mot de passe. Récupérez la situation en réexécutant le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour changer les mots de passe.
 - **Ne modifiez pas `database_type` sur un déploiement en cours.** Le formulaire l'autorise, mais cela déplace Unleash vers un autre moteur (ou aucun), et Unleash ne prend en charge que PostgreSQL. Sur un socle `Services_GCP`, `MYSQL` exige également que le socle fournisse une instance MySQL — sinon le plan échoue.
 - `application_database_name` / `application_database_user` sont inerts (leurs descriptions le stipulent) : le socle nomme la base de données et le rôle d'après le service. Les valeurs par défaut `db_name`/`db_user` de la configuration d'Unleash (`unleash`) ne servent que de repli pour le point d'entrée lorsque `DB_NAME`/`DB_USER` ne sont pas définis, ce qui n'est jamais le cas ici.
 - Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à la nouvelle tentative non SSL de psql, et non à un défaut TLS — corrigez les identifiants.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Remettez les six champs `*_env_var_name` à `""` (ou conservez `service_url_env_var_name = "UNLEASH_URL"` si vous souhaitez qu'Unleash connaisse son adresse) et `enable_auto_password_rotation = false`, puis appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte de rotation sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 ---
 
-### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
+### Lab 13 — Tâches cron, services additionnels et sidecars (Groupe 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
 
 > **Objectif :** exécuter des traitements en parallèle du service principal — un job planifié, un service Cloud Run secondaire (sibling) et un sidecar intégré à la révision — et démontrer comment joindre le service secondaire.
 
 **Vous allez :** ajouter un job déclenché par Cloud Scheduler · déployer un service secondaire et voir son URL injectée · ajouter un conteneur sidecar · prouver que le service secondaire est joignable depuis l'intérieur du VPC.
 **Temps :** 30 à 40 min · **Coût :** faible (un service supplémentaire, passage à zéro) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1183,7 +1183,7 @@ Remettez les six champs `*_env_var_name` à `""` (ou conservez `service_url_env_
 | `cron_jobs` | `[]` | Oui | Liste des tâches planifiées récurrentes déployées sous forme de jobs Cloud Run déclenchés par Cloud Scheduler. |
 | `additional_services` | `[]` | Oui | Liste des services Cloud Run additionnels déployés aux côtés de l'application principale. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 Récupérez d'abord le format de la future URL du service secondaire : c'est `https://$SERVICE-api-$PROJECT_NUMBER.$REGION.run.app`. Affichez-la et collez-la dans le job cron ci-dessous :
 
@@ -1217,11 +1217,11 @@ cron_jobs = [{
 vpc_egress_setting = "ALL_TRAFFIC"   # Group 15 — REQUIRED for the internal-only sibling to be reachable (see Watch out for)
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Update**. Crée le service secondaire, le job cron et son déclencheur de planification, ainsi qu'une nouvelle révision à deux conteneurs du service principal (~4 à 6 min).
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 # The sibling service exists with internal-only ingress
@@ -1258,19 +1258,19 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Votre propre exécution de `initialization_jobs` s'exécute à côté de ce job ; seul un job nommé lui-même `db-init` le remplace. Le schéma d'Unleash n'est pas créé par un job : le serveur le migre au démarrage.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `vpc_egress_setting = "PRIVATE_RANGES_ONLY"` (la valeur par défaut), ré-appliquez et relancez le job : il affiche désormais `SIBLING_HTTP=404`. L'URL injectée est le nom d'hôte public `run.app` du service secondaire, de sorte qu'avec l'accès par plages privées, l'appel n'entre jamais dans le VPC et le service secondaire interne le rejette.
 - Définissez `paused = true` sur le job cron et confirmez que l'état du planificateur devient `PAUSED` tandis que le job reste exécutable manuellement.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs d'initialisation s'exécutent pendant l'apply, avant le service ; les jobs cron s'exécutent selon un calendrier et ne bloquent jamais l'apply.
 - `additional_services` héritent de `cpu_always_allocated` ; avec un processeur toujours actif (always-on), ils ont besoin d'au moins 1000m / 512Mi (les valeurs par défaut).
 - Dans les chaînes HCL, `%{` démarre une directive de modèle — échappez-la sous la forme `%%{`.
 - Un sidecar doté de `mount_nfs = true` monte le partage à **son propre** `nfs_mount_path` (par défaut `/data/db`), et non au chemin du conteneur principal.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 additional_services   = []
@@ -1283,14 +1283,14 @@ Le service secondaire, le job et le déclencheur sont supprimés, et la révisio
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes `/health` d'Unleash à son temps de démarrage, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter votre propre alerte sur métrique.
 
 **Vous allez :** inspecter et ajuster les sondes en direct · créer un test de disponibilité sur `/health` · ajouter une alerte sur le volume de requêtes · voir quelles variables de sonde sont dynamiques.
 **Temps :** 20 min · **Coût :** faible (test de disponibilité ; une instance toujours active est requise — voir ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1303,7 +1303,7 @@ Le service secondaire, le job et le déclencheur sont supprimés, et la révisio
 
 **Quelles variables de sonde sont dynamiques.** La configuration d'Unleash transmet `startup_probe` et `liveness_probe` au socle, et le socle construit les sondes de la révision à partir de ces deux éléments. `startup_probe_config` et `health_check_config` sont également transférés mais **ne sont pas** utilisés pour les sondes — les modifier ne change rien. Les deux paires utilisent HTTP `/health` par défaut.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1323,11 +1323,11 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (quand `support_users` est défini) et votre politique d'alerte, et déploie une nouvelle révision pour la modification des sondes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1341,19 +1341,19 @@ Attendu : la sonde de vivacité sur `/health` avec `periodSeconds: 60`, la sonde
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 14 (test de disponibilité et politique d'alerte créés) ; non réexécuté sur Unleash.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et ré-appliquez : le test de disponibilité est supprimé. C'est délibéré — un test ciblant un service à mise à l'échelle à zéro le signale soit comme arrêté pendant qu'il dort, soit le maintient éveillé et le facture silencieusement comme toujours actif.
 - Modifiez `startup_probe_config` (par exemple `failure_threshold = 5`) et observez l'absence de changement sur la révision — confirmant que `startup_probe` est la variable active.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Maintenez les sondes sur `/health`. Les API d'administration et client d'Unleash (`/api/admin/*`, `/api/client/*`) nécessitent un jeton, de sorte qu'une sonde placée à cet endroit obtient une erreur 401 et la révision ne devient jamais prête.
 - Ne raccourcissez pas trop la fenêtre de démarrage : sur une base de données fraîche, ou après une montée de version, Unleash exécute ses migrations avant que `/health` ne réponde. La valeur par défaut autorise 30 s plus 30 × 10 s.
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte qu'un test externe échouerait indéfiniment alors même que le service se porte bien.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/health" }
@@ -1367,20 +1367,20 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 15 — Access & Networking (Group 15) {#lab-15--access--networking-group-15}
+### Lab 15 — Accès et réseau (Groupe 15) {#lab-15--access--networking-group-15}
 
 > **Objectif :** contrôler qui peut accéder au service et comment il se connecte à l'extérieur, et interpréter correctement les erreurs 404 de Cloud Run.
 
 **Vous allez :** restreindre l'ingress à l'interne et observer la 404 d'ingress interne · acheminer tout l'egress par le VPC · épingler le réseau par son nom · découvrir les trois types de 404.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `network_name` | `""` | Oui | VPC à rattacher ; vide = découvre le réseau `Services_GCP`. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Recherchez le réseau utilisé actuellement par le service, puis épinglez-le explicitement et restreignez l'ingress :
 
@@ -1394,11 +1394,11 @@ vpc_egress_setting = "ALL_TRAFFIC"               # all outbound traffic through 
 network_name       = "<services-gcp-network>"    # the network shown above, e.g. vpc-network-<tenant-prefix>
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Met à jour l'ingress du service et crée une nouvelle révision suite à la modification de l'egress / du réseau (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1419,18 +1419,18 @@ Avec un ingress `internal`, tous les SDKs et navigateurs situés hors du VPC per
 
 *Vérifié sur `App_CloudRun`, son Groupe 15 ; non re-exécuté sur Unleash.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Avec un ingress `internal`, ajoutez le job cron du Lab 13 pointant vers `$SERVICE_URL/health` : depuis l'intérieur du VPC avec un egress `ALL_TRAFFIC`, il obtient un code 200.
 - Unleash ne dispose pas d'endpoint d'écho de requêtes, les modifications d'egress sont donc invisibles de l'extérieur : l'ingress régit qui accède à Unleash, tandis que l'egress détermine uniquement la manière dont Unleash se connecte à l'extérieur (webhooks, intégrations).
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `PRIVATE_RANGES_ONLY` envoie les appels vers des adresses *publiques* (y compris l'URL `run.app` d'un autre service) directement sur Internet, en dehors du VPC. Les cibles internes uniquement les rejettent alors (Lab 13).
 - `ALL_TRAFFIC` modifie l'adresse IP sortante de l'application pour utiliser l'adresse Cloud NAT du VPC.
 - Épingler `network_name` sur un réseau autre que `Services_GCP` désactive la découverte de la base de données partagée et du serveur NFS, et le plan échoue si l'application en a besoin.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 ingress_settings   = "all"
@@ -1440,14 +1440,14 @@ network_name       = ""
 
 ---
 
-### Lab 16 — Redis Cache (Group 16) {#lab-16--redis-cache-group-16}
+### Lab 16 — Cache Redis (Groupe 16) {#lab-16--redis-cache-group-16}
 
 > **Objectif :** observer exactement ce que le module transmet à l'application concernant Redis, et l'impact de la définition d'un mot de passe.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la VM NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1455,7 +1455,7 @@ network_name       = ""
 | `redis_host` | `""` | Oui | Nom d'hôte ou adresse IP du serveur Redis injecté en tant que variable d'environnement REDIS_HOST. Utilisé uniquement lorsque enable_redis est à true (par exemple, '10.0.0.5'). |
 | `redis_port` | `"6379"` | Oui | Injecté en tant que `REDIS_PORT`. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis = true
@@ -1463,11 +1463,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 Lisez les variables avant et après :
 
@@ -1486,17 +1486,17 @@ Unleash n'intègre pas Redis en natif : ces variables parviennent au conteneur s
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 21 (Redis dans le formulaire de ce module ; `REDIS_HOST` injecté) ; non re-exécuté sur Unleash.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car aucun hôte de repli n'est disponible.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire elle-même l'URL à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur mais ne le modifient pas. Des valeurs incorrectes empêchent l'application de se connecter tout en permettant au déploiement de réussir.
 - Laissez `enable_redis = false` désactivé pour Unleash, qui n'utilise pas Redis ; l'activer ajoute uniquement des variables et une dépendance envers la VM NFS.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 redis_port = "6379"
@@ -1507,14 +1507,14 @@ redis_auth = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ / DATA_WRITE / ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Temps :** 20 à 30 min · **Coût :** oui – les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour le VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier requiert `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien en externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1524,7 +1524,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1535,11 +1535,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, les logs affichent `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit néanmoins.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 # Audit logging is real
@@ -1560,16 +1560,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"`) et repérez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) – elle n'existe que si la journalisation d'audit est activée. Chaque lecture du jeton d'administration d'Unleash devient ainsi imputable.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - `vpc_sc_dry_run = false` lors d'une première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, le VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1577,14 +1577,14 @@ enable_audit_logging = false
 admin_ip_ranges      = []
 ```
 
-### Lab 99 — Module settings (Group 99) {#lab-99--module-settings-group-99}
+### Lab 99 — Paramètres du module (Groupe 99) {#lab-99--module-settings-group-99}
 
 > **Objectif :** accorder au compte sous lequel s'exécute Unleash un rôle de projet supplémentaire, et comprendre pourquoi sa suppression ultérieure ne le révoque pas.
 
 **Vous allez :** ajouter un rôle · le relire sur la politique IAM du projet · le supprimer de la liste et retirer le binding manuellement.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1592,7 +1592,7 @@ admin_ip_ranges      = []
 
 Unleash ne nécessite aucun rôle supplémentaire : il communique uniquement avec sa base de données et avec Secret Manager, ce que le socle accorde déjà. Ce lab illustre le mécanisme pour un module qui en a besoin.
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 additional_cloudrun_sa_roles = ["roles/cloudtrace.agent"]   # a harmless, read-mostly example
@@ -1601,12 +1601,12 @@ additional_cloudrun_sa_roles = ["roles/cloudtrace.agent"]   # a harmless, read-m
 Owner, Editor, `roles/iam.*`, `roles/resourcemanager.*`, `roles/orgpolicy.*`,
 `roles/accesscontextmanager.*` et `roles/billing.*` sont refusés lors du plan, de même que tout ce qui n'a pas la forme `roles/<name>`.
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update**. Un `gcloud projects add-iam-policy-binding` ponctuel s'exécute pour le compte sous lequel s'exécute Unleash — le compte partagé du tenant `cloudrun-sa-…`, ou le compte dédié du Lab 2. Pas de nouvelle révision.
 Environ 1 à 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 SA=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1618,16 +1618,16 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 
 *Code uniquement* — aucun test de groupe n'a exercé cette variable ; le comportement ci-dessus est lu à partir de `App_CloudRun/prerequisites.tf` (`inline_cloudrun_sa_additional_roles`).
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Comparez la liste des rôles du compte partagé avec celle d'un compte dédié (Lab 2) : sur le compte partagé, le rôle supplémentaire est visible par toutes les applications du tenant.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - **Les attributions sont en création seule.** La suppression d'un rôle de la liste ne le révoque pas — le module n'exécute jamais `remove-iam-policy-binding`, afin qu'un teardown ne puisse pas retirer un rôle dont une autre application dépend.
 - Sur le compte **partagé**, le rôle s'applique à toutes les applications Cloud Run du tenant.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 additional_cloudrun_sa_roles = []
@@ -1638,7 +1638,7 @@ Retirez ensuite le binding vous-même :
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
@@ -1669,7 +1669,7 @@ Retirez ensuite le binding vous-même :
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux (Logs)** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1690,7 +1690,7 @@ Retirez ensuite le binding vous-même :
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1722,7 +1722,7 @@ Consultez la section *Pièges de configuration* (Configuration Pitfalls) du guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (déploiements), ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete** (supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (supprimer)) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : le service Cloud Run, la base de données et l'utilisateur de l'application, les secrets Secret Manager, les buckets GCS, les jobs Cloud Run et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1742,7 +1742,7 @@ Si la destruction échoue avec l'erreur `resourceInUseByAnotherResource` sur le 
 
 ---
 
-### Unleash-specific notes for Tasks 3–6 {#unleash-specific-notes-for-tasks-36}
+### Notes propres à Unleash pour les tâches 3 à 6 {#unleash-specific-notes-for-tasks-36}
 
 - **Day-2 — première connexion.** Connectez-vous en tant que `admin` avec le mot de passe généré (Task 2) et créez des utilisateurs nommés avant toute autre chose.
 - **Day-2 — tokens.** Attribuez à chaque application son propre token client ou frontend depuis l'interface ou `/api/admin/api-tokens`. Le token admin de bootstrap dans `secret-…-unleash-admin-token` dispose de droits d'administration pour tous les projets et environnements.
@@ -1753,7 +1753,7 @@ Si la destruction échoue avec l'erreur `resourceInUseByAnotherResource` sur le 
 - **Dépannage — échec de `db-init`.** Ses logs affichent d'abord `DB_HOST`, `DB_USER` et `DB_NAME`, puis `Waiting for database... (n/60)`. Soixante tentatives échouées signifient que le job n'a pas pu joindre l'instance ; `ERROR: ROOT_PASSWORD is not set` signifie que le secret du mot de passe root n'a pas été injecté.
 - **Suppression.** La suppression du déploiement supprime la base de données d'Unleash ainsi que tout son contenu — feature flags, stratégies, utilisateurs, tokens. Exportez au préalable (Lab 7) si vous risquez d'en avoir besoin.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais dans le formulaire ; elles sont définies par la plateforme.
 
@@ -1782,7 +1782,7 @@ Celles-ci ne s'affichent jamais dans le formulaire ; elles sont définies par la
 | `prereq_subnet_cidr_override` | voir `""` | **Non** | CIDR du sous-réseau primaire du VPC **intégré** (en mode autonome uniquement). Vide = un /24 unique dérivé par déploiement. Ignoré sur un socle `Services_GCP`, ce lab ne le modifie donc pas. |
 | `redis_auth` | voir `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laisser vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec l'authentification activée, définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les logs, mais une copie peut être stockée dans l'état Terraform, restreignez donc l'accès à cet état. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que variable d'environnement en clair et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL construite par la plateforme. Un module dont l'application lit REDIS_URL doit par conséquent le construire lui-même en y intégrant le mot de passe. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

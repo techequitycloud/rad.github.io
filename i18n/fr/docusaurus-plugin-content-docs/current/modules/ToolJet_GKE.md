@@ -352,7 +352,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/propriétés. |
 
-### Group 3 — Application & Database Identity {#group-3--application--database-identity}
+### Groupe 3 — Identité de l'application et de la base de données {#group-3--application--database-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

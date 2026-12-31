@@ -93,7 +93,7 @@ Chaque ressource liée à l'application est nommée à partir de `SERVICE`, qui 
 | Secret du mot de passe de la BD | `secret-<sql-instance>-$SERVICE` |
 | Sous-arborescence NFS sur le serveur partagé | `/share/$SERVICE`, monté sur `/mnt` |
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update in advanced mode.** Ouvrez **Deployments** (déploiements), ouvrez votre déploiement Odoo, cliquez sur **Update** (mettre à jour), cochez **Enable advanced mode** (activer le mode avancé), modifiez les champs indiqués par le lab (ils sont regroupés exactement comme dans les en-têtes du lab), puis validez. La page de statut affiche en continu les logs du plan et de l'apply. Les mises à jour n'entraînent jamais de frais de module ; les builds sont inclus dans le prix (5 mises à jour gratuites par mois, puis de petits frais de build).
 - **Update-safe vs not.** Les champs marqués *update-safe* peuvent être modifiés sur un déploiement en cours d'exécution. Les champs sans ce marqueur affichent un avertissement avant la validation, car leur modification peut détruire ou remplacer une ressource (par exemple, retirer un bucket de `storage_buckets` supprime ce bucket). Si l'option **Enforce Update Safe** (forcer la sécurité des mises à jour) est activée pour le déploiement, les champs non marqués sont en lecture seule et les labs qui les nécessitent (marqués "No" dans la colonne *Update-safe*) ne peuvent pas être exécutés tant que cette option n'est pas désactivée.
@@ -104,7 +104,7 @@ Chaque ressource liée à l'application est nommée à partir de `SERVICE`, qui 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le Groupe 1 (**Project & Identity** : `project_id`, `tenant_id`, `region`) est défini ici, sur le formulaire de création ; il n'y a pas de lab de fonctionnalités distinct pour celui-ci. Conservez les valeurs par défaut pour tout le reste.
 
@@ -139,7 +139,7 @@ region     = "us-central1"        # must match the region Services_GCP uses
 
 ---
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé.** Odoo répond à `/web/health` dès que son serveur HTTP est opérationnel, et à `/web/login` uniquement lorsqu'il parvient à lire sa base de données. Vérifiez donc les deux :
 
@@ -203,14 +203,14 @@ region     = "us-central1"        # must match the region Services_GCP uses
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
 Chaque lab démarre à partir d'une base saine. Exécutez `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/web/login"`
 avant de commencer ; la commande doit afficher `200`.
 
 ---
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > Odoo avec son propre compte de service à moindre privilège (least privilege) au sein d'un projet partagé.
@@ -220,7 +220,7 @@ avant de commencer ; la commande doit afficher `200`.
 `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être
 attribué qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire (Owner) de projet ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -230,7 +230,7 @@ attribué qu'au niveau de l'**organisation** (ou du dossier) — un propriétair
 | `fence_enabled` | `false` | Non | Étiquette les secrets, buckets, services et jobs de cette application et ajoute une politique de refus IAM (deny policy) afin que seul son propre compte et `fence_administrators` puissent y accéder. Nécessite `dedicated_service_account_id` |
 | `fence_administrators` | `[]` | Non | Personnes qui conservent l'accès aux ressources protégées (le déployeur et les administrateurs de secours dits break-glass) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -240,11 +240,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM ainsi qu'au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -268,7 +268,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/web/login"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparer avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le
   compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application du tenant ; le compte dédié
@@ -282,7 +282,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/web/login"   # expect 200
   aux ressources de l'application ainsi qu'une politique de refus (deny policy) qui bloque tous les principaux à l'exception du compte dédié et de
   `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne chaque job et le service ; effectuez
   cette opération lors d'une période calme. La réinitialiser ramène Odoo sur le compte partagé.
@@ -290,7 +290,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/web/login"   # expect 200
   compte partagé du tenant ne l'est pas.
 - `support_users` correspondent à de véritables attributions IAM sur le projet, et non à de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -313,7 +313,7 @@ est supprimé lors de l'apply.
 d'Odoo par rapport à `application_version`.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -322,7 +322,7 @@ d'Odoo par rapport à `application_version`.
 | `application_description` | `Odoo ERP on Cloud Run` | Oui | Description sur le service Cloud Run |
 | `application_version` | `"20.0"` | Oui | Version d'Odoo pour une nouvelle installation (`20.0`, `19.0`, `18.0`) : l'image officielle `odoo:<version>` sur laquelle le build démarre. `latest` compile la version 20.0. Une base de données existante conserve la version qui l'a créée |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Odoo ERP (Lab)"
@@ -330,12 +330,12 @@ application_description  = "Odoo on Cloud Run - feature lab instance"
 # application_version stays as it is: an existing database keeps the version that created it
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 Les modifications de texte mettent à jour le service en place. Prévoyez 3 à 5 minutes. (Sur un déploiement sans données, un
 changement de version déclenche également un build d'image Cloud Build de 5 à 10 minutes.)
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -349,14 +349,14 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 \
 Résultat attendu : la description correspond au nouveau texte, `APP_VERSION` correspond à `application_version`, et le
 tag d'image se termine par la version.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Version d'Odoo dans l'interface :** connectez-vous, ouvrez **Settings** (paramètres) et faites défiler la page jusqu'en bas — la version
   du serveur y est affichée. Elle doit correspondre à `application_version`.
 - Au cours d'une version (release), Odoo publie à nouveau l'image `odoo:<version>` avec des correctifs. Le module
   les récupère lors de sa prochaine compilation d'image.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez pas `application_version` pour passer à une autre version majeure sur un déploiement contenant des données**, qu'il s'agisse d'une mise à niveau ou d'une rétrogradation. Odoo ne peut pas ouvrir une base de données provenant d'une autre version majeure. Le job `db-init` compare les deux
   et interrompt la mise à jour avant que l'application ne soit remplacée ; les données et l'application en cours d'exécution ne sont pas modifiées. Rétablissez
@@ -368,7 +368,7 @@ tag d'image se termine par la version.
   de nouveaux secrets et de nouveaux buckets tout en supprimant les anciens.
 - Une version inexistante provoque l'échec de l'étape Cloud Build (aucune image `odoo:<version>` n'est disponible pour démarrer).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Odoo ERP"
@@ -377,14 +377,14 @@ application_description  = "Odoo ERP on Cloud Run"
 
 Laissez `application_version` sur la valeur avec laquelle le déploiement a été installé (`"20.0"` par défaut).
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Odoo correctement, maintenir ses actions planifiées en cours d'exécution, supprimer les démarrages à froid (cold starts) et déployer en toute sécurité grâce au découpage du trafic.
 
 **Vous allez :** augmenter le CPU et la mémoire · passer à un CPU toujours alloué et à une instance chaude · autoriser une deuxième instance · étiqueter et répartir le trafic entre les révisions · voir quels champs d'exécution (runtime) sont modifiables à chaud.
 **Durée :** 30–40 min · **Coût :** oui — `min_instance_count = 1` avec un CPU toujours alloué facture une instance 24h/24 (environ 40 $ US supplémentaires par mois pour 1 vCPU) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -408,7 +408,7 @@ Laissez `application_version` sur la valeur avec laquelle le déploiement a ét�
 | `service_annotations` | `{}` | Oui | Annotations supplémentaires sur le service |
 | `service_labels` | `{}` | Oui | Labels supplémentaires sur le service |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # 2 vCPU: faster module installs and reports
@@ -421,11 +421,11 @@ service_labels       = { tier = "erp" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -439,7 +439,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '2
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/web/login"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -458,7 +458,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/web/login"
 - **CPU basé sur les requêtes avec une instance chaude.** Définissez `cpu_always_allocated = false` mais conservez `min_instance_count = 1` : l'instance reste active, mais le CPU est bridé entre les requêtes, ce qui ralentit ou bloque les actions planifiées d'Odoo (récupération de courriels, factures récurrentes). Vérifiez **Paramètres → Technique → Actions planifiées** (*Settings → Technical → Scheduled Actions*) pour consulter la date de dernière exécution (*Last run*) de chaque action.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan (plan-time).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` en dessous de 2 Gio empêche la propre `limit_memory_hard` (1536 Mo) d'Odoo de s'exécuter avant que Cloud Run ne tue le conteneur ; maintenez l'invariant `soft < hard < container cap`.
 - `container_port` doit rester à 8069 — Odoo est configuré pour écouter sur ce port.
@@ -466,7 +466,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/web/login"
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du lab 14 ; revenir à 0 supprime le test de disponibilité.
 - Avant d'augmenter `max_instance_count` au-delà de 1, lisez le lab 21 et prenez une décision concernant Redis ; les recommandations du module associent plusieurs instances à Redis.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -484,14 +484,14 @@ Le retour arrière crée une révision supplémentaire et arrête la facturation
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` d'Odoo et exiger une connexion Google avant quiconque ne puisse voir la page de connexion d'Odoo.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 spécifique · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -501,7 +501,7 @@ Le retour arrière crée une révision supplémentaire et arrête la facturation
 | `iap_authorized_users` | `[]` | Oui | `user:` / `serviceAccount:` membres autorisés via l'IAP |
 | `iap_authorized_groups` | `[]` | Oui | `group:` membres autorisés via l'IAP |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -510,11 +510,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucune modification de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -525,7 +525,7 @@ curl -s "$SERVICE_URL/web/login" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/web/login` renvoie le code 200.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -539,13 +539,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/web
 - **Garde-fous, sans marque :** configurez `enable_iap = true` sans aucun utilisateur ou dans un projet sans écran de consentement. Le plan échoue avant que quoi que ce soit ne soit modifié. C'est intentionnel : activer l'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Odoo joignable par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants d'Odoo (SMTP, fournisseurs de paiement) via Cloud NAT. Vérifiez que le service renvoie toujours le code 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'invoker manquante ; la page 404 propre à Odoo = mauvais chemin.
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec `enable_cdn` du lab 10.
 - L'IAP ajoute une authentification en amont d'Odoo ; Odoo exige toujours sa propre connexion par la suite.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -559,14 +559,14 @@ Désactiver l'IAP restaure la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre des configurations et des identifiants à Odoo en toute sécurité, et voir le module empêcher les valeurs apparentées à des identifiants d'apparaître en texte clair.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · observer la conversion automatique d'une variable nommée comme un identifiant en secret.
 **Temps :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -577,7 +577,7 @@ Désactiver l'IAP restaure la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création/mise à jour de secrets avant les étapes dépendantes |
 | `explicit_secret_values` | `{}` | Oui | Clés de `secret_environment_variables` dont les secrets sont créés lors du même apply, de sorte que la vérification d'existence au moment du plan est ignorée pour eux. Cela n'écrit pas soi-même de valeurs dans Secret Manager |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qu'exigent les projets gérés par RAD) :
 
@@ -597,12 +597,12 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à un nouveau secret (pour `SMTP_PASSWORD`), à des attributions IAM sur les secrets et à une nouvelle révision.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -612,18 +612,18 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE
 
 Attendu : `TZ` et `ODOO_LAB_MARKER` comportent des lignes `value:` en clair ; `ODOO_LAB_SECRET` et `SMTP_PASSWORD` comportent des blocs `secretKeyRef` (pas de texte en clair) ; un secret nommé `secret-$SERVICE-env-smtp-password-...` existe.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et ré-appliquez : `SMTP_PASSWORD` apparaît désormais en texte clair pour toute personne ayant un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
 - Référencez un secret qui n'existe pas : le plan affiche un avertissement le mentionnant (il ne provoque pas d'échec), puis la révision échoue au démarrage car le secret ne peut pas être résolu.
 - **Courrier sortant.** Le serveur de messagerie sortant d'Odoo est configuré dans l'interface utilisateur (**Settings → Technical → Outgoing Mail Servers** [Paramètres → Technique → Serveurs de messagerie sortante]) ; conservez le mot de passe lui-même dans Secret Manager plutôt que dans des variables d'environnement en clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus au démarrage d'une instance. L'ajout d'une nouvelle version d'un secret référencé n'est pris en compte par Odoo qu'au cours de la révision suivante ou lors d'un redémarrage de l'instance.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec une réplication automatique (globale) est refusé par la politique de localisation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -636,14 +636,14 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete odoo-l
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes qui capturent à la fois la base de données d'Odoo et son filestore, en exécuter une à la demande et savoir en restaurer une.
 
 **Vous allez :** modifier le planning et la rétention · déclencher une sauvegarde immédiate et inspecter l'archive · voir comment fonctionne une restauration.
 **Temps :** 20 à 30 min · **Coût :** faible (stockage des sauvegardes) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -654,18 +654,18 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete odoo-l
 | `backup_file` | `backup.sql` | Non | Nom de fichier brut dans le compartiment de sauvegarde ou ID de fichier Drive |
 | `backup_format` | `sql` | Oui | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip` ou `auto` (`auto` non autorisé avec `gdrive`) |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 3 * * *"   # 03:30 UTC daily
 backup_retention_days = 14             # raise to 90+ for financial records
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Met à jour sur place le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde ; environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud scheduler jobs describe "$SERVICE-backup-schedule" --location="$REGION" --project="$PROJECT" \
@@ -680,7 +680,7 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"
 
 L'archive contient `database.sql` et une copie `nfs_files/` du partage NFS, c'est-à-dire le filestore d'Odoo — les deux moitiés dont vous avez besoin pour restaurer Odoo. `odoo.conf` est omis car il contient des mots de passe : Odoo le recrée à son démarrage. Les lignes que vous y avez ajoutées manuellement ne figurent pas dans la sauvegarde.
 
-#### Step 4 — A restore, if you need one {#step-4--a-restore-if-you-need-one}
+#### Étape 4 — Une restauration, si vous en avez besoin {#step-4--a-restore-if-you-need-one}
 
 Une sauvegarde effectuée par ce module contient la base de données **et** le filestore. Le job de sauvegarde copie également les fichiers des compartiments, tels que le compartiment des extensions (addons), dans le dossier `files/` du compartiment de sauvegarde. Une sauvegarde ne peut être restaurée que dans une base de données **vide** ; sur un site qui contient déjà des données, l'importation s'arrête et ne modifie rien. Restaurez donc dans un nouveau déploiement et conservez l'ancien jusqu'à ce que vous ayez vérifié le résultat.
 
@@ -710,18 +710,18 @@ Odoo conserve ses fichiers dans un dossier nommé d'après la base de données, 
 
 *Une sauvegarde a été restaurée dans un nouveau déploiement : un fichier téléchargé est revenu à l'identique.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et listez son contenu (`tar tzf <file>`) : `database.sql`, ainsi que le disque partagé contenant le filestore sous `nfs_files/`.
 - Importation depuis Google Drive : `backup_source = "gdrive"`, `backup_file` = l'ID de fichier Drive, et un format de `sql`, `tar` ou `zip`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"* (contient déjà des tables, la sauvegarde n'a donc pas été restaurée), et la mise à jour échoue. Définissez `enable_backup_import = false` et mettez à jour à nouveau.
 - Un compartiment de sauvegarde réside au sein du déploiement et est supprimé avec celui-ci ; copiez tout ce que vous souhaitez conserver ailleurs avant la tâche 6.
 - Si une importation échoue avec `password authentication failed`, le mot de passe de la base de données et le secret ont divergé (voir le Lab 12) ; une ligne `pg_hba ... no encryption` en dessous correspond à la nouvelle tentative sans SSL de psql, et non à un problème TLS.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -731,7 +731,7 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & Binary Authorization (Group 8) {#lab-8--cicd--binary-authorization-group-8}
+### Lab 8 — CI/CD et Binary Authorization (Groupe 8) {#lab-8--cicd--binary-authorization-group-8}
 
 > **Objectif :** exiger des images signées pour Odoo et comprendre comment brancher le push-to-deploy et
 > la promotion par environnements.
@@ -743,7 +743,7 @@ trigger GitHub et du pipeline Cloud Deploy.
 qu'un jeton d'accès personnel (personal access token) ou un identifiant d'installation de l'application
 GitHub Cloud Build.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -756,7 +756,7 @@ GitHub Cloud Build.
 | `cloud_deploy_stages` | dev → staging → prod (approbation prod) | **No** | Paliers de promotion ; chacun dispose de son propre service. Supprimer un palier de la liste supprime la base de données et les buckets associés. |
 | `enable_binary_authorization` | `false` | No | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien par défaut : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique l'exige. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_binary_authorization = true
@@ -764,12 +764,12 @@ enable_cicd_trigger         = false   # set true only with a repository and cred
 enable_cloud_deploy         = false
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 Prévoyez environ 10 nouvelles ressources (clé de signature et IAM pour l'attestation Cloud Build) et une
 nouvelle révision. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -782,7 +782,7 @@ La politique du projet reste sur son mode d'évaluation configuré (`ALWAYS_ALLO
 en a décidé autrement), de sorte que le service continue de répondre pendant que le crochet
 d'application est en place.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **CI/CD (configuration externe).** Avec un dépôt contenant le contexte de build d'Odoo :
 
@@ -799,12 +799,12 @@ d'application est en place.
   les services `$SERVICE-dev`, `-staging` et `-prod`, chacun avec sa propre base de données ; promouvez avec
   `gcloud deploy releases promote`. Activer cette option sans le trigger fera échouer le plan.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - `enable_binary_authorization` n'est pas update-safe ; le basculer recrée la révision.
 - Un jeton GitHub est stocké dans Secret Manager ; préférez l'installation de l'application pour les dépôts d'organisation.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_binary_authorization = false
@@ -815,7 +815,7 @@ github_token                = ""
 
 ---
 
-### Lab 9 — Custom SQL Scripts (Group 9) {#lab-9--custom-sql-scripts-group-9}
+### Lab 9 — Scripts SQL personnalisés (Groupe 9) {#lab-9--custom-sql-scripts-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL sur la base de données d'Odoo de manière contrôlée et
 > ordonnée lors d'un déploiement.
@@ -824,7 +824,7 @@ github_token                = ""
 ou root · confirmer qu'ils se sont exécutés dans l'ordre lexicographique.
 **Durée :** 20 min · **Coût :** négligeable · **Prérequis :** un bucket que vous créez (ci-dessous).
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -833,7 +833,7 @@ ou root · confirmer qu'ils se sont exécutés dans l'ordre lexicographique.
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe dans le bucket ; requis lorsque activé (un chemin vide ne trouverait rien) |
 | `custom_sql_scripts_use_root` | `false` | Yes | S'exécuter en tant qu'utilisateur root de l'instance au lieu de l'utilisateur applicatif |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Placez les scripts (le second dépend du premier, un mauvais ordre provoquera une erreur explicite) :
 
@@ -856,12 +856,12 @@ custom_sql_scripts_path     = "sql"
 custom_sql_scripts_use_root = false   # the app user owns Odoo's database, which is enough here
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 Crée le job `$SERVICE-custom-sql` (ainsi que, avec un compte de service dédié issu du Lab 2, un droit de
 lecture sur votre bucket), puis l'exécute. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" --limit=1
@@ -873,19 +873,19 @@ Attendu : `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` et `0
 `INSERT 0 1`. Pour lire la ligne vous-même, connectez-vous comme à la tâche 3, étape 5 et exécutez
 `SELECT * FROM lab_sql_order;`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-fail.sql` avec une erreur de syntaxe et relancez le apply : le job échoue et le apply le signale.
 - Définissez `custom_sql_scripts_use_root = true` pour les instructions nécessitant des privilèges élevés (extensions,
   rôles). Préférez l'utilisateur applicatif dans les autres cas.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Ne créez jamais de tables qui entrent en collision avec celles d'Odoo (`res_*`, `ir_*`, ...). Odoo gère son
   propre schéma ; utilisez du SQL personnalisé pour des vues de reporting ou des corrections de données maîtrisées.
 - Le bucket vous appartient ; il n'est pas supprimé lors du nettoyage (teardown) du module.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts   = false
@@ -899,7 +899,7 @@ Supprimez la table si vous le souhaitez (`DROP TABLE lab_sql_order;`) puis suppr
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Odoo derrière un équilibreur de charge HTTPS global doté d'un pare-feu applicatif web (WAF),
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -911,7 +911,7 @@ le CDN.
 transfert globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis /
 configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -927,7 +927,7 @@ Les trois paramètres de rétention d'images n'agissent que sur un registre cré
 Dans un projet avec Services_GCP, l'Artifact Registry partagé et sa politique de nettoyage appartiennent à
 Services_GCP, ces valeurs sont donc acceptées mais sans effet.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -936,13 +936,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Prévoyez environ 15 à 17 nouvelles ressources (politique de sécurité, NEG, service de backend, mappage d'URL, IP
 globale, certificat, proxy HTTPS, règles de transfert) et une modification du trafic entrant sur le service. Le apply
 prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -967,7 +967,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur
 le taux, et les deux URLs de sonde retournent **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `odoo.<your-domain>` pointant vers `LB_IP`,
   puis définissez `application_domains = ["odoo.<your-domain>"]`. Surveillez le certificat avec
@@ -978,7 +978,7 @@ le taux, et les deux URLs de sonde retournent **403**.
   sur des requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour observer la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles du WAF mettent environ 5 à 10 minutes à se propager** après le apply ; les sondes peuvent retourner 200
   d'ici là. Patientez avant de conclure que la politique ne fonctionne pas.
@@ -987,7 +987,7 @@ le taux, et les deux URLs de sonde retournent **403**.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1001,14 +1001,14 @@ sur votre valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS q
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et des points de montage GCS Fuse sans perturber le montage des addons d'Odoo, et prouver que le filestore d'Odoo est persistant.
 
 **Vous allez :** ajouter un bucket et ajuster le bucket `addons` · ajouter un second point de montage GCS Fuse · effectuer une opération écriture-redémarrage-lecture sur le filestore.
 **Temps :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test du groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1022,7 +1022,7 @@ sur votre valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS q
 | `manage_storage_kms_iam` | `false` | Non | Crée une clé CMEK de stockage et chiffre les buckets avec celle-ci |
 | `enable_artifact_registry_cmek` | `false` | Non | Crée une clé CMEK pour Artifact Registry |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1037,11 +1037,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media`, active le versionnement pour `addons` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="table(name,versioning_enabled)" | grep "$SERVICE"
@@ -1060,18 +1060,18 @@ gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
 
 Rechargez le contact et téléchargez la pièce jointe : elle doit toujours s'ouvrir. Les pièces jointes résident dans `/mnt/filestore` sur NFS, et non dans le conteneur, ce qui leur permet de survivre aux révisions et à la mise à l'échelle à zéro (scale-to-zero). (La **Mise à jour** suivante supprime à nouveau la variable `LAB_RESTART`, ce qui est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Importez un module Odoo personnalisé dans le bucket d'addons (`gcloud storage cp -r my_module "gs://gcs-$SERVICE-addons/"`), redémarrez comme ci-dessus, puis activez le mode développeur dans Odoo et allez dans **Applications → Mettre à jour la liste des applications** — il apparaît car `/mnt/extra-addons` se trouve sur le chemin des addons d'Odoo.
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Ne nommez pas une entrée `gcs_volumes` `addons` : cela remplacerait le montage `/mnt/extra-addons` du module. Avec un autre chemin, les modules personnalisés disparaîtraient d'Odoo.
 - La suppression d'une entrée de `storage_buckets` (y compris la valeur par défaut `data`) supprime ce bucket et son contenu (`force_destroy` est défini sur true par défaut).
 - Ne désactivez pas `enable_nfs` et ne déplacez pas `nfs_mount_path` : le script de démarrage écrit `odoo.conf` et le filestore sous `/mnt`, et sans ce partage, chaque pièce jointe est perdue lors d'un redémarrage.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data" }]
@@ -1082,14 +1082,14 @@ Ceci supprime `gcs-$SERVICE-media` et rétablit le montage des addons à sa vale
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** faire pivoter automatiquement le mot de données d'Odoo et confirmer qu'une rotation atteint Odoo sans interruption de service.
 
 **Vous allez :** activer le mécanisme de rotation · déclencher une rotation à la demande · déployer une nouvelle révision et confirmer qu'Odoo met à jour sa configuration · comprendre quels champs de base de données sont figés.
 **Temps :** 25-30 min · **Coût :** négligeable (un répartiteur avec mise à l'échelle à zéro et un job) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1100,7 +1100,7 @@ Ceci supprime `gcs-$SERVICE-media` et rétablit le montage des addons à sa vale
 | `enable_auto_password_rotation` | `false` | Oui | Déploie un job de rotation (`$SERVICE-pw-rotator`) et un répartiteur, déclenché sur `secret_rotation_period` (Lab 6) |
 | `rotation_propagation_delay_sec` | `90` | Oui | Secondes pendant lesquelles le rotateur patiente après l'écriture de la nouvelle version avant de désactiver l'ancienne |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
@@ -1108,11 +1108,11 @@ rotation_propagation_delay_sec = 120
 # secret_rotation_period (Group 6) stays "2592000s" = every 30 days
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 Environ 15 à 20 nouvelles ressources : le job de rotation et son compte de service, un service répartiteur avec mise à l'échelle à zéro (`$SERVICE-rot-dispatch`), un déclencheur Eventarc et le câblage Pub/Sub. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run jobs describe "$SERVICE-pw-rotator" --project="$PROJECT" --region="$REGION" --format="value(name)"
@@ -1136,19 +1136,19 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/web/login"     # expect 2
 
 Attendu : `Reconciled database connection settings in /mnt/odoo.conf.` et aucune ligne `password authentication failed`.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Consultez les journaux du rotateur pour suivre ses étapes numérotées (recherche de la version actuelle → génération → mise à jour de Cloud SQL → écriture du secret → attente → désactivation de l'ancienne) :
   `gcloud logging read "resource.labels.job_name=\"$SERVICE-pw-rotator\"" --project="$PROJECT" --limit=30 --format="value(textPayload)"`.
 - Confirmez que `application_database_name` est inerte : la base de données utilisée par Odoo est `gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT" | grep -i odoo`, nommée d'après `$SERVICE` quel que soit ce champ.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` n'est pas update-safe.** Sa modification écrit un nouveau mot de passe et détruit l'ancienne version du secret, tandis que la base de données conserve l'ancien. Réexécutez `gcloud run jobs execute "$SERVICE-db-init" ... --wait`, qui définit le mot de passe du rôle à partir du secret, puis déployez une nouvelle révision (comme ci-dessus).
 - Après chaque rotation, déployez une nouvelle révision (ou laissez la mise à l'échelle à zéro remplacer l'instance) avant que les connexions de l'ancienne version ne soient à nouveau nécessaires.
 - Ne définissez jamais `database_type` sur MySQL ou `NONE` pour Odoo.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation  = false
@@ -1157,7 +1157,7 @@ rotation_propagation_delay_sec = 90
 
 Les ressources de rotation sont supprimées ; le mot de passe actuel reste inchangé.
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajoutez vos propres jobs uniques et récurrents autour d'Odoo tout en conservant les
 > `nfs-init` et `db-init` propres au module.
@@ -1166,14 +1166,14 @@ Les ressources de rotation sont supprimées ; le mot de passe actuel reste incha
 indique la taille du filestore · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
 | `initialization_jobs` | `[]` | Oui | Jobs uniques (`$SERVICE-<name>`). Ils sont ajoutés aux `nfs-init` et `db-init` du module ; un job portant l'un de ces noms le remplace |
 | `cron_jobs` | `[]` | Oui | Jobs récurrents : un Cloud Run job `$SERVICE-<name>` déclenché par Cloud Scheduler `$SERVICE-<name>-trigger` (UTC) |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1192,12 +1192,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-filestore-size` ainsi que le déclencheur du planificateur, et exécute la
 chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in nfs-init db-init lab-marker; do
@@ -1218,12 +1218,12 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-filestore-size\"" --pro
 Attendu : chaque init job a réussi dans l'ordre de la chaîne (`lab-marker` se termine après `db-init`), le
 planificateur est `ENABLED` avec votre cron, et l'exécution manuelle journalise la taille du filestore.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et relâchez un apply : le job du planificateur devient `PAUSED`.
 - Ajoutez `secret_env_vars` à un job pour lui attribuer un secret, comme le fait `db-init`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne nommez pas l'un de vos jobs `nfs-init` ou `db-init` : cela remplacerait le job du module, et un
   déploiement à neuf se retrouverait alors avec des droits NFS incorrects ou sans rôle de base de données.
@@ -1231,7 +1231,7 @@ planificateur est `ENABLED` avec votre cron, et l'exécution manuelle journalise
 - Les init jobs contournent le point d'entrée du conteneur Odoo ; ce sont des conteneurs simples dotés de votre commande.
 - Les Cloud Run Jobs nécessitent au moins 1 vCPU / 512 Mio ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1243,7 +1243,7 @@ le souhaitez en l'ajoutant à une exécution cron ultérieure, ou laissez-le —
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajustez les sondes d'Odoo à son temps de démarrage, obtenez un test de disponibilité qui vous envoie des alertes, et ajoutez
 > votre propre alerte sur métrique.
@@ -1254,7 +1254,7 @@ ajouter une alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1265,7 +1265,7 @@ ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test d
 | `uptime_check_config` | `{ enabled = false, path = "/" }` | Non | Test de disponibilité Cloud Monitoring (créé uniquement lorsque le déploiement `min_instance_count >= 1`) |
 | `alert_policies` | `[]` | Oui | Alertes sur métriques personnalisées envoyées à `support_users` |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1284,12 +1284,12 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) ainsi que votre politique d'alerte,
 et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1304,7 +1304,7 @@ Attendu : la sonde de vivacité indique `periodSeconds: 60` ; un test de disponi
 répartiteur de charge si le Lab 10 est appliqué) ; une politique `$SERVICE-odoo-request-volume`. Dans la console,
 **Monitoring → Uptime checks** montre que le test réussit depuis plusieurs régions en quelques minutes.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et relâchez un apply : le test de disponibilité est supprimé. C'est délibéré — un
   test ciblant un service passant à zéro indique soit qu'il est arrêté pendant son sommeil, soit qu'il reste chaud
@@ -1312,7 +1312,7 @@ répartiteur de charge si le Lab 10 est appliqué) ; une politique `$SERVICE-odo
 - Modifiez `startup_probe_config` et constatez qu'aucun changement n'intervient sur la révision — confirmant ainsi quels champs
   sont modifiables à chaud.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : l'interface front-end de Cloud Run répond elle-même à ce chemin, de sorte
 - qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1321,7 +1321,7 @@ répartiteur de charge si le Lab 10 est appliqué) ; une politique `$SERVICE-odo
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1335,7 +1335,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** fournir à Odoo un point de terminaison Redis en utilisant le serveur Redis co-hébergé sur la VM NFS partagée,
 > et vérifier précisément ce que le module câble.
@@ -1345,7 +1345,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 **Durée :** 15 min · **Coût :** aucun (Redis s'exécute sur la VM NFS existante) · **Prérequis :** NFS activé
 (valeur par défaut).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1354,7 +1354,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 | `redis_port` | `6379` | Oui | Port Redis |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne requiert pas d'authentification. Pour les déploiements de production utilisant Memorystore avec l'authentification (AUTH) activée, définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform, restreignez donc l'accès à cet état. La définition d'une valeur MODIFIE également ce que le socle (Foundation) injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://host:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement simple et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit par conséquent le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1362,11 +1362,11 @@ redis_host   = ""      # use the Redis on the shared NFS VM
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Mise à jour sur place et nouvelle révision ; environ 2 à 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1380,7 +1380,7 @@ Attendu : `ENABLE_REDIS` vaut `true` ; `REDIS_HOST` correspond à l'IP interne d
 `RAD_REDIS_USERNAME` et `RAD_REDIS_AUTH_REQUIRED`, lorsque le Redis du locataire possède un mot de passe) ; et le journal de démarrage indique
 `Configured Redis: host=<ip> port=6379`.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - **Ce qui le lit.** Odoo Community standard conserve ses sessions dans son répertoire de données — ici
   `/mnt/filestore/sessions` sur le partage NFS partagé, que chaque instance voit déjà. Les
@@ -1394,13 +1394,13 @@ Attendu : `ENABLE_REDIS` vaut `true` ; `REDIS_HOST` correspond à l'IP interne d
 - Définissez `redis_auth` et comparez la liste des variables d'environnement : `REDIS_URL` disparaît et `REDIS_AUTH` apparaît en tant
   que référence de secret.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `enable_redis = true` avec un `redis_host` vide nécessite NFS (activé ou détectable) ; dans le cas contraire, le
   plan échoue, car la VM NFS constitue l'hôte Redis de secours.
 - Si vous utilisez Filestore à la place de la VM NFS, il n'y a pas de Redis co-hébergé — définissez explicitement `redis_host`.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1411,7 +1411,7 @@ redis_auth   = ""
 Au démarrage suivant, le script de démarrage supprime les lignes `redis_*` obsolètes de `odoo.conf` et consigne
 `Redis disabled`.
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** enregistrer chaque lecture et écriture de données sur les API du projet, et voir comment le module signale un périmètre VPC Service Controls qu'il a pu ou n'a pas pu créer.
 
@@ -1419,7 +1419,7 @@ Au démarrage suivant, le script de démarrage supprime les lignes `redis_*` obs
 **Durée :** 15–20 min · **Coût :** oui — les journaux d'audit DATA_READ/DATA_WRITE augmentent le volume de logs ·
 **Prérequis / configuration externe :** un périmètre VPC-SC nécessite que le projet se trouve dans une **organisation** que vous pouvez administrer ; les projets nichés dans des dossiers nécessitent de configurer `organization_id`. Ces champs sont masqués sur le formulaire dans les projets gérés par RAD.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1429,7 +1429,7 @@ Au démarrage suivant, le script de démarrage supprime les lignes `redis_*` obs
 | `organization_id` | `""` | Yes | Nécessaire lorsque le projet se trouve dans un dossier |
 | `enable_audit_logging` | `false` | No | Journaux d'audit DATA_READ, DATA_WRITE et ADMIN_READ pour tous les services du projet |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1439,12 +1439,12 @@ vpc_cidr_ranges      = []
 organization_id      = ""      # set it if your project is under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Ajoute la configuration d'audit du projet et, si l'organisation est joignable, un niveau d'accès et un périmètre en mode simulation (dry-run). Si l'organisation ne peut pas être découverte, l'apply affiche `WARNING: VPC Service Controls skipped — project is nested under a folder` et continue.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format=json | jq '.auditConfigs'
@@ -1456,18 +1456,18 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' \
 
 Comparez ensuite les sorties (outputs) du module sur la page de déploiement : `vpc_sc_enabled` vous indique si un périmètre existe réellement (`false` lorsqu'il a été ignoré, même si vous l'aviez demandé), et `audit_logging_enabled` doit être égal à `true`.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Avec une organisation : listez le périmètre
   (`gcloud access-context-manager perimeters dry-run list --policy=<policy-id>`), utilisez Odoo,
   et recherchez les violations en mode simulation (dry-run) dans Logging avant même de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - La configuration d'audit est un **singleton à l'échelle du projet** partagé par toutes les applications qui l'activent ; la désactiver ici la désactive pour le projet entier.
 - Appliquer un périmètre (`vpc_sc_dry_run = false`) peut bloquer les propres appels de la plateforme ; ne le faites qu'après une période de simulation (dry-run) propre.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1477,7 +1477,7 @@ enable_audit_logging = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
@@ -1527,7 +1527,7 @@ enable_audit_logging = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux (Logs)** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1556,7 +1556,7 @@ enable_audit_logging = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer.
 
@@ -1593,7 +1593,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (Corbeille) (**Delete**). La suppression lance `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, la base de données Cloud SQL, les secrets Secret Manager, le sous-arbre NFS de l'application, les buckets GCS (y compris le bucket de sauvegarde), les jobs et les plannings, tout équilibreur de charge et politique Cloud Armor, le mécanisme de rotation et un compte de service dédié avec ses rôles au niveau du projet. Les ressources appartenant à **Services_GCP** (le VPC, l'instance Cloud SQL partagée, le serveur NFS, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1620,7 +1620,7 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme ou le wrapper les définit.
 
@@ -1644,7 +1644,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme ou le wrapper 
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Task / Lab | Group | Type | Outcome |
 |---|---|---|---|

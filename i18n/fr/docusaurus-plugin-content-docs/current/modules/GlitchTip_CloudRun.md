@@ -89,7 +89,7 @@ Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket �
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [tarification de GlitchTip hébergé](https://glitchtip.com/pricing) pour les chiffres de GlitchTip hébergé.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 GlitchTip s'exécute sous forme de conteneur Python sur Cloud Run v2, desservi par **Granian** sur le port
 8080. Le rôle de serveur `all_in_one` exécute le serveur web, le worker de tâches et le
@@ -164,7 +164,7 @@ sûrs. Comme le worker/beat sont en cours de processus, le service est maintenu 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 GlitchTip stocke toutes les données applicatives (projets, incidents, événements, utilisateurs et file d'attente de tâches) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement, les jobs `db-init` et `glitchtip-migrate` créent la base de données et l'utilisateur, exécutent les migrations et créent le superutilisateur.
 
@@ -180,7 +180,7 @@ GlitchTip stocke toutes les données applicatives (projets, incidents, événeme
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs).
 Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Cloud Storage & NFS {#c-cloud-storage--nfs}
+### C. Cloud Storage et NFS {#c-cloud-storage--nfs}
 
 Un bucket de données **Cloud Storage** dédié (suffixe `storage`) est provisionné automatiquement.
 Les source maps importées par GlitchTip sont stockées sur **NFS** monté par défaut à l'emplacement
@@ -258,7 +258,7 @@ règles d'alerte facultatifs.
 
 ---
 
-## 3. GlitchTip Application Behaviour {#3-glitchtip-application-behaviour}
+## 3. Comportement de l'application GlitchTip {#3-glitchtip-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` (`postgres:15-alpine`) se connecte
   via le Cloud SQL Auth Proxy, crée de manière idempotente la base de données et
@@ -313,18 +313,18 @@ standard.
 | `support_users` | `[]` | Adresses e-mail autorisées à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `glitchtip` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
 | `display_name` | `GlitchTip Error Tracking` | Nom explicite affiché dans l'interface utilisateur de la plateforme. |
 | `description` | `GlitchTip - Open-source Sentry-compatible error tracking platform` | Brève description de l'objectif de l'application. |
 | `application_version` | `7.0.3` | Tag d'image GlitchTip ; pilote le build `FROM glitchtip/glitchtip:<tag>`. La version 7 nécessite une base de données migrée en version 6.0.9 ou ultérieure ; toutes les versions fournies par ce module sont plus récentes. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `container_image_source` | `custom` | GlitchTip est un build personnalisé léger ; conservez `custom`. |
@@ -364,7 +364,7 @@ standard.
 | `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration Cloud Build / Cloud Deploy standard pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -399,7 +399,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -426,7 +426,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `uptime_check_config` | désactivé (`enabled=false`, chemin `/`) | Test de disponibilité Cloud Monitoring. |
 | `alert_policies` | `[]` | Règles d'alerte métriques. |
 
-### Group 21 — Redis Cache & Queue {#group-21--redis-cache--queue}
+### Groupe 21 — Cache et file d'attente Redis {#group-21--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -445,7 +445,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Obtenues lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -475,7 +475,7 @@ Obtenues lors d'un déploiement réussi — le moyen le plus rapide de localiser
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

@@ -165,7 +165,7 @@ pour la fenêtre de pause/restauration et la mise en garde concernant le bucket
 de sauvegarde ; les prix changent, vérifiez chaque source avant de vous fier à
 un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 BookStack s'exécute en tant que charge de travail web PHP sur GKE Autopilot. Le déploiement connecte
 un ensemble ciblé de services Google Cloud :
@@ -238,7 +238,7 @@ utilisant la stratégie `Recreate`.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
 et du type de charge de travail (Déploiement vs StatefulSet).
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 BookStack stocke toutes les données de l'application (livres, pages, utilisateurs, révisions, autorisations)
 dans une instance Cloud SQL pour MySQL 8.0 gérée. Les pods y accèdent de manière privée via
@@ -309,7 +309,7 @@ Le nom du secret du mot de passe de la base de données se trouve dans les
 [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour l'intégration et la
 rotation de Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP Cloud Load Balancing externe avec un domaine personnalisé et un certificat géré par Google (`enable_custom_domain = true`), et une adresse IP statique est réservée (`reserve_static_ip = true`) afin que l'adresse persiste lors des redéploiements.
 
@@ -338,7 +338,7 @@ d'alerte facultatifs sont disponibles.
 
 ---
 
-## 3. BookStack Application Behaviour {#3-bookstack-application-behaviour}
+## 3. Comportement de l'application BookStack {#3-bookstack-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de `mysql:8.0-debian`. Il détecte le socket Cloud SQL ou le point de terminaison TCP, attend que MySQL soit joignable, crée la base de données et l'utilisateur de l'application, accorde les privilèges, vérifie que l'utilisateur de l'app peut se connecter, et arrête proprement le sidecar Cloud SQL Auth Proxy. Le job est idempotent et peut être relancé en toute sécurité (`max_retries = 3`).
 - **Migration automatique du schéma au démarrage.** L'image LinuxServer de BookStack exécute `php artisan migrate --force` automatiquement à chaque démarrage de conteneur, de sorte que le schéma est créé au premier démarrage et mis à niveau lors des démarrages ultérieurs — il n'y a **pas de job de migration séparé**.
@@ -386,9 +386,9 @@ standard.
 | `application_description` | `BookStack wiki on GKE Autopilot` | Description de la charge de travail. |
 | `application_version` | `latest` | Tag d'image `linuxserver/bookstack` ; épingler (par exemple `version-v24.10`) en production. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` sur true pour provisionner uniquement l'infrastructure. |
 | `container_image_source` | `prebuilt` | Déploie l'image LinuxServer mise en miroir directement — sans build personnalisé. |
@@ -469,7 +469,7 @@ standard.
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires déployés avec BookStack. |
 
-### Group 12 — CI/CD & Binary Authorization {#group-12--cicd--binary-authorization}
+### Groupe 12 — CI/CD et Binary Authorization {#group-12--cicd--binary-authorization}
 
 Intégration Cloud Build / Cloud Deploy standard pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
@@ -477,7 +477,7 @@ Intégration Cloud Build / Cloud Deploy standard pour App_GKE — voir [App_GKE]
 
 Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses buckets et ses fichiers, et démarre vide : le contenu actuel du site reste là où il est et n'est pas copié.
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -518,7 +518,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
 | `rotation_propagation_delay_sec` | `90` | Secondes à attendre après la rotation avant de redémarrer les pods en continu. |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -535,7 +535,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 `custom_sql_scripts_use_root` — exécuter du SQL à partir d'un bucket GCS après le
 provisionnement. Voir [App_GKE](App_GKE.md).
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -544,7 +544,7 @@ provisionnement. Voir [App_GKE](App_GKE.md).
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements. |
 | `network_tags` | `["nfsserver"]` | Tags réseau des nœuds/pods ; `nfsserver` est requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 > **Warning:** L'activation d'IAP nécessite une authentification d'identité Google pour **toutes**
 > les requêtes entrantes, bloquant les lecteurs anonymes du wiki. N'activez IAP que lorsque
@@ -578,7 +578,7 @@ provisionnement. Voir [App_GKE](App_GKE.md).
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -612,7 +612,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

@@ -67,7 +67,7 @@ La suppression ne fait faire des économies que si Healthchecks devait par aille
 
 Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, pensez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 Sessions de lab (lab sessions), pour la formation : un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien.
 Tout est supprimé à la fin de la session et les crédits inutilisés sont restitués au formateur.
@@ -78,7 +78,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics de l'API Cloud Billing de Google ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les frais propres de RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression et la restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations concernant la pause et la restauration ; [https://healthchecks.io/pricing/](https://healthchecks.io/pricing/) pour les chiffres de Healthchecks.io cités ci-dessus, vérifiés le 8 octobre 2026.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Healthchecks s'exécute sous forme de conteneur Django/uWSGI sur Cloud Run v2. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -105,7 +105,7 @@ Healthchecks s'exécute sous forme de conteneur Django/uWSGI sur Cloud Run v2. L
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Healthchecks service {#a-cloud-run--the-healthchecks-service}
+### A. Cloud Run — le service Healthchecks {#a-cloud-run--the-healthchecks-service}
 
 Healthchecks s'exécute en tant que service Cloud Run v2. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements en douceur.
 
@@ -119,7 +119,7 @@ Healthchecks s'exécute en tant que service Cloud Run v2. Chaque déploiement cr
 
 Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Healthchecks stocke toutes les données de l'application (vérifications, pings, intégrations, utilisateurs, historique des alertes) dans une instance gérée Cloud SQL pour PostgreSQL 15. Le service se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, des jobs d'initialisation créent la base de données/le rôle de l'application et amorcent le compte administrateur initial.
 
@@ -147,7 +147,7 @@ Deux valeurs cryptographiques sont générées automatiquement et stockées dans
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les détails relatifs à l'injection et à la rotation.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Le service est accessible via son URL `run.app` par défaut. Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, Cloud CDN et Cloud Armor peut être superposé.
 
@@ -160,7 +160,7 @@ Le service est accessible via son URL `run.app` par défaut. Un équilibreur de 
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 Les journaux de conteneur (y compris les workers d'arrière-plan `sendalerts`/`sendreports`, qui écrivent dans le même flux stdout que le serveur web) affluent vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL affluent vers Cloud Monitoring, avec des tests de disponibilité et des règles d'alerte optionnels.
 
@@ -172,7 +172,7 @@ Les journaux de conteneur (y compris les workers d'arrière-plan `sendalerts`/`s
 
 ---
 
-## 3. Healthchecks Application Behaviour {#3-healthchecks-application-behaviour}
+## 3. Comportement de l'application Healthchecks {#3-healthchecks-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job d'initialisation `db-init` s'exécute en utilisant `postgres:15-alpine`. Il se connecte via le Cloud SQL Auth Proxy et crée de manière idempotente le rôle et la base de données de l'application. Le job peut être relancé en toute sécurité.
 - **Amorçage du compte administrateur.** Le job `admin-bootstrap` (utilisant l'image Healthchecks elle-même) exécute `manage.py migrate --noinput`, puis `manage.py
@@ -190,11 +190,11 @@ Les journaux de conteneur (y compris les workers d'arrière-plan `sendalerts`/`s
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Healthchecks sont répertoriés ; toutes les autres entrées sont héritées de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -207,7 +207,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 > Un site initialement installé avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez
 > saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -219,21 +219,21 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `cpu_always_allocated` | `true` | Requis pour que la boucle d'alerte intégrée s'exécute de manière fiable entre les requêtes. |
 | `enable_cloudsql_volume` | `true` | Socket Unix du Cloud SQL Auth Proxy — `DB_HOST` est un paramètre libpq/psycopg distinct, de sorte que le répertoire du socket fonctionne tel quel. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Configurez `EMAIL_HOST`/`EMAIL_PORT`/`EMAIL_HOST_USER` ici pour une livraison réelle des alertes. Ne définissez pas `DB`, `SECRET_KEY` ou `DB_*` — injectés automatiquement. |
 | `secret_environment_variables` | `{}` | À utiliser pour `EMAIL_HOST_PASSWORD` ou d'autres identifiants SMTP sensibles. |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Valeur par défaut héritée. Healthchecks n'a pas besoin de système de fichiers partagé, définissez-le donc sur `false` lors du déploiement. |
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Valeur par défaut générique du socle ; non utilisée par l'application elle-même. |
 
-### Group 12 — Database {#group-12--database}
+### Groupe 12 — Base de données {#group-12--database}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -241,20 +241,20 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_database_name` | `healthchecks_db` | Immuable après le premier déploiement. |
 | `application_database_user` | `healthchecks_user` | Mot de passe généré automatiquement dans Secret Manager. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs intégrés `db-init` + `admin-bootstrap`. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/` délai de 60s | Aucun point de terminaison de santé dédié n'existe ; `/` correspond à la page de connexion publique. |
 | `liveness_probe` | HTTP `/` délai de 30s | Même justification. |
 
-### Group 21 — Redis {#group-21--redis}
+### Groupe 21 — Redis {#group-21--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -262,7 +262,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ---
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -270,7 +270,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 **Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `SECRET_KEY` : une valeur de contrôle des clés d'API des projets, de sorte que les clés créées auparavant cessent de fonctionner sous un autre ; les adresses de ping ne sont pas affectées. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde la mentionne dans son journal. Une restauration ne s'arrête pas pour elle : avec une autre clé, tout le reste est présent, seule cette partie ne l'est pas. Conservez la valeur là où vous gardez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { SECRET_KEY = "..." }`. Une clé n'est attribuée que lorsque le secret du site est créé ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Clés après une restauration ».
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sortie | Description |
 |---|---|
@@ -288,7 +288,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -308,7 +308,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Healthchecks sur Cloud Run](../labs/Healthchecks_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Healthchecks sur GKE Autopilot](Healthchecks_GKE.md) — la même application sur Kubernetes, pour lorsque vous avez besoin de l'autre cible de déploiement.

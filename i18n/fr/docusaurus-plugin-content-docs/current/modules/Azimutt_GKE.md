@@ -71,7 +71,7 @@ C'est la solution de repli pour un projet dont vous êtes propriétaire, ou une 
 - **Conservez d'abord vos données.** Tout ce qu'Azimutt écrit dans un compartiment de sauvegarde à l'intérieur du déploiement est supprimé avec lui — copiez la dernière sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment que vous conservez) avant la suppression si vous souhaitez la garder.
 - **RAD ne recrée pas pour vous un déploiement supprimé.** Vous devez saisir à nouveau les paramètres lors du redéploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant dispose d'Azimutt dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour son propre compte. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute Azimutt pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation s'interrompt et les données sont conservées, de sorte que personne ne reçoit de frais imprévus. À la fin, le partenaire cède le projet et les déploiements deviennent ceux du client.
@@ -80,7 +80,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud issus de l'API Cloud Billing Catalog ; tarifs et estimation des crédits journaliers de RAD sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration. Les prix sont sujets à modification ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Azimutt s'exécute sous la forme d'une unique charge de travail web Elixir/Phoenix à l'écoute sur le port **4000**. Le déploiement connecte un ensemble ciblé de services Google Cloud :
 
@@ -112,7 +112,7 @@ Azimutt s'exécute sous la forme d'une unique charge de travail web Elixir/Phoen
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Azimutt workload {#a-gke-autopilot--the-azimutt-workload}
+### A. GKE Autopilot — la charge de travail Azimutt {#a-gke-autopilot--the-azimutt-workload}
 
 Les pods Azimutt sont planifiés sur Autopilot, qui facture le CPU et la mémoire réellement demandés par les pods. L'autoscaling horizontal des pods (HPA) dimensionne le déploiement entre les nombres de réplicas minimum et maximum.
 
@@ -126,7 +126,7 @@ Les pods Azimutt sont planifiés sur Autopilot, qui facture le CPU et la mémoir
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Azimutt stocke toutes les données applicatives (schémas, diagrammes, dispositions, utilisateurs, sources) dans une instance gérée Cloud SQL pour PostgreSQL 15. Les pods y accèdent par l'intermédiaire du conteneur d'accompagnement **Cloud SQL Auth Proxy** sur `127.0.0.1` (TLS terminé par le proxy, d'où `DATABASE_ENABLE_SSL=false`). Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle applicatifs ; Azimutt exécute ensuite ses propres migrations Ecto au démarrage.
 
@@ -186,7 +186,7 @@ L'image d'Azimutt est un wrapper léger construit FROM `ghcr.io/azimuttapp/azimu
   gcloud artifacts docker images list <region>-docker.pkg.dev/$PROJECT/<repo> --include-tags
   ```
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée par le biais d'une adresse IP externe Cloud Load Balancing (`service_type = LoadBalancer`). Un domaine personnalisé doté d'un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée afin que l'adresse persiste lors des redéploiements. `session_affinity = ClientIP` permet de maintenir un client épinglé à un seul pod.
 
@@ -201,7 +201,7 @@ Par défaut, la charge de travail est exposée par le biais d'une adresse IP ext
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails relatifs aux adresses IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les flux de sortie standard (stdout/stderr) des pods sont acheminés vers Cloud Logging ; les métriques de GKE et Cloud SQL vont vers Cloud Monitoring. Des tests de disponibilité et des politiques d'alerte optionnels sont disponibles. Les lignes `cloud-entrypoint` affichent le chemin résolu `DATABASE_URL`, `PHX_HOST` et `PORT`.
 
@@ -214,7 +214,7 @@ Les flux de sortie standard (stdout/stderr) des pods sont acheminés vers Cloud 
 
 ---
 
-## 3. Azimutt Application Behaviour {#3-azimutt-application-behaviour}
+## 3. Comportement de l'application Azimutt {#3-azimutt-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il crée de manière idempotente le rôle applicatif (`LOGIN CREATEDB`) et la base de données, accorde les privilèges `ALL` sur la base de données et le schéma `public`, et définit le propriétaire du schéma (`ALTER`) — Azimutt a besoin de droits DDL complets car il exécute ses propres migrations. Le job signale ensuite au conteneur d'accompagnement Auth Proxy de s'arrêter (`/quitquitquit`) afin que le pod du Job se termine. Opération réexécutable sans risque.
 - **Les migrations s'exécutent au démarrage.** La commande du conteneur est `/app/bin/migrate && /app/bin/server`, ce qui permet à Ecto d'appliquer les migrations en attente à chaque démarrage avant que le point de terminaison Phoenix ne s'attache. La mise à niveau de `application_version` applique automatiquement les modifications de schéma.
@@ -230,11 +230,11 @@ Les flux de sortie standard (stdout/stderr) des pods sont acheminés vers Cloud 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Azimutt sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -243,7 +243,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -253,7 +253,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -263,7 +263,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -275,7 +275,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -285,7 +285,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -293,7 +293,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 9 — Reliability Policies {#group-9--reliability-policies}
+### Groupe 9 — Politiques de fiabilité {#group-9--reliability-policies}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -301,7 +301,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -312,7 +312,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 11 — Jobs & Scheduled Tasks {#group-11--jobs--scheduled-tasks}
+### Groupe 11 — Jobs et tâches planifiées {#group-11--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -320,7 +320,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -329,7 +329,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 15 — Redis Cache & Queue {#group-15--redis-cache--queue}
+### Groupe 15 — Cache et file d'attente Redis {#group-15--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -338,7 +338,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -355,11 +355,11 @@ Comportement standard d'App_GKE — `enable_custom_domain`, `reserve_static_ip`,
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du Service Kubernetes. |
 | `namespace` | Espace de noms (namespace) dans lequel s'exécute la charge de travail. |
@@ -387,7 +387,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -414,7 +414,7 @@ Pour connaître le comportement du socle mentionné tout au long de ce document 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Azimutt sur GKE Autopilot](../labs/Azimutt_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Azimutt sur Google Cloud Run](Azimutt_CloudRun.md) — la même application sur Cloud Run, si vous avez besoin de l'autre cible de déploiement.

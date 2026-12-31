@@ -257,7 +257,7 @@ Avant de supprimer l'ancien site :
 
 Ne remplacez pas l'adresse à l'aide de requêtes SQL brutes : WordPress conserve certains paramètres sous forme de listes incluant la longueur de chaque texte, et cette structure est corrompue lorsque la longueur change. Le plugin réécrit ces données correctement.
 
-### Setting up a new site: the setup password {#setting-up-a-new-site-the-setup-password}
+### Configurer un nouveau site : le mot de passe de configuration {#setting-up-a-new-site-the-setup-password}
 
 WordPress ne dispose d'aucun administrateur tant qu'un utilisateur n'a pas complété sa page de configuration, et la première personne à le faire devient propriétaire du site. Par conséquent, ce module demande d'abord un **mot de passe de configuration**. Vous en avez besoin une seule fois :
 

@@ -87,7 +87,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegarde ; les prix changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Cal.diy s'exécute sous la forme d'une charge de travail web Next.js (Node.js). Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -137,7 +137,7 @@ déploiement entre le nombre minimum et maximum de réplicas.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et
 du type de charge de travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Cal.diy stocke toutes les données de l'application (réservations, utilisateurs, plannings, intégrations) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix, de sorte qu'aucune IP publique n'est exposée. Lors du premier déploiement, une séquence de jobs d'initialisation crée la base de données et l'utilisateur, exécute les migrations de schéma Prisma et initialise la boutique d'applications (app store).
 
@@ -187,7 +187,7 @@ Le nom du secret du mot de passe de la base de données se trouve dans les
 [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour l'intégration et la
 rotation de Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé, et une IP statique peut être réservée pour que l'adresse persiste lors des redeploys.
 
@@ -216,7 +216,7 @@ et des stratégies d'alerte facultatifs sont disponibles.
 
 ---
 
-## 3. Cal.diy Application Behaviour {#3-caldiy-application-behaviour}
+## 3. Comportement de l'application Cal.diy {#3-caldiy-application-behaviour}
 
 - **Séquence d'initialisation du premier déploiement.** Trois jobs Kubernetes s'exécutent avant le
   démarrage de l'application, dans l'ordre :
@@ -329,7 +329,7 @@ comportement et ses valeurs par défaut standard.
 | `enable_vertical_pod_autoscaling` | `false` | Laisser Autopilot ajuster automatiquement les requêtes de ressources. |
 | `timeout_seconds` | `300` | Nombre maximal de secondes pendant lesquelles l'équilibreur de charge attend une réponse du pod. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -340,7 +340,7 @@ comportement et ses valeurs par défaut standard.
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service (zéro downtime). |
 | `rotation_propagation_delay_sec` | `90` | Secondes à attendre après la rotation avant de redémarrer les pods. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -377,7 +377,7 @@ comportement et ses valeurs par défaut standard.
 | `uptime_check_config` | désactivé | Test de disponibilité Cloud Monitoring facultatif. |
 | `alert_policies` | `[]` | Stratégies d'alerte métriques facultatives. |
 
-### Group 11 — Jobs & Scheduled Tasks {#group-11--jobs--scheduled-tasks}
+### Groupe 11 — Jobs et tâches planifiées {#group-11--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -385,7 +385,7 @@ comportement et ses valeurs par défaut standard.
 | `cron_jobs` | `[]` | CronJobs Kubernetes récurrents. S'ajoutent aux deux jobs de rappel fournis par le module. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires à exécuter aux côtés du conteneur principal. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
@@ -433,7 +433,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_postgres_extensions` | `false` | Installer les extensions PostgreSQL après le provisionnement. |
 | `postgres_extensions` | `[]` | Liste des extensions à installer (par exemple, `['uuid-ossp']`). |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -459,9 +459,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'équilibreur de charge. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Exiger une connexion Google devant Cal.diy. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
@@ -492,7 +492,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -525,7 +525,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

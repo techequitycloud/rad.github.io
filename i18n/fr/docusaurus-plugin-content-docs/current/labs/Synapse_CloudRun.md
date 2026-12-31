@@ -137,7 +137,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis la CLI ou l'Explorateur de journaux (Logs Explorer) :
 
@@ -156,7 +156,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance les plus probables. Il s'agit de
 diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Synapse.
@@ -196,7 +196,7 @@ immutables après le premier démarrage).
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Déploiements** (Deployments), ouvrez le déploiement et cliquez sur l'icône de la **Corbeille**
 (**Supprimer** / **Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement
@@ -210,9 +210,9 @@ le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas su
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
-| Task | Type | Outcome |
+| Tâche | Type | Résultat |
 |---|---|---|
 | 1 — Deploy | Automated | Le module provisionne Cloud Run, Cloud SQL (PostgreSQL 15, collation C), les secrets, le stockage et exécute l'initialisation de la base de données |
 | 2 — Access & verify | Manual | Le test de santé réussit ; connexion en tant que `admin` via l'API Matrix ; connexion d'Element |

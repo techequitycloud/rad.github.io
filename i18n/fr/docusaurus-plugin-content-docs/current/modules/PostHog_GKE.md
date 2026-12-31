@@ -296,7 +296,7 @@ gcloud compute addresses list --project "$PROJECT"
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### I. Cloud Logging & Monitoring {#i-cloud-logging--monitoring}
+### I. Cloud Logging et Monitoring {#i-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods vers Cloud Logging ; les métriques GKE et Cloud
 SQL vers Cloud Monitoring. Des tests de disponibilité et des politiques
@@ -467,7 +467,7 @@ Pour tout autre groupe (CI/CD, Backup & Maintenance, SQL personnalisé, IAP, Clo
 
 ---
 
-### Group 17 — Backup & Restore {#group-17--backup--restore}
+### Groupe 17 — Sauvegarde et restauration {#group-17--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

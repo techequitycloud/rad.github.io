@@ -61,7 +61,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attacher un WAF Cloud Armor qui bloque les injections SQL et les attaques XSS et limite le taux de requêtes, et découvrir ce que `enable_cdn` fait et ne fait pas | 35 min | Oui (règle Armor) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'audit des logs du projet ; examiner un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -70,7 +70,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 - Expliquer quels paramètres de SearXNG sont figés par le wrapper, et pourquoi.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -106,7 +106,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX"
 
 Réexécutez le bloc de noms dérivés après la tâche 1, une fois l'espace de noms créé. Deux variables supplémentaires proviennent du déploiement en cours d'exécution et sont définies lors de la tâche 1 : `HOST` (le nom d'hôte HTTPS public) et `URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour.** Ouvrez le déploiement depuis la page **Déploiements** (**Deployments**), cliquez sur **Mettre à jour** (**Update**), cochez **Activer le mode avancé** (**Enable advanced mode**) pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis validez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Sécurité des mises à jour.** Le tableau des paramètres de chaque lab comporte une colonne **Mise à jour sans risque** (**Update-safe**) issue des métadonnées du module. Un champ signalé comme sûr pour la mise à jour peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce drapeau affiche un avertissement avant sa modification, car le changement peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Appliquer la mise à jour sécurisée** (**Enforce Update Safe**), les champs non signalés sont en lecture seule : il s'agit d'une protection de la plateforme pour un déploiement de production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -117,7 +117,7 @@ Réexécutez le bloc de noms dérivés après la tâche 1, une fois l'espace de 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La version de base correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc traité ici plutôt que dans son propre lab.
 
@@ -157,7 +157,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **Non** (**No**) | L'ID du projet GCP où les ressources sont déployées (par ex. 'my-project-123'). |
 | `tenant_id` | `"demo"` | **Non** (**No**) | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet : réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex. prod, dev, t1) — la limite supérieure est imposée par la limite de 30 caractères des ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 
 1. **Health.** `/healthz` est le chemin des sondes de vivacité, de disponibilité (readiness) et de démarrage ainsi que du
@@ -212,23 +212,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs autorisés à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Oui | Libellés clé-valeur appliqués à toutes les ressources. (par ex., &#123; environment = "dev", team = "platform" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -238,11 +238,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour en place** sur les objets espace de noms, Deployment, compte de service (service account) et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -262,17 +262,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord GKE. Son titre commence par `GKE Application` et non par `SearXNG Search` : la configuration partagée SearXNG ne fournit aucun nom d'affichage, le socle revient donc à sa valeur par défaut (Lab 3). Les libellés, canaux, alertes et le tableau de bord sont vérifiés sur App_GKE. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "${URL}/healthz" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de processeur (CPU).
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20) et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -283,7 +283,7 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** voir quels champs d'identité atteignent réellement le déploiement, épingler SearXNG à une
 > version connue et savoir quel nom ne doit jamais changer.
@@ -293,7 +293,7 @@ observer un nouveau build et un nouveau déploiement (rollout) · confirmer que 
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** le `support_users` du Lab 2
 permet l'existence du tableau de bord ; un tag d'image SearXNG qui existe sur `searxng/searxng`.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -312,19 +312,19 @@ Ce que le code fait avec chacun :
   or la configuration SearXNG n'en fournit aucun. Sur ce module, ils ne modifient rien ; le
   tableau de bord est titré selon la valeur par défaut du socle, `GKE Application`.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "SearXNG (lab)"
 application_version      = "<a-searxng-tag>"   # an exact tag published for searxng/searxng
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Le changement de version exécute Cloud Build (~3 à 5 min) et déploie le Deployment ; avec NFS désactivé,
 la stratégie est `RollingUpdate`, de sorte que le nouveau pod est prêt (Ready) avant que l'ancien ne s'arrête. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'   # …/searxng:<your tag>
@@ -338,7 +338,7 @@ Attendu : le tag de l'image est le vôtre, le rollout se termine, le nom de la c
 titre du tableau de bord n'a **pas** pris en compte `SearXNG (lab)`, et l'API JSON répond toujours. Les builds personnalisés
 et les rollouts déclenchés par une version sont vérifiés sur App_GKE et ne sont pas relancés sur SearXNG.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Avec `application_version = "latest"`, l'image est étiquetée avec la version testée
   `2026.12.26-34c191342`, et une recompilation réutilise ce tag. Les pods utilisent
@@ -347,7 +347,7 @@ et les rollouts déclenchés par une version sont vérifiés sur App_GKE et ne s
   Un test précédent a enregistré qu'une recompilation sous le tag inchangé `latest` ne relançait pas le Deployment de
   lui-même ; `kubectl rollout restart "$WL" -n "$NS"` le prend en compte.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans
   chaque nom de ressource — espace de noms, Deployment, secret, IP de la Gateway — et une modification crée un nouveau
@@ -355,21 +355,21 @@ et les rollouts déclenchés par une version sont vérifiés sur App_GKE et ne s
 - Une version de SearXNG peut renommer les paramètres définis par `settings.rad.yml` ; après un changement de version, exécutez
   à nouveau la vérification JSON de la tâche 2.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "SearXNG Search"
 application_version      = "latest"     # triggers another build
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** contrôler le niveau de mise à l'échelle de SearXNG et la taille de chaque pod, et comprendre quels paramètres d'exécution ne sont appliqués qu'à la création de la charge de travail.
 
 **Vous allez :** augmenter la limite maximale du HPA et allonger le délai d'expiration de l'équilibreur de charge · comprendre pourquoi le minimum reste fixé à un pod · modifier la taille du pod et observer son remplacement · comprendre pourquoi la source de l'image doit rester `custom`.
 **Durée :** 25 min · **Coût :** chaque pod supplémentaire est facturé pour ses demandes de CPU et de mémoire (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans redéployer | Ce qu'elle fait |
 |---|---|---|---|
@@ -394,7 +394,7 @@ Ce qui est actif ici, lu depuis le wrapper :
 - `container_resources` est injecté dans la configuration partagée et dimensionne le pod ; toute modification entraîne son remplacement (voir *Vérification*).
 - `container_image_source` doit rester `custom`. Le Dockerfile de RAD est le seul moyen pour que les formats JSON/CSV, le paramètre du limiteur et la substitution de secret parviennent à SearXNG ; avec `prebuilt`, l'image standard sert la page HTML et refuse `format=json` avec un code 403.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 max_instance_count = 5          # HPA ceiling / cost cap
@@ -406,11 +406,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le HPA et le délai d'expiration du backend sont mis à jour sur place, et le pod est remplacé par la nouvelle taille. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"            # MINPODS 1  MAXPODS 5
@@ -420,19 +420,19 @@ kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 
 Résultat attendu : le HPA indique `MAXPODS 5` mais `MINPODS 1` — votre `min_instance_count = 2` ne l'a pas atteint — et les limites du pod sont celles que vous avez définies (`1` de CPU / `1Gi` ; Autopilot peut arrondir une taille à la valeur supérieure autorisée), car le pod est remplacé par sa nouvelle taille. *La nouvelle taille et le minimum fixe sont lus à partir du code et n'ont pas été mesurés.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver le point concernant l'image (en lecture seule) :** `kubectl exec -n "$NS" "$WL" -c "$APP" -- ls /etc/searxng/`
   affiche `settings.rad.yml`, que seul le build RAD contient.
 - `enable_vertical_pod_autoscaling = true` supprime le HPA ; avec le minimum fixe de 1, la règle de protection du plan contre un minimum supérieur à 1 ne se déclenche pas.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` sont **uniquement pris en compte à la création** sur un déploiement en cours d'exécution : apply réussi, aucun diff, aucun changement.
 - Sur Autopilot, vous payez pour les **requêtes**. Si vous ne définissez pas les requêtes, elles seront égales aux limites.
 - Les moteurs de recherche interrogés par SearXNG peuvent limiter le taux de requêtes ou le bloquer en cas d'utilisation intensive ; plusieurs pods partagent la même adresse de sortie Cloud NAT, de sorte qu'une mise à l'échelle horizontale ne répartit pas cette charge.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count  = 1
@@ -443,14 +443,14 @@ container_resources = { cpu_limit = "500m", memory_limit = "512Mi" }
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ressemblant à des identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · observer une valeur nommée comme un jeton devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Modifiable sans redéployer | Ce qu'elle fait |
 |---|---|---|---|
@@ -460,7 +460,7 @@ container_resources = { cpu_limit = "500m", memory_limit = "512Mi" }
 | `secret_rotation_period` | `"2592000s"` | Oui | Calendrier de rotation des secrets. (par ex., '2592000s' pour 30 jours) |
 | `secret_propagation_delay` | `30` | Oui | Nombre de secondes à attendre après la création d'un secret avant de continuer. (par ex., 30) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglelez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -483,11 +483,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (rolling update). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -510,19 +510,19 @@ gcloud secrets describe "secret-$SERVICE-searxng-key" --project="$PROJECT" --for
 
 Conservez les propres entrées `INSTANCE_NAME` et `AUTOCOMPLETE` du module dans `environment_variables` si vous le souhaitez — votre association remplace l'association par défaut. Un pod qui est `1/1 Running` constitue en soi une preuve ici : un `secretKeyRef` impossible à résoudre empêche un pod de démarrer.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue environ toutes les **120 s**, donc en 1 à 2 minutes environ, `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double souligné (`LAB__KEY`) et observez le rejet de la synchronisation.
 - Vérifié sur App_GKE (variables d'environnement, sentinelle `$(GKE_SERVICE_URL)`, synchronisation et déplacement automatique dans un Secret) ; non réexécuté sur SearXNG.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait pivoter aucun secret — il programme uniquement des notifications.
 - Les valeurs ayant subi une rotation parviennent au Secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = { INSTANCE_NAME = "SearXNG", AUTOCOMPLETE = "" }
@@ -534,7 +534,7 @@ Puis supprimez le secret du lab : `gcloud secrets delete lab-gke-api-key --proje
 
 ---
 
-### Lab 6 — GKE Backend & Cluster (Group 6) {#lab-6--gke-backend--cluster-group-6}
+### Lab 6 — Backend GKE et cluster (Groupe 6) {#lab-6--gke-backend--cluster-group-6}
 
 > **Objectif :** isoler l'espace de noms (namespace) SearXNG avec une NetworkPolicy et ajuster les délais de terminaison et de déploiement, tout en maintenant le chemin de la Gateway et le trafic de recherche sortant opérationnels.
 
@@ -600,7 +600,7 @@ Un nombre de résultats supérieur à zéro constitue la preuve de l'egress : ch
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** donner à chaque réplica son propre disque de bloc persistant en faisant basculer la charge de travail vers un StatefulSet, et prouver que les données survit au remplacement d'un pod.
 
@@ -689,14 +689,14 @@ stateful_fs_group              = 0
 
 Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). **Les PVC ne sont pas supprimés avec le StatefulSet** — supprimez-les pour éviter de continuer à payer : `kubectl delete pvc -n "$NS" -l app="$APP"` (ou `kubectl delete pvc data-$SERVICE-0 -n "$NS"`).
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** plafonner la consommation totale de CPU, de mémoire et le nombre d'objets que l'espace de noms peut utiliser, avec un dimensionnement permettant aux déploiements normaux de passer sans encombre.
 
 **Vous allez :** créer une ResourceQuota avec de la marge · lire l'utilisation en direct par rapport à celle-ci · voir le plan rejeter une valeur de mémoire sous forme d'entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -706,7 +706,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 | `quota_memory_requests` | `""` | Oui | Requêtes mémoire totales autorisées sur l'ensemble des pods. Laissez vide pour ne pas définir de quota. Doit utiliser un suffixe d'unité binaire (ex. : '4Gi', '8192Mi'). |
 | `quota_memory_limits` | `""` | Oui | Limites mémoire totales autorisées sur l'ensemble des pods. Laissez vide pour ne pas définir de quota. Doit utiliser un suffixe d'unité binaire (ex. : '8Gi', '16384Mi'). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -719,11 +719,11 @@ quota_max_services    = "10"
 quota_max_pvcs        = "5"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -732,17 +732,17 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Résultat attendu : `Used` affiche le ou les pods SearXNG en cours d'exécution — il n'y a pas de sidecar proxy — bien en deçà de `Hard`. Vérifié sur App_GKE.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue lors de la validation des variables avant toute modification.
 - Servez-vous du quota pour le rapprocher au plus près de l'utilisation actuelle (par exemple `quota_cpu_requests` égal à la valeur utilisée) et effectuez une montée de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de basculement est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, et non pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les mises à jour progressives (rolling updates) dans une impasse.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -750,14 +750,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** comprendre le budget de perturbation (disruption budget) généré par le plancher d'un pod de SearXNG, et répartir les réplicas entre domaines de défaillance lorsque le HPA en ajoute.
 
 **You will:** lire le PDB par défaut et ses perturbations autorisées · ajouter des contraintes de répartition topologique et les voir sur la spécification du pod · apprendre quelles valeurs de PDB bloquent les drains indéfiniment.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -768,7 +768,7 @@ enable_resource_quota = false
 
 La configuration de base possède déjà un PDB (`enable_pod_disruption_budget = true`, `pdb_min_available = "1"`, et `max_instance_count` supérieur à 1). Avec le plancher fixe d'un pod du wrapper, le HPA exécute généralement exactement un réplica, de sorte que le budget autorise **zéro** perturbation volontaire la plupart du temps.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_pod_disruption_budget = true
@@ -777,11 +777,11 @@ enable_topology_spread       = true
 topology_spread_strict       = false  # safe with few replicas/zones
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le modèle de pod intègre les contraintes de répartition (un déploiement progressif est déclenché). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb "$PREFIX-pdb" -n "$NS"                     # MIN AVAILABLE 1  ALLOWED DISRUPTIONS 0 (with one pod)
@@ -792,17 +792,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 
 `ALLOWED DISRUPTIONS 0` signifie qu'un drain de nœud (par exemple une mise à niveau d'Autopilot) doit attendre ce pod. Le PDB et les contraintes de répartition sont vérifiés sur App_GKE ; la lecture du zéro perturbation découle du plancher fixe et n'a pas été mesurée sur SearXNG.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Générez de la charge jusqu'à ce que le HPA ajoute un second pod (`kubectl get hpa -n "$NS" -w`) ; `ALLOWED
   DISRUPTIONS` devient `1` pendant que deux pods s'exécutent.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant chaque réplica bloquerait définitivement les drains de nœuds.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Vous ne pouvez pas faire passer le plancher à deux réplicas depuis le formulaire (Lab 4), la correction habituelle pour un budget de perturbation nul n'est donc pas disponible. Pour une application sans état (stateless) comme SearXNG, envisagez `enable_pod_disruption_budget = false` pour que les drains puissent se poursuivre ; le Deployment redémarre le pod sur un autre nœud.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_pod_disruption_budget = true
@@ -812,14 +812,14 @@ enable_topology_spread       = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** ajuster les sondes qui déterminent quand le pod SearXNG est démarré, vivant et prêt — et que le test de santé de la Gateway met en miroir — et ajouter une surveillance synthétique et basée sur des métriques.
 
 **You will:** configurer les délais des sondes et les observer sur le pod en cours d'exécution ainsi que dans le HealthCheckPolicy · créer un test de disponibilité (uptime check) sur l'hôte `nip.io` · ajouter une règle d'alerte personnalisée.
 **Durée :** 25 min · **Coût :** faible (exécutions du test de disponibilité) · **Prérequis / configuration externe :** `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -832,7 +832,7 @@ enable_topology_spread       = false
 
 Quels champs de sonde sont actifs et lus depuis le wrapper : **`startup_probe` et `liveness_probe`**. Ils sont intégrés à la configuration partagée de SearXNG, qu'App_GKE transforme en sondes de démarrage, de vivacité et de disponibilité (readiness) et copie dans le HealthCheckPolicy de la Gateway. `startup_probe_config` et `health_check_config` sont également transmis, mais le socle utilise plutôt les sondes de la configuration. Toutes ont pour valeur par défaut `/healthz`, à laquelle SearXNG répond par un code 200 sur GKE.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 startup_probe = {
@@ -859,11 +859,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Le modèle de pod change (un déploiement progressif est effectué), le HealthCheckPolicy est mis à jour, et un test de disponibilité ainsi qu'une règle d'alerte sont créés. ~5–8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -876,17 +876,17 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Résultat attendu : vivacité et disponibilité (readiness) avec `initialDelaySeconds 20`, `periodSeconds 20`, `failureThreshold 5` ; démarrage avec `periodSeconds 8`, `failureThreshold 12` ; le test de santé sur `/healthz` ; un test de disponibilité sur l'hôte `nip.io` ; votre règle. Les sondes pilotant le HealthCheckPolicy, les tests de disponibilité et les règles d'alerte sont vérifiés sur App_GKE ; le code 200 `/healthz` a été observé sur SearXNG lors d'un test précédent.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Modifiez plutôt `health_check_config` (disons, `path = "/nope"`) et appliquez : les sondes actives ne changent pas. C'est ainsi que l'on distingue un champ relié d'un champ inerte.
 - Provoquez intentionnellement une panne de la sonde de vivacité (`liveness_probe.path = "/nope"`) : SearXNG renvoie 404, le kubelet redémarre le conteneur, et la Gateway marque le backend comme non sain. Rétablissez la situation rapidement.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Le chemin de la sonde doit renvoyer un code **200** littéral pour le test de santé de la Gateway ; le kubelet seul accepterait également une redirection.
 - Un test de disponibilité n'est créé que lorsque l'endpoint dispose d'un hôte public stable — ici l'hôte `nip.io` de la Gateway, présent dans la configuration de base.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 Restaurez les valeurs par défaut de `startup_probe` (`initial_delay_seconds = 10`, `timeout_seconds = 5`, `period_seconds = 10`, `failure_threshold = 6`) et de `liveness_probe` (`initial_delay_seconds = 15`, `timeout_seconds = 5`, `period_seconds = 30`, `failure_threshold = 3`), toutes deux sur `/healthz`, puis :
 
@@ -895,14 +895,14 @@ uptime_check_config = { enabled = false, path = "/healthz" }
 alert_policies      = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié qui utilise l'API JSON de SearXNG, et un service annexe (sibling) que l'application contacte via une URL injectée.
 
 **Vous allez :** ajouter une paire ordonnée de jobs d'init · ajouter un CronJob qui interroge SearXNG et l'exécuter à la demande · ajouter un service annexe `nginx` et l'appeler depuis l'intérieur du conteneur SearXNG.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -912,7 +912,7 @@ alert_policies      = []
 
 SearXNG ne comporte **aucun** job d'init, il n'y a donc pas de valeur par défaut à rappeler : tout ce que vous listez constitue l'ensemble complet.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -951,11 +951,11 @@ additional_services = [{
 
 Remplacez `<SERVICE>` et `<NS>` par vos valeurs (elles portent le même nom). Le CronJob appelle SearXNG à l'intérieur du cluster, de la même manière qu'un workflow n8n le ferait dans le cluster.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement de SearXNG (qui reçoit `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -972,18 +972,18 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- python3 -c \
 Attendu : `lab-dependent` démarre après l'achèvement de `lab-base`, les logs de l'exécution manuelle affichent `json 200`, et SearXNG atteint le service annexe avec le code 200 (l'image de SearXNG est en Python, `python3` est donc disponible).
 L'ordre, les CronJobs et les services annexes sont vérifiés sur App_GKE ; ils ne sont pas réexécutés sur SearXNG.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Avec la segmentation réseau du lab 6 activée, le CronJob joint toujours SearXNG — il s'exécute dans le même espace de noms.
 - Définissez `suspend = true` sur le CronJob et vérifiez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les jobs ne sont recréés que lorsque leur définition change ; un apply sans modification laisse les jobs achevés tranquilles.
 - Les pods annexes comptent pour une ResourceQuota (lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-search-manual -n "$NS"`).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -993,14 +993,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer ce que cette fonctionnalité fait ou ne fait pas, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un Personal Access Token GitHub (`repo`, `admin:repo_hook`) ou l'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1013,7 +1013,7 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Étapes du pipeline de promotion Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les contrôle et que la politique du projet exige des attestations. Les deux sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
@@ -1021,11 +1021,11 @@ enable_binary_authorization = true
 
 Le mode d'application reste sur la valeur du socle `ALWAYS_ALLOW` : ce wrapper déclare `binauthz_evaluation_mode` uniquement en tant que variable de plateforme cachée et ne la transmet pas.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update** (le formulaire prévient : pas update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1038,7 +1038,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations **et** que le cluster contrôle les images. Les deux sont définis dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous configureriez :
 
@@ -1051,18 +1051,18 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur de la politique, retours arrière compris.
 - Binary Authorization sur le cluster est vérifié sur App_GKE ; les chemins GitHub et Cloud Deploy nécessitent une configuration externe et sont *en mode code uniquement* pour ce module.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur de CI/CD est refusé au moment du plan — les versions (releases) proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms par étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1070,14 +1070,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS partagé où l'application écrit, prouver que les fichiers survèseront au remplacement d'un pod, et comprendre que la VM NFS fournit également Redis.
 
 **Vous allez :** déplacer le point de montage vers un nouveau chemin et un nouveau nom de volume · écrire, redémarrer, lire · comparer `NFS_SERVER_IP` et `REDIS_HOST` · définir la limite de temps du job.
 **Durée :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1087,7 +1087,7 @@ enable_binary_authorization = false
 | `nfs_instance_name` | `""` | **Non** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour une auto-découverte. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour la VM GCE NFS intégrée (inline) lorsqu'aucun serveur existant n'est trouvé. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs                  = true
@@ -1096,11 +1096,11 @@ nfs_volume_name             = "lab-nfs-vol"
 job_active_deadline_seconds = 1800
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Apply** (mise à jour). Le modèle de pod change et le pod est recréé (stratégie Recreate). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1119,17 +1119,17 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format=
 
 SearXNG lui-même n'écrit rien sur le partage — le marqueur est le seul fichier présent. Le montage NFS et le cycle écriture–redémarrage–lecture sont vérifiés sur App_GKE.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définir `enable_nfs = false` alors que `enable_redis = true` et aucun `redis_host` : le plan échoue, car l'hôte Redis par défaut **est** le serveur NFS. Des valeurs `NFS_SERVER_IP` et `REDIS_HOST` égales signifient que le NFS est critique (load-bearing) même si le partage est vide.
 - Avec le partage monté, la stratégie inférée est `Recreate` ; avec `enable_nfs = false` (la valeur par défaut de SearXNG) c'est `RollingUpdate` — vérifiez `.spec.strategy.type` avant et après.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Montez le partage là où l'application **écrit réellement**. Un montage au mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seule une vérification écriture–redémarrage–lecture le prouve.
 - Les stockages basés sur des verrous (SQLite, LevelDB, bbolt, LMDB) se comportent mal sur NFS ; utilisez plutôt un disque par pod (Lab 7) pour ceux-ci.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs                  = false
@@ -1142,14 +1142,14 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non root, et le chiffrer avec une clé gérée par le client.
 
 **Vous allez :** créer un bucket `assets` avec le versioning · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer le CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1162,7 +1162,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc AUCUN effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images peuvent être supprimées d'Artifact Registry. Définissez à 0 pour désactiver.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc AUCUN effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1183,11 +1183,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Apply** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas update-safe). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1201,20 +1201,20 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 
 L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le conteneur — la dernière commande le prouve. SearXNG n'utilise pas le bucket ; il vous appartient. Les montages GCS Fuse avec options de propriété et CMEK sont vérifiés sur App_GKE.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Supprimez les options `uid`/`gid`/mode et réécrivez. Sur un Deployment, le montage appartiendra alors à root et le processus SearXNG non root obtiendra généralement `Permission denied` — le pilote GKE Fuse ne définit pas par défaut un propriétaire inscriptible pour les utilisateurs non root. (Sur un StatefulSet avec `stateful_fs_group` configuré, le fsGroup le rend inscriptible par le groupe à la place — c'est ainsi que cela a fonctionné lors des tests.)
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache de statistiques (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` **n'est pas** update-safe et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé gère sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1370,14 +1370,14 @@ Attendu : uniquement le conteneur SearXNG, et des variables de base de données 
 
 Rien à rétablir.
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** comprendre pourquoi la sauvegarde de base de données n'a rien à sauvegarder ici, et ce qu'il y a à conserver à la place.
 
 **Vous allez :** observer le plan refuser une restauration · identifier ce qui rend un déploiement SearXNG reproductible.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1390,18 +1390,18 @@ Rien à rétablir.
 
 SearXNG n'a pas de base de données, pas de disque propre, pas de disque partagé et pas de bucket. Le module socle ne crée donc aucun job de sauvegarde (ni `db-export` ni `files-export`) : `backup_schedule` et `backup_retention_days` n'ont rien à exécuter, et le bucket de sauvegardes `gcs-$SERVICE-backups` reste vide. `enable_backup_import = true` est refusé au moment du plan, car il n'y a rien à restaurer.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_backup_import = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 Le plan échoue avec le message `enable_backup_import = true, but this site has no database, no disk
 of its own, no shared disk and no bucket of its own: there is nothing to restore into`. Rien ne change. *Lu à partir du code du module socle (`App_GKE/validation.tf`, règle 6) ; non exécuté sur SearXNG.*
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                     # no …-db-export, no …-files-export
@@ -1410,24 +1410,24 @@ gcloud storage ls "gs://gcs-$SERVICE-backups/"
 
 Il n'y a rien de SearXNG à restaurer. Ce qui rend un déploiement SearXNG reproductible, c'est sa configuration (les valeurs du formulaire, `environment_variables` et le secret `SEARXNG_SECRET`), que vous pouvez relire avec `gcloud secrets versions access latest --secret="secret-$SERVICE-searxng-key"`.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - L'historique de recherche et les préférences résident dans les navigateurs des utilisateurs (cookies), pas sur le serveur.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 Définissez `enable_backup_import = false` si vous l'avez modifié.
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** comprendre pourquoi les scripts SQL personnalisés sont refusés sur SearXNG, qui ne possède pas de base de données SQL.
 
 **Vous allez :** soumettre les paramètres et lire la vérification de sécurité au moment du plan.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1436,7 +1436,7 @@ Définissez `enable_backup_import = false` si vous l'avez modifié.
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe de chemin pour les scripts SQL dans le bucket GCS. Non applicable à SearXNG. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécute les scripts SQL en tant qu'utilisateur de base de données root. Non applicable à SearXNG. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -1444,33 +1444,33 @@ custom_sql_scripts_bucket = "any-bucket"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 Le plan échoue avec `enable_custom_sql_scripts = true requires database_type to be set to a valid
 database engine (not "NONE")`. Rien ne change.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 `kubectl get jobs -n "$NS"` ne montre aucun Job `custom-sql-scripts`.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Rien à annuler.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 `enable_custom_sql_scripts = false`.
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** relire l'équilibreur de charge Gateway API par l'intermédiaire duquel SearXNG est publié par défaut, son certificat `nip.io` et sa sonde de santé, et l'exposer sur votre propre domaine.
 
 **Vous allez :** inspecter la passerelle (Gateway), la route, le certificat et la sonde de santé créés par la configuration de base · ajouter votre propre domaine · comprendre l'effet d'un renommage de l'IP statique.
 **Durée :** 40 min (l'émission du certificat représente l'essentiel du temps) · **Coût :** un équilibreur de charge d'application externe mondial et une IP statique mondiale — déjà inclus dans la configuration de base · **Prérequis / configuration externe :** un domaine et la possibilité de créer un enregistrement `A` DNS, si vous utilisez votre propre domaine.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1482,7 +1482,7 @@ database engine (not "NONE")`. Rien ne change.
 
 La configuration de base dispose déjà de `enable_custom_domain = true`, `application_domains = []` et `reserve_static_ip = true`, qui fournissent une passerelle sur une IP mondiale réservée avec un certificat pour `<a-b-c-d>.nip.io`.
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 Lisez d'abord la configuration de base (Étape 3). Ensuite, pour utiliser votre propre domaine :
 
@@ -1492,11 +1492,11 @@ application_domains = ["search.example.com"]
 
 Après l'apply, créez un enregistrement `A` pointant vers l'IP de la passerelle.
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Update**. Un certificat pour votre domaine est ajouté à la mappe de certificats. Comptez environ 5 minutes, puis jusqu'une heure pour que le certificat soit valide une fois que le DNS pointe vers la passerelle.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1511,18 +1511,18 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://search.example.com/healthz"   
 
 Résultat attendu : les objets Gateway, un certificat nip.io `ACTIVE`, une sonde de santé sur `/healthz`, un Service `ClusterIP`, et — une fois le DNS et le certificat prêts — le code 200 sur votre domaine. Le chemin de la passerelle, le certificat nip.io et le domaine personnalisé sont vérifiés sur App_GKE ; la passerelle par défaut sur SearXNG n'a pas fait l'objet d'une mesure séparée.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - **Désactivation de la passerelle (non update-safe) :** `enable_custom_domain = false` supprime la passerelle et le certificat et transforme le Service en un `LoadBalancer` L4 régional sur `$SERVICE-lb-ip`, desservant du HTTP en clair sur le port de service 8080. Vous perdez HTTPS, IAP (Lab 20) et Cloud Armor (Lab 21).
 - **Renommage de l'IP statique (non update-safe) :** `static_ip_name = "lab-gke-ip"` réadresse la passerelle — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Utilisez la forme **avec tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points résout également l'adresse mais n'a pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste à l'état `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la passerelle.
 - `network_tags` est décrit comme ciblant les règles de pare-feu ; sa modification n'a aucun effet visible sur le pod ou les nœuds.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = true
@@ -1532,14 +1532,14 @@ static_ip_name       = ""
 
 Supprimez tout enregistrement DNS que vous avez créé.
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à SearXNG.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée aboutir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la Gateway, déjà présente dans le socle de base ; `enable_cdn = false`. Vous pouvez lire ce lab sans configuration externe — la vérification au plan-time de l'étape 2 se déclenche sans elle.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1550,13 +1550,13 @@ Supprimez tout enregistrement DNS que vous avez créé.
 | `iap_oauth_client_secret` | `""` | Oui | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Oui | Adresse e-mail du support affichée sur l'écran de consentement OAuth. Requis lorsque enable_iap est défini sur true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Interne* si votre projet est dans une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_cdn              = false                      # IAP and CDN are mutually exclusive
@@ -1570,7 +1570,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client et le secret : le plan échoue avec l'erreur *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided."* Renseignez-les ensuite et cliquez sur **Update** (Mettre à jour). ~5–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true
@@ -1580,16 +1580,16 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "${URL}/search?q=test&f
 
 Ouvrez `$URL` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion, vous voyez la page de recherche SearXNG. L'IAP sur la Gateway est vérifié sur App_GKE et n'est pas réexécuté sur SearXNG.
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Essayez d'activer `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - **L'IAP bloque les appelants d'API** qui ne peuvent pas se connecter — un workflow n8n appelant l'API JSON via l'URL publique reçoit la redirection de connexion. Pointez les appelants internes au cluster vers l'adresse de cluster du Service (`http://$SERVICE.$NS.svc.cluster.local:8080`), qui ne passe pas par l'IAP.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il ouvre donc également d'autres applications protégées par IAP dans le même projet aux mêmes personnes.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1603,14 +1603,14 @@ Supprimez le client OAuth dans la Console si vous n'en avez plus besoin.
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément le comportement de `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la Gateway avec un certificat `nip.io` même sans le Lab 19) · trouver la règle associée au service backend de la Gateway · voir les sondes SQLi/XSS passer de 200 à 403 · activer Cloud CDN hors bande (out-of-band).
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une règle Cloud Armor (frais mensuels + par règle) et l'équilibreur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1619,7 +1619,7 @@ Supprimez le client OAuth dans la Console si vous n'en avez plus besoin.
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune règle n'est associée. |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur le backend GKE Ingress. S'applique uniquement lorsque enable_custom_domain est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1627,11 +1627,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Update** (avertissement : `enable_cloud_armor` n'est pas update-safe). Le socle de base SearXNG possède déjà la Gateway. Si vous l'avez désactivée (Lab 19), elle est créée maintenant avec un certificat `nip.io` et l'IP du LB régional est libérée. ~10 minutes, plus le temps d'obtention du certificat.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1659,12 +1659,12 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/healthz"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles du WAF.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - Le WAF lit les requêtes de recherche comme n'importe quelle autre requête : une recherche légitime contenant du texte ressemblant à du SQL ou à un script peut être refusée avec un code 403. Vérifiez les logs de la règle avant d'assouplir une règle.
@@ -1673,7 +1673,7 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 - Armor protège uniquement la Gateway. Une IP L4 externe restante sur le Service (section *Explore further* du Lab 19) n'est pas protégée.
 - Un paramètre CDN que vous ajoutez hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors de sa réconciliation — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1685,14 +1685,14 @@ La règle est dissociée et supprimée ; la Gateway reste présente, car `enable
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet, et comprendre comment le module crée (ou refuse honnêtement de créer) un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, l'auteur du déploiement a besoin du rôle Administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1702,7 +1702,7 @@ La règle est dissociée et supprimée ; la Gateway reste présente, car `enable
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie VPC-SC. Découvert automatiquement lorsqu'il est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1713,11 +1713,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Update** (avertissement sur `enable_audit_logging`). Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1732,17 +1732,17 @@ Si vous avez également demandé VPC-SC, le journal d'apply contient un avertiss
 
 La journalisation d'audit et le chemin d'omission de VPC-SC sont vérifiés sur App_GKE.
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - Dans **IAM & Admin → Audit Logs** (IAM et administration > Journaux d'audit), consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-20}
+#### Points de vigilance {#watch-out-for-20}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux de simulation (dry-run) peut interrompre simultanément les tirages d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -1751,7 +1751,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 
 1. **Inspecter la charge de travail** — contrôleur, pods, autoscaler et budget de perturbation (disruption budget) :
@@ -1789,7 +1789,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 
 1. **Journaux** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
@@ -1818,7 +1818,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance les plus probables sur ce module.
 
@@ -1852,7 +1852,7 @@ Consultez la section *Configuration Pitfalls* (Pièges de configuration) du guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 
 Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône de la **corbeille** (**Delete** (Supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (à partir de la même boîte de dialogue **Delete** (Supprimer)) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cette action supprime tout ce que le module a créé — la charge de travail Kubernetes et l'espace de noms, le secret `SEARXNG_SECRET`, le bucket de sauvegardes, la passerelle, le certificat et l'adresse IP statique, toute stratégie Cloud Armor et les objets de surveillance. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE, le serveur NFS, le registre) sont gérées séparément et ne sont pas supprimées ici. SearXNG ne stocke aucune donnée utilisateur, il n'y a donc rien à sauvegarder au préalable.
@@ -1881,7 +1881,7 @@ Une adresse IP statique peut prendre 20 à 30 minutes pour être libérée aprè
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ces éléments ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 

@@ -51,7 +51,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Son empreinte est légère (1 vCPU, 0,5-1 Gio), donc un droplet Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go (environ 24 $/mois) est plus que suffisant à lui seul — la majeure partie du coût de ce module est en fait la base de données PostgreSQL dont il a besoin pour conserver l'historique de lecture, qu'un VPS nu vous obligerait également à exécuter et à sauvegarder vous-même.
 - Parce que Jellystat est généralement déployé aux côtés de Jellyfin dans le même projet, la base de données ici peut être le seul coût véritablement nouveau de son ajout — il vaut la peine de vérifier si votre déploiement Jellyfin a déjà une base de données vers laquelle vous pourriez pointer celle-ci au lieu d'en provisionner une seconde.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Jellystat s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir — une pause entre les cours, un creux saisonnier ou tout simplement l'incertitude quant à votre besoin le mois prochain —, c'est la meilleure option, et elle ne coûte presque rien.
 
@@ -83,7 +83,7 @@ Dans votre propre projet, ou une fois que la fenêtre de 30 jours ci-dessus est 
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Jellystat s'exécute sous la forme d'un unique Deployment Node.js/Express (avec
 une interface React intégrée), piloté par un Kubernetes Service. Ce déploiement
@@ -151,7 +151,7 @@ que le pod demande réellement.
 Voir [App_GKE](App_GKE.md) pour la mise à l'échelle d'Autopilot et le cycle de
 vie de la charge de travail.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Jellystat stocke toutes les données de lecture et d'analyse dans une instance Cloud SQL pour PostgreSQL 15 gérée, accessible via le sidecar cloud-sql-proxy sur `127.0.0.1`. Lors du premier déploiement, un job d'initialisation crée la base de données et l'utilisateur de l'application ; Jellystat applique ensuite ses propres migrations de schéma au démarrage.
 
@@ -209,7 +209,7 @@ des stratégies d'alerte optionnels.
 
 ---
 
-## 3. Jellystat Application Behaviour {#3-jellystat-application-behaviour}
+## 3. Comportement de l'application Jellystat {#3-jellystat-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation s'exécute `db-init.sh`
   en utilisant `postgres:15-alpine`, créant ainsi le rôle d'application et la base de données. Il est
@@ -310,7 +310,7 @@ comportement standard.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sorties | Description |
 |---|---|
@@ -333,7 +333,7 @@ comportement standard.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
 > dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

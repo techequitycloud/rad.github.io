@@ -7,7 +7,7 @@ description: "Lab pratique : déployer Emby sur Cloud Run dans votre propre proj
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/Emby_CloudRun)**
 
-## Overview {#overview}
+## Vue d'ensemble {#overview}
 
 **Temps estimé :** parcours principal (tâches 1 à 2) environ 30 à 45 minutes, principalement consacré à l'attente du build de l'image et au premier démarrage lent d'Emby ; chaque lab thématique 5 à 30 minutes ; l'ensemble des labs de bout en bout environ 5 à 6 heures.
 
@@ -21,20 +21,20 @@ Emby est un serveur multimédia auto-hébergé qui diffuse vos propres films, s�
 
 Ce lab porte sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités multimédias d'Emby. Il s'agit de plusieurs labs en un : tout le monde déploie et vérifie un socle de base, puis vous choisissez les labs thématiques qui vous intéressent dans le menu ci-dessous.
 
-### How this lab is organised {#how-this-lab-is-organised}
+### Comment ce lab est organisé {#how-this-lab-is-organised}
 
 - **Partie 1 — Socle (Tâches 1 à 2).** Déployez un socle avec les valeurs par défaut, vérifiez-le depuis l'intérieur de Google Cloud, puis ouvrez-le et connectez-vous en tant qu'administrateur. Tout le monde réalise cette étape.
 - **Partie 2 — Labs thématiques.** Un lab par groupe de variables du formulaire de déploiement, numéroté par groupe (Lab 4 = Groupe 4). Après le socle, ils sont indépendants les uns des autres et peuvent être exécutés dans n'importe quel ordre. Chacun indique son objectif, sa durée, son coût et ses prérequis, puis vous guide à travers les étapes de configuration → apply → vérification → exploration → retour arrière. Deux groupes (SQL personnalisé, base de données) n'ont aucune action à réaliser car il n'y a pas de base de données ; leurs labs expliquent pourquoi et présentent les mécanismes de protection. Le groupe de sauvegarde sauvegarde le dossier d'Emby sur le disque partagé au lieu d'une base de données.
 - **Partie 3 — Exploitation, observabilité, dépannage, suppression (Tâches 3 à 6).**
 
-### What was tested, and how {#what-was-tested-and-how}
+### Ce qui a été testé et comment {#what-was-tested-and-how}
 
 Ce lab a été élaboré à partir de tests du code du socle partagé et de déploiements antérieurs de ce catalogue. Chaque étape n'a pas été réexécutée sur ce module. Chaque étape de *vérification* indique sur quoi elle repose :
 
 - *Vérifié sur* un autre module : l'étape a été exécutée sur celui-ci, et ce module utilise le même code de socle.
 - *Code uniquement* : l'étape décrit ce que fait le code et n'a pas été exécutée.
 
-### Lab menu {#lab-menu}
+### Menu des labs {#lab-menu}
 
 | Lab | Groupe | Objectif (ce que vous serez capable de faire) | Durée | Ajoute un coût ? | Configuration externe |
 |---|---|---|---|---|---|
@@ -54,7 +54,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 | [Lab 14](#lab-14--observability--health-group-14) | 14 | Lire les sondes de démarrage TCP et de vivacité HTTP d'Emby, identifier les champs de sonde actifs, et ajouter un test de disponibilité ainsi qu'une alerte personnalisée | 20 min | Faible | Aucun |
 | [Lab 23](#lab-23--vpc-service-controls--audit-logging-group-23) | 23 | Activer les journaux d'audit détaillés et tenter de configurer un périmètre VPC-SC, tout en vérifiant s'il a réellement été créé | 20–30 min | Oui (volume de journaux) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -63,7 +63,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution et prouver que chaque modification a pris effet en relisant le service, le job, le bucket, le secret ou la politique déployé.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même au préalable : la plateforme détecte automatiquement si le projet cible existe déjà et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -81,7 +81,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La Tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour avec le mode avancé (Update with advanced mode).** Sur la page **Déploiements** (**Deployments**), ouvrez votre déploiement, cliquez sur **Mettre à jour** (**Update**), cochez **Activer le mode avancé** (**Enable advanced mode**) pour afficher tous les groupes, modifiez les entrées indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des logs en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms des variables.
 - **Mise à jour sécurisée ou non.** Les champs signalés comme sécurisés pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** déclenche un avertissement indiquant que le changement peut détruire ou remplacer des ressources, par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez le chapitre *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Appliquer la sécurité des mises à jour** (**Enforce Update Safe**) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -92,7 +92,7 @@ La Tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Catalogue de solutions → Modules RAD** (**Solutions → Solution Catalog → RAD modules**) dans la navigation supérieure de la plateforme RAD, ouvrez **Emby (Cloud Run)** dans la liste des **Modules de la plateforme** (**Platform Modules**), et choisissez **Formulaire de configuration** (**Configuration Form**) sous *Comment souhaitez-vous configurer ce déploiement ?* (*How would you like to configure this deployment?*) (le formulaire s'ouvre sur l'**Assistant conversationnel** [Conversational Assistant] si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Déployer le module** (**Deploy Module**). Examinez le coût estimé dans la boîte de dialogue de **Confirmation du déploiement** (**Deployment Confirmation**) et cliquez sur **Soumettre** (**Submit**) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirmer** [Confirm]). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -118,7 +118,7 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant du tenant utilisé pour nommer les ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex., prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé, du côté de la plateforme.** Avec un trafic d'entrée interne, vous ne pouvez pas atteindre Emby depuis votre poste de travail, lisez donc plutôt l'état de la révision :
 
@@ -192,16 +192,16 @@ Les labs pratiques ci-dessous supposent que vous avez **conservé l'étape 3** (
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter Emby sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir le fonctionnement de la barrière optionnelle basée sur IAM Deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — le seul propriétaire d'un projet ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -211,7 +211,7 @@ Les labs pratiques ci-dessous supposent que vous avez **conservé l'étape 3** (
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (IAM deny policy) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet à ces ressources. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et de roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources protégées de cette application lorsque fence_enabled est activé : celui ou celle qui le déploie, et les administrateurs de secours (break-glass). (par ex., ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -221,11 +221,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes et à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -251,19 +251,19 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"               # 302 with public ingress (Task 2 step 3)
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet aux secrets de chaque application du tenant ; le compte dédié est limité aux secrets de cette application, de sorte qu'il ne peut pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du bucket de stockage pour voir l'attribution par bucket : `gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-storage"`. Si vous avez activé la clé API (Tâche 2), son secret est également accordé au nouveau compte : `gcloud secrets list --project="$PROJECT" --filter="name~emby-api-key"`, puis `get-iam-policy` sur celui-ci.
 - **Barrière (visite guidée en lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les autorisations de l'identité qui effectue le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant l'autorisation manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération lors d'une période creuse. Le fait de vider ce champ ramène Emby sur le compte partagé. La nouvelle identité a également besoin d'un accès en lecture à son propre service pour le verrou `rad-one-owner` ; le socle le lui accorde avant la mise à jour.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est limité à l'application) ; le compte partagé du tenant ne l'est pas.
 - `support_users` constituent de véritables attributions IAM sur le projet, et pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -278,14 +278,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre la montée en version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -295,7 +295,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 | `application_version` | `"latest"` | Yes | Tag de version de l'image Docker d'Emby. Utilisez 'latest' pour la version la plus récente, ou épinglez une version spécifique. (par ex., 'latest', 'v1.9.0') |
 | `enable_api_key` | `false` | **No** | Génère une clé API aléatoire et la stocke dans Secret Manager pour un accès programmatique à l'API REST d'Emby. Recommandé pour tout déploiement accessible en dehors du VPC du service. L'authentification principale reste le compte administrateur ; les clés API peuvent également être créées et révoquées dans l'application sous Dashboard → API Keys. |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Emby (lab)"                     # free text
@@ -310,12 +310,12 @@ application_version      = "<an exact emby/embyserver tag>"  # default "latest" 
 - `application_version` est le tag `emby/embyserver` avec lequel l'image de l'enveloppe (wrapper) est buildée `FROM`. Il est transmis comme argument de build `EMBY_VERSION` (et non `APP_VERSION`, que le socle définit lui-même). La valeur `latest` est traduite vers le tag épinglé `4.10.0.15`, de sorte que le build par défaut est reproductible ; toute autre valeur est utilisée tel quel comme tag. Les tags d'Emby sont des versions en quatre parties telles que `4.10.0.15` — le `'v1.9.0'` dans l'exemple du champ n'est pas un tag Emby.
 - `enable_api_key` génère une valeur aléatoire de 32 caractères, la stocke dans Secret Manager sous le nom `secret-<prefix>-emby-api-key` (un réplica géré par l'utilisateur dans votre région) et l'injecte dans le conteneur sous la forme `EMBY_API_KEY`. **Emby lui-même ne lit pas `EMBY_API_KEY`** : le propre commentaire de la configuration d'Emby indique que la valeur est générée pour les opérateurs qui souhaitent un identifiant stable, adossé à Secret Manager, à fournir aux clients de l'API, et Emby n'accepte que les clés API qu'il a lui-même émises (**Dashboard → API Keys**). La clé ne protège donc rien par elle-même — ni le tableau de bord, ni l'API REST. Son effet pratique est que la règle au moment du plan du module vous permet de définir `ingress_settings = "all"` uniquement lorsqu'elle est activée (Lab 5).
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** avec le mode avancé. Un changement de version lance un build **Cloud Build** de l'image de l'enveloppe (quelques minutes) et crée une nouvelle révision ; la description met à jour le service sur place. Les bases de données et les paramètres d'Emby se trouvent sur le disque partagé (`/config`), et non dans le conteneur, de sorte qu'une nouvelle révision les conserve.
 génère une nouvelle révision.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -333,12 +333,12 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Connectez-vous ensuite en tant qu'administrateur de la Tâche 2 : cela fonctionne toujours sur la nouvelle révision, car les bases de données d'Emby se trouvent sur le disque partagé. *Montée en version, build et nouvelle révision vérifiés sur `App_CloudRun` ; non réexécuté sur Emby.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Comparez le condensé (digest) de l'image avant et après : l'enveloppe n'ajoute que deux scripts de démarrage à l'image amont (upstream), le build est donc court.
 - Lisez la clé une fois (`gcloud secrets versions access latest --secret=<the secret> --project="$PROJECT"`) et testez-la sur l'API d'Emby : Emby ne l'acceptera pas tant que vous ne l'aurez pas enregistrée dans **Dashboard → API Keys**. *Non testé ici.*
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Les deux sont intégrés dans chaque nom de ressource ; une modification crée un tout nouveau service, des buckets, des secrets et un dossier vide sur le disque partagé, et rend orphelins ou détruit les anciens — y compris `/share/$SERVICE`, qui contient les bases de données d'Emby.
 - `application_name` plus `tenant_id` doivent respecter la limite de 63 caractères pour les noms — une vérification au moment du plan rejette les noms trop longs.
@@ -346,7 +346,7 @@ Connectez-vous ensuite en tant qu'administrateur de la Tâche 2 : cela fonctionn
 - Revenir à un `application_version` plus ancien après une mise à niveau n'a pas été testé ; Emby a pu mettre à niveau ses bases de données. Faites une copie avant de modifier les versions (Lab 7).
 - `enable_api_key = false` alors que `ingress_settings = "all"` fait échouer le plan (Lab 5).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Emby Media Server"
@@ -354,7 +354,7 @@ description              = "Emby — self-hosted media server for streaming your
 application_version      = "latest"
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le conteneur d'Emby pour la lecture et le transcodage, comprendre pourquoi il s'exécute avec exactement une instance chaude, et voir quels changements de runtime placeraient deux rédacteurs sur ses fichiers SQLite.
 
@@ -434,7 +434,7 @@ service_annotations = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` d'Emby, comprendre la règle qui lie l'ingress public à la clé d'API, et exiger une connexion Google avant que quiconque n'accède à Emby.
 
@@ -510,14 +510,14 @@ iap_authorized_groups = []
 
 La désactivation d'IAP rétablit la liaison d'invoqueur public.
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en texte clair nommée comme un identifiant en un secret · ajouter une annotation de service personnalisée et des libellés de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -527,7 +527,7 @@ La désactivation d'IAP rétablit la liaison d'invoqueur public.
 | `secret_propagation_delay` | `30` | Yes | Secondes à attendre après la création d'un secret avant de continuer. Permet la fin de la réplication globale de Secret Manager. Plage valide : 0–300. (ex. 30) |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation pour les secrets gérés par Secret Manager. (ex. '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service va référencer (un réplica géré par l'utilisateur dans votre région, ce qui respecte les règles d'organisation limitant l'emplacement) :
 
@@ -549,11 +549,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -574,13 +574,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`. *Vérifié sur `App_CloudRun` ; non réexécuté sur Emby.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez le secret créé par le module pour `LAB_PASSWORD` : `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name.basename())" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` provoque l'échec de l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -590,20 +590,20 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 - L'exemple propre à `environment_variables`, `EMBY_PublishedServerUrl`, est un paramètre d'Emby que le module ne définit ni ne teste ; le fait que cette version d'Emby le prenne en compte n'a pas été vérifié.
 - **Ne définissez jamais `PORT`.** Cloud Run la définit à partir de `container_port` et rejette toute révision qui la définit.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** découvrir ce que la sauvegarde planifiée du socle copie sur un module sans base de données, et comment effectuer vous-même une copie des données `/config` d'Emby.
 
 **Vous allez :** trouver le job de sauvegarde des fichiers et sa planification · voir ce que fait `backup_retention_days` ici · comprendre l'effet d'un import ici · effectuer votre propre copie de `/config`.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -616,17 +616,17 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 **What applies here.** Avec `database_type = "NONE"`, le socle ne trouve aucune instance Cloud SQL et ne crée donc aucun job `db-export`. Comme ce site possède un dossier sur le disque partagé, il crée à la place le job `$SERVICE-files-export`, et le planificateur `$SERVICE-backup-schedule` le lance à `backup_schedule`. Le job écrit les fichiers de `/config` dans l'archive `backups/backup-<time>.tar.gz` du bucket de sauvegardes `gcs-$SERVICE-backups`, avec une copie vérifiée de chaque base de données SQLite ; si une telle copie n'est pas intègre, la sauvegarde échoue et aucune archive n'est stockée. Il copie également les fichiers des buckets du site dans `files/`. `backup_retention_days` supprime les archives plus anciennes que ce nombre de jours ; la copie en cours d'exécution dans `files/` n'est jamais purgée. `enable_backup_import = true` est réservé à un nouveau site uniquement ; la fin de l'étape 3 indique ce qu'il fait ici. `backup_source`, `backup_file` et `backup_format` ne sont lus que par un import, et `backup_uri` n'est pas transmis du tout au socle par `Emby_CloudRun/main.tf`.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Seul le paramètre de conservation du job de sauvegarde est modifié ; le service n'est pas touché. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
@@ -647,13 +647,13 @@ gcloud storage cp "gs://gcs-$SERVICE-backups/backups/backup-<time>.tar.gz" .
 
 Les options de sauvegarde propres à Emby sont des fonctionnalités du produit et n'ont pas été testées ici. Le Lab 13 présente un job planifié qui lit le point de montage.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `backup_retention_days` s'applique uniquement aux archives du job de sauvegarde situées dans `backups/` : une copie que vous placez vous-même dans le bucket de sauvegardes n'est jamais supprimée par ce mécanisme. Effectuez une copie ailleurs pour une conservation à long terme.
 - Le bucket de sauvegardes et le dossier du site sur le disque partagé sont tous deux supprimés lors de la suppression du déploiement. Téléchargez une copie avant de procéder au nettoyage.
 - Un fichier qu'Emby était en train d'écrire pendant la sauvegarde se retrouve dans l'archive dans l'état qui suit une coupure de courant ; les copies de bases de données sont vérifiées. Effectuez la sauvegarde sur laquelle vous comptez lorsque l'application est inactive.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -662,14 +662,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire sur le service, voir ce qu'elle fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion via Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre depuis le service et ses services frères · voir une protection au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Autorisation binaire) / 40+ min (CI/CD) · ** coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un jeton d'accès personnel (scopes `repo`, `admin:repo_hook`), soit un identifiant d'installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Modifiable sans redéployer | Ce qu'elle fait |
 |---|---|---|---|
@@ -682,7 +682,7 @@ enable_backup_import  = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique s'applique à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (sans configuration externe) :
 
@@ -702,11 +702,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas modifiable sans redéployer : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -730,31 +730,31 @@ Attendez-vous à un déclencheur dont le nom contient votre locataire et le nom 
 
 Emby est déjà construit à partir d'un Dockerfile (le wrapper d'une ligne dans la configuration d'Emby), de sorte qu'un dépôt contenant ce Dockerfile suffit pour que le déclencheur puisse le compiler.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Protection.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : l'opération échoue au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion dans `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur de la politique, y compris lors des retours arrière.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service et ses propres jobs. La manière dont les étapes partagent le dossier `/config` sur Emby n'a pas été testée, et le verrou `rad-one-owner` est désactivé avec Cloud Deploy ; vérifiez les volumes des services de chaque étape avant d'y saisir de vraies données.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données, et que le module les refuse au lieu de ne rien faire en silence.
 
 **Vous allez :** soumettre la fonctionnalité et lire le refus au moment du plan · découvrir le rôle des deux champs NFS renseignés dans ce groupe.
 **Durée :** 5 min · ** coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Modifiable sans redéployer | Ce qu'elle fait |
 |---|---|---|---|
@@ -769,7 +769,7 @@ Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de
 
 Les deux champs NFS de ce groupe sont associés au Lab 11 : `nfs_instance_name` cible une VM de serveur NFS spécifique au lieu d'auto-découvrir celle de Services_GCP, et `nfs_instance_base_name` nomme une VM NFS intégrée dans un déploiement autonome. Tous deux sont transmis au socle mais ne sont lus que lorsque `enable_nfs = true`, la valeur par défaut ici, est respectée.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -777,15 +777,15 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Rien n'est modifié. `custom_sql_scripts_use_root` n'est lu que par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement indique l'échec du plan et montre que le service continue de servir sa révision actuelle (`curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"` → 302 avec trafic public). *La protection provient de la validation du socle ; l'absence de base de données est prouvée sur `App_CloudRun`.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -795,7 +795,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Emby derrière un équilibreur de charge HTTPS global doté d'un pare-feu
 > d'application web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -808,7 +808,7 @@ oui — une règle de transfert globale, une IP statique et une règle Cloud Arm
 qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé
 nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -820,7 +820,7 @@ nécessite un DNS que vous contrôlez.
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry (ex. : true). REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement avec le module socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : la définition à 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. Définir à 0 pour désactiver (ex. : 30). REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement avec le module socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : la définition à 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -829,14 +829,14 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend,
 mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic
 entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`,
 ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -861,7 +861,7 @@ Résultat attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableC
 incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE et un blocage basé sur
 le taux, et les deux URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non rejoué sur Emby.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `media.<your-domain>` pointant vers `LB_IP`,
   puis définissez `application_domains = ["media.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"`
@@ -871,7 +871,7 @@ le taux, et les deux URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudR
 - Vérifiez les accès servis par le CDN avec `curl -sI "https://$LB_HOST/" | grep -i -E "age|cache"` lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes
   peuvent renvoyer 200 jusque-là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -893,7 +893,7 @@ le taux, et les deux URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudR
   l'Artifact Registry partagé dont Services_GCP a la propriété (voir le tableau).
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -908,7 +908,7 @@ vous avez conservé la valeur par défaut). Supprimez tout enregistrement DNS qu
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** relire le point de montage sur disque partagé qui héberge les bases de données d'Emby,
 > ajouter un bucket multimédia en tant que dossier de bibliothèque à côté de celui-ci et prouver que
@@ -920,7 +920,7 @@ monter à côté de `/config` · effectuer une écriture -> une nouvelle révisi
 externe :** les deux options CMEK créent un trousseau de clés et des clés KMS ; elles n'ont pas été
 sollicitées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -950,7 +950,7 @@ comme `/config`.
 **`gcs_volumes` s'ajoute aux montages du module.** Vos entrées sont montées à côté de `/config` ;
 vous n'avez rien à répéter. Ne montez pas de bucket directement sur `/config`.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -963,12 +963,12 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et une nouvelle révision qui le monte. Comptez environ 3 à 5 minutes, plus le
 temps de démarrage d'Emby.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -999,7 +999,7 @@ présents. (L'étape de **mise à jour** suivante supprime à nouveau la variabl
 sans conséquence.) *Montages GCS Fuse vérifiés sur `Odoo_CloudRun` ; cette étape n'a pas été exécutée sur
 Emby avec le disque partagé.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-storage" --format="value(default_kms_key)"`.
 - Définissez le montage multimédia sur `readonly = false` uniquement si Emby doit écrire dans vos
@@ -1008,7 +1008,7 @@ Emby avec le disque partagé.*
   contenu multimédia, avec `enable_nfs = true` et un `nfs_mount_path` propre tel que `/mnt/nfs`.
   Sur un nouveau site, utilisez `gcs_volumes` pour les médias. *Non testé.*
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne définissez pas `enable_nfs = false`** sur un site qui utilise le disque partagé : le plan est refusé
   et rien n'est modifié.
@@ -1019,21 +1019,21 @@ Emby avec le disque partagé.*
   et son activité dans SQLite sur le disque partagé. Une analyse et une lecture en continu prolongées
   n'ont pas été testées sur cette architecture.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []     # DELETES gs://gcs-<SERVICE>-media and the media in it
 gcs_volumes     = []     # /config is not affected
 ```
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » du module et les sécurités qui garantissent sa cohérence.
 
 **Vous allez :** confirmer l'absence de base de données Cloud SQL ou de proxy · observer le plan refuser une rotation · identifier les champs de ce groupe qui sont sans effet sur ce module.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1044,7 +1044,7 @@ gcs_volumes     = []     # /config is not affected
 
 **Ce qui s'applique ici.** La configuration d'Emby fixe `database_type = "NONE"`, et le socle récupère le type de base de données à partir de la configuration de l'application, et non depuis le formulaire : le champ `database_type` est transmis mais ignoré, de sorte que sa modification ne provisionne rien (le même comportement a été mesuré sur AdGuardHome_CloudRun). En l'absence de base de données, le socle ne crée aucune base de données, aucun utilisateur, aucun secret de mot de passe ni aucun job de base de données. `database_password_length` ne change donc rien (son avertissement décrit une base de données que ce module ne possède pas), et `rotation_propagation_delay_sec` n'est lu que lors d'une rotation. Le proxy Cloud SQL est désactivé dans le wrapper lui-même (`enable_cloudsql_volume = false` dans `Emby_CloudRun/main.tf`).
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Soumettez ceci et lisez l'erreur du plan :
 
@@ -1052,11 +1052,11 @@ Soumettez ceci et lisez l'erreur du plan :
 enable_auto_password_rotation = true     # refused: needs a database engine
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. L'opération échoue au stade du plan avec le message *"enable_auto_password_rotation = true requires database_type to be set to a valid database engine (not "NONE")."*, rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1066,11 +1066,11 @@ gcloud secrets list --project="$PROJECT" --filter="name~cloudsql.*-$SERVICE$" --
 
 Le service embarque bien `DB_NAME` et `DB_USER` (tous deux correspondant au nom du service), `DB_PORT = "0"` ainsi qu'un champ `DB_HOST` vide : le socle les injecte quel que soit le type de base de données (mesuré sur AdGuardHome_CloudRun). Emby ne les lit pas. *`database_type = "NONE"` avec `enable_cloudsql_volume = false` est avéré sur `App_CloudRun` ; non rejoué sur Emby.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La sécurité lit le champ `database_type` du formulaire. Le définir sur un moteur permettrait à la rotation de contourner sa vérification au moment du plan alors que le socle ne provisionne toujours aucune base de données ; laissez-le sur `NONE`.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1078,14 +1078,14 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents aux côtés d'Emby.
 
 **Vous allez :** ajouter une paire enchaînée de jobs d'initialisation · ajouter un job nocturne qui monte le dossier `/config` et en indique la taille · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1094,7 +1094,7 @@ enable_auto_password_rotation = false
 
 Emby n'a **pas de job d'initialisation par défaut** — le serveur crée ses bases de données au premier démarrage, et la configuration d'Emby n'injecte aucun job — il n'y a donc rien à rappeler. Les jobs s'exécutent en tant que jobs Cloud Run distincts ; ils peuvent monter le même dossier du disque partagé (`mount_nfs = true` le monte au même chemin, `/config`) mais ne doivent le lire que lorsque le service est en cours d'exécution : un job ne prend pas le verrou `rad-one-owner`.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1115,11 +1115,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-data-size` ainsi que le déclencheur Scheduler, et exécute les deux jobs d'initialisation dans l'ordre. Le service lui-même n'est pas modifié. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1136,19 +1136,19 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-data-size\"" --project=
 
 Résultat attendu : les deux jobs d'initialisation ont réussi, `lab-second` après `lab-first` ; le planificateur est `ENABLED` avec votre expression cron ; l'exécution manuelle journalise la taille de `/config` et des fichiers de base de données d'Emby. *Vérifié sur `Odoo_CloudRun`, ordonnancement des jobs et planificateur du Lab 13 ; non rejoué sur Emby.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Transformez le job cron en une copie supplémentaire des sauvegardes (Lab 7) avec `image = "gcr.io/google.com/cloudsdktool/google-cloud-cli:slim"` et `args = ["gcloud storage rsync -r gs://<backups-bucket>/backups gs://<your-own-bucket>/emby"]` (noms de buckets littéraux — Cloud Run ne développe pas `$(VAR)` ; le compte de service du job a besoin d'un accès en écriture à votre bucket). *Code uniquement.*
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512 Mio ; les valeurs inférieures sont rejetées.
 - `mount_gcs_volumes` nomme un volume de la liste des volumes GCS du service, par exemple l'entrée `media` du Lab 11. `/config` n'en fait pas partie ; il nécessite `mount_nfs = true`.
 - N'écrivez pas dans `/config` depuis un job pendant que le service est en cours d'exécution.
 - Un job `alpine` s'exécute en root, ce qui lui permet de lire les fichiers d'Emby. *Code uniquement.*
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1159,14 +1159,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes de démarrage TCP et de vivacité HTTP d'Emby, identifier quels champs de sonde sont actifs, puis ajouter un test de disponibilité et votre propre alerte.
 
 **Vous allez :** lire les sondes actives · trouver un chemin qui répond 200 et y ajouter un test de disponibilité · ajouter une alerte sur le volume de requêtes · observer quels champs de sonde sont inertes.
 **Temps :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `support_users` (Lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1184,7 +1184,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 `startup_probe_config` et `health_check_config` sont déclarés et transmis mais le socle utilise à la place les sondes de la configuration de l'application, de sorte que leur modification n'a aucun effet sur la révision. (La description de `health_check_config` — « Utilise /health (le point de terminaison de vivacité dédié d'Emby) » — contredit les descriptions de sonde ci-dessus ; Emby ne possède pas un tel point de terminaison.)
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 Un test de disponibilité nécessite une URL publique (entrée publique de la tâche 2) et au moins une instance chaude (`min_instance_count = 1`, la valeur par défaut). Il requiert également un chemin qui répond **200** : `/` répond 302, ce qu'un test de disponibilité ne considère pas comme un succès par défaut. Trouvez d'abord un chemin répondant 200 sur votre déploiement — le point de terminaison public system-info d'Emby est le candidat habituel :
 
@@ -1206,11 +1206,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour**. Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte ; la révision reste inchangée. Environ 2 minutes. Avec une entrée interne, le socle ne crée pas du tout le test de disponibilité, car le point de terminaison n'est pas accessible publiquement.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1223,18 +1223,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 *Tests de disponibilité et politiques d'alerte vérifiés sur `App_CloudRun` ; non rejoués sur Emby. Le succès de la sonde de vivacité sur `/` a été observé en septembre 2026.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Remplacez `health_check_config.path` par `/nope` et appliquez : la sonde de vivacité de la révision appelle toujours `/`. C'est le champ inerte, ainsi démontré.
 - Abaissez drastiquement `startup_probe.failure_threshold` et observez une nouvelle révision échouer à passer à l'état Ready (Prêt) alors qu'Emby est encore en cours de démarrage ; le trafic reste sur la révision précédente. Restaurez la valeur ensuite. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : l'interface front-end de Cloud Run répond elle-même à ce chemin, de sorte qu'un test externe échouerait indéfiniment alors même que le service est sain.
 - Définir `min_instance_count = 0` (Lab 4) supprime le test de disponibilité lors du prochain apply — un test effectué sur un service à mise à l'échelle à zéro (scale-to-zero) indique soit qu'il est inactif pendant son sommeil, soit le maintient chaud.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1243,14 +1243,14 @@ alert_policies      = []
 
 ---
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20–30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1260,7 +1260,7 @@ alert_policies      = []
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active Cloud Audit Logs détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1271,11 +1271,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le log affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1296,18 +1296,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Relisez le mot de passe de l'administrateur (Tâche 2, étape 4) et trouvez son entrée dans l'explorateur de journaux (Logs Explorer) — les entrées d'accès aux données n'existent que lorsque la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
 *Vérifié le `App_CloudRun`, journalisation d'audit et chemin d'évitement de VPC-SC ; non réexécuté sur Emby.*
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1317,7 +1317,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
@@ -1345,7 +1345,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux (Logs)** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1367,7 +1367,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1399,7 +1399,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour les
 
 <!-- translated-from: docs/labs/Emby_CloudRun.md @ 3ab7d334 sha256:669d042cea6e -->
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete** (Supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (Supprimer)) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : le service Cloud Run, le dossier du site sur le disque partagé **avec les bases de données qu'il contient**, le bucket de stockage, tout bucket multimédia ajouté lors du lab 11 **avec vos médias**, le secret du mot de passe administrateur, le secret de la clé API si vous l'avez activé, le bucket de sauvegardes, les jobs Cloud Run et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le registre partagé, le disque partagé lui-même) sont gérées séparément et ne sont pas supprimées ici. Téléchargez d'abord une archive de sauvegarde (lab 7) et votre bucket multimédia si vous souhaitez les conserver.
 
@@ -1417,7 +1417,7 @@ Si la suppression échoue avec l'erreur `resourceInUseByAnotherResource` sur le 
 
 ---
 
-### Emby-specific notes for Tasks 3–6 {#emby-specific-notes-for-tasks-36}
+### Notes propres à Emby pour les tâches 3 à 6 {#emby-specific-notes-for-tasks-36}
 
 - **L'état de votre serveur correspond au dossier situé sur le disque partagé.** `/share/$SERVICE` correspond à `/config` d'Emby : ses bases de données SQLite (utilisateurs, bibliothèques, état de lecture, activité), ses métadonnées, ses illustrations et ses plugins. L'archive nocturne constitue une sauvegarde complète du serveur, et la suppression du déploiement supprime les deux. Les fichiers multimédias se trouvent là où vous les avez montés (lab 11).
 - **Un seul écriture (writer).** Conservez `max_instance_count = 1` et évitez `traffic_split` ; le verrou `rad-one-owner` permet à un seul conteneur à la fois d'utiliser les fichiers SQLite.
@@ -1427,7 +1427,7 @@ Si la suppression échoue avec l'erreur `resourceInUseByAnotherResource` sur le 
 - **N'ajoutez jamais `PORT`.** Emby écoute sur `container_port = 8096` ; une variable explicite `PORT` est rejetée par Cloud Run.
 - **Mises à niveau.** Modifiez `application_version` (lab 3) ; le wrapper est reconstruit par Cloud Build. Effectuez d'abord une sauvegarde.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais dans le formulaire ; elles sont définies par la plateforme. Bon nombre d'entre elles ne sont déclarées que pour refléter le socle : `Emby_CloudRun/main.tf` et `emby.tf` ne les transmettent pas, les modifier n'a donc aucun effet — ces lignes le signalent. Les alias `db_*_env_var_name` sont transmis, mais en l'absence de base de données, ils ne feraient que répéter les valeurs fictives `DB_*` décrites dans le lab 12.
 
@@ -1482,7 +1482,7 @@ Celles-ci ne s'affichent jamais dans le formulaire ; elles sont définies par la
 | `sql_instance_base_name` | voir `"app-sql"` | Yes | Nom de base pour une instance intégrée (inline) (autonome uniquement). **Non transmis par ce wrapper — aucun effet ici.** |
 | `sql_instance_name` | voir `""` | **Non** | Cible une instance spécifique au lieu d'utiliser la découverte. **Non transmis par ce wrapper — aucun effet ici.** |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

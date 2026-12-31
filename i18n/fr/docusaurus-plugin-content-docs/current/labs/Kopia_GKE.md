@@ -92,7 +92,7 @@ Chaque étape n'a pas été réexécutée sur ce module. Chaque étape de *véri
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Comprendre pourquoi Cloud Armor et CDN ne peuvent pas protéger Kopia, et ce qui le protège à la place | 10 min | Non | Aucun (lecture seule) |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'enregistrement d'audit du projet ; lire la configuration d'un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -101,7 +101,7 @@ Chaque étape n'a pas été réexécutée sur ce module. Chaque étape de *véri
 - Distinguer les paramètres qui s'appliquent à Kopia de ceux qui sont inertes ou nuisibles ici.
 - Exploiter, observer, dépanner et supprimer le déploiement sans perdre les données de sauvegarde.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même au préalable : la plateforme détecte automatiquement si le projet cible existe déjà et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -142,7 +142,7 @@ echo "Namespace=$NS  Service=$SERVICE  Prefix=$PREFIX  Bucket=$BUCKET"
 
 Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois que l'espace de noms existe. `LB_IP`, `FP` et les deux mots de passe sont définis dans la tâche 2.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plans) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Modifiable sans risque ou non.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées du module. Un champ marqué comme modifiable sans risque peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce marquage affiche un avertissement avant que vous ne le modifiiez, car le changement peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est réglé sur **Enforce Update Safe**, les champs non marqués sont en lecture seule — c'est la plateforme qui protège un déploiement de production, il ne s'agit pas d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -153,7 +153,7 @@ Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois que 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La ligne de base (baseline) correspond aux valeurs par défaut du module plus **un changement** : `enable_custom_domain = false`. Le groupe 1
 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez définir lors de la création.
@@ -202,7 +202,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(required)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou entrez l'identifiant de projet d'un projet GCP externe. Vous devez accorder le rôle Propriétaire au compte de service de l'agent de projet GCP RAD lors du déploiement dans un projet externe. (par ex., 'my-project-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans la nommant des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex., prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID du compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Health.** Le port 80 utilise TLS (le certificat propre à Kopia), et non pas du HTTP en clair, et chaque point de terminaison Kopia nécessite une authentification — la réponse correcte est donc **401** :
 
@@ -282,23 +282,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent à un espace de noms, un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs devant se voir accorder l'accès au projet Google Cloud, aux alertes de surveillance et aux notifications (par ex., ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés fusionnés avec les libellés de chaque ressource (en plus des propres libellés du module `application`, `deployment`, `tenant`, `managed-by`, `module`). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -308,11 +308,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update** (Mettre à jour). Attendez-vous à ce que les canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -334,17 +334,17 @@ Résultat attendu : les deux libellés présents sur les trois éléments ; un c
 
 *Vérifié sur `App_GKE`*, Groupe 2, qui appelle le même code de socle ; non réexécuté sur Kopia.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une seconde adresse et confirmez qu'un second canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et prenez un instantané plus important depuis votre client pour voir le panneau processeur (CPU) bouger (Kopia hache, compresse et chiffre lors du téléversement).
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -355,14 +355,14 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et identifier quel champ d'identité ne doit jamais être modifié.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que `application_version` fait sur un build personnalisé.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** le paramètre `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -382,7 +382,7 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
   et description (tableaux de bord et documentation de la plateforme). Ils ne modifient pas la charge de travail.
 - `application_name` fait partie de chaque nom de ressource. Ne le modifiez jamais après le premier déploiement.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Kopia (lab)"
@@ -390,13 +390,13 @@ description              = "Kopia repository server for the lab"
 application_version      = "0.23.1"     # the version latest already maps to: same image, explicit pin
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Les champs d'affichage se mettent à jour sur place. Épingler la version que `latest` construit déjà peut
 tout de même déclencher un build, car la chaîne de version a changé ; dans les deux cas, le dépôt n'est pas touché.
 Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep -i "kopia"
@@ -406,7 +406,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 *Vérifié sur `App_GKE`*, Groupe 3, qui appelle le même code de socle ; non réexécuté sur Kopia. Le tableau de bord n'existe que lorsque la surveillance est activée (paramètre `support_users` du Lab 2).
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Mettre à niveau Kopia.** Définissez `application_version` sur une version `kopia/kopia` plus récente, appliquez, puis exécutez
   `kopia snapshot list` depuis votre client. Le format du dépôt est géré par Kopia lors de la mise à niveau ; lisez les
@@ -414,7 +414,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 - Lisez la règle de sonde de vivacité (liveness) du pod (`imagePullPolicy`) :
   `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].imagePullPolicy}'` : `Always` pour les builds personnalisés, afin qu'une image reconstruite sous un tag réutilisé soit tout de même récupérée.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Une augmentation de version reconstruit l'image ; si le build échoue, la charge de travail conserve l'image précédente.
 - La stratégie par défaut de ce module est `RollingUpdate` (pas de NFS), ce qui fait qu'un changement de version
@@ -422,7 +422,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement.** Un nouveau nom signifie
   de nouveaux buckets — un dépôt entièrement neuf et vide — et l'ancien est abandonné ou supprimé.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Kopia"
@@ -430,14 +430,14 @@ description              = "Kopia — a fast, secure, open-source backup tool ru
 application_version      = "latest"     # optional; triggers another build
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** comprendre pourquoi Kopia exécute un seul pod, et quels paramètres de dimensionnement permettent d'obtenir un pod en cours d'exécution.
 
 **Vous allez :** lire le HPA et voir que `min_instance_count = 0` exécute toujours un pod · modifier le CPU/la mémoire et voir le pod remplacé.
 **Temps :** 20 min · **Coût :** le pod plus grand est facturé à sa taille jusqu'à ce que vous fassiez un retour arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -463,18 +463,18 @@ ne s'applique pas ici. `cpu_limit` et `memory_limit` sont les champs de taille e
 délai d'attente du backend de la Gateway, et Kopia n'utilise pas la Gateway (Lab 19). `enable_cloudsql_volume` et
 `cloud_sql_proxy_version` n'ont aucune base de données sur laquelle agir.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit    = "2000m"     # the pod is replaced with this size (see Verify)
 memory_limit = "2Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour (Update)**. Le pod est remplacé par la nouvelle taille. La valeur par défaut `RollingUpdate` démarre le nouveau pod avant que l'ancien ne s'arrête, de sorte que deux serveurs se chevauchent un instant ; `deployment_strategy = "Recreate"` (Lab 6) évite cela. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa -n "$NS"                                       # MINPODS 1  MAXPODS 1
@@ -486,7 +486,7 @@ Attendu : un pod, et les limites affichent la taille que vous avez définie (CPU
 à une valeur qu'il autorise) : le pod est remplacé par la nouvelle taille. *À lire à partir du code
 (`App_GKE/container_sizes.tf`).*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - Les uploads de snapshots sont gourmands en CPU (hachage, compression, chiffrement). Surveillez
   `kubectl top pods -n "$NS" --containers` lors d'un gros snapshot pour décider si 1 vCPU
@@ -494,12 +494,12 @@ Attendu : un pod, et les limites affichent la taille que vous avez définie (CPU
 - `enable_vertical_pod_autoscaling = true` remplace le HPA par un VPA ; avec un seul pod et
   `min_instance_count` à 0 ou 1, le plan l'accepte. *Code uniquement sur Kopia.*
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **N'augmentez pas `max_instance_count` au-dessus de 1.** Deux serveurs sur un même dépôt entrent en concurrence pour les opérations de maintenance et de démarrage.
 - Sur Autopilot, vous payez pour les **requêtes** ; si aucune requête n'est définie, les requêtes sont égales aux limites.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit    = "1000m"
@@ -508,14 +508,14 @@ memory_limit = "1Gi"
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets de Secret Manager via la synchronisation GKE Secret Manager, et valeurs en clair d'apparence confidentielle retirées automatiquement de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · voir une valeur nommée comme un jeton (token) devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -529,7 +529,7 @@ memory_limit = "1Gi"
 vos `environment_variables` y sont fusionnées, de sorte que la définition de `ADMIN_USERNAME` ici renomme à la fois l'utilisateur de l'interface Web et l'utilisateur du dépôt (`<name>@kopia`) au prochain démarrage. Le script de démarrage lit également
 `ADMIN_PASSWORD`, `REPO_PASSWORD` et `KOPIA_GCS_BUCKET` ; ne les surchargez pas.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglelez le réplica
 à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
@@ -551,12 +551,12 @@ secret_environment_variables = {
 }                                         # use single underscores: the sync rejects "__"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour (Update)**. Le secret est ajouté à la synchronisation Secret Manager, les secrets Kubernetes sont mis à jour et
 le pod est redémarré (rolling). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'printenv LAB_GROUP LAB_API_KEY LAB_API_TOKEN'
@@ -572,12 +572,12 @@ Attendez-vous à ce que `LAB_GROUP` et `KOPIA_GCS_BUCKET` soient des valeurs en 
 ignore les variables `LAB_*`. Relancez `kopia snapshot list` depuis votre client pour confirmer que
 le redémarrage n'a rien perdu.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret et observez le secret Kubernetes s'aligner en l'espace de deux
   minutes environ ; le processus en cours d'exécution conserve l'ancienne valeur jusqu'à `kubectl rollout restart "$WL" -n "$NS"`.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - **Ne modifiez jamais `REPO_PASSWORD`.** C'est le mot de passe de chiffrement du dépôt ; une valeur différente
   ne peut pas ouvrir le dépôt existant. `secret_rotation_period` programme uniquement des notifications — il
@@ -585,7 +585,7 @@ le redémarrage n'a rien perdu.
 - `ADMIN_PASSWORD` peut être modifié en toute sécurité dans Secret Manager (ajoutez une version, puis redémarrez le pod) ; cela
   protège uniquement l'interface Web et l'API de contrôle.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -596,7 +596,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-kopia-key --proj
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** empêcher deux serveurs Kopia de se chevaucher lors d'un déploiement progressif, et isoler l'espace de noms avec une NetworkPolicy sans couper l'accès aux clients.
 
@@ -672,7 +672,7 @@ termination_grace_period_seconds = 60
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** voir ce qu'un disque par pod changerait pour Kopia — et pourquoi le module le déconseille.
 
@@ -767,14 +767,14 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** créer le ResourceQuota de l'espace de noms et voir quelles tailles de ce quota ce module vous permet de définir.
 
 **Vous allez :** activer le quota · lire ses limites strictes et l'utilisation en direct · comprendre pourquoi les tailles proviennent du socle.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -784,18 +784,18 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 sont déclarés par ce module mais ne sont jamais transmis au socle (Annexe), de sorte que le quota
 obtient toujours les valeurs par défaut du socle : 4 requêtes de CPU, 4 limites de CPU, 4Gi de requêtes de mémoire, 8Gi de limites de mémoire, 20 pods, 10 Services et 5 PVC.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour** (non update-safe). Un objet ResourceQuota est créé ; le pod n'est pas touché. Environ 
 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl get resourcequota -n "$NS"
@@ -806,12 +806,12 @@ Attendu : des limites strictes correspondant aux valeurs par défaut du socle ci
 (1 CPU / 1Gi) bien en deçà de celles-ci. *Vérifié sur `App_GKE`*, Groupe 8, qui appelle le même code du socle ; non réexécuté sur Kopia. Les valeurs par défaut laissent de la place pour un second pod lors d'un
 `RollingUpdate` et pour les jobs du Lab 11.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Définir `quota_cpu_requests` et associés ne change rien sur ce module (Annexe).
 - Le quota compte chaque pod de l'espace de noms, y compris les Jobs et les CronJobs.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -819,14 +819,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** comprendre pourquoi un serveur Kopia unique n'a pas de PodDisruptionBudget, et ce qu'une mise à niveau de nœud lui fait subir.
 
 **Vous allez :** confirmer qu'aucun PDB n'existe à un réplica · comprendre pourquoi la solution de fiabilité pour Kopia est un redémarrage rapide, et non un second pod.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -840,16 +840,16 @@ et une mise à niveau de nœud Autopilot redémarre le pod : les clients connect
 poursuivent. `enable_topology_spread` et `topology_spread_strict` sont déclarés mais ne sont pas transmis
 (Annexe).
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Rien à modifier. Vous pouvez éventuellement définir `pdb_min_available = "1"` explicitement et appliquer : rien n'est
 créé.
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour** uniquement si vous avez modifié quelque chose. Aucun changement de ressource.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                            # No resources found
@@ -858,25 +858,25 @@ kubectl get pods -n "$NS" -o wide                   # one pod; note its node
 
 *L'omission du PDB à un réplica se déduit du code (`App_GKE/pdb.tf`) — code uniquement.* *Vérifié sur `App_GKE`*, Groupe 9, qui appelle le même code du socle ; non réexécuté sur Kopia.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Simulez un événement de nœud avec `kubectl delete pod -n "$NS" "$POD"` et chronométrez le temps nécessaire pour que
   `curl -sk -o /dev/null -w "%{http_code}\n" "https://$LB_IP:80/"` renvoie à nouveau 401.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Rien à rétablir.
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** ajuster les sondes TCP de Kopia, comprendre pourquoi un test de disponibilité HTTP ne peut pas fonctionner ici, et ajouter une alerte de métrique.
 
 **Vous allez :** allonger la sonde de vivacité et la lire sur le pod · comprendre pourquoi le test de disponibilité reste désactivé · ajouter une alerte de CPU.
 **Temps :** 20 min · **Coût :** faible · **Prérequis / configuration externe :** `support_users` du Lab 2 si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -897,7 +897,7 @@ de la Gateway. `startup_probe_config` et `health_check_config` ne sont pas lus p
 `http://<reserved-ip>.nip.io:80/` en HTTP simple et attend un code 2xx ; Kopia ne répond qu'en TLS et
 renvoie ensuite `401`, de sorte que le test signalerait un serveur sain comme étant hors service indéfiniment (lu depuis le code).
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 liveness_probe = {
@@ -914,11 +914,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. Le modèle de pod change (un redémarrage) et la règle d'alerte est créée. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -929,17 +929,17 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 *Vérifié sur `App_GKE`*, Groupe 10, qui appelle le même code du socle ; non réexécuté sur Kopia. Les sondes TCP elles-mêmes ont réussi lors de la référence du 12-08-2026.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Pour une vérification externe de la disponibilité, utilisez un test de disponibilité TCP que vous créez vous-même dans **Monitoring
   → Uptime checks** sur le port 80 de `$LB_IP` ; le module ne peut pas en créer un.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Ne basculez pas les sondes vers HTTP : il n'y a pas de chemin sans authentification, kubelet redémarrerait donc un
   serveur sain.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 liveness_probe = {
@@ -949,14 +949,14 @@ liveness_probe = {
 alert_policies = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des jobs ponctuels dans un ordre contrôlé, ainsi qu'un CronJob planifié qui vérifie que le serveur Kopia répond.
 
 **Ce que vous allez faire :** ajouter deux jobs d'initialisation chaînés · ajouter un CronJob et l'exécuter à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -966,7 +966,7 @@ alert_policies = []
 
 **Ce qui s'applique ici.** Kopia n'a **pas de job d'init par défaut** : le script de démarrage effectue lui-même le travail de référentiel, d'utilisateur et d'ACL à chaque démarrage. Ainsi, `initialization_jobs` ne s'ajoute à rien et ne peut rien supprimer. Il est préférable d'exécuter la maintenance du référentiel à l'intérieur du pod du serveur (Tâche 3) plutôt que depuis un Job séparé, car un référentiel Kopia s'attend à un seul propriétaire.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -1000,11 +1000,11 @@ cron_jobs = [{
 
 Collez la valeur de `$SERVICE` à la place de `<service>` (le nom du Service dans l'espace de noms).
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. Deux Jobs et un CronJob sont créés ; l'apply attend environ 30 s pour `lab-base`. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -1017,16 +1017,16 @@ kubectl logs -n "$NS" job/lab-check-now            # HTTP/1.1 401 Unauthorized
 
 *Vérifié sur `App_GKE`*, Groupe 11, qui appelle le même code de socle ; non réexécuté sur Kopia. La ligne `401` provenant de l'intérieur du cluster est lue à partir de la réponse saine de la référence de base ; le CronJob lui-même n'a pas été exécuté sur Kopia.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et modifiez son `args` : les deux Jobs démarrent désormais à la même seconde. `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` fait en sorte que Terraform attende l'achèvement.
 - `additional_services` ajoute un Deployment et un Service frères que le pod Kopia peut atteindre via une URL injectée ; Kopia n'en a aucun besoin. *Code uniquement sur Kopia.*
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Supprimez les Jobs manuels que vous créez (`kubectl delete job lab-check-now -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -1035,14 +1035,14 @@ cron_jobs           = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, voir ce que cela fait et ne fait pas, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
 **Ce que vous allez faire :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (Personal Access Token) (`repo`, `admin:repo_hook`) ou une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1055,7 +1055,7 @@ cron_jobs           = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque le cluster les vérifie et que la politique du projet exige des attestation (attestations). Les deux sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
@@ -1063,11 +1063,11 @@ enable_binary_authorization = true
 
 `binauthz_evaluation_mode` est déclaré par ce module mais n'est jamais transmis (Annexe), de sorte que le mode d'évaluation est celui qu'indique déjà la politique Binary Authorization du projet.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update** (le formulaire avertit : non update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1082,7 +1082,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations **et** que le cluster vérifie les images. Les deux sont définis dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et ils comptent alors pour chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous configureriez :
 
@@ -1095,17 +1095,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Un pipeline CI/CD se compile à partir du Dockerfile de votre dépôt, remplaçant le wrapper Kopia du module ; le dépôt doit conserver le script de démarrage (`entrypoint.sh`) sous peine de voir le serveur refuser de se configurer.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé au moment du plan (plan time) — les versions (releases) proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1113,14 +1113,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objective :** monter le partage NFS, prouver qu'un fichier survit au remplacement d'un pod et comprendre pourquoi Kopia n'en a pas besoin.
 
 **Ce que vous allez faire :** activer NFS · écrire, redémarrer, lire · le désactiver.
 **Durée :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** un serveur NFS Services_GCP.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1132,18 +1132,18 @@ enable_binary_authorization = false
 
 **Ce qui s'applique ici.** Kopia ne conserve rien sur un système de fichiers partagé : son référentiel se trouve dans Cloud Storage et son certificat sur le point de montage `storage`. NFS est désactivé par défaut et Redis est forcé à l'arrêt par le wrapper, de sorte que rien ne dépend du serveur NFS. Ce lab démontre uniquement le montage. (`job_active_deadline_seconds`, que le lab de référence définit ici, n'est pas transmis par ce module.)
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs     = true
 nfs_mount_path = "/mnt/nfs"
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (non sécurisée pour les mises à jour). Le pod est recréé avec le partage monté ; avec NFS activé, la stratégie déduite devient `Recreate`. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl exec -n "$NS" "$WL" -c "$APP" -- df -h /mnt/nfs
@@ -1155,11 +1155,11 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo REDIS=$REDIS_HOST'   # empt
 
 *Vérifié sur `App_GKE`*, Groupe 13, qui appelle le même code de socle ; non réexécuté sur Kopia.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Ne pointez pas le référentiel d'un client Kopia vers ce partage : le référentiel est le bucket.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs = false
@@ -1167,14 +1167,14 @@ enable_nfs = false
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objective :** comprendre le bucket du référentiel et ajouter un bucket, un chiffrement géré par le client (CMEK) et un point de montage GCS supplémentaire en plus de celui du module.
 
 **Ce que vous allez faire :** lire la structure du bucket `storage` · ajouter un bucket `scratch` · activer le CMEK · ajouter un point de montage supplémentaire et relire les deux points de montage.
 **Durée :** 25 min · **Coût :** faible (un bucket, une clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1189,7 +1189,7 @@ enable_nfs = false
 
 **Ce qui s'applique ici.** `gcs-$SERVICE-storage` est à la fois le référentiel Kopia (sous `repository/`, écrit par le propre client Cloud Storage de Kopia) et le point de montage GCS Fuse à l'emplacement `/var/lib/kopia` qui contient le certificat (`tls/`). Vos entrées `gcs_volumes` sont ajoutées à ce point de montage. Seule une entrée nommée `storage` le remplace, n'utilisez donc pas ce nom : avec un autre chemin, le certificat ne serait plus conservé. *À lire à partir du code.*
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage   = true
@@ -1197,11 +1197,11 @@ storage_buckets        = [{ name_suffix = "scratch" }]   # -> gs://gcs-<service>
 manage_storage_kms_iam = true                            # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour** (non sécurisée pour les mises à jour : `storage_buckets` et `manage_storage_kms_iam`). Un bucket et éventuellement une clé KMS sont créés. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -1228,17 +1228,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 
 *Code uniquement :* la présence des deux points de montage se déduit du code et n'a pas été testée sur Kopia.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - `gcloud storage du -s "gs://$BUCKET/repository/"` montre la quantité de données contenues dans le référentiel ; la déduplication de Kopia maintient la taille des instantanés (snapshots) réduite.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Ne supprimez et ne renommez jamais le bucket `storage`**, et ne supprimez jamais manuellement les objets sous `repository/` ou `tls/` : le premier correspond à vos données de sauvegarde, le second à l'identité épinglée de vos clients.
 - Les entrées `storage_buckets` sont supprimées avec leur contenu en cas de suppression (`force_destroy` est défini sur true par défaut).
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient en rien un socle Services_GCP, dont le registre partagé possède sa propre politique.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1250,14 +1250,14 @@ Les clés KMS ne peuvent pas être supprimées dans GCP ; la clé reste (inutili
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objective :** confirmer que Kopia n'obtient jamais Redis, quel que soit le contenu du formulaire.
 
 **Ce que vous allez faire :** lire l'environnement du pod à la recherche des variables `REDIS_*`.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1265,11 +1265,11 @@ Les clés KMS ne peuvent pas être supprimées dans GCP ; la clé reste (inutili
 
 **Ce qui s'applique ici.** Le wrapper transmet `enable_redis = false` au socle de manière inconditionnelle, et `redis_host` / `redis_port` ne sont pas transmis du tout. Kopia n'a aucune utilité pour Redis. `redis_auth` est transmis mais n'a aucun effet lorsque Redis est désactivé.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à modifier.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'printenv | grep -c "^REDIS_"'     # 0
@@ -1277,20 +1277,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'printenv | grep -c "^REDIS_"'   
 
 *Lu à partir du wrapper (`main.tf` définit `enable_redis = false`) ; code uniquement sur Kopia.*
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 Rien à annuler.
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** confirmer l'absence de base de données et voir quels champs de base de données n'ont aucun effet sur Kopia.
 
 **Vous allez :** confirmer qu'il n'y a pas de base de données Cloud SQL, d'utilisateur, de proxy ou de job de base de données · comprendre pourquoi les protections relatives à la base de données de ce module ne s'activent pas.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1317,11 +1317,11 @@ valeur par défaut du socle `POSTGRES`), tandis que le moteur réel provient de 
 `enable_auto_password_rotation` et `enable_cloudsql_volume` désactivés plutôt que de compter sur une
 erreur de plan.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Rien à modifier.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod -n "$NS" -o jsonpath='{.items[0].spec.containers[*].name}{"\n"}'   # no cloud-sql-proxy
@@ -1333,24 +1333,24 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'printenv | grep -E "^DB_" | cut 
 `DB_PORT=0` et `DB_HOST`/`DB_IP` vides ; Kopia les ignore. Le fait que les protections ne s'activent pas se déduit
 du code (`App_GKE/validation.tf` teste `var.database_type`) — code uniquement.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - **Ne modifiez pas `database_type`** : le champ n'est pas transmis et Kopia n'a aucune utilité de SQL.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 Rien à annuler.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** voir comment le socle sauvegarde un site sans base de données (ici : une copie du bucket de dépôt) et conserver également une copie du dépôt en dehors du déploiement.
 
 **Vous allez :** confirmer le CronJob `files-export` · constater que le paramètre de rétention n'a rien à supprimer ici · copier le dépôt vers un deuxième bucket.
 **Durée :** 15 min · **Coût :** une deuxième copie du dépôt · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1375,17 +1375,17 @@ ici mais ne doit pas être vide. `backup_uri` n'est pas transmis. **Les sauvegar
 dans le bucket `storage`**, et la copie se trouve dans le même déploiement : protégez le bucket en dehors de celui-ci.
 *Lu dans le code du socle (`App_GKE/files_backup.tf`) ; non exécuté sur Kopia.*
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps archives (this site has none)
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                                                        # …-files-export, no …-db-export
@@ -1405,13 +1405,13 @@ gcloud storage rsync -r "gs://$BUCKET/repository" "gs://<your-copy-bucket>/repos
 La copie est chiffrée par Kopia, elle n'est donc lisible qu'avec `REPO_PASSWORD`. Exécutez le
 contrôle de cohérence propre à Kopia depuis votre client avant de vous y fier : `kopia snapshot verify`. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Le bucket `storage` — vos sauvegardes — est **supprimé avec le déploiement** (Tâche 6), tout comme
   le bucket de sauvegardes et sa copie. Conservez une copie en dehors de celui-ci, et gardez `REPO_PASSWORD` en lieu
   sûr en dehors de Secret Manager.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_retention_days = 7
@@ -1419,7 +1419,7 @@ backup_retention_days = 7
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** constater que les scripts SQL personnalisés n'ont pas de base de données sur laquelle s'exécuter avec Kopia.
 
@@ -1443,7 +1443,7 @@ Rien à annuler.
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** attribuer une adresse stable à l'équilibreur de charge L4 de Kopia et comprendre pourquoi la Gateway ne peut pas prendre en charge Kopia.
 
@@ -1507,7 +1507,7 @@ reserve_static_ip    = true
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** comprendre pourquoi IAP ne peut pas se placer en amont de Kopia, et observer le mécanisme de vérification du plan qui se déclenche en l'absence d'identifiants.
 
@@ -1550,7 +1550,7 @@ enable_iap = false
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** comprendre pourquoi Cloud Armor et le CDN ne peuvent pas protéger Kopia, et découvrir ce qui assure sa protection à la place.
 
@@ -1583,14 +1583,14 @@ kubectl get gcpbackendpolicy,gateway -n "$NS"      # none on the L4 path
 
 Rien à annuler.
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud détaillés pour le projet, et comprendre comment le module crée — ou refuse honnêtement de créer — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1600,7 +1600,7 @@ Rien à annuler.
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Activer les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_audit_logging = true
@@ -1611,11 +1611,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 *Vérifié sur `App_GKE`*, Groupe 22, qui appelle le même code Socle ; non réexécuté sur Kopia.
 
@@ -1630,17 +1630,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le log de l'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et violations en mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Dans **IAM & Admin → Audit Logs**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de logs de violation avant même de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les logs du mode simulation (dry-run) peut interrompre simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -1649,7 +1649,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter la charge de travail :**
 
@@ -1689,7 +1689,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux (Logs)** — les lignes `[cloud-entrypoint]` du script de démarrage, puis le propre journal du serveur Kopia :
 
@@ -1708,7 +1708,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 - **Pod not Ready / CrashLoopBackOff.** `kubectl describe pod -n "$NS" <pod>` et
   `kubectl logs -n "$NS" <pod> -c "$APP" --previous`. Le script de démarrage se termine si
@@ -1732,7 +1732,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 **La suppression du déploiement supprime le bucket `storage` — votre référentiel et chaque instantané qu'il
 contient.** Copiez d'abord le référentiel (Lab 17) si vous en avez besoin, et conservez `REPO_PASSWORD`.
@@ -1839,7 +1839,7 @@ ne l'est pas (elle est lue uniquement par un import de base de données).
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré (inline). Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget calendaire pour un Job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, donc le premier job après une période d'inactivité attend qu'un nœud soit approvisionné, et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, de sorte que la valeur par défaut propre à App_GKE s'applique - le même modèle inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

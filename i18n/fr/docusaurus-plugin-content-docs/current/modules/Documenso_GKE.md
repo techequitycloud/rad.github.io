@@ -91,7 +91,7 @@ catalogue Google) :
 - Le plan gratuit de Documenso vous limite à 5 documents par mois — le module
   de RAD exécute le même logiciel open source sans limite de documents.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Documenso s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien
 au-delà du passage à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un Documenso dont vous n'avez besoin que de temps en temps — pour étudier, faire une démo ou pour une activité saisonnière — que de le faire tourner en continu.
@@ -237,7 +237,7 @@ Toutes les commandes supposent que vous avez exécuté `gcloud container cluster
 les autres identifiants sont signalés dans les [Sorties](#5-outputs) du
 déploiement.
 
-### A. GKE Autopilot — the Documenso workload {#a-gke-autopilot--the-documenso-workload}
+### A. GKE Autopilot — la charge de travail Documenso {#a-gke-autopilot--the-documenso-workload}
 
 Les pods Documenso sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par les pods. La charge de travail est un `Deployment` standard (pas de type compatible NFS au sens où cela compte pour la stratégie de déploiement, puisque les documents résident dans Postgres et non sur le partage NFS monté).
 
@@ -251,7 +251,7 @@ Les pods Documenso sont planifiés sur Autopilot, qui facture le processeur et l
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment sont gérés Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Documenso stocke toutes les données applicatives (utilisateurs, documents, destinataires, événements d'audit) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods s'y connectent via le conteneur auxiliaire (sidecar) **Cloud SQL Auth Proxy** ; aucune IP publique n'est exposée. Lors du premier apply, le job `db-init` crée le rôle applicatif et la base de données ; l'image Documenso elle-même exécute ensuite ses propres migrations Prisma au démarrage du conteneur.
 
@@ -266,7 +266,7 @@ Documenso stocke toutes les données applicatives (utilisateurs, documents, dest
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe se trouvent tous dans la section [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour en savoir plus sur le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
 
-### C. Cloud Storage & file persistence {#c-cloud-storage--file-persistence}
+### C. Cloud Storage et persistance des fichiers {#c-cloud-storage--file-persistence}
 
 Un bucket **Cloud Storage** dédié (suffixe `uploads`, avec CORS activé pour un accès direct depuis le navigateur) et un compte de service doté d'une **clé HMAC** sont provisionnés automatiquement, octroyant au compte de service de stockage le rôle `roles/storage.objectAdmin` sur le bucket. Il s'agit d'une infrastructure optionnelle : Documenso n'y écrit que si vous définissez `NEXT_PUBLIC_UPLOAD_TRANSPORT=s3` et configurez les variables d'environnement secrètes `S3_ACCESS_KEY` / `S3_SECRET_KEY` — par défaut, les documents sont stockés dans PostgreSQL. Par ailleurs, un volume **NFS (Cloud Filestore)** est monté sur `/mnt/nfs`, mais l'application n'y écrit pas dans sa configuration par défaut.
 
@@ -337,7 +337,7 @@ tests de disponibilité et des stratégies d'alerte optionnels sont disponibles.
 
 ---
 
-## 3. Documenso Application Behaviour {#3-documenso-application-behaviour}
+## 3. Comportement de l'application Documenso {#3-documenso-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` à l'aide de `postgres:15-alpine`. Il attend que Cloud SQL accepte les connexions, puis crée de manière idempotente le rôle et la base de données de l'application (privilège `CREATEDB`, propriété définie sur la base de données cible), accorde les privilèges sur le schéma et enfin signale au conteneur secondaire (sidecar) Cloud SQL Auth Proxy (`POST
   /quitquitquit`) de s'arrêter pour que le job puisse se terminer. Le job peut être relancé en toute sécurité (`execute_on_apply = true`, `max_retries = 3`).
@@ -381,9 +381,9 @@ module](https://github.com/techequitycloud/partner-modules/blob/main/modules/Doc
 | `support_users` | `[]` | Adresses e-mail ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/de la propriété. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `documenso` | Nom de base des ressources. Ne le modifiez pas après le premier deploy. |
 | `application_display_name` | `Documenso` | Nom lisible affiché dans la console GCP. |
@@ -395,9 +395,9 @@ module](https://github.com/techequitycloud/partner-modules/blob/main/modules/Doc
 | `webapp_url` | `""` | URL publique de l'instance. À définir après le premier deploy (ou l'enregistrement d'un domaine personnalisé) pour que les rappels NextAuth et les liens par e-mail soient stables. |
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure, sans déployer la charge de travail. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `cpu_limit` | `2000m` | 2 vCPU par pod (surcharge spécifique à l'application ; la variable générique `container_resources` n'est pas transmise pour ce module). |
 | `memory_limit` | `2Gi` | Mémoire par pod. |
@@ -422,7 +422,7 @@ module](https://github.com/techequitycloud/partner-modules/blob/main/modules/Doc
 | `smtp_password` | `""` | Génère automatiquement une valeur Secret Manager si laissé vide et que `smtp_host` est défini. |
 | `mail_from` | `""` | Adresse de l'expéditeur pour les e-mails Documenso sortants. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -466,7 +466,7 @@ module — elles n'ont aucun effet sur le déploiement de Documenso.
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré (crée uniquement la base de données et le rôle). |
 | `cron_jobs` / `additional_services` | `[]` | Pas de jobs planifiés ni de sidecars par défaut. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration Cloud Build / Cloud Deploy standard pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
@@ -475,7 +475,7 @@ transmise par Documenso, contrairement à plusieurs autres variables mises en mi
 
 Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : le contenu du site présent jusque-là reste là où il est et n'est pas copié.
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -493,17 +493,17 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Rétention d'image Artifact Registry. |
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Documenso utilise un fournisseur de jobs local basé sur PostgreSQL et ne nécessite pas de Redis. |
 | `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Uniquement pertinent si vous basculez Documenso sur le fournisseur de jobs `bullmq`. |
 | `cubejs_api_url` / `hub_api_url` | `http://localhost:4000` / `http://localhost:8080` | **Restes inertes** issus du modèle de variables dérivé de Formbricks de ce module — transmis à `Documenso_Common` mais jamais lus par aucune variable d'environnement, aucun Dockerfile ni aucune logique de point d'entrée. Aucun effet sur le déploiement. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; il appartient à une autre application. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | **Non appliqué lors du plan** — modifier cette valeur pour l'éloigner de Postgres provoque une erreur dans le schéma Prisma de Documenso à l'exécution plutôt qu'un échec du plan. |
 | `db_name` | `documenso` | La base de données réellement créée et injectée en tant que `DB_NAME`. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
@@ -521,9 +521,9 @@ ce module mais ne sont **pas transmises** au socle — `main.tf` connecte
 n'a aucun effet. Les cinq variables `db_*_env_var_name` (hôte, nom,
 mot de passe, port, utilisateur) sont également déclarées mais non transmises.
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
@@ -549,7 +549,7 @@ exécuter du SQL à partir d'un bucket GCS après le provisionnement. Voir
 | `static_ip_name` | `""` | Laisser vide pour auto-générer. |
 | `network_name` | `""` | **Non référencé** — la découverte réseau est codée en dur en interne ; n'a aucun effet. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 `enable_iap`, `iap_authorized_users`/`iap_authorized_groups`,
 `iap_oauth_client_id`/`iap_oauth_client_secret` (sensible), `iap_support_email`
@@ -587,7 +587,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

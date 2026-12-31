@@ -342,7 +342,7 @@ hérités de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` | options de restauration | Restaure les fichiers du site à partir d'une archive de son job de sauvegarde (`backup_source = "gcs"` uniquement) dans un **nouveau** site, avant le démarrage de l'application ; un site dont le dossier sur le disque partagé contient déjà des fichiers est refusé. Voir [App_CloudRun](App_CloudRun.md). |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

@@ -93,7 +93,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes et la fenêtre de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Element s'exécute en tant que conteneur nginx statique sur Cloud Run v2. Le déploiement relie
 un ensemble délibérément restreint de services Google Cloud :
@@ -172,7 +172,7 @@ Le service est accessible à son URL `run.app` par défaut. Un équilibreur de c
 
 Voir [App_CloudRun](App_CloudRun.md).
 
-### D. Identity-Aware Proxy (optional) {#d-identity-aware-proxy-optional}
+### D. Identity-Aware Proxy (facultatif) {#d-identity-aware-proxy-optional}
 
 Element est configuré comme ouvert par défaut pour permettre aux utilisateurs de se connecter au homeserver. Pour restreindre l'accès à l'interface utilisateur du client aux seules identités Google de votre choix, activez IAP (`enable_iap = true`).
 
@@ -234,7 +234,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -279,13 +279,13 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 Hrité de [App_CloudRun](App_CloudRun.md) et **sans effet pour Element** (rien à
 sauvegarder). `backup_schedule`, `backup_retention_days`, `enable_backup_import`,
 `backup_source`, `backup_file`, `backup_format`.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -367,7 +367,7 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

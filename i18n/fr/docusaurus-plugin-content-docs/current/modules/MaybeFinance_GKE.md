@@ -198,7 +198,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe Cloud 
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 La sortie standard et les erreurs standard (stdout/stderr) des pods affluent vers Cloud Logging (`RAILS_LOG_TO_STDOUT = "true"`) ; les métriques de GKE et Cloud SQL affluent vers Cloud Monitoring. Des tests de disponibilité et des politiques d'alerte facultatifs sont disponibles.
 
@@ -335,7 +335,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut de la journalisation d'audit et CMEK. |
 | `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur |
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
 > dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -379,7 +379,7 @@ le comportement du point d'entrée, les sondes de santé et le stockage.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Maybe Finance sur GKE Autopilot](../labs/MaybeFinance_GKE.md) — déployez l'application étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Maybe Finance sur Google Cloud Run](MaybeFinance_CloudRun.md) — la même application sur Cloud Run, si vous avez besoin de l'autre cible de déploiement.

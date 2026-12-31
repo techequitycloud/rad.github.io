@@ -77,7 +77,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ADMIN_SECRET` et `SQL_INSTANCE`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update with advanced mode.** Sur la page **Deployments** (Déploiements), ouvrez votre déploiement, cliquez sur **Update** (Mettre à jour), cochez **Enable advanced mode** (Activer le mode avancé) pour afficher tous les groupes, modifiez les saisies selon le nom du lab, puis validez. La mise à jour exécute le même pipeline de plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms des champs correspondent aux noms des variables.
 - **Update-safe vs not.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'étape *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -88,7 +88,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ADMIN_SECRET` et `SQL
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Keycloak (Cloud Run)** dans la liste **Platform Modules** (Modules de la plateforme), et choisissez **Configuration Form** (Formulaire de configuration) sous *How would you like to configure this deployment?* (Comment souhaitez-vous configurer ce déploiement ?) (le formulaire s'ouvre sur l'**Conversational Assistant** si vous disposez de crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module** (Déployer le module). Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** (Confirmation du déploiement) et cliquez sur **Submit** (Soumettre) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous fournissez, terminez-la et cliquez sur **Confirm** (Confirmer)). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -137,7 +137,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `tenant_id` | `"demo"` | **No** | Identifiant de locataire (tenant) utilisé pour nommer les ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex. prod, dev, t1) — la limite est fixée par la contrainte de GCP sur la longueur maximale de l'ID de compte de service (30 caractères). |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Keycloak est opérationnel **et** qu'il lit sa base de données. Le document de découverte OpenID du realm intégré `master` est public, et Keycloak ne peut le servir qu'après avoir chargé le realm depuis PostgreSQL. Prévoyez une à deux minutes pour un démarrage à froid de la JVM si le service a été ramené à l'échelle zéro :
 
@@ -200,16 +200,16 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Keycloak avec son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des labels · faire passer l'identité d'exécution à un compte de service dédié · découvrir comment fonctionne la barrière IAM-deny facultative et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire (Owner) de projet ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -219,7 +219,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (deny policy) permet uniquement à son propre compte de service et aux fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd ses accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources protégées de cette application lorsque fence_enabled est activé : la personne qui la déploie et les administrateurs d'urgence (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -229,11 +229,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -259,20 +259,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/realms/master/.well-known/openid-configuration"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de toutes les applications du tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$ADMIN_SECRET" --project="$PROJECT"`. Pour un fournisseur d'identité, cela importe plus que d'habitude : le compte partagé peut lire le mot de passe administrateur d'initialisation de Keycloak.
 - **Barrière (parcours en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan (plan) commence par sonder les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **l'opération échoue au moment du plan** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principals sauf le compte dédié et `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération pendant une période creuse. Vider ce champ replace Keycloak sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` sont de véritables attributions IAM sur le projet, et pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -288,14 +288,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de Keycloak, et suivre le passage à une nouvelle image et à une nouvelle révision suite à une mise à niveau de version.
 
 **Vous allez :** définir un nom d'affichage et une description · faire passer `application_version` à une autre version de Keycloak et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 à 20 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -309,7 +309,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 - `application_version` est le tag `quay.io/keycloak/keycloak` à partir duquel l'image est construite (l'argument de build `APP_VERSION` du Dockerfile du module, par défaut `26.8.4`).
 - `display_name` est transmis au socle en tant que nom d'affichage de l'application, et `description` est fusionné dans la configuration de Keycloak en tant que description du service et constitue également la description du job `db-init`. Ce module les appelle `display_name` et `description` ; les noms propres du socle, `application_display_name` et `application_description`, sont également déclarés ici mais ne sont jamais transmis (voir l'Annexe).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Keycloak SSO (lab)"                   # free text, safe to change any time
@@ -317,11 +317,11 @@ description         = "Keycloak lab walkthrough"
 application_version = "<a newer 26.x tag of quay.io/keycloak/keycloak>"   # was 26.8.4
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** (update) avec le mode avancé. Le changement de version exécute Cloud Build (quelques minutes : `kc.sh build` s'exécute pendant le build) et crée une nouvelle révision ; lors de son premier démarrage, Keycloak migre le schéma de base de données vers la nouvelle version. Les champs de nom mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -341,17 +341,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendez-vous à une nouvelle référence d'image (ou un nouveau résumé/digest) et à une nouvelle révision à 100 %. Le document de découverte renvoie toujours 200 et vos realms, clients et utilisateurs sont toujours présents : ils résident dans Cloud SQL, et non dans la révision.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un changement de version. L'enregistrement de test de ce module a également connu le piège inverse : une reconstruction forcée d'un tag **inchangé** a poussé une nouvelle image mais le service a continué à servir l'ancienne révision, car Terraform transmet le tag et Cloud Run l'avait déjà résolu vers l'ancien digest. Lisez le digest à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`) plutôt que de faire confiance au tag.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne déplacez jamais `application_version` vers une version antérieure.** Keycloak migre son schéma vers l'avant au démarrage et ne le rétrograde pas. Effectuez une sauvegarde (Lab 7) avant toute modification de version.
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un service, une base de données et des secrets totalement nouveaux — un Keycloak vide avec un nouveau mot de passe d'initialisation — et rend les anciens obsolètes (orphans).
 - `application_name` plus `tenant_id` doivent respecter la limite de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `display_name = "Keycloak SSO"` et la description par défaut. Laissez `application_version` sur la version la plus récente : revenir à `26.8.4` lancerait un ancien Keycloak sur un schéma plus récent.
 
@@ -360,14 +360,14 @@ Restaurez `display_name = "Keycloak SSO"` et la description par défaut. Laissez
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement la JVM de Keycloak, supprimer son démarrage à froid lent et déployer en toute sécurité grâce au découpage du trafic.
 
 **Vous allez :** modifier le CPU et la mémoire · maintenir une instance active · étiqueter et répartir le trafic entre révisions · voir ce que fait `allow_insecure_http_admin` sur Cloud Run.
 **Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance à 2 vCPU / 2 GiB active en permanence, et une instance minimale est facturée lorsqu'elle est inactive (au tarif d'inactivité inférieur de Cloud Run avec un CPU basé sur les requêtes) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -396,7 +396,7 @@ Laissez-le à `false` ici ; il existe pour l'équilibreur de charge HTTP en clai
 
 Il n'y a pas de champ `cpu_always_allocated` sur le formulaire de ce module ; la valeur par défaut du socle (CPU basé sur les requêtes) s'applique. Le travail de requête/réponse de Keycloak n'a pas besoin de CPU entre les requêtes.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 memory_limit        = "3Gi"    # more JVM heap for many realms or sessions (default 2Gi)
@@ -407,11 +407,11 @@ service_labels      = { tier = "identity" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -428,7 +428,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/realms/master/.well-
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Découpage du trafic / canary.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -449,13 +449,13 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/realms/master/.well-
   gardez `custom`. *Code uniquement.*
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour voir la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - Gardez `memory_limit` à 2 GiB ou plus et `cpu_limit` à 1 vCPU ou plus ; les descriptions du module donnent 1 GiB / 1 vCPU comme plancher pour Keycloak et 2 GiB / 2 vCPU comme recommandation.
 - **Plus d'une instance n'est pas testée et est probablement risquée pour les connexions.** La valeur par défaut est `max_instance_count = 3`, mais le module ne configure aucune découverte de cluster Keycloak, et les instances Cloud Run ne peuvent pas se trouver entre elles. Keycloak conserve l'état de connexion en cours dans son cache en mémoire, de sorte qu'une connexion dont les requêtes atterrissent sur deux instances différentes peut échouer ou redémarrer. Cela n'a pas été mesuré sur ce module ; jusqu'à ce que ce soit le cas, `max_instance_count = 1` est le choix conservateur.
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du Lab 14 ; revenir à 0 supprime le test de disponibilité.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 memory_limit        = "2Gi"
@@ -468,14 +468,14 @@ service_annotations = {}
 
 Le retour arrière crée une révision supplémentaire et permet au service de repasser à l'échelle zéro.
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quelles réseaux peuvent atteindre l'URL `run.app` de Keycloak et exiger une connexion Google avant qu'quiconque n'atteigne la console d'administration de Keycloak.
 
 **Vous allez :** restreindre le trafic entrant (ingress) et observer la 404 distincte · choisir un mode de trafic sortant (egress) · lire (ou appliquer) IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (OAuth brand)** dans le projet, créé dans la Cloud Console (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -485,7 +485,7 @@ Le retour arrière crée une révision supplémentaire et permet au service de r
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels autorisés via IAP. Utilisez le format 'user:email@example.com'. |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via IAP. Utilisez le format 'group:name@example.com'. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par le trafic entrant (aucun prérequis externe) :
 
@@ -494,11 +494,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -510,7 +510,7 @@ curl -s "$SERVICE_URL/realms/master/.well-known/openid-configuration" | grep -o 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que le document de découverte renvoie 200.
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -530,7 +530,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que le do
   vers des fournisseurs externes, LDAP) via Cloud NAT. Vérifiez que le service répond toujours avec 200. Keycloak
   atteint la base de données via l'IP privée dans les deux cas.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic entrant interne ;
   la page `Error 404 (Not Found)!!1` de Google = permission d'invoker manquante ; la propre page 404 de Keycloak =
@@ -538,7 +538,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que le do
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec le composant `enable_cdn` du Lab 10.
 - **IAP devant un fournisseur d'identité bloque ses clients.** IAP couvre l'ensemble du service, de sorte que les navigateurs des utilisateurs de vos applications et les propres appels back-channel des applications (points de terminaison de jeton, userinfo et JWKS) doivent également passer par IAP. Utilisez IAP uniquement pour un Keycloak réservé aux administrateurs, ou restreignez la console d'administration d'une autre manière.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -555,14 +555,14 @@ Désactiver IAP restaure la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -572,7 +572,7 @@ Désactiver IAP restaure la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer. Plage valide : 0 à 300. (ex. 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. Définir à null pour désactiver. (ex. '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les politiques d'organisation restreignant l'emplacement) :
 
@@ -594,11 +594,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -621,7 +621,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - **Configurer Keycloak lui-même.** Toute variable `KC_*` est un paramètre Keycloak, par exemple
   `environment_variables = { KC_LOG_LEVEL = "INFO" }`. Vos valeurs sont fusionnées après celles du
@@ -631,26 +631,26 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à une rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de base de données, en lancer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le planning et la durée de rétention des sauvegardes · exécuter une sauvegarde à la demande et trouver le fichier · restaurer le dump de validation fourni avec le module et vérifier les données créées.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage de bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -665,18 +665,18 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 provenant de `gs://gcs-$SERVICE-backups/` ; rien ne prépare ce fichier pour Keycloak, vous devez donc d'abord
 importer votre dump sous ce nom (voir *Pour aller plus loin*).
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -695,14 +695,14 @@ Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supp
 de plus de 21 jours et conserve les trois plus récentes), ainsi qu'à un nouveau fichier dump dans le bucket de sauvegardes après
 l'export. Ce dump constitue l'intégralité de Keycloak : chaque royaume (realm), client, utilisateur, hachage d'identifiant et clé de signature stockée.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lue depuis le code, non exécutée sur ce module).** Une sauvegarde ne s'injecte que dans une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Effectuez donc un second déploiement avec d'autres `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom du fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis configurez `enable_backup_import = false`. Un dump provenant d'une version antérieure de Keycloak est migré automatiquement au démarrage suivant ; ce n'est pas le cas pour une version plus récente.
 - L'export de royaume propre à Keycloak (`kc.sh export`) est une alternative pour déplacer des royaumes entre
   installations ; le module ne l'exécute pas.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **Traitez le bucket de sauvegardes comme des données sensibles.** Un dump contient des hachages de mots de passe, des secrets clients et
   les clés de signature privées des royaumes. Quiconque peut lire ce bucket peut usurper l'identité de ce fournisseur
@@ -710,7 +710,7 @@ l'export. Ce dump constitue l'intégralité de Keycloak : chaque royaume (realm)
 - Activer `enable_backup_import` sans avoir préalablement importé `backup.sql` génère un job d'import
   sans fichier à lire.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -720,14 +720,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer la fonctionnalité Binary Authorization pour le service, observer ses effets, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances · observer une vérification au moment du plan (plan-time guard) sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40 min et plus (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -740,7 +740,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de cette liste entraîne la suppression de la base de données et des buckets correspondants. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique l'exige via des attestations. Cette politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -760,11 +760,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Binary Authorization vérifié sur `App_CloudRun`* ; le pipeline GitHub relève d'une configuration externe et ne fait pas partie de cet enregistrement. Non réexécuté sur ce module.
 
@@ -788,31 +788,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fou (Guard rail).** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
 - **Cloud Deploy** *(externe)* : lorsque le déclencheur est opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des différents environnements `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que si la politique du projet exige des attestations ; ceci se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, y compris pour les retours arrière (rollbacks).
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque environnement possède son propre service, sa propre base de données et ses propres jobs — et donc son propre Keycloak vide doté de son propre administrateur d'initialisation. *Code présent uniquement sur ce module.*
 - Le jeton GitHub (token) n'est nécessaire que lors de la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** déposer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour les scripts. Le module de Keycloak ne crée aucun bucket d'application, ajoutez-en donc un au préalable avec `storage_buckets = [{ name_suffix = "data" }]` (Lab 11, étape 1) et utilisez `gcs-$SERVICE-data`.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -825,7 +825,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 **`nfs_instance_name` et `nfs_instance_base_name`** se trouvent également dans ce groupe. Ils sélectionnent le serveur NFS monté sur `nfs_mount_path` lorsque `enable_nfs = true` : une VM existante par son nom, ou le nom de base pour celle que ce déploiement crée lorsqu'aucune n'est trouvée. Keycloak s'exécute avec `enable_nfs = false`, les deux sont donc inutilisés à moins d'activer NFS (Lab 11).
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Déposez deux scripts où le second dépend du premier, de sorte qu'un ordre incorrect échoue bruyamment. Ils utilisent leur propre table et ne touchent pas aux tables de Keycloak :
 
@@ -842,11 +842,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2–3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -859,18 +859,18 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur racine.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec des privilèges globaux à l'instance sur une instance **partagée**.
 - Ne modifiez pas les tables propres de Keycloak de cette manière : les migrations de Keycloak gèrent ce schéma, et les données de realm modifiées à son insu ne se reflètent pas dans ses caches avant un redémarrage.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et effacez le bucket/chemin ; faites un apply. Supprimez les fichiers mis en stage : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
@@ -879,14 +879,14 @@ Définissez `enable_custom_sql_scripts = false` et effacez le bucket/chemin ; fa
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Keycloak derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'application web et d'un nom d'hôte avec un certificat géré, et déplacer l'émetteur (issuer) de Keycloak vers ce nom d'hôte.
 
 **Vous allez :** activer Cloud Armor (qui construit l'équilibreur de charge et bascule le trafic d'entrée) · accéder à Keycloak sur un nom d'hôte `nip.io` automatique · y épingler `KC_HOSTNAME` · prouver que les probes XSS et d'injection SQL sont bloquées.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus clair du temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -898,7 +898,7 @@ Définissez `enable_custom_sql_scripts = false` et effacez le bucket/chemin ; fa
 | `delete_untagged_images` | `true` | Oui | Lorsque cette option est activée, supprime automatiquement les images de conteneurs sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement avec le socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet ici — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 (valeur de Services_GCP). |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez à 0 pour désactiver. (ex. : 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement avec le socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet ici — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 (valeur de Services_GCP). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -913,11 +913,11 @@ Une fois que le premier apply a créé l'adresse (l'étape 3 affiche `LB_HOST`),
 environment_variables = { KC_HOSTNAME = "https://<LB_HOST>" }   # e.g. https://34-1-2-3.nip.io
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (politique de sécurité, NEG, service backend, carte d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic d'entrée (ingress) sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -944,7 +944,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, les règles inclue
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module. La substitution `KC_HOSTNAME` n'a été exécutée sur aucun module (*code uniquement*).
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `sso.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["sso.<your-domain>"]` et `KC_HOSTNAME = "https://sso.<your-domain>"`.
   Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"`
@@ -953,7 +953,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, les règles inclue
   `curl -sI "http://$LB_HOST/admin/" | grep -i location`.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propage** après l'apply ; les tests (probes) peuvent renvoyer 200 d'ici là. Patientez avant de conclure que la politique ne fonctionne pas.
 - **Modifier l'émetteur rompt les clients existants.** Chaque client OIDC enregistré auprès de l'ancien émetteur rejette les jetons du nouveau, et les URI de redirection enregistrées dans Keycloak doivent utiliser le nouvel hôte. Choisissez le nom d'hôte définitif avant d'enregistrer des clients.
@@ -961,7 +961,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, les règles inclue
 - Le test de disponibilité (Lab 14) bascule vers le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor    = false
@@ -978,14 +978,14 @@ La réversion supprime l'équilibreur de charge, la politique, le certificat et 
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse, et prouver qu'un fichier écrit dans le point de montage survit à une nouvelle révision.
 
 **Vous allez :** ajouter un bucket et un point de montage GCS Fuse · écrire un fichier et forcer une nouvelle révision · le relire.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test de référence.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -999,7 +999,7 @@ La réversion supprime l'équilibreur de charge, la politique, le certificat et 
 
 **Où Keycloak stocke ses données.** Dans PostgreSQL. La configuration de Keycloak ne crée aucun bucket, aucun volume ni aucun partage NFS (`enable_nfs = false`), et Keycloak lui-même n'écrit rien dans son système de fichiers qui doive persister après un redémarrage. Les buckets et points de montage que vous ajoutez ici sont destinés à votre propre usage, par exemple le bucket de scripts requis par le lab 9, ou un emplacement pour stocker des exports de realm.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1013,11 +1013,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-data` et `gcs-$SERVICE-media` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1040,17 +1040,17 @@ gcloud storage cat "gs://gcs-$SERVICE-media/lab.txt"     # the same text
 
 Le point de montage est le bucket, de sorte que le contenu survit à chaque révision. (La **Mise à jour** suivante supprime à nouveau la variable `LAB_RESTART` ; c'est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets à l'aide d'une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 - `enable_nfs = true` monte le partage NFS partagé sur `nfs_mount_path`. Keycloak ne l'utilise pas ; il n'a pas été testé sur ce module.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket et son contenu (`force_destroy` a pour valeur par défaut true). Transmettre la liste **la remplace**, veillez donc à redéfinir `data` si le lab 9 en a toujours besoin.
 - Ne placez pas l'état interne de Keycloak sur un point de montage GCS Fuse ; il doit résider dans PostgreSQL.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1064,14 +1064,14 @@ Cela supprime à la fois les buckets et le point de montage supplémentaire ; le
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver et utiliser l'identité de base de données de l'application, l'exposer sous les noms attendus par une application, et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
 **Vous allez :** confirmer quelles variables nomment réellement la base de données · ajouter des alias de variables d'environnement et les comparer avec `DB_HOST` · activer la rotation automatique des mot de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1084,7 +1084,7 @@ Cela supprime à la fois les buckets et le point de montage supplémentaire ; le
 
 **Quels paramètres nomment réellement la base de données.** Le socle nomme la base de données **et** son utilisateur d'après le service : `$SERVICE` avec les tirets convertis en underscores, injecté sous les noms `DB_NAME` et `DB_USER`. `db_name` et `db_user` (par défaut `keycloak`) sont transmis à la configuration de Keycloak, mais le socle ne les lit jamais ; par conséquent, les modifier ne crée rien et ne renomme rien. Le script de démarrage utilise les valeurs injectées `DB_NAME` et `DB_USER` pour construire `KC_DB_URL` et `KC_DB_USERNAME` ; `keycloak` ne sert que de solution de repli si celles-ci sont absentes. Keycloak se connecte via TCP à l'adresse IP privée de l'instance (le pilote JDBC PostgreSQL fourni ne peut pas utiliser de socket Unix), et le pilote négocie lui-même le TLS avec l'instance.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 db_host_env_var_name           = "MYAPP_DB_HOST"
@@ -1097,11 +1097,11 @@ rotation_propagation_delay_sec = 90
 
 Seuls ces quatre alias sont transmis par ce wrapper. `db_password_env_var_name` et `service_url_env_var_name` sont déclarés mais n'ont aucun effet ici : le wrapper transmet toujours `DB_PASSWORD` comme variable de mot de passe, et ne transmet jamais l'alias d'URL de service (Annexe).
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Ajoute les alias (nouvelle révision) ainsi que le job de rotation, le service de répartition, le déclencheur Eventarc et un compte de service de rotation dédié (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Alias vérifiés sur `App_CloudRun`* ; *rotation vérifiée sur `Odoo_CloudRun`*. Aucun des deux n'a été réexécuté sur ce module.
 
@@ -1127,19 +1127,19 @@ Attendez-vous à voir `=== Rotation complete. New=… Old=… ===` et une nouvel
 
 La rotation s'exécute également selon son propre calendrier : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `db_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `DB_NAME` reste inchangé.
 - `database_type` propose `NONE` ; ne l'utilisez pas. Keycloak ne peut pas démarrer sans PostgreSQL, et le plan nécessite également `enable_cloudsql_volume = false` avec celui-ci.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` rompt la connexion en cas de modification sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données contient toujours l'ancien mot de passe. Pour rétablir la situation, réexécutez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - **Ne modifiez pas `database_type` sur un déploiement en cours d'exécution.** L'image de Keycloak est conçue pour PostgreSQL (`kc.sh build` avec `KC_DB=postgres`), et un nouveau moteur correspond à une base de données vide.
 - `enable_cloudsql_volume = true` (Groupe 4) est sûr mais n'apporte aucun avantage : le script de démarrage détecte le chemin du socket et se replie de toute façon sur l'adresse IP privée pour JDBC, tandis que `db-init` utilise le socket.
 - Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à une nouvelle tentative de psql sans SSL, et non à une défaillance TLS — corrigez les identifiants.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Remettez les quatre champs `*_env_var_name` à `""` et `enable_auto_password_rotation = false`, puis appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte de service de rotation sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
@@ -1148,7 +1148,7 @@ Remettez les quatre champs `*_env_var_name` à `""` et `enable_auto_password_rot
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs uniques et récurrents autour de Keycloak sans perdre le
 > job essentiel `db-init` du module.
@@ -1157,7 +1157,7 @@ Remettez les quatre champs `*_env_var_name` à `""` et `enable_auto_password_rot
 vérifie le document de découverte de Keycloak · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1170,7 +1170,7 @@ de l'application Keycloak, `execute_on_apply = true`, jusqu'à trois nouvelles t
 et la base de données s'ils sont absents (ou réinitialise le mot de passe du rôle au secret actuel s'il existe),
 transfère la propriété et accorde les privilèges sur le schéma. Il est idempotent, il s'exécute donc sans risque à chaque apply.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1193,12 +1193,12 @@ cron_jobs = [{
 Collez l'hôte provenant de `issuer` que vous avez affiché à la tâche 2 à la place de `<service-host>`, afin que la vérification
 appelle exactement l'adresse utilisée par vos clients OIDC.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-oidc-check` et le déclencheur du planificateur, et exécute la
 chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1221,19 +1221,19 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-oidc-check\"" --project
 Attendu : les deux jobs d'initialisation ont réussi dans l'ordre de la chaîne (`lab-marker` se termine après `db-init`), le
 planificateur est `ENABLED` avec votre expression cron, et l'exécution manuelle enregistre `discovery-ok`.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Lisez le log `db-init` : il affiche `Role … already exists — password updated.` à chaque nouvel apply.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs répertoriés dans `initialization_jobs` s'exécutent **en même temps** que le job intégré `db-init`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
 - `script_path` est relatif au répertoire du module, comme indiqué.
 - Les jobs d'initialisation contournent le point d'entrée (entrypoint) du conteneur Keycloak ; ce sont des conteneurs standard avec votre commande.
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1247,7 +1247,7 @@ Le paramètre par défaut du module revient ; vos jobs et le déclencheur sont s
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre les sondes de Keycloak, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter votre
 > propre alerte sur métrique.
@@ -1258,7 +1258,7 @@ sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1276,7 +1276,7 @@ que Cloud Run ne route pas, de sorte que le module sonde plutôt le port HTTP 80
   indique "TCP", mais la valeur par défaut est HTTP sur `/` ; Keycloak répond par `/` avec une redirection vers la console
   d'administration, que la sonde accepte.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1297,12 +1297,12 @@ liveness_probe = {
 
 La modification de la vivacité fait correspondre la sonde à sa description ; elle est facultative.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte en cas d'échec (lorsque `support_users` est défini) et votre règle d'alerte,
 et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `Odoo_CloudRun`* pour le test de disponibilité et la règle d'alerte, et sur `App_CloudRun` pour les champs de la sonde ; non réexécuté sur ce module.
 
@@ -1319,7 +1319,7 @@ Attendu : la sonde de vivacité affiche désormais `tcpSocket` sur le port 8080 
 du répartiteur de charge si le Lab 10 est appliqué) ; une règle `$SERVICE-keycloak-request-volume`. Dans la console,
 **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions en quelques minutes.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est délibéré — un
   test ciblant un service passant à zéro instance signale soit qu'il est arrêté pendant son sommeil, soit le maintient actif
@@ -1327,7 +1327,7 @@ du répartiteur de charge si le Lab 10 est appliqué) ; une règle `$SERVICE-key
 - Modifiez `startup_probe_config` (Annexe) et constatez qu'aucun changement n'apparaît sur la révision : les champs de la sonde en direct de ce
   module sont `startup_probe` et `liveness_probe`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/health` ou `/healthz` : les endpoints de santé de Keycloak sont sur le
   port non exposé 9000, et le frontal de Cloud Run répond lui-même par `/healthz`, de sorte que le test
@@ -1337,7 +1337,7 @@ du répartiteur de charge si le Lab 10 est appliqué) ; une règle `$SERVICE-key
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1354,14 +1354,14 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module transmet à l'application concernant Redis et comment l'ajout d'un mot de passe modifie ce comportement.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1375,7 +1375,7 @@ variables `REDIS_*`. Ce lab montre donc uniquement ce que le socle injecterait ;
 `enable_redis = false` tel quel dans le cadre d'une utilisation normale. Avec `enable_redis = true` et sans `redis_host`, le
 socle pointe `REDIS_HOST` vers le serveur NFS partagé, un serveur NFS accessible doit donc exister.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1383,11 +1383,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1405,17 +1405,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS accessible : le plan échoue, car il n'y a aucun hôte de repli.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui lit uniquement `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire elle-même l'URL à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur mais ne le modifient pas. Des valeurs incorrectes donnent une application incapable de se connecter alors que le déploiement réussit.
 - Définissez `enable_redis = false` pour les applications qui n'utilisent pas Redis.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1427,14 +1427,14 @@ Les variables `REDIS_*` et le secret d'authentification sont supprimés.
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a bien été créé.
 
 **Vous allez :** activer les logs d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les logs d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1444,7 +1444,7 @@ Les variables `REDIS_*` et le secret d'authentification sont supprimés.
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. Découvert automatiquement si le champ est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1455,11 +1455,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le log affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *La journalisation d'audit et le chemin d'évitement de VPC-SC ont été vérifiés sur `App_CloudRun`* ; non réexécutés sur ce module.
 
@@ -1482,16 +1482,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de logs (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1501,7 +1501,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la révision saine la plus récente) :
@@ -1535,7 +1535,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis la CLI ou l'Explorateur de journaux (Logs Explorer) :
 
@@ -1556,7 +1556,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1586,7 +1586,7 @@ Consultez la section *Pièges de configuration* (Configuration Pitfalls) du Guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Déploiements** (Deployments), ouvrez le déploiement et cliquez sur l'icône **Corbeille** (**Supprimer** / **Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purger** (**Purge**, dans la même boîte de dialogue de suppression) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : le service Cloud Run, la base de données et l'utilisateur de l'application, les secrets Secret Manager, les buckets GCS, les jobs Cloud Run et les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, la base de données Cloud SQL partagée, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1605,7 +1605,7 @@ Si la suppression (destroy) échoue avec `resourceInUseByAnotherResource` sur le
 
 ---
 
-### Keycloak-specific notes for Tasks 3–6 {#keycloak-specific-notes-for-tasks-36}
+### Notes propres à Keycloak pour les tâches 3 à 6 {#keycloak-specific-notes-for-tasks-36}
 
 - **Mise à niveau de Keycloak (Upgrading Keycloak).** Déplacez `application_version` vers un tag de version plus récent (Lab 3) ; l'image est reconstruite et Keycloak migre son schéma au premier démarrage de la nouvelle révision. Effectuez d'abord une sauvegarde (Lab 7) : **ne rétrogradez jamais** (never downgrade), la migration est à sens unique.
 - **Le résumé de démarrage est votre premier diagnostic.** Chaque démarrage journalise `KC_DB_URL`, `KC_DB_USERNAME`, `KC_DB_PASSWORD : <set>` (jamais la valeur) et `KC_HOSTNAME` (Task 2). Une ligne `Set KC_HOSTNAME` manquante signifie que ni `CLOUDRUN_SERVICE_URL` ni un `KC_HOSTNAME` explicite n'a atteint le conteneur, et l'émetteur (issuer) fluctuera selon l'hôte utilisé par un client.
@@ -1677,7 +1677,7 @@ configuration de Keycloak et du Groupe 4), `network_name`, `nfs_volume_name`, `s
 | `prereq_subnet_cidr_override` | `""` | **Non** | CIDR du sous-réseau principal du VPC **intégré** (mode autonome uniquement). Vide = un /24 unique dérivé par déploiement. Ignoré sur un socle `Services_GCP`, ce lab ne le modifie donc pas. |
 | `job_execution_wait_timeout` | `900` | Oui | Nombre maximal de secondes pendant lesquelles un déploiement attend la fin de l'exécution d'un job d'initialisation ou de configuration de base de données avant de s'interrompre. Limite les provisioners qui exécutent des jobs via `gcloud run jobs execute --wait`, afin qu'un job bloqué fasse échouer l'apply rapidement au lieu de se figer jusqu'à l'expiration du délai d'attente global du build. Définissez cette valeur au moins sur le produit du délai d'attente de la tâche du job par (max_retries + 1), plus une marge. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

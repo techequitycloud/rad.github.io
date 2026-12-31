@@ -425,7 +425,7 @@ curl -s -o /dev/null -w "%{http_code}\n" SERVICE_URL/login
 | `create_cloud_storage` | `true` | **Faible** | Les compartiments sont provisionnés mais non utilisés par Xibo — un coût minime évitable. |
 | `backup_retention_days` | `7` | **Moyen** | Sauvegardes de base de données uniquement ; les médias présents sur le volume de la bibliothèque ne sont pas inclus. |
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Xibo sur GKE Autopilot](../labs/Xibo_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [Xibo Common — Configuration d'application partagée](Xibo_Common.md) — la configuration spécifique à Xibo sur laquelle s'appuie ce module.

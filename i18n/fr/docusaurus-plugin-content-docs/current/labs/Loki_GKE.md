@@ -58,7 +58,7 @@ Ce lab a été assemblé à partir de tests du code du socle partagé et de dép
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attacher un pare-feu applicatif (WAF) Cloud Armor et une limite de débit (uniquement conjointement avec IAP), et constater qu'il filtre les requêtes sans déterminer qui est autorisé à pousser vers Loki | 35 min + certificat | Oui (règle Armor, LB) | **Client OAuth (Lab 5)** |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit du projet ; étudier un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous serez capable de :
 
@@ -68,7 +68,7 @@ Ce lab a été assemblé à partir de tests du code du socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution, et prouver que chaque modification a pris effet en consultant la charge de travail, le job, le bucket, le secret ou la politique déployés.
 - Exploiter, observer, dépannner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -120,7 +120,7 @@ loki_find() {   # loki_find <base-url> <text>   (searches the last hour)
 
 Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois que l'espace de noms existe. Deux variables supplémentaires sont définies dans la tâche 1 : `ILB` (l'adresse interne de Loki) et `URL` (votre propre `kubectl port-forward` vers Loki, utilisé par tous les labs ci-dessous). Une troisième, `HOST`, n'existe que dans les labs qui activent la passerelle (5, 19 et 21).
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis validez. La plateforme recalcule le plan (*re-plans*) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Modifiable à chaud (*Update-safe*) ou non.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées propres au module. Un champ marqué comme modifiable à chaud peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce repère affiche un avertissement avant sa modification, car le changement peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non marqués sont en lecture seule — il s'agit d'une protection de la plateforme pour un déploiement de production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -131,7 +131,7 @@ Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois que 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle de base (*baseline*) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc traité ici plutôt que dans un lab dédié.
 
@@ -183,7 +183,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `project_id` | *(requis)* | **Non** | ID du projet GCP où les ressources sont déployées (ex. 'my-project-123'). |
 | `tenant_id` | `"demo"` | **Non** | Identifiant du tenant utilisé pour nommer les ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (ex. prod, dev, t1) — la limite est fixée par la contrainte de 30 caractères maximum de GCP pour les ID de compte de service. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Health.** Loki répond sur `GET /ready` avec `200` et le corps `ready` une fois que ses composants ont
    démarré ; les sondes de démarrage, de vivacité et de disponibilité (readiness) l'interrogent toutes sur le port 3100. Vérifiez-le via le port-forward de la tâche 1, étape 4 :
@@ -265,23 +265,23 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des étiquettes d'imputation des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un bucket **déjà existants**.
 **Temps :** 15 min · **Coût :** aucun au-delà des objets d'alerte/tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels l'accès au projet et aux alertes de surveillance doit être accordé. |
 | `resource_labels` | `{}` | Oui | Étiquettes clé-valeur appliquées à toutes les ressources créées par ce module. (ex. &#123; environment = "dev", team = "platform" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -291,11 +291,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update** (Mettre à jour). Attendez-vous à ce que les canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les étiquettes soient **mises à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les buckets. Rien n'est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -315,17 +315,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux étiquettes présentes sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `… - GKE Dashboard (…)` pour ce service. Google envoie un e-mail de vérification aux nouvelles adresses de notification. *Vérifié sur `App_GKE`, Groupe 2 ; non réexécuté sur Loki.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/ready" >/dev/null; done`) pour voir bouger les panneaux de CPU et de réseau.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les étiquettes doivent être des clés/valeurs en minuscules (règles des étiquettes GCP). Une étiquette invalide fait échouer l'apply sur la première ressource GCP qui la rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 5 sur ce module), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -336,14 +336,14 @@ La rétrogradation supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** Le `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -352,18 +352,18 @@ La rétrogradation supprime les canaux, les alertes et le tableau de bord (sauf 
 | `application_description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. (ex. 'Loki on GKE') |
 | `application_version` | `"latest"` | Oui | Version de Loki à compiler. `latest` (la valeur par défaut) est épinglée par le module à Loki **3.6.12** ; toute autre valeur est utilisée comme tag d'image `grafana/loki` (par exemple `3.6.12`). L'ancien texte du formulaire demande un "tag préfixé par postgresql" — cela appartient à un autre produit et ne s'applique pas à Loki. |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Loki (lab)"                    # shows up in the dashboard title
 application_description  = "Loki lab deployment"           # documentation only
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update** (Mettre à jour). Seul le tableau de bord est mis à jour sur place ; aucun changement de charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Loki (lab)"
@@ -372,17 +372,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 *Vérifié sur `App_GKE`, Groupe 3 ; non réexécuté sur Loki.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Montée de version :** définissez `application_version` sur une autre version de Loki provenant de sa [liste des versions](https://github.com/grafana/loki/releases), écrite sans le `v` (comme `3.6.12`). Surveillez **Cloud Build → History** pour un nouveau build, puis confirmez le nouveau tag : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, une image recompilée sous un tag réutilisé est donc toujours tirée (pulled).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Une montée de version recompile l'image — elle teste Cloud Build autant que le module. Si le build échoue, la charge de travail conserve l'image précédente.
 - Le socle utilise la stratégie **RollingUpdate**, de sorte qu'un déploiement de version exécute brièvement deux pods Loki (le Lab 6 explique pourquoi `Recreate` convient mieux à Loki).
 - `latest` n'est **pas** un tag mobile ici : le module le transforme en Loki `3.6.12`. Pour effectuer une mise à niveau, définissez la version exacte que vous souhaitez.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Loki"
@@ -392,14 +392,14 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le pod Loki, comprendre pourquoi il ne monte jamais à plus d'un réplica et découvrir quels paramètres d'exécution ne prennent effet qu'au moment de la création de la charge de travail.
 
 **Vous allez :** augmenter la limite de mémoire et voir le pod être remplacé · essayer d'augmenter le plafond de réplicas et constater qu'il est bloqué à 1 · voir le plan refuser un proxy Cloud SQL pour un module sans base de données.
 **Durée :** 25 min · **Coût :** le pod plus volumineux est facturé selon sa taille jusqu'à ce que vous reveniez en arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -421,7 +421,7 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 | `service_labels` | `{}` | Oui | Libellés personnalisés appliqués à la ressource Service Kubernetes. |
 | `workload_type` | `"Deployment"` | **Non** | Contrôleur de charge de travail Kubernetes : `Deployment` (par défaut pour Loki — état local sur disque éphémère) ou `StatefulSet` (requis pour le disque persistant à l'emplacement `/loki` dans le lab 7). Non update-safe : sa modification remplace la charge de travail. |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 container_resources = {
@@ -434,11 +434,11 @@ max_instance_count = 3          # try it: the autoscaler stays at 1
 timeout_seconds    = 300        # used only with a Gateway (Labs 5, 19, 21): long LogQL queries need time
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 1  MAXPODS 1
@@ -449,18 +449,18 @@ kubectl get pdb -n "$NS"                                              # a PDB ap
 
 Attendu : `MAXPODS` reste à **1** — la configuration de l'application Loki force le maximum en dur, la valeur du formulaire n'atteint donc jamais l'autoscaler. Les colonnes de ressources affichent les tailles que vous avez définies (`1` CPU / limites à `1Gi`, requêtes `500m` / `1Gi` ; Autopilot peut arrondir une taille à la hausse selon les valeurs autorisées) : le pod est remplacé par la nouvelle taille. *Lu à partir du code (`App_GKE/container_sizes.tf`).* *Le maximum codé en dur est consigné dans le registre Loki du 16/09/2026.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver une protection du plan :** définissez `enable_cloudsql_volume = true`. Le plan échoue, car `database_type` vaut `"NONE"` et qu'aucune instance n'est accessible par un proxy.
 - **Image précompilée :** `container_image_source = "prebuilt"` ignore le build du wrapper — mais c'est le wrapper qui écrit le nom du bucket dans la configuration de Loki. Une image `grafana/loki` standard démarrerait donc avec la propre configuration par défaut de Loki et **n'utiliserait pas** le bucket du module. Conservez `custom`. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` ne s'appliquent qu'**au moment de la création** sur une charge de travail en cours d'exécution : apply vert, aucun diff, aucun changement.
 - Un paramètre `max_instance_count` supérieur à 1 ne change rien pour l'autoscaler mais **crée** un PodDisruptionBudget susceptible de bloquer les vidages de nœuds (lab 9). Laissez-le à 1.
 - `min_instance_count = 0` ne met pas Loki en veille : l'autoscaler ne descend jamais en dessous de 1.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 container_resources = { cpu_limit = "1000m", memory_limit = "512Mi" }
@@ -470,7 +470,7 @@ timeout_seconds     = 300
 
 ---
 
-### Lab 5 — Identity-Aware Proxy (Group 5) {#lab-5--identity-aware-proxy-group-5}
+### Lab 5 — Identity-Aware Proxy (Groupe 5) {#lab-5--identity-aware-proxy-group-5}
 
 > **Objectif :** attribuer à Loki une adresse publique nécessitant une connexion Google, restreinte à des utilisateurs ou groupes nommés, et comprendre l'impact sur les expéditeurs de logs qui y publient.
 
@@ -479,7 +479,7 @@ timeout_seconds     = 300
 **Vous allez :** créer un client OAuth · voir le plan refuser une Gateway sans IAP · activer simultanément la Gateway et l'IAP lors d'une seule mise à jour · observer la redirection d'une requête anonyme vers la page de connexion Google et la réussite d'une session de navigateur autorisée.
 **Durée :** 30 min, plus 10 à 60 min pour le certificat · **Coût :** un équilibreur de charge d'application externe mondial et une IP statique mondiale · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; `enable_cdn = false`. Le niveau de base ne comporte pas de Gateway ; ce lab l'active. Vous pouvez lire ce lab sans configuration externe — les vérifications du plan à l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -490,13 +490,13 @@ timeout_seconds     = 300
 | `iap_oauth_client_secret` | `""` | Oui | Secret client OAuth 2.0 pour l'IAP. Requis lorsque enable_iap est à true. |
 | `iap_support_email` | `""` | Oui | Non affiché dans le formulaire et inutile : ce paramètre n'a aucun effet. L'e-mail du support appartient à l'écran de consentement configuré à l'étape 1. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs et services → Écran de consentement OAuth** : configurez-le (type *Interne* si votre projet appartient à une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **APIs et services → Identifiants → Créer des identifiants → ID client OAuth**, type **Application Web**. Créez-le, puis modifiez-le pour ajouter l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Group 19 field: Gateway with HTTPS
@@ -516,7 +516,7 @@ La Gateway et l'IAP doivent être activés **lors de la même mise à jour** ; c
 
 Renseignez ensuite tous les champs et effectuez une mise à jour (**Update**, attention : `enable_custom_domain` n'est pas update-safe). Environ 10 minutes, puis jusqu'à une heure pour le certificat. L'adresse interne `$ILB` disparaît : avec la Gateway active, le Service est créé sous le type `ClusterIP`. Votre redirection de port (`$URL`) continue de fonctionner.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -543,17 +543,17 @@ loki_push "$URL" "after-iap"            # push 204 — the port-forward does not
 **C'est là que le bât blesse.** L'IAP laisse passer un utilisateur dans un navigateur. Un expéditeur de logs (Promtail, Grafana Alloy, Fluent Bit) ou une source de données Grafana devrait présenter un jeton d'identité signé par Google pour un principal figurant sur la liste d'autorisations à chaque requête, ce que ces clients ne font pas avec leur configuration ordinaire. Ils ne peuvent donc pas acheminer les données via la Gateway. Les agents qui utilisaient l'adresse interne cessent également d'envoyer des données, cette adresse n'étant plus disponible ; seuls les appelants situés à l'intérieur du cluster parviennent encore à joindre Loki, à l'adresse `http://$SERVICE.$NS.svc.cluster.local`. N'utilisez la configuration de ce lab sur Loki que si chaque appelant extérieur au cluster est en mesure d'envoyer un tel jeton ; conservez sinon l'adresse interne par défaut (tâche 2, étape 3).
 *Le comportement de l'expéditeur n'est pas testé ici.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Essayez d'activer `enable_cdn = true` alors que l'IAP est actif : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - L'IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est active, un service `LoadBalancer` est créé sous la forme `ClusterIP`, il n'y a donc pas de seconde adresse (voir l'exploration du lab 19), mais les pods du même cluster accèdent toujours au Service sans authentification ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière l'IAP — ne les associez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, ce qui expose également d'autres applications protégées par l'IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée au moment du plan plutôt que de bloquer l'accès à tout le monde.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 enable_custom_domain    = false     # together with IAP: the plan refuses a Gateway without it
@@ -565,7 +565,7 @@ iap_oauth_client_secret = ""
 
 La Gateway, son certificat et l'IP globale sont supprimés, et le Service récupère une adresse interne, généralement une nouvelle : exécutez à nouveau la tâche 1, étape 4 pour actualiser `ILB`, puis la vérification des annotations de la tâche 2, étape 3 (qui doit indiquer `Internal`). Supprimez le client OAuth dans la console si vous n'en avez plus l'utilité.
 
-### Lab 6 — GKE Backend & Cluster (Group 6) {#lab-6--gke-backend--cluster-group-6}
+### Lab 6 — Backend GKE et cluster (Groupe 6) {#lab-6--gke-backend--cluster-group-6}
 
 > **Objectif :** transmettre la configuration de Loki via des variables d'environnement et des secrets, vérifier que Loki est privé sur le VPC, le restreindre au cluster et isoler son espace de noms avec une NetworkPolicy.
 
@@ -574,7 +574,7 @@ La Gateway, son certificat et l'IP globale sont supprimés, et le Service récup
 
 **Dans ce module, les paramètres des variables d'environnement et des secrets se trouvent dans le groupe 6**, en même temps que les paramètres du cluster, et non dans le groupe 5 comme sur la plupart des modules GKE.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -595,7 +595,7 @@ La Gateway, son certificat et l'IP globale sont supprimés, et le Service récup
 | `enable_network_segmentation` | `false` | **Non** | Applique les règles Kubernetes NetworkPolicy pour restreindre le trafic de pod à pod au sein de l'espace de noms. |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (deux pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien pod avant de démarrer le nouveau). Laissez null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon — donc RollingUpdate pour Loki. **Transmis au socle** — l'ancien texte du formulaire indiquait qu'il n'était pas référencé ; ce n'est plus vrai. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez un secret à injecter :
 
@@ -620,12 +620,12 @@ termination_grace_period_seconds = 60           # time to flush in-memory chunks
 
 Loki ignore les variables `LAB_*` ; elles indiquent uniquement la livraison. L'image Loki lit ses paramètres à partir du fichier de configuration fourni par le module, et non à partir des variables d'environnement. Ce groupe est donc principalement utile pour les valeurs qu'une configuration personnalisée référencerait. *Non testé avec une configuration Loki personnalisée.*
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Un Secret Kubernetes est synchronisé depuis Secret Manager et le pod est remplacé — avec `Recreate`, l'ancien Loki s'arrête avant que le nouveau ne démarre, ce qui fait échouer les envois (pushes) pendant une minute ou deux.
 ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Names and sources, from the pod spec (this image has no shell for printenv)
@@ -686,14 +686,14 @@ kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never 
 La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les plages d'équilibreurs de charge et de vérifications de santé (health checks) de Google, ainsi que le DNS. Avec `service_type = "LoadBalancer"`, elle permet également à n'importe quelle adresse IP d'atteindre le port 3100, afin que les appelants situés ailleurs dans le VPC continuent de fonctionner ; l'adresse interne y reste la limite.
 **Avec `ClusterIP`, elle bloque les expéditeurs de logs exécutés dans d'autres espaces de noms du même cluster** — exactement les agents qu'un Loki à l'échelle du cluster est censé desservir — de sorte que sur Loki, vous laisseriez normalement cette option désactivée ou vous l'extendriez vous-même. La sortie (egress) de Loki vers Cloud Storage doit également continuer de fonctionner ; effectuez un envoi et une requête une fois l'apply terminé. *Vérifié sur `Odoo_GKE`, groupe 6 (forme de la politique) ; non réexécuté sur Loki.*
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Modifier `service_type` (ou activer la passerelle (Gateway), lab 5) modifie l'adresse vers laquelle tout le monde envoie des données. Mettez à jour chaque expéditeur (shipper) et source de données Grafana.
 - `protect_sensitive_environment_variables` déplace toute variable simple dont le nom se termine par `PASSWORD`, `PASS`, `SECRET`, `TOKEN` ou `KEY` dans un Secret Kubernetes, ce qui explique pourquoi `LAB_API_TOKEN` a été déplacé.
 - `secret_rotation_period` programme uniquement des notifications ; il ne fait aucune rotation.
 - `network_tags` est calculé par le socle mais n'est jamais appliqué à quoi que ce soit.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables            = {}
@@ -708,7 +708,7 @@ Supprimez le secret que vous avez créé : `gcloud secrets delete lab-gke-api-ke
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** donner à Loki un disque persistant à `/loki` afin que le journal des transactions (write-ahead log) et l'index actif survivent au remplacement d'un pod, et le **prouver** avec push → suppression de pod → requête.
 
@@ -878,7 +878,7 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** voir l'effet d'un PodDisruptionBudget sur un Loki qui doit s'exécuter avec exactement un réplica, et voir la fonctionnalité de SQL personnalisé refusée, car Loki n'a pas de base de données.
 
@@ -887,7 +887,7 @@ enable_resource_quota = false
 
 **Sur ce module, les paramètres de SQL personnalisé se trouvent dans le Groupe 9**, aux côtés des paramètres de fiabilité.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -900,7 +900,7 @@ enable_resource_quota = false
 | `enable_topology_spread` | `false` | Oui | Ajoute des contraintes TopologySpreadConstraints Kubernetes pour répartir les pods de manière homogène entre les zones de nœuds GKE. |
 | `topology_spread_strict` | `false` | Oui | Contrôle le comportement whenUnsatisfiable de la contrainte de répartition topologique. Lorsque défini sur true, les pods sont rejetés si la contrainte de répartition ne peut pas être satisfaite. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Première mise à jour :
 
@@ -911,11 +911,11 @@ enable_topology_spread       = true
 topology_spread_strict       = false
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update** (Mise à jour). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                 # $PREFIX-pdb  MIN AVAILABLE 1  ALLOWED DISRUPTIONS 0
@@ -935,12 +935,12 @@ custom_sql_scripts_path   = "sql"
 
 Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Rien n'est modifié ; `custom_sql_scripts_use_root` est lu uniquement par ce job. *Vérifié sur Homepage_GKE (exécution représentative du 18-11-2026), la référence pour la configuration « sans base de données » sur GKE ; non réexécuté sur Loki.*
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Conservez `max_instance_count = 1` sur Loki. Au-delà de 1, cela n'apporte rien et crée un PDB qui bloque les drains.
 - Pour un seul pod Loki, un drain de nœud constitue dans tous les cas une courte interruption ; l'ingestion reprend lorsque le pod redémarre ailleurs.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 max_instance_count        = 1          # removes the PDB again
@@ -952,14 +952,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** ajuster les sondes de Loki, ajouter une règle d'alerte et comprendre pourquoi un Loki privé ne dispose pas de test de disponibilité.
 
 **Vous allez :** modifier les minutages des sondes et les relire depuis le pod · créer une alerte CPU · demander un test de disponibilité et constater qu'il est ignoré.
 **Temps :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** aucune.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -970,7 +970,7 @@ custom_sql_scripts_path   = ""
 
 **Sur Loki, `startup_probe_config` et `health_check_config` constituent les paramètres de sonde actifs.** Sur la plupart des modules GKE, ces deux champs sont ignorés et les sondes proviennent de variables distinctes `startup_probe` / `liveness_probe` ; le wrapper Loki associe à la place `startup_probe_config` à la sonde de démarrage et `health_check_config` à la sonde de vivacité (lues depuis `Loki_GKE/loki.tf`). Conservez le chemin `/ready` : il renvoie un littéral `200` avec le corps `ready`, ce qui est également nécessaire pour le test de santé d'une Gateway (Labs 5, 19 et 21).
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 startup_probe_config = {
@@ -1007,11 +1007,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update** (Mise à jour). La modification de sonde redémarre le pod ; la règle d'alerte est créée. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}'   # periodSeconds 20, failureThreshold 5
@@ -1023,19 +1023,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 La mise à jour passe au vert bien qu'aucun test de disponibilité n'existe : le module n'en crée un que derrière une Gateway, ou pour un équilibreur de charge doté d'une IP externe réservée ou d'un domaine (*lu à partir de `App_GKE/monitoring.tf` ; code uniquement*). *Vérifié sur `App_GKE`, Groupe 10 ; non réexécuté sur Loki.* *Le fait que le mappage du wrapper Loki rende `health_check_config` actif se lit dans le code ; le chemin de sonde `/ready` était utilisé dans les deux enregistrements Loki.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Lorsque la Gateway et IAP sont activés (Lab 5), le test de disponibilité est créé, mais ses requêtes ne portent aucune authentification : elles atteignent l'IAP et non Loki, de sorte que le test n'indique rien sur la santé de Loki. Les sondes et une alerte constituent ici un meilleur signal. *Code uniquement.*
 - Ne configurez pas `application_domains` (Groupe 19) sans Gateway : le test de disponibilité serait alors créé pour un hôte incapable de répondre.
 - Une alerte basée sur les journaux (logs) s'associe naturellement à Loki : alertez lorsque le pod consigne des lignes `level=error` (`kubectl logs` illustre le format de journal propre à Loki).
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un chemin de sonde qui renvoie 3xx ou 204 maintient kubelet satisfait mais fait échouer un test de santé de Gateway (Labs 5, 19 et 21), lequel requiert un code HTTP 200 littéral. `/ready` renvoie 200 ; conservez-le.
 - Une fenêtre de démarrage trop courte risque de tuer Loki pendant qu'il relit son journal d'écriture anticipée (WAL) après un redémarrage avec un disque persistant (Lab 7). La valeur par défaut autorise environ cinq minutes.
 - `uptime_check_config` utilise `check_interval` et non `period`.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 startup_probe_config = { enabled = true, path = "/ready" }
@@ -1044,14 +1044,14 @@ uptime_check_config  = { enabled = false, path = "/ready" }
 alert_policies       = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des Jobs d'initialisation ordonnés, un CronJob qui pousse des données vers Loki selon un planning, et un service auxiliaire que l'application rejoint via une URL injectée.
 
 **Vous allez :** ajouter deux Jobs d'initialisation où le second attend le premier · ajouter un CronJob qui pousse une ligne de battement de cœur (heartbeat) vers Loki via l'adresse interne au cluster · ajouter un auxiliaire nginx et lire son URL injectée depuis la spécification du pod.
 **Temps :** 30 min · **Coût :** faible (un pod supplémentaire) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1059,7 +1059,7 @@ alert_policies       = []
 | `cron_jobs` | `[]` | Oui | Tâches de cluster planifiées (par ex., '0 2 * * *'). |
 | `additional_services` | `[]` | **Non** | Services GKE sidecar ou d'assistance. La suppression d'une entrée dotée d'un persistent_volume supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -1095,11 +1095,11 @@ additional_services = [{
 Remplacez `<SERVICE>` et `<NS>` par vos valeurs. Le CronJob illustre un cas d'usage réel de Loki : un client interne au cluster qui pousse des données via l'adresse du Service, et non votre redirection de port (port-forward). Imbriquer du JSON dans du HCL au sein d'une commande shell est source d'erreurs — si les logs du Job n'indiquent pas `pushed`, corrigez d'abord les guillemets.
 *Le corps du CronJob n'est pas testé.*
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Les deux Jobs s'exécutent dans l'ordre, le CronJob est créé, et le Deployment ainsi que le Service de l'auxiliaire apparaissent ; l'ajout d'un auxiliaire modifie le modèle de pod, ce qui entraîne le remplacement du pod de Loki. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS"                                     # lab-base, lab-dependent  COMPLETIONS 1/1
@@ -1113,14 +1113,14 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].env[?
 
 *Vérifié sur `App_GKE`, Groupe 11 (ordonnancement des jobs, CronJob, URL de l'auxiliaire injectée) ; non réexécuté sur Loki.* Loki ignore `NGINX_URL` ; l'auxiliaire sert uniquement à démontrer l'injection. Loki ne dispose pas de shell, l'auxiliaire ne peut donc pas être appelé depuis l'intérieur du conteneur de Loki.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - `depends_on_jobs` ordonne la **création** des jobs, et non leur achèvement, à moins que le job précédent ne dispose de `execute_on_apply = true`.
 - Les Jobs dotés de `needs_db = true` (la valeur par défaut du socle) n'ont aucune base de données à joindre sur ce module.
 - Un Job avec `execute_on_apply = false` est créé mais Terraform n'attend pas sa fin.
 - Supprimez les Jobs manuels par la suite : `kubectl delete job lab-hb-now -n "$NS"`.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -1130,14 +1130,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, observer ce qu'il fait et ne fait pas, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1151,18 +1151,18 @@ additional_services = []
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les contrôle et que la politique du projet exige des attestations. Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 | `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Oui | Action de la politique : `ALWAYS_ALLOW` ne bloque rien, `REQUIRE_ATTESTATION` n'admet que les images signées, `ALWAYS_DENY` bloque toutes les images. Utilisé uniquement avec `enable_binary_authorization = true`, et seulement là où Services_GCP n'a pas défini la politique. Appliqué une seule fois, lors de la première configuration de Binary Authorization pour le projet : une modification ultérieure n'a aucun effet. La politique s'applique à l'ensemble du projet. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true
 binauthz_evaluation_mode    = "ALWAYS_ALLOW"   # every image runs; nothing is blocked
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update** (le formulaire avertit : non update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1177,7 +1177,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations **et** que le cluster contrôle les images. Les deux sont définis dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous définiriez :
 
@@ -1190,17 +1190,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). Cloud Deploy nécessite également un changement d'adresse : le plan refuse `enable_cloud_deploy = true` avec la valeur par défaut `service_type = "LoadBalancer"`. Définissez `service_type = "ClusterIP"` (Groupe 6) lors de la même mise à jour, ou utilisez la passerelle (Gateway) avec IAP (Lab 5). L'ajout de `enable_cloud_deploy = true` avec `service_type = "ClusterIP"` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par stage ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Une politique exigeant des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestor de la politique, retours arrière (rollbacks) compris. `Services_GCP` possède son propre attestator, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. À n'essayer que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus liés à `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : la durcir affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur de CI/CD est refusé au moment du plan — les versions (releases) proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms par stage.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 binauthz_evaluation_mode    = "ALWAYS_ALLOW"
@@ -1211,14 +1211,14 @@ enable_cicd_trigger         = false
 service_type                = "LoadBalancer"     # internal address again
 ```
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** monter le partage NFS partagé dans le pod Loki, prouver que le partage conserve les fichiers et comprendre pourquoi l'état propre de Loki n'y a pas sa place.
 
 **Vous allez :** activer le NFS sur un chemin de votre choix · lire le point de montage depuis la spécification du pod · prouver la persistance avec deux jobs ponctuels (l'image de Loki n'a pas de shell) · observer le changement de stratégie de mise à jour.
 **Durée :** 20 min · **Coût :** aucun (le serveur NFS est partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1228,7 +1228,7 @@ service_type                = "LoadBalancer"     # internal address again
 | `nfs_instance_name` | `""` | **Non** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour une découverte automatique. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour la VM GCE NFS intégrée (inline). L'identifiant de déploiement est ajouté pour garantir l'unicité. (ex. : 'app-nfs') Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_nfs      = true                # off by default for Loki
@@ -1243,12 +1243,12 @@ initialization_jobs = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (avertissement : `enable_nfs` n'est pas update-safe). Le modèle de pod reçoit le volume NFS et,
 le NFS étant désormais monté, la stratégie de mise à jour inférée bascule vers `Recreate`. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'   # /srv/shared  lab-nfs-vol
@@ -1259,12 +1259,12 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format=
 
 *Vérifié sur `App_GKE`, Groupe 13 — montage et écriture-redémarrage-lecture ; non réexécuté sur Loki.* Le fait que les jobs d'initialisation montent le partage au même chemin que celui depuis lequel l'application lit est déterminé par le modèle de job du socle ; *la variante à deux jobs n'est pas testée sur Loki.*
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Ne pointez pas l'état de Loki vers NFS.** Le journal d'écriture préalable (WAL) et l'index TSDB de Loki nécessitent un système de fichiers local doté d'un verrouillage de fichiers fonctionnel ; le stockage réseau ne le garantit pas de manière fiable. Pour un état local durable, utilisez le disque persistant (Lab 7) et rappelez-vous que les chunks eux-mêmes résident déjà dans le bucket.
 - Avec NFS activé, `enable_redis = true` (Lab 15) possède un hôte par défaut — le serveur NFS exécute également Redis.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs          = false
@@ -1277,14 +1277,14 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** trouver les données de journal de Loki dans son bucket, ajouter un second bucket monté avec le pilote GCS Fuse et chiffrer les buckets du module avec une clé gérée par le client.
 
 **Vous allez :** lister les chunks et l'index écrits par Loki · ajouter un bucket `assets` monté sur `/srv/gcs` · activer CMEK et relire la clé.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1310,7 +1310,7 @@ gcloud storage du -s "gs://$BUCKET"                      # grows with ingest
 se nomme `fake`) ; la correspondance du bucket a été enregistrée le 16-09-2026. Les noms de préfixes sont ceux de Loki, pas ceux du
 module ; vérifiez-les par rapport à la liste obtenue.*
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 storage_buckets = [{
@@ -1325,12 +1325,12 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (avertissement : `storage_buckets` et `manage_storage_kms_iam` ne sont pas update-safe). Un bucket
 et éventuellement une clé KMS sont créés, et le pod est recréé avec le conteneur secondaire (sidecar) Fuse. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1345,14 +1345,14 @@ loki_push "$URL" "lab14-after-cmek"; sleep 5; loki_find "$URL" "lab14-after-cmek
 vérification par écriture à travers le montage du socle ne peut pas être exécutée ici ; la dernière commande prouve que les écritures
 propres de Loki fonctionnent toujours sous CMEK. *Cette dernière étape n'est pas testée sur Loki.*
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - **Ne supprimez ni ne renommez jamais le bucket `storage` de Loki**, et ne définissez jamais `create_cloud_storage = false` : les données de Loki et l'octroi de stockage du module en dépendent tous les deux.
 - `storage_buckets` n'est **pas** update-safe et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **avec son contenu**.
 - Un montage Fuse par-dessus `/loki` placerait le journal d'écriture préalable (WAL) de Loki sur du stockage objet — ne le faites pas.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne changent rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1364,14 +1364,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** découvrir exactement quelles variables Redis le module injecte, avec et sans mot de passe, et pourquoi Loki désactive Redis.
 
 **Vous allez :** modifier le port Redis · définir `redis_auth` et observer `REDIS_URL` disparaître tandis que `REDIS_AUTH` apparaît sous forme de secret.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** Redis est **désactivé** par défaut pour Loki et doit le rester ; effectuez ce lab uniquement pour consulter les variables, puis revenez en arrière immédiatement. **Remarque :** avec `enable_nfs = false` (la valeur par défaut de Loki) et en l'absence de `redis_host`, `enable_redis = true` est refusé lors du plan, car l'hôte Redis par défaut est le serveur NFS — définissez `enable_nfs = true` (Lab 13) pour la durée du lab.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1380,7 +1380,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 | `redis_port` | `"6379"` | Oui | Port ; validé en tant que nombre au moment du plan. |
 | `redis_auth` | `""` | Oui | Mot de passe Redis. Lorsqu'il est défini, `REDIS_AUTH` est injecté à partir du Secret Kubernetes `<PREFIX>-explicit-secrets` et `REDIS_URL` n'est **plus injecté**. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_nfs   = true                        # the default Redis host is the NFS server
@@ -1389,11 +1389,11 @@ redis_port   = "6380"                      # visible change in the pod env
 redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Le Secret explicite est mis à jour et le pod effectue un redémarrage progressif (rolling update) (et, le NFS étant désormais monté, la stratégie de mise à jour inférée devient `Recreate`). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep REDIS
@@ -1407,17 +1407,17 @@ Avec `enable_redis = true` et sans mot de passe, `REDIS_URL=redis://<nfs-ip>:<po
 
 **Loki l'utilise-t-il ?** Non. La configuration de Loki conserve son anneau en mémoire et aucun élément n'y lit les variables `REDIS_*` ; elles resteraient non lues dans l'environnement du pod. *Lu à partir du code du module (`Loki_Common/scripts/loki-config.yaml`) ; non testé sur Loki.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définir `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'est le comportement par défaut de Loki.
 - Pointer `redis_host` vers l'IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour utiliser un Redis managé — toujours sans effet sur Loki.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui lit `REDIS_URL` doit la construire elle-même une fois que `redis_auth` est défini, car le module cesse de composer une URL plutôt que d'y intégrer le mot de passe.
 - Pointer `redis_host` vers une adresse inexistante se déploie sans erreur et échoue uniquement au sein de l'application. Lorsque la segmentation réseau (Lab 6) est activée, la NetworkPolicy autorise le trafic sortant (egress) vers l'hôte Redis configuré.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1428,14 +1428,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Loki et les mécanismes de protection qui garantissent sa cohérence.
 
 **Vous allez :** confirmer l'absence de base de données, d'utilisateur ou de proxy Cloud SQL · voir le plan refuser la rotation et le proxy · découvrir quels champs de ce groupe n'ont aucun effet sur Loki.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1462,7 +1462,7 @@ changent rien ; les paires `postgres_extensions` et `mysql_plugins` n'ont aucune
 alias `db_*_env_var_name` n'ont aucune connexion à aliaser ; et `rotation_propagation_delay_sec` est
 uniquement lu par la rotation.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Soumettez chacune de ces commandes, une par une, et lisez l'erreur du plan :
 
@@ -1474,11 +1474,11 @@ enable_auto_password_rotation = true     # refused: needs a database engine
 enable_cloudsql_volume = true            # Group 4 field; refused: no instance for the proxy
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Chaque commande échoue lors du plan avec un message mentionnant `database_type` `"NONE"` ; rien ne change.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[*]}{.name}{"\n"}{end}'   # no cloud-sql-proxy
@@ -1487,11 +1487,11 @@ kubectl get jobs,cronjobs -n "$NS"                                              
 
 *Vérifié sur Homepage_GKE (exécuté de manière représentative le 2026-11-18), la référence pour la configuration « sans base de données » sur GKE ; non retesté sur Loki.* Les deux mécanismes de protection se trouvent dans la validation du socle (`App_GKE/validation.tf`).
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Ne modifiez pas `database_type`.** Un moteur Cloud SQL créerait une base de données que Loki ne lit jamais, ajouterait un sidecar proxy ainsi que des jobs de base de données, et activerait la rotation et les sauvegardes pour rien.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1500,13 +1500,13 @@ enable_cloudsql_volume        = false
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** voir ce que fait la sauvegarde de fichiers sur Loki et pourquoi l'importation ne sert pas pour un site en cours d'exécution, et apprendre où résident les vraies données et la rétention de Loki.
 
 **Vous allez :** trouver le CronJob `files-export` et sa copie · découvrir le fonctionnement d'une restauration · consulter les paramètres de rétention propres à Loki. **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Modifiable sans redéploiement (Update-safe) | Ce qu'elle fait |
 |---|---|---|---|
@@ -1517,15 +1517,15 @@ enable_cloudsql_volume        = false
 
 Sur ce module, le groupe 17 ne contient que les champs d'importation ; le planning de sauvegarde et la rétention se trouvent dans le groupe 7 (Lab 7). Loki n'a pas de base de données, l'importation correspond donc à la restauration de la sauvegarde des fichiers : avec `enable_backup_import = true`, le pod se voit attribuer une première étape, `files-import`, qui s'exécute avant le démarrage de Loki. Sur la configuration de base, elle copie `files/storage/` du bucket de sauvegardes dans `gcs-$SERVICE-storage`, uniquement si ce bucket est vide, et une seule fois. Elle est conçue pour un **nouveau** site : déployez-le avec `deploy_application = false`, copiez le dossier (`gcloud storage rsync -r gs://OLD-BACKUPS/files gs://NEW-BACKUPS/files`), puis mettez à jour avec `deploy_application = true` et `enable_backup_import = true` (`backup_file` reste à sa valeur par défaut ; un site disposant uniquement d'un bucket n'a pas d'archive à nommer). Un site doté du disque du Lab 7 nomme également son archive : `backup_file = "backups/backup-<time>.tar.gz"`. La restauration lit uniquement le bucket de sauvegardes, et non Google Drive.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Rien à modifier. **Laissez `enable_backup_import = false` sur ce site** : son bucket contient des fichiers, l'étape `files-import` s'arrêterait donc avec une erreur, le nouveau pod ne démarrerait pas, et la mise à jour échouerait après son délai d'attente. **`backup_uri` est déclaré dans le formulaire de ce module (groupe 0) mais n'est jamais transmis au socle** — il reste sans effet quelle que soit la valeur saisie.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Rien à appliquer.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                               # $SERVICE-files-export
@@ -1536,20 +1536,20 @@ gcloud storage ls "gs://gcs-$SERVICE-backups/files/storage/" | head   # the copy
 
 **Protection des données de Loki.** Les données de Loki correspondent au bucket `gs://$BUCKET`. Sa configuration conserve les logs pendant **30 jours** (`retention_period: 720h`, appliqué par le compactor) et refuse les lignes de plus d'une semaine. Pour conserver les logs plus longtemps, copiez le bucket ou modifiez la rétention dans `Loki_Common/scripts/loki-config.yaml` (modification de code, et non paramètre de formulaire). N'oubliez pas que la suppression du déploiement supprime le bucket (tâche 6).
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 Rien à annuler.
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Exposer Loki en HTTPS via l'équilibreur de charge global de l'API Gateway, derrière une connexion Google (Google sign-in) — avec un certificat `nip.io` sans configuration ou votre propre domaine — et contrôler son IP statique.
 
 **Vous allez :** activer la Gateway conjointement avec l'IAP · observer le certificat géré devenir ACTIVE et consulter `https://<a-b-c-d>.nip.io` · vérifier que la sonde de santé de la Gateway reflète votre sonde de vivacité · apprendre l'effet d'un renommage de l'IP statique.
 **Durée :** 40 min (l'émission du certificat représente l'essentiel) · **Coût :** un équilibreur de charge applicatif externe global et une IP statique globale · **Prérequis / configuration externe :** **[Configuration externe requise]** le client OAuth du Lab 5, étape 1 ; pour un nom d'hôte personnalisé, un domaine ainsi que la capacité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Modifiable sans redéploiement (Update-safe) | Ce qu'elle fait |
 |---|---|---|---|
@@ -1558,7 +1558,7 @@ Rien à annuler.
 | `reserve_static_ip` | `false` | Oui | Réserve une IP statique **externe** pour un Service `LoadBalancer`. Laissez-la à `false` : une adresse externe ne peut pas prendre en charge l'équilibreur de charge interne par défaut, et la Gateway réserve sa propre IP globale indépendamment de ce paramètre. |
 | `static_ip_name` | `""` | **Non** | Nom de l'adresse IP statique. Laisser vide pour une génération automatique. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_custom_domain    = true      # Gateway + managed certificate
@@ -1571,11 +1571,11 @@ iap_oauth_client_secret = "<client-secret>"
 
 **La configuration de base ne comporte pas de Gateway**, et le plan en refuse une sans l'IAP. Si vous avez conservé les paramètres du Lab 5, la Gateway est déjà active et ce bloc ne modifie rien. Pour utiliser votre propre domaine, définissez `application_domains = ["loki.example.com"]` et, après l'apply, créez un enregistrement `A` pointant vers l'IP de la Gateway. L'IAP reste obligatoire.
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour** (attention : `enable_custom_domain` n'est pas modifiable sans redéploiement). Les objets suivants sont créés : une IP globale `$SERVICE-gateway-ip`, une Gateway `$PREFIX-gateway`, un objet HTTPRoute `$PREFIX-route`, un `HealthCheckPolicy`, un `GCPBackendPolicy`, ainsi que des objets Certificate Manager `$SERVICE-cert-nipio` / `$SERVICE-cert-map`. Le Service devient `ClusterIP`, l'adresse interne `$ILB` disparaît donc. Comptez environ 10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1598,7 +1598,7 @@ Dans un navigateur, connecté en tant qu'utilisateur autorisé, `https://$HOST/r
 
 Une nouvelle Gateway peut renvoyer `404`/`502` ou refuser le protocole TLS pendant 5 à 15 minutes après avoir signalé l'état `PROGRAMMED`, et l'émission du certificat prend généralement de 10 à 60 minutes. Ne diagnostiquez pas le module pendant cet intervalle. *Vérifié sur `App_GKE`, groupe 19 ; non réexécuté sur Loki.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - **Comparer avec les options privées.** Sans la Gateway, Loki dispose uniquement d'une adresse interne (valeur par défaut), ou d'aucune adresse hors du cluster avec `service_type = "ClusterIP"` (Lab 6). Pour les expéditeurs de logs (log shippers), l'une ou l'autre option est préférable car ils ne peuvent pas franchir l'authentification (Lab 5). *Code uniquement.*
 - **Confirmer l'absence de deuxième porte d'accès.** `kubectl get svc "$SERVICE" -n "$NS"` affiche désormais `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé en tant que `ClusterIP`, empêchant tout élément extérieur au cluster d'atteindre les pods contournant l'IAP ou Cloud Armor. L'adresse interne est libérée lorsque vous activez la Gateway, et une adresse interne (généralement une nouvelle) lui est réattribuée lorsque vous la désactivez. `NodePort` n'est pas converti et ses ports de nœud ne se trouvent pas derrière la Gateway — évitez cette configuration avec l'IAP ou Cloud Armor.
@@ -1606,13 +1606,13 @@ Une nouvelle Gateway peut renvoyer `404`/`502` ou refuser le protocole TLS penda
 - **Renommage de l'IP statique (non modifiable sans redéploiement) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat. Vérifiez avec `gcloud compute addresses list --filter="name=lab-gke-ip"`.
 - Tout ce qui utilise l'adresse publique doit suivre la nouvelle IP statique (ou nécessiter la désactivation puis la réactivation de la Gateway).
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Activer ou désactiver la Gateway modifie la manière d'accéder à Loki : activée, un nom d'hôte public protégé par l'IAP et aucune adresse interne ; désactivée, une adresse interne et aucune adresse publique. Mettez à jour les expéditeurs de logs, les sources de données Grafana, les enregistrements DNS et les favoris en conséquence.
 - Utilisez le format avec **tiret** `nip.io` (`1-2-3-4.nip.io`) ; le format avec des points résout également l'adresse mais ne dispose pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste à l'état `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_domain    = false
@@ -1628,14 +1628,14 @@ Il s'agit de la configuration de base : la Gateway, son certificat et l'IP globa
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et comprendre pourquoi Loki ne peut pas utiliser `enable_cdn`.
 
 **Vous allez :** activer Cloud Armor avec IAP, ce qui crée également la Gateway · trouver la règle associée au service backend de la Gateway · voir les sondes d'injection SQL et XSS obtenir une erreur 403 · voir le plan refuser le CDN.
 **Durée :** 35 min (propagation des règles ~5 à 10 min), plus 10 à 60 min pour le certificat · **Coût :** une règle Cloud Armor (frais mensuels et par règle) et l'équilibreur de charge mondial · **Prérequis / configuration externe :** **[Configuration externe requise]** le client OAuth du lab 5, étape 1.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Modifiable sans redéployer | Ce qu'elle fait |
 |---|---|---|---|
@@ -1644,7 +1644,7 @@ Il s'agit de la configuration de base : la Gateway, son certificat et l'IP globa
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre règle `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune règle n'est associée. |
 | `enable_cdn` | `false` | Oui | **Inutilisable sur Loki.** Active la Gateway, ce qui nécessite IAP, et IAP ne peut pas être combiné avec Cloud CDN. Le plan le refuse dans les deux cas. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_cloud_armor      = true                   # also switches the Gateway on
@@ -1657,11 +1657,11 @@ iap_oauth_client_secret = "<client-secret>"
 
 Cloud Armor sans `enable_iap` est refusé lors du plan.
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (attention : `enable_cloud_armor` n'est pas modifiable sans redéployer). La Gateway, son certificat `nip.io` et la règle sont créés, et la règle est associée au service backend de la Gateway. Le service devient `ClusterIP`, l'adresse interne disparaît donc. Comptez environ 10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1687,12 +1687,12 @@ curl -s -o /dev/null -w "sqli:   %{http_code}\n" "https://$HOST/ready?id=1%27%20
 
 **Pas de CDN sur Loki.** `enable_cdn = true` sans IAP est refusé car cela activerait une Gateway sans authentification ; avec IAP, il est refusé avec le message *"Cloud CDN and IAP cannot be enabled together."* De toute façon, les requêtes de journaux ne tireraient aucun parti d'un cache.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Envoyer 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/ready"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajouter votre propre adresse IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors une redirection 302 (la mire de connexion) au lieu de 403, car la priorité 100 vous autorise avant les règles du WAF.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque ne signifie pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de règle — seule la règle propre au module est systématiquement associée.
@@ -1700,7 +1700,7 @@ curl -s -o /dev/null -w "sqli:   %{http_code}\n" "https://$HOST/ready?id=1%27%20
 - **Armor ne décide pas qui peut envoyer des données à Loki.** La dernière règle de la politique autorise tout ce que le WAF et la limitation de débit ne bloquent pas, et `admin_ip_ranges` ajoute une règle *d'autorisation* qui contourne le WAF pour ces adresses — elle ne refuse l'accès à personne d'autre. C'est IAP qui détermine qui obtient l'accès (lab 5), raison pour laquelle le plan l'exige.
 - **Les clients peuvent être bannis.** Cela s'applique aux appelants capables de passer IAP et d'utiliser la Gateway. La règle de débit autorise 500 requêtes par minute et par adresse cliente, puis bannit pendant 300 s au-delà ; un client très actif, ou de nombreux clients situés derrière une même adresse NAT, peuvent dépasser ce seuil et obtenir une erreur `429`. Les règles du WAF peuvent également correspondre à du texte de journal ressemblant à du SQL ou à un script et renvoyer `403`. Ajoutez la plage de sortie de vos clients à `admin_ip_ranges` pour les exempter. *Code uniquement.*
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_cloud_armor      = false
@@ -1715,14 +1715,14 @@ La règle est détachée et supprimée, et la Gateway, son certificat ainsi que 
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module crée — ou refuse honnêtement de créer — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** augmentation du volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur doit disposer du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'activation des journaux d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Modifiable sans redéployer | Ce qu'elle fait |
 |---|---|---|---|
@@ -1732,7 +1732,7 @@ La règle est détachée et supprimée, et la Gateway, son certificat ainsi que 
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la règle Access Context Manager de VPC-SC. Découvert automatiquement à partir du projet s'il est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 ```hcl
 enable_audit_logging = true
@@ -1743,11 +1743,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1762,17 +1762,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal de déploiement contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme indiquent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et les violations en mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service configurées par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violation avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux de simulation (dry-run) peut interrompre simultanément le téléchargement d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_audit_logging = false
@@ -1781,7 +1781,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspect the workload** — controller, pods, autoscaler, disruption budget and volumes:
 
@@ -1815,7 +1815,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1839,7 +1839,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lors des tests de ce module groupe par groupe sur un projet en direct.
 
@@ -1869,7 +1869,7 @@ Consultez la section *Pièges de configuration* du guide de configuration pour c
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete** (supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela amène RAD à oublier le déploiement). Cela supprime tout ce que le module a créé — la charge de travail
 et l'espace de noms Kubernetes, les buckets GCS — **y compris `gcs-<service>-storage` avec tous les blocs de journaux qu'il contient** —

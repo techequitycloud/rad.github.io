@@ -51,7 +51,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 | [Lab 21](#lab-21--redis-cache-group-21) | 21 | Identifier les variables Redis injectées par le module et confirmer que Ghost ne les utilise pas | 15 min | Non | Aucun |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation détaillée des audits, tenter d'établir un périmètre VPC-SC et vérifier s'il a réellement été créé | 20 à 30 min | Oui (volume de journaux) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -59,7 +59,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution et prouver que chaque modification a pris effet en consultant le service, le job, le bucket, le secret ou la règle déployés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -78,7 +78,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE`, `GHOST_URL`, `DB_SECRET` et `SQL_INSTANCE`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour en mode avancé.** Sur la page **Déploiements** (Deployments), ouvrez votre déploiement, cliquez sur **Mettre à jour** (Update), cochez **Activer le mode avancé** (Enable advanced mode) pour afficher tous les groupes, modifiez les saisies indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms des variables.
 - **Modifiable sans risque ou non.** Les champs signalés comme modifiables sans risque (colonne **Modifiable sans risque** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** génère un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Appliquer les règles de sécurité des mises à jour** (Enforce Update Safe) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -89,7 +89,7 @@ La tâche 1 ajoute `SERVICE`, `GHOST_URL`, `DB_SECRET` et `SQL_INSTANCE`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Catalogue de solutions → Modules RAD** (Solutions → Solution Catalog → RAD modules) dans la navigation supérieure de la plateforme RAD, ouvrez **Ghost (Cloud Run)** dans la liste des **Modules de la plateforme** (Platform Modules), et choisissez **Formulaire de configuration** (Configuration Form) sous *Comment souhaitez-vous configurer ce déploiement ?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Déployer le module** (Deploy Module). Examinez le coût estimé dans la boîte de dialogue de **Confirmation du déploiement** (Deployment Confirmation) et cliquez sur **Soumettre** (Submit) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirmer**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -123,7 +123,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant du tenant utilisé pour nommer les ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (ex. prod, dev, t1) — la limite est fixée par la contrainte de GCP sur la longueur maximale de 30 caractères des ID de compte de service. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (ex. : 'us-central1'). Utilisée comme valeur de repli lorsque la découverte du réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le site est opérationnel :
 
@@ -161,16 +161,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Ghost sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir le fonctionnement de la protection optionnelle par refus IAM (IAM-deny fence) et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la protection nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Project Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -180,7 +180,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (deny policy) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet à ces ressources. Nécessite dedicated_service_account_id. Le déployeur doit disposer de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à continuer d'accéder aux ressources protégées de cette application lorsque fence_enabled est activé : la personne qui effectue le déploiement et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -190,11 +190,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et à la création du compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -218,19 +218,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$GHOST_URL/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparaison avec le compte partagé du tenant : répertoriez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application du tenant ; le compte dédié est limité aux secrets de cette application, de sorte qu'il ne peut pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour consulter l'attribution par secret : `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Protection (visite guidée en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan évalue d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **l'opération échoue au moment de la génération du plan** (plan time) avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` associée aux ressources de l'application ainsi qu'une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - La modification de `dedicated_service_account_id` après coup réaffecte tous les jobs ainsi que le service ; effectuez cette opération lors d'une période calme. Le fait de vider ce champ ramène Ghost sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est limité à l'application) ; le compte partagé du tenant ne l'est pas.
 - `support_users` correspondent à de véritables attributions IAM sur le projet, et non pas seulement à des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -247,14 +247,14 @@ La réversion du compte crée une nouvelle révision s'exécutant sous le compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre une montée de version jusqu'à obtenir une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -263,7 +263,7 @@ La réversion du compte crée une nouvelle révision s'exécutant sous le compte
 | `description` | voir `variables.tf` | Oui | Brève description de l'objet de l'application. Renseigne le champ de description du service Cloud Run et la documentation de la plateforme (ex. : 'Ghost Publishing Platform on Cloud Run'). |
 | `application_version` | `"6.83.0"` | Oui | Tag de version appliqué à l'image de conteneur et utilisé pour le suivi des déploiements. Incrémentez cette valeur pour déclencher le build d'une nouvelle image et une nouvelle révision (ex. : '6.83.0', 'latest'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 description         = "Ghost publishing platform (lab)"   # becomes the Cloud Run service description
@@ -277,11 +277,11 @@ Choisissez un tag répertorié sur la page `ghost` de Docker Hub qui soit plus r
 - `description` est **actif** : le wrapper l'intègre dans la configuration de Ghost, et le module socle l'écrit dans le champ de description du service Cloud Run. La description du job `db-init` utilise le même texte.
 - `display_name` est **inerte** sur cette variante. Le wrapper le transmet comme nom d'affichage du module socle, mais celui-ci récupère le nom d'affichage depuis la configuration de Ghost (laquelle n'en définit aucun). Le tableau de bord de surveillance s'intitule donc toujours `Cloud Run Application`, quel que soit le texte saisi.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** (Update) en mode avancé. Le changement de version exécute Cloud Build (environ 3 à 5 minutes) et crée une nouvelle révision ; la description met à jour le service en place. Rien n'est détruit. Lors du premier démarrage de la nouvelle révision, Ghost applique les migrations de base de données. Pensez à effectuer une sauvegarde au préalable (Lab 7) — un retour arrière (rollback) sur la révision n'annule pas une migration.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # The image tag follows application_version
@@ -308,17 +308,17 @@ curl -s "$GHOST_URL/" | grep -o "<title>[^<]*</title>"
 
 L'article est conservé car il se trouve dans Cloud SQL et que le répertoire de contenu est stocké sur NFS, et non dans la révision. *Montée de version, build et nouvelle révision vérifiés le `App_CloudRun` ; le build personnalisé de Ghost est attesté par la référence du 14-09-2026, qui a reconstruit l'image et y a déployé les révisions.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - La valeur `latest` est acceptée, mais le tag est alors réutilisé pour chaque build, ce qui empêche de savoir ce qui s'exécute d'après le tag. Pour voir exactement ce qui tourne, lisez plutôt le **digest** de l'image depuis la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Nouvel apply avec la *même* version : aucun nouveau build ni aucune nouvelle révision ne sont créés — un rebuild nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un service, une base de données, des buckets et des secrets flambant neufs, tout en rendant orphelins ou en détruisant les anciens.
 - La somme de `application_name` et `tenant_id` doit respecter la limite de 63 caractères pour le nommage — une vérification lors de l'étape de plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `description = "Ghost - Professional publishing platform"`. Laissez `application_version` sur
 la valeur incrémentée : Ghost ne prend pas en charge l'exécution d'une ancienne version avec une base de données migrée par une version plus récente.
@@ -328,14 +328,14 @@ la valeur incrémentée : Ghost ne prend pas en charge l'exécution d'une ancien
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Ghost, définir le nombre d'instances en cours d'exécution et comprendre pourquoi le maximum est de un, puis déployer en toute sécurité avec le fractionnement du trafic.
 
 **Vous allez :** augmenter le CPU et la mémoire · passer à un mode avec allocation permanente du CPU · maintenir une instance active (warm) et consulter les comptes d'instances · attribuer un tag et répartir le trafic entre les révisions.
 **Temps :** 30 à 40 min · **Coût :** faible — une instance toujours active avec un CPU alloué en permanence pendant l'application des paramètres du lab ; retour à la normale à la fin · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -360,7 +360,7 @@ la valeur incrémentée : Ghost ne prend pas en charge l'exécution d'une ancien
 
 **Remarques spécifiques au module.** `min_instance_count` et `max_instance_count` s'appliquent au service. Les valeurs par défaut sont 0 et 1 : Ghost passe à zéro instance au repos et s'exécute sur une seule instance au maximum. Le maximum est de 1 car Ghost ne prend pas en charge plusieurs instances ; chacune exécuterait son propre planificateur pour les articles planifiés et les lettres d'information. `container_port`, `cpu_limit`, `memory_limit`, `cpu_always_allocated`, `enable_cloudsql_volume` et `container_image_source` sont actifs.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # 2 vCPU: faster image processing and Admin
@@ -373,11 +373,11 @@ service_labels       = { tier = "blog" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à la création de **nouvelle révision unique**. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -387,7 +387,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 1Gi`, `cpu-throttling: 'false'` (allocation permanente), `timeoutSeconds: 600`, ainsi que votre label et votre annotation — et `minScale: '1'` avec `maxScale: '1'`.
 *Modifications de ressource, de mode de facturation et de label vérifiées le `App_CloudRun` ; non réexécutées sur Ghost. Le fait que les comptes d'instances atteignent le service est déduit du code du module.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / déploiement canari.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -405,7 +405,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 1Gi`, `cpu-throttling: 'false'` (all
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ; chaque tag dispose de sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée de type REVISION sans `revision`, entraînent l'échec du plan. Les deux révisions partagent une base de données unique ; ne fractionnez donc le trafic qu'entre des révisions d'une même version de Ghost.
 - **Articles planifiés.** Ghost publie les articles planifiés depuis le processus en cours d'exécution. Lorsque l'instance est arrêtée en cas d'inactivité (valeur par défaut, `min_instance_count = 0`), aucun planificateur ne s'exécute ; un article planifié pour une heure creuse n'est pas publié à ce moment-là. On ignore si Ghost rattrape son retard au prochain démarrage. `cpu_always_allocated = true` n'aide que lorsqu'une instance est active.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Au plus une instance par défaut.** Ghost est conçu pour s'exécuter sous la forme d'un processus unique : son planificateur et ses caches sont propres à chaque processus, et le script de démarrage libère un verrou de migration en supposant qu'aucune autre instance n'est en train de migrer. Si vous augmentez `max_instance_count`, un pic de trafic peut lancer plusieurs instances Ghost simultanément face à une base de données et un répertoire de contenu uniques, chacune dotée de son propre planificateur pour les articles planifiés et les lettres d'information. N'augmentez cette valeur que si vous l'acceptez.
 - Une valeur de `memory_limit` inférieure à 512 Mio est rejetée par Cloud Run gen2.
@@ -413,7 +413,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 1Gi`, `cpu-throttling: 'false'` (all
 - `execution_environment = "gen1"` est refusé lors de l'étape de plan lorsque NFS est activé.
 - Modifier `container_image_source` pour autre chose que `custom` déploie une image dépourvue de script de démarrage. Par conséquent, Ghost ne bénéficie d'aucun mappage de base de données, d'aucun `url` ni de la préparation du répertoire de contenu. Le texte de son formulaire suggère que `''` déploie l'image officielle ; en réalité, une valeur vide bascule sur le build `custom` du module.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -431,14 +431,14 @@ Le retour arrière (revert) crée une révision supplémentaire.
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Ghost et exiger une authentification Google avant quiconque ne puisse voir le site ou Ghost Admin.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** nul · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (API et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -448,7 +448,7 @@ Le retour arrière (revert) crée une révision supplémentaire.
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs individuels ou comptes de service autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est true. Utilisez le format 'user:email@example.com' ou 'serviceAccount:sa@project.iam.gserviceaccount.com'. Les utilisateurs doivent posséder un compte Google (par ex., ['user:alice@example.com']). |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est true. Utilisez le format 'group:name@example.com'. Préféré aux utilisateurs individuels pour la gestion des accès à l'échelle d'une équipe. Au moins l'un des paramètres iap_authorized_users ou iap_authorized_groups doit être spécifié lorsque l'IAP est activé (par ex., ['group:engineering@example.com']). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -457,11 +457,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucune modification de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -473,7 +473,7 @@ curl -s "$GHOST_URL/" | grep -o "<title>[^<]*</title>"
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `$GHOST_URL/ghost/` renvoie 200.
 *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Ghost.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -490,13 +490,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `$GHO
 - **Garde-fous, sans marque :** configurez `enable_iap = true` sans utilisateur, ou dans un projet sans écran de consentement. Le plan échoue avant que quoi que ce soit ne soit modifié. C'est intentionnel : activer l'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Ghost joignable par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Ghost (SMTP, Stripe, recherches oEmbed) via Cloud NAT. Vérifiez que le service renvoie toujours des codes 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = autorisation d'invoker manquante ; la page 404 de Ghost = chemin incorrect.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec l'élément `enable_cdn` du Lab 10.
 - L'IAP ajoute une connexion en amont de Ghost ; Ghost Admin nécessite toujours sa propre connexion pour le personnel derrière celle-ci.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -513,14 +513,14 @@ Désactiver l'IAP restaure la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · voir une variable en clair nommée comme un identifiant être convertie en secret · ajouter une annotation personnalisée de service et des étiquettes de service.
 **Durée :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -530,7 +530,7 @@ Désactiver l'IAP restaure la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Yes | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de procéder aux opérations dépendantes. Permet à la réplication globale de Secret Manager de se terminer avant que l'application n'essaie de lire la valeur du secret. Augmentez cette valeur si les déploiements échouent avec des erreurs de secret introuvable. Plage valide : 0 à 300 (par ex., 30). |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation pour les secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est requise. Spécifié sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation (par ex., '2592000s' pour 30 jours, '7776000s' pour 90 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles de l'organisation restreignant l'emplacement) :
 
@@ -552,11 +552,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -596,33 +596,33 @@ secret_environment_variables = { SMTP_PASSWORD = "<a secret holding the SMTP pas
 
 Recherchez ensuite `Mapped SMTP_* to Ghost mail__* config` dans les journaux du service. Ce mappage provient du script de démarrage du module ; l'envoi de messages via celui-ci ne faisait pas partie du rapport de test — *code uniquement*.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le suffixe `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` programme uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à rotation.
 - L'élément `SMTP_PASSWORD` défini dans `environment_variables` est automatiquement déplacé vers Secret Manager (car il est nommé comme un identifiant), il n'est donc pas exposé même si vous l'y placez ; `secret_environment_variables` reste toutefois l'emplacement le plus propre.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Rétablissez `environment_variables` aux valeurs par défaut SMTP du module indiquées dans le tableau des paramètres (ou `{}`), `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de Ghost, en effectuer une à la demande, voir ce que contient une sauvegarde et savoir comment en restaurer une.
 
 **Vous allez :** modifier le planning et la durée de rétention des sauvegardes · lancer une sauvegarde à la demande et ouvrir l'archive · parcourir (ou exécuter) une restauration.
 **Temps :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** une restauration nécessite un fichier mis en attente dans `gs://gcs-$SERVICE-backups/`. Ghost ne fournissant pas de dump de validation, l'étape de restauration utilise une sauvegarde effectuée lors de ce lab, et elle **restaure par-dessus la base de données en production**.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -633,13 +633,13 @@ Rétablissez `environment_variables` aux valeurs par défaut SMTP du module indi
 | `backup_uri` | `""` | **Non** | Non utilisé. L'importation lit `backup_file` : un nom de fichier dans le bucket de sauvegardes, ou l'identifiant de fichier lorsque `backup_source = "gdrive"`. |
 | `backup_format` | `"sql"` | Oui | Format du fichier de sauvegarde à importer. Pour les sources GCS, tous les formats sont pris en charge. Pour les sources Google Drive, utilisez 'sql', 'tar' ou 'zip'. Utilisé uniquement lorsque enable_backup_import est à true. (ex. : 'sql', 'gz', 'tar') |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 **`backup_uri` ne fait rien.** Ce module possède également un champ `backup_uri` demandant un URI
 `gs://` complet. Le wrapper ne le transmet pas, sa valeur n'est donc jamais utilisée ; l'importation lit uniquement
 `backup_file` (sur le formulaire), un chemin situé à l'intérieur du bucket de sauvegardes du module.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Modifiez d'abord uniquement le planning et la rétention, puis effectuez une sauvegarde :
 
@@ -648,11 +648,11 @@ backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Modifie en place le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (environ 1 minute) ; le service n'est pas touché.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # Schedule and retention
@@ -689,19 +689,19 @@ backup_format        = "sql"
 
 Ceci restaure uniquement la base de données ; les fichiers de contenu de Ghost restent tels qu'ils sont sur le partage NFS. La restauration n'a pas été exécutée sur Ghost ou sur la référence MySQL — considérez-la comme du *code uniquement*.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - Pour une copie portable du contenu seul, utilisez **Settings → Advanced → Import/Export** propre à Ghost (un export JSON des articles et des paramètres) ; cela n'inclut ni les images ni les thèmes.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une importation ne remplace jamais d'elle-même les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"*, et la mise à jour échoue. Restaurez sur un nouveau site. Pour remplacer les données intentionnellement, accordez l'autorisation ponctuelle mentionnée par l'erreur ; tout ce qui a été enregistré depuis la sauvegarde sera alors perdu. Le même fichier n'est pas restauré deux fois : une note dans le bucket de sauvegardes l'en empêche. Définissez `enable_backup_import = false` une fois la restauration effectuée.
 - `backup_file` est un chemin à l'intérieur du bucket de sauvegardes, et non un URI. Un nom incorrect fait échouer le job d'importation, et l'apply avec lui.
 - Le bucket de sauvegardes est supprimé avec le déploiement. Copiez les archives que vous souhaitez conserver ailleurs avant la Tâche 6.
 - Une importation qui échoue avec `Access denied for user` signifie généralement que le mot de passe de la base de données et le secret ont divergé (Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -711,14 +711,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, voir ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances · voir une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Temps :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -731,7 +731,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. Chaque étape crée une cible Cloud Deploy et le service Cloud Run associé. Les noms des étapes deviennent les noms de profil Skaffold et doivent être uniques. Définissez require_approval = true pour imposer une validation manuelle avant la promotion. Utilisé uniquement lorsque enable_cloud_deploy est à true. Pipeline par défaut : dev → staging → prod (prod nécessite une approbation). Exemple : [&#123; name = "dev", require_approval = false, auto_promote = true }, &#123; name = "prod", require_approval = true }]. Supprimer une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien par défaut : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -748,11 +748,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le trigger (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -776,18 +776,18 @@ Attendez-vous à un trigger dont le nom contient votre tenant et le nom de votre
 
 `binauthz_evaluation_mode` ne figure pas sur le formulaire de Ghost, et ce wrapper ne le transmet pas : le mode d'évaluation provient de la politique Binary Authorization du projet (créée en tant que `ALWAYS_ALLOW` lorsque le module la crée). Un trigger CI/CD effectue le build à partir de **votre** dépôt, pointez-le donc vers un fork qui contient le Dockerfile et le script de démarrage de Ghost ; le déploiement par défaut effectue le build à partir des fichiers propres du module et ne nécessite aucun dépôt.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Règles de protection (guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : le trigger fonctionnant, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien par défaut.** Avec la politique par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy est un **deuxième chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement pré-construit Cloud Deploy met en miroir son image comme le chemin direct.
 - Le token GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le trigger et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
@@ -795,7 +795,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 <!-- translated-from: docs/labs/Ghost_CloudRun.md @ 3ab7d334 sha256:5479cf88d0cb -->
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données Ghost dans le cadre d'un
 > déploiement.
@@ -805,7 +805,7 @@ job du module · prouver qu'ils se sont exécutés dans l'ordre, en tant qu'util
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour les
 scripts. Ce lab utilise le propre bucket de sauvegardes du module, qui existe toujours.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -821,7 +821,7 @@ de choisir le serveur NFS derrière `enable_nfs` : une machine virtuelle existan
 déploiement crée lorsqu'aucune n'est trouvée. Laissez les deux sur leurs valeurs par défaut sur un socle `Services_GCP`,
 qui fournit le serveur sur lequel résident les contenus de Ghost.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 Mettez en place deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue clairement :
 
@@ -838,12 +838,12 @@ custom_sql_scripts_path     = "sql/"
 custom_sql_scripts_use_root = false                     # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job `$SERVICE-custom-sql` (environ 2 à 3 minutes) ; l'apply échoue si
 un script échoue.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -858,14 +858,14 @@ WordPress, la référence MySQL (voir le [lab WordPress](Wordpress_CloudRun.md))
 `$SQL_INSTANCE`, connectez-vous à la base de données Ghost avec l'utilisateur et le mot de passe du Lab 12 et exécutez
 `SELECT * FROM lab_order;`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-user.sql` avec `CREATE USER IF NOT EXISTS 'labreader'@'%' IDENTIFIED BY '<pw>';` et
   exécutez-le avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe
   vide n'exécuterait silencieusement rien).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute. Écrivez des scripts
   idempotents (`IF NOT EXISTS`).
@@ -873,7 +873,7 @@ WordPress, la référence MySQL (voir le [lab WordPress](Wordpress_CloudRun.md))
   attendent son schéma. Utilisez Ghost Admin ou l'API d'administration.
 - `use_root = true` exécute du SQL arbitraire avec des privilèges à l'échelle de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket et le chemin ; faites un apply. Supprimez les
 fichiers mis en place avec `gcloud storage rm "gs://gcs-$SERVICE-backups/sql/**"`. La table `lab_order` reste dans
@@ -885,7 +885,7 @@ la base de données ; supprimez-la depuis Cloud SQL Studio si vous le souhaitez.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Ghost derrière un répartiteur de charge HTTPS mondial doté d'un pare-feu applicatif web (WAF),
 > d'un CDN facultatif et d'un nom d'hôte avec un certificat géré.
@@ -897,7 +897,7 @@ le CDN.
 redirection globale, une adresse IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration
 externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -909,7 +909,7 @@ externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que
 | `delete_untagged_images` | `true` | Yes | Lorsque cette option est activée (true), supprime automatiquement les images de conteneur non étiquetées (couches orphelines et artefacts de build intermédiaires) du référentiel Artifact Registry créé en interne (inline). N'affecte que les images associées au nom d'application de ce déploiement — les autres images du même référentiel ne sont pas touchées (par ex., true). REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé en interne. Dans un déploiement avec un module socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à la valeur 30 de Services_GCP. |
 | `image_retention_days` | `30` | Yes | Nombre de jours après lesquels les images de conteneur peuvent être supprimées du référentiel Artifact Registry créé en interne (inline). Les images comprises dans le quota max_images_to_retain sont toujours conservées quel que soit leur âge. N'affecte que les images associées au nom d'application de ce déploiement — les autres images du même référentiel ne sont pas touchées. Définissez sur 0 pour désactiver la suppression basée sur l'âge (par ex., 30). REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé en interne. Dans un déploiement avec un module socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à la valeur 30 de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_cloud_armor  = true
@@ -918,14 +918,14 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, table de routage d'URL, IP globale,
 certificat, proxy HTTPS, règles de redirection) et à une modification du trafic entrant sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes
 supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -969,7 +969,7 @@ environment_variables = {
 Le journal affiche alors `Using explicit URL from environment` et `/ghost/` se charge via le
 répartiteur de charge — *code uniquement* : l'ordre de priorité se trouve dans le script de démarrage, mais cela n'a pas été exécuté.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `blog.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["blog.<your-domain>"]` et utilisez cet hôte pour `url`. Surveillez le certificat avec
@@ -980,7 +980,7 @@ répartiteur de charge — *code uniquement* : l'ordre de priorité se trouve da
   lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes à se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -990,7 +990,7 @@ répartiteur de charge — *code uniquement* : l'ordre de priorité se trouve da
   à voir des pages obsolètes après la publication jusqu'à l'expiration du cache.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1008,7 +1008,7 @@ peine que Ghost continue de pointer vers le nom d'hôte supprimé. Supprimez tou
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et des montages GCS Fuse, et prouver qu'une image importée dans Ghost
 > survit à un redémarrage.
@@ -1115,7 +1115,7 @@ Ceci supprime `gcs-$SERVICE-media` et retire le montage supplémentaire.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** identifier le composant MySQL de Ghost et faire pivoter son mot de passe automatiquement — et observer le
 > comportement d'un Ghost en cours d'exécution pendant l'opération.
@@ -1211,21 +1211,21 @@ version du secret.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajoutez vos propres jobs ponctuels et récurrents autour de Ghost tout en conservant les jobs propres au module, `db-init` et `ghost-first-owner`.
 
 **Vous allez :** enchaîner un job après `db-init` · ajouter un job nocturne qui indique la taille du répertoire de contenu de Ghost · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `initialization_jobs` | `[]` | Oui | Liste des jobs Cloud Run exécutés une seule fois pendant ou après le déploiement pour initialiser l'application. Les utilisations courantes incluent les migrations de schémas de base de données, le chargement de données initiales et la configuration de Ghost. Chaque job s'exécute séquentiellement dans l'ordre indiqué, sauf si depends_on_jobs est spécifié. Définissez execute_on_apply = true pour exécuter le job à chaque apply de Terraform. Exemple : [&#123; name = "db-migrate", image = "ghost:6.83.0", command = ["node", "-e", "require('./core/boot')"], execute_on_apply = true }]. |
 | `cron_jobs` | `[]` | Oui | Liste des tâches planifiées récurrentes déployées en tant que jobs Cloud Run déclenchés par Cloud Scheduler. Chaque entrée définit le conteneur du job, le calendrier au format cron, les limites de ressources et des montages de volumes NFS ou GCS optionnels. Définissez paused = true pour désactiver un job sans le supprimer. Exemple : [&#123; name = "newsletter-send", schedule = "0 9 * * 1", image = "ghost:6.83.0", command = ["node", "newsletter.js"] }]. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 initialization_jobs = [
@@ -1246,11 +1246,11 @@ cron_jobs = [{
 
 Le socle fusionne votre liste avec les jobs du module **par nom**, de sorte que `db-init` et `ghost-first-owner` de Ghost sont conservés sans qu'il soit nécessaire de les réénoncer. Une entrée portant l'un de ces noms remplace ce job.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-content-size` et le déclencheur du planificateur (scheduler), et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in db-init lab-marker; do
@@ -1271,19 +1271,19 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-content-size\"" --proje
 Résultat attendu : les deux jobs d'initialisation ont réussi, `lab-marker` après `db-init` ; le planificateur est `ENABLED` avec votre expression cron ; et l'exécution manuelle journalise la taille du répertoire de contenu et de ses sous-répertoires.
 *Vérifié sur `Odoo_CloudRun` et sur WordPress, la référence MySQL (voir le [lab WordPress](Wordpress_CloudRun.md)), Lab 13 ; non réexécuté sur Ghost.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Ajoutez `secret_env_vars` à un job pour lui transmettre un secret, car `db-init` reçoit le mot de passe de la base de données.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Nommer l'un de vos jobs `db-init` remplace le job de base de données de Ghost — la base de données et l'utilisateur ne seraient alors plus créés lors d'un déploiement initial. Nommer l'un d'eux `ghost-first-owner` remplace le job qui crée le propriétaire, et un nouveau site ne démarre pas sans propriétaire.
 - Les jobs d'initialisation contournent le point d'entrée de l'image ; ce sont des conteneurs simples avec votre commande. Un job qui exécute l'image Ghost ne bénéficie d'aucune configuration de base de données ou de contenu du script de démarrage.
 - N'écrivez pas dans `/mnt/nfs/content` depuis un job : le script de démarrage et l'image de base exigent que chaque fichier s'y trouvant appartienne à l'utilisateur `node`, sous peine de provoquer un échec au démarrage.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1294,14 +1294,14 @@ Vos jobs et le déclencheur sont supprimés ; `db-init` et `ghost-first-owner` n
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajustez les sondes de Ghost en fonction de son temps de démarrage, ajoutez votre propre alerte de métrique et découvrez pourquoi ce module ne bénéficie d'aucun test de disponibilité (uptime check) tant qu'il passe à zéro.
 
 **Vous allez :** inspecter et ajuster les sondes actives · ajouter une alerte sur le volume de requêtes · demander un test de disponibilité et constater qu'aucun n'est créé.
 **Temps :** 20 min · **Coût :** faible · **Prérequis :** `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1312,7 +1312,7 @@ Vos jobs et le déclencheur sont supprimés ; `db-init` et `ghost-first-owner` n
 
 Sur ce module, `startup_probe` et `liveness_probe` sont dynamiques (la configuration de Ghost les transmet au service) et ont toutes deux pour valeur par défaut `GET /`, la page d'accueil publique de Ghost, qui ne répond qu'une fois que Ghost a migré et s'est connecté à MySQL. La sonde de démarrage autorise 90 s + 10 × 10 s.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/", check_interval = "60s", timeout = "10s" }
@@ -1330,11 +1330,11 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée votre règle d'alerte (ainsi que les règles de processeur et de mémoire, si elles ne sont pas déjà présentes) et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1346,18 +1346,18 @@ gcloud monitoring uptime list-configs --project="$PROJECT" \
 
 Résultat attendu : la sonde de vivacité indique `periodSeconds: 60` ; une règle `$SERVICE-ghost-request-volume` ; et **aucun test de disponibilité**, même si vous en avez activé un. Le socle crée un test de disponibilité uniquement pour un service dont le minimum déployé est d'au moins une instance, et le minimum par défaut de ce module est 0 (Lab 4), donc `uptime_check_config` n'a aucun effet sur Ghost tant que vous ne définissez pas `min_instance_count = 1`. *Les modifications de sonde et la règle du test de disponibilité lisant le minimum déployé ont été vérifiées sur `Odoo_CloudRun` ; non réexécuté sur Ghost. Le fait que le minimum déployé de Ghost soit 0 par défaut est lu dans le code du module.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Observez un démarrage à froid (cold start) : laissez le service inactif pendant 20 minutes, puis chronométrez `curl -s -o /dev/null -w "%{http_code} %{time_total}\n" "$GHOST_URL/"`. La première requête paie le démarrage de Ghost (pas de migrations après le premier déploiement).
 - Modifiez `health_check_config` ou `startup_probe_config` (groupe 0) et observez qu'aucun changement n'intervient sur la révision — confirmant ainsi quels champs sont dynamiques.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas de sonde ou de moniteur externe vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte qu'un contrôle externe échouerait indéfiniment alors même que le service est sain.
 - N'raccourcissez pas trop le délai de la sonde de démarrage en deçà de sa valeur par défaut : après chaque mise à niveau de version, Ghost exécute ses migrations avant que `/` ne réponde.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1370,14 +1370,14 @@ liveness_probe = {
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module indique à l'application concernant Redis et l'impact de la configuration d'un mot de passe.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1386,7 +1386,7 @@ liveness_probe = {
 | `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis écoute. Doit correspondre au port configuré sur l'instance Redis. Ghost l'utilise pour se connecter lors des opérations de cache (ex. : '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec AUTH activé, définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux (logs), mais une copie peut être stockée dans l'état Terraform ; restreignez donc l'accès à cet état. La définition d'une valeur MODIFIE également ce que le Socle injecte : tant que ce champ est vide, le Socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le Socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit par conséquent le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis = true
@@ -1394,11 +1394,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 Lisez les variables avant et après :
 
@@ -1421,11 +1421,11 @@ mais rien dans le module ne mappe `REDIS_*` dans la configuration de Ghost, et G
 `enable_redis` supprime les variables et ne modifie en rien le comportement de Ghost. Connecter Ghost à Redis
 nécessiterait les paramètres d'adaptateur de cache propres à Ghost, que ce module ne fournit pas.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; elles ne le modifient pas. Des valeurs erronées entraînent l'échec de connexion d'une application alors que le déploiement réussit.
@@ -1433,7 +1433,7 @@ nécessiterait les paramètres d'adaptateur de cache propres à Ghost, que ce mo
   dans le formulaire uniquement parce qu'il peut modifier les ressources NFS requises par le déploiement ; avec le serveur
   NFS partagé, il supprime les variables d'environnement Redis et rien d'autre.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 redis_port = "6379"
@@ -1444,14 +1444,14 @@ redis_auth = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation détaillée des audits (audit logging) et demander un périmètre VPC-SC tout en vérifiant honnêtement si un tel périmètre a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties (outputs) du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier requiert `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation des audits ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1461,7 +1461,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | Identifiant numérique d'organisation (org ID) ; requis pour les projets nichés dans des dossiers. |
 | `enable_audit_logging` | `false` | **Non** | Active Cloud Audit Logs détaillés pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de l'événement par défaut ADMIN_WRITE. Recommandé pour les environnements sensibles en matière de conformité. Augmente le volume des journaux et les coûts de stockage Cloud Logging associés. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1472,11 +1472,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal (log) affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit néanmoins.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1499,16 +1499,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
 
 *La journalisation des audits et le contournement de VPC-SC ont été vérifiés le `App_CloudRun` ; non réexécutés sur Ghost.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'Explorateur de journaux (Logs Explorer) — elle n'existe que lorsque la journalisation des audits est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors d'une première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1681,7 +1681,7 @@ Elles ne s'affichent jamais sur le formulaire ; c'est la plateforme qui les déf
 
 Sur Ghost, le wrapper ne transmet que ces éléments du tableau ci-dessus : les champs de métadonnées en haut (à l'exception de `shared_users`, que la plateforme impose elle-même), `resource_creator_identity`, `impersonation_service_account`, les cinq alias `db_*_env_var_name` et `backup_file`. Toutes les autres variables présentées ici sont déclarées mais jamais utilisées — leur modification n'a aucun effet.
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

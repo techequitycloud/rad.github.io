@@ -223,7 +223,7 @@ par défaut dans le conteneur sur `/app/data`.
   gcloud run services describe <service-name> --region "$REGION" --format='value(status.url)'
   ```
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 - **CLI :**
   ```bash

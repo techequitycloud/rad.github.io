@@ -156,7 +156,7 @@ EspoCRM stocke toutes les données applicatives (contacts, prospects, opportunit
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe figurent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Cloud Storage & NFS {#c-cloud-storage--nfs}
+### C. Cloud Storage et NFS {#c-cloud-storage--nfs}
 
 Un bucket **Cloud Storage** dédié (`gcs-espocrm<tenant-prefix>-espocrm-data`) est provisionné automatiquement, mais il n'est **monté nulle part** par défaut (`gcs_volumes` vaut `[]` par défaut). Le véritable espace de stockage persistant pour les pièces jointes et les données d'exécution d'EspoCRM est un volume **NFS (Filestore)** partagé, monté sur `/var/www/html/data` car `enable_nfs = true` par défaut. Des buckets GCS supplémentaires peuvent être déclarés via `storage_buckets` et montés via `gcs_volumes` (nécessite l'environnement d'exécution gen2) si vous souhaitez utiliser ce bucket.
 
@@ -210,7 +210,7 @@ Le service est accessible par défaut via son URL `run.app`. Un équilibreur de 
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL sont transmises à Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels.
 
@@ -374,7 +374,7 @@ La configuration applicative spécifique à EspoCRM et partagée avec la variant
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : EspoCRM sur Cloud Run](../labs/EspoCRM_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [EspoCRM sur GKE Autopilot](EspoCRM_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

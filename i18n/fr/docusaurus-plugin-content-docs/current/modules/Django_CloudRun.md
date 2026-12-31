@@ -59,7 +59,7 @@ Votre premier déploiement réussi sur RAD est exempt des frais de module, quel 
 - Django est un framework, pas un produit packagé, il n'y a donc pas de plan commercial "hébergement Django" à comparer — la comparaison honnête est un serveur nu : un Hetzner CPX22 ou un droplet DigitalOcean 2 vCPU/4 Go coûte environ 24 $ US par mois, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) environ 49 $ US — plus votre propre temps pour la base de données, les sauvegardes, les correctifs de sécurité et les mises à niveau du système d'exploitation, que Cloud SQL géré, Secret Manager et la surveillance de RAD couvrent pour vous.
 - Ce que vous évaluez réellement, c'est la part de la couche applicative qui est personnalisée. Pour une API mince ou un outil d'administration, un petit VPS peut suffire ; pour tout ce qui a de réelles exigences d'intégrité des données, une base de données gérée vaut plus que ce que suggère la différence de prix.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Django s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût proche de zéro.** Cette méthode convient bien mieux à un Django dont vous n'avez besoin qu'occasionnellement (études, démo, activité saisonnière) qu'un fonctionnement en continu.
 
@@ -165,7 +165,7 @@ lorsque NFS est activé, monte le partage Filestore.
 
 Voir [App_CloudRun](App_CloudRun.md) pour les répartitions de trafic des révisions, les instances min/max, la concurrence et la configuration de l'environnement d'exécution.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Django stocke toutes les données de l'application dans une instance Cloud SQL pour PostgreSQL 15 gérée.
 Les instances de conteneur s'y connectent via le **Cloud SQL Auth Proxy** par l'intermédiaire d'un
@@ -210,7 +210,7 @@ l'environnement d'exécution `gen2`, que ce module définit par défaut.
 Consultez [App_CloudRun](App_CloudRun.md) pour le provisionnement NFS, les volumes GCS Fuse
 et les options CMEK.
 
-### D. Redis cache {#d-redis-cache}
+### D. Cache Redis {#d-redis-cache}
 
 Redis est **désactivé par défaut**. Lorsque `enable_redis = true`, Django reçoit
 `REDIS_HOST` et `REDIS_PORT` comme variables d'environnement. Configurez `settings.py` pour
@@ -280,7 +280,7 @@ Cloud Monitoring. Des tests de disponibilité et des politiques d'alerte optionn
 
 ---
 
-## 3. Django Application Behaviour {#3-django-application-behaviour}
+## 3. Comportement de l'application Django {#3-django-application-behaviour}
 
 - **Configuration initiale de la base de données au premier déploiement.** Un Cloud Run Job `db-init` crée la base de données PostgreSQL et l'utilisateur, accorde les privilèges et installe les quatre extensions requises (`pg_trgm`, `unaccent`, `hstore`, `citext`) à l'aide du secret de superutilisateur `ROOT_PASSWORD`. Le job est idempotent et peut être relancé en toute sécurité.
 - **Migrations lors du premier déploiement.** Un Cloud Run Job `db-migrate` exécute `manage.py migrate` et `manage.py collectstatic --noinput --clear` une fois que `db-init` est terminé. Les deux jobs sont déclenchés automatiquement lors d'un apply (`execute_on_apply = true`). Les jobs que vous ajoutez s'exécutent en même temps qu'eux ; un job portant le même nom remplace celui intégré.
@@ -364,7 +364,7 @@ spécifiques ou notables pour Django sont listés ; toutes les autres entrées s
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -372,7 +372,7 @@ spécifiques ou notables pour Django sont listés ; toutes les autres entrées s
 | `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restauration à partir d'une sauvegarde lors du déploiement. Définissez `enable_backup_import = false` après un import réussi. |
 
-### Group 8 — CI/CD & GitHub Integration {#group-8--cicd--github-integration}
+### Groupe 8 — CI/CD et intégration GitHub {#group-8--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -419,7 +419,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 Les quatre extensions requises (`pg_trgm`, `unaccent`, `hstore`, `citext`) sont installées
 automatiquement par le job `db-init` intégré — aucune variable n'est nécessaire pour elles.
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -488,7 +488,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

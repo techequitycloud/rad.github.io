@@ -186,7 +186,7 @@ Le service est accessible via son URL `run.app` par défaut (`ingress_settings =
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL vont vers Cloud Monitoring, avec des tests de disponibilité et des règles d'alerte optionnels.
 

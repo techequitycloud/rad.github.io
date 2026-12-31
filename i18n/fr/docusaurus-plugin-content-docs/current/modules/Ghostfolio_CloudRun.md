@@ -73,7 +73,7 @@ La majeure partie du coût de fonctionnement de Ghostfolio provient de la base d
 
 Conservez d'abord vos données : les sauvegardes nocturnes vont dans un compartiment (bucket) situé à l'intérieur du déploiement et sont supprimées avec lui. Veillez donc à copier la dernière sauvegarde vers l'extérieur avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation) :** un formateur lance une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant une durée comprise entre 15 minutes et 24 heures, dans la limite d'un crédit alloué par le formateur. Le formateur peut également créer un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Le formateur finance l'ensemble des places ou chaque participant règle sa part. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés (pour les cabinets de conseil) :** un partenaire exécute l'application pour le compte d'un client à partir d'un portefeuille cloisonné qu'il alimente, et règle les comptes directement avec le client. Si le solde du portefeuille s'épuise, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de prélèvement imprévu. À la fin, le partenaire transfère le projet et les déploiements deviennent ceux du client.
@@ -81,7 +81,7 @@ Conservez d'abord vos données : les sauvegardes nocturnes vont dans un comparti
 
 **Sources (8 octobre 2026) :** prix de la liste de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression et la restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de suspension/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Ghostfolio s'exécute sous la forme d'un conteneur NestJS (Prisma ORM) sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -109,11 +109,11 @@ Ghostfolio s'exécute sous la forme d'un conteneur NestJS (Prisma ORM) sur Cloud
 
 **Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme attribue la première comme `RAD_REDIS_DATABASE`. Jusqu'au 26-12-2026, il utilisait la base de données 0, employée également par tous les autres sites de cette application au sein du tenant, de sorte qu'un site pouvait lire le cache d'un autre et s'emparer de ses jobs en attente. Lors de la première mise à jour suivant cette date, le site bascule sur ses propres bases de données, et le contenu de l'ancienne est abandonné, une seule fois : les utilisateurs peuvent devoir se reconnecter, et un job en attente à ce moment précis ne s'exécutera pas. Si `redis_host` est défini (un serveur Redis qui vous est propre), rien ne change.
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans la section [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Ghostfolio service {#a-cloud-run--the-ghostfolio-service}
+### A. Cloud Run — le service Ghostfolio {#a-cloud-run--the-ghostfolio-service}
 
 Ghostfolio s'exécute en tant que service Cloud Run v2 dont la mise à l'échelle s'effectue en fonction de la charge de requêtes entre les nombres minimal et maximal d'instances. Le maximum est fixé à un par défaut : chaque conteneur exécute le calendrier de collecte de données de Ghostfolio, de sorte qu'avec plusieurs instances, les mêmes données de marché sont récupérées une fois par conteneur. Cette valeur peut être augmentée via `max_instance_count` si vous l'acceptez. Chaque déploiement crée une révision immutable ; le trafic peut être réparti entre les révisions pour des déploiements en douceur et sécurisés.
 
@@ -127,7 +127,7 @@ Ghostfolio s'exécute en tant que service Cloud Run v2 dont la mise à l'échell
 
 Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Ghostfolio stocke l'ensemble des données applicatives (comptes, portefeuilles, activités, cache de données de marché, enregistrements utilisateurs) dans une instance gérée Cloud SQL pour PostgreSQL 15. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle applicatifs ; le point d'entrée du conteneur de Ghostfolio exécute les migrations Prisma à chaque démarrage ultérieur.
 
@@ -142,7 +142,7 @@ Ghostfolio stocke l'ensemble des données applicatives (comptes, portefeuilles, 
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe figurent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Redis (required) {#c-redis-required}
+### C. Redis (obligatoire) {#c-redis-required}
 
 Redis prend en charge la mise en cache des données de marché, les sessions ainsi que la gestion des files d'attente/jobs Bull — Ghostfolio ne démarrera pas correctement sans une instance Redis accessible. Lorsque `redis_host` est laissé vide, l'IP de la machine virtuelle NFS de la plateforme est utilisée comme point de terminaison Redis (nécessite `enable_nfs = true` ou un serveur NFS `Services_GCP` découvert).
 
@@ -172,7 +172,7 @@ le socle.
 
 Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Le service est joignable à son URL `run.app` par défaut. Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, de Cloud CDN et de Cloud Armor peut être superposé ; les paramètres d'ingress et le contrôle d'egress VPC gèrent la connectivité.
 
@@ -185,7 +185,7 @@ Le service est joignable à son URL `run.app` par défaut. Un équilibreur de ch
 
 Voir [App_CloudRun](App_CloudRun.md).
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les logs des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL affluent vers Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des règles d'alerte facultatifs.
 
@@ -197,7 +197,7 @@ Les logs des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Ru
 
 ---
 
-## 3. Ghostfolio Application Behaviour {#3-ghostfolio-application-behaviour}
+## 3. Comportement de l'application Ghostfolio {#3-ghostfolio-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de
   `postgres:15-alpine`. Il se connecte à Cloud SQL et crée de manière idempotente le
@@ -223,13 +223,13 @@ Les logs des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Ru
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls
 les paramètres spécifiques ou notables pour Ghostfolio sont répertoriés ; tous les autres paramètres sont hérités
 de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -237,7 +237,7 @@ de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 | `display_name` | `Ghostfolio` | Nom explicite affiché dans la console. |
 | `application_version` | `latest` | Tag de suivi de déploiement. Le dépôt Docker Hub `ghostfolio/ghostfolio` publie un véritable tag `latest`, il est donc directement utilisable — épinglez-le à une version spécifique (par ex. `2.153.0`) pour des builds reproductibles. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -250,7 +250,7 @@ de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 | `enable_cloudsql_volume` | `true` | Monte un sidecar Cloud SQL Auth Proxy, mais le point d'entrée cloud de Ghostfolio ne se connecte jamais directement par le chemin du socket — voir la section §1. |
 | `container_image_source` | `custom` | Cloud Build enveloppe l'image préconstruite `ghostfolio/ghostfolio` avec un point d'entrée cloud léger. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -258,27 +258,27 @@ de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires. `DATABASE_URL`, `PORT` et `REDIS_PASSWORD` (dont l'alias provient de `REDIS_AUTH`) sont composés par le point d'entrée cloud — ne les définissez pas ici. |
 | `secret_environment_variables` | `{}` | Table de correspondance entre variable d'environnement et secret Secret Manager (par ex. une clé d'API fournisseur de données de marché personnalisée). |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `db_name` | `ghostfolio` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `ghostfolio` | Utilisateur de la base de données applicative. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laissez vide pour utiliser le job intégré `db-init`. Il n'existe pas de job de migration séparé — les migrations s'exécutent à l'intérieur du conteneur de l'application à chaque démarrage. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/api/v1/health`, délai de 30 s, seuil de 12 échecs | Vérifie À LA FOIS la connectivité de la base de données ET de Redis. |
 | `liveness_probe` | HTTP `/api/v1/health`, délai de 30 s, seuil de 3 échecs | Même point de terminaison que la sonde de démarrage. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -289,7 +289,7 @@ de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyés lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -309,7 +309,7 @@ Renvoyés lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `project_id` / `project_number` | Identifiants du projet. |
 | `admin_password_secret` | Secret Secret Manager contenant le jeton de sécurité généré avec lequel l'administrateur se connecte (il n'y a pas de nom d'utilisateur). |
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -344,7 +344,7 @@ partagée avec la variante GKE est décrite dans
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Ghostfolio sur Cloud Run](../labs/Ghostfolio_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Ghostfolio sur GKE Autopilot](Ghostfolio_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

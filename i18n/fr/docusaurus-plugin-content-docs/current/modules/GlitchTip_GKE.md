@@ -15,13 +15,13 @@ Ce guide se concentre sur les services cloud utilisés par GlitchTip et sur la m
 
 ---
 
-## What GlitchTip costs on RAD, and how that compares {#what-glitchtip-costs-on-rad-and-how-that-compares}
+## Ce que GlitchTip coûte sur RAD, et comparaison {#what-glitchtip-costs-on-rad-and-how-that-compares}
 
 **Exécuter GlitchTip dans votre propre projet Google Cloud coûte environ 149,81 $ US par mois en frais Google Cloud, en plus d'une redevance unique de module RAD de 175 crédits** (157,5 crédits — soit 10 % de moins — dans un projet géré par RAD). GlitchTip est une plateforme open source de suivi des erreurs et de surveillance des performances des applications compatible avec Sentry. Si vous déployez dans un projet géré par RAD, vous pouvez tout mettre en pause gratuitement et reprendre plus tard — voir « Mettre en pause gratuitement » ci-dessous.
 
 *GlitchTip est également disponible sur Cloud Run — consultez le [guide Cloud Run](GlitchTip_CloudRun.md) pour l'option la moins coûteuse ; ce guide couvre la variante GKE.*
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
@@ -41,13 +41,13 @@ Ce guide se concentre sur les services cloud utilisés par GlitchTip et sur la m
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre seul cluster, sinon ~73 |
 | **Total** | **149,81 $ US** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - Le forfait payant le moins cher de **GlitchTip hébergé**, Small, est à 15 $ US/mois (jusqu'à 100 000 événements/mois) — vérifié sur [https://glitchtip.com/pricing](https://glitchtip.com/pricing). Cela bat la facture Google Cloud d'environ 149,81 $ US/mois de RAD pour la variante GKE sur le seul prix affiché, mais cela plafonne l'utilisation ; l'instance de RAD n'est pas plafonnée, elle est auto-hébergée et les données ne quittent jamais votre propre projet.
 - Le vrai compromis ici concerne la limite par rapport au contrôle, pas le prix : un plan SaaS géré est moins cher à cette échelle, et le coût de fonctionnement de RAD correspond au coût réel de Cloud SQL, du compute et du réseau au tarif public de Google, sans rien de caché dans un prix par utilisateur groupé.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes pécuniaires — ce n'est généralement pas le cas. L'intérêt de RAD réside dans ce qui est géré pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si GlitchTip s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — bénéficiant de la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression isolée du module GlitchTip, cela ne démonte pas Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : le projet entier s'arrête simplement et rien n'est facturé pendant son attente, la facturation étant déjà dissociée.
 
@@ -59,7 +59,7 @@ Prérequis : vous devez être propriétaire du projet (et non d'un projet dont R
 
 Une véritable lacune : les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé GlitchTip et souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un compartiment externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Si GlitchTip se trouve dans votre propre projet (ou si plus de 30 jours se sont écoulés sur un projet géré par RAD), la méthode pour arrêter les frais consiste à supprimer le déploiement et à le redéployer ultérieurement lorsque vous en aurez à nouveau besoin.
 
@@ -71,7 +71,7 @@ La majeure partie du coût de fonctionnement de GlitchTip provient de la base de
 
 Conservez d'abord les données : les sauvegardes nocturnes vont dans un compartiment situé à l'intérieur du déploiement et sont supprimées avec lui, pensez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation) :** un formateur lance une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant une durée comprise entre 15 minutes et 24 heures, dans la limite d'une enveloppe définie par le formateur. Le formateur peut également créer un environnement partagé unique pour toute la classe, où tout le monde utilise la même application et ses mêmes données. Soit le formateur finance toutes les places, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés (pour les cabinets de conseil) :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle les comptes directement avec le client. Si le portefeuille s'épuise, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de frais imprévus. À la fin, le partenaire transfère le projet et les déploiements deviennent ceux du client.
@@ -79,7 +79,7 @@ Conservez d'abord les données : les sauvegardes nocturnes vont dans un comparti
 
 **Sources (8 octobre 2026) :** prix de liste de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de suspension/restauration ; [tarifs de GlitchTip hébergé](https://glitchtip.com/pricing) pour les chiffres de GlitchTip hébergé.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 GlitchTip s'exécute sous la forme d'une charge de travail Web Python servie par **Granian** sur le port 8080. Le rôle de serveur `all_in_one` exécute le serveur Web, le worker de tâches et le planificateur de tâches au sein d'un même conteneur de pod. Le déploiement connecte un ensemble ciblé de services Google Cloud :
 
@@ -107,11 +107,11 @@ GlitchTip s'exécute sous la forme d'une charge de travail Web Python servie par
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the GlitchTip workload {#a-gke-autopilot--the-glitchtip-workload}
+### A. GKE Autopilot — la charge de travail GlitchTip {#a-gke-autopilot--the-glitchtip-workload}
 
 Les pods GlitchTip sont planifiés sur Autopilot, qui facture le CPU et la mémoire réellement demandés par les pods. Le composant Horizontal Pod Autoscaling dimensionne le déploiement entre le nombre minimal et maximal de réplicas. Les deux ont pour valeur par défaut 1, un seul pod s'exécute donc : chaque conteneur exécute le planificateur de tâches de GlitchTip (beat), et s'il y en a plus d'un, chaque tâche périodique s'exécute une fois par conteneur. N'augmentez `max_instance_count` que si vous l'acceptez. Un objet PodDisruptionBudget protège la disponibilité lors des mises à niveau de nœuds ; il n'est créé que lorsque `max_instance_count` est supérieur à 1.
 
@@ -125,7 +125,7 @@ Les pods GlitchTip sont planifiés sur Autopilot, qui facture le CPU et la mémo
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 GlitchTip stocke toutes les données applicatives (projets, incidents, événements, utilisateurs et file d'attente de tâches) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods s'y connectent en privé via le sidecar **Cloud SQL Auth Proxy** en boucle locale (`127.0.0.1`) ; aucune IP publique n'est exposée. Lors du premier déploiement, les jobs `db-init` et `glitchtip-migrate` créent la base de données et l'utilisateur, exécutent les migrations et créent le superutilisateur.
 
@@ -140,7 +140,7 @@ GlitchTip stocke toutes les données applicatives (projets, incidents, événeme
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe apparaissent dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Cloud Storage & NFS {#c-cloud-storage--nfs}
+### C. Cloud Storage et NFS {#c-cloud-storage--nfs}
 
 Un bucket de données **Cloud Storage** dédié (suffixe `storage`) est provisionné automatiquement, et le compte de service de la charge de travail se voit accorder l'accès. Les source maps importées de GlitchTip sont stockées sur **NFS** monté sur `/opt/glitchtip/storage` (`enable_nfs = true`). Le tag réseau `nfsserver` (défini par défaut) est requis pour que les pods puissent accéder à la VM du serveur NFS.
 
@@ -178,7 +178,7 @@ Deux secrets sont générés automatiquement : `SECRET_KEY` Django et le mot de 
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation avec Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing (`service_type = LoadBalancer`). Un domaine personnalisé doté d'un certificat géré par Google peut être activé (`enable_custom_domain = true`) et une adresse IP statique est réservée par défaut afin que l'adresse persiste lors des redéploiements.
 
@@ -191,7 +191,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe Cloud 
 
 Consultez [App_GKE](App_GKE.md) pour en savoir plus sur les domaines personnalisés, Cloud CDN et l'adresse IP statique.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 La sortie standard et les erreurs standard (stdout/stderr) des pods sont acheminées vers Cloud Logging ; les métriques de GKE et Cloud SQL vont vers Cloud Monitoring. Des tests de disponibilité et des règles d'alerte facultatifs sont disponibles.
 
@@ -204,7 +204,7 @@ La sortie standard et les erreurs standard (stdout/stderr) des pods sont achemin
 
 ---
 
-## 3. GlitchTip Application Behaviour {#3-glitchtip-application-behaviour}
+## 3. Comportement de l'application GlitchTip {#3-glitchtip-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` (`postgres:15-alpine`) se connecte via le proxy d'authentification Cloud SQL, crée de manière idempotente la base de données de l'application ainsi que l'utilisateur, accorde les privilèges et réattribue la propriété du schéma `public`. Il peut être relancé en toute sécurité et signale le sidecar du proxy (`/quitquitquit`) pour que le pod du job se termine.
 - **Migrations et amorçage du superutilisateur.** Le job `glitchtip-migrate` s'exécute sur l'image GlitchTip compilée (`depends_on = ["db-init"]`). Il compose `DATABASE_URL`, exécute `./manage.py migrate --noinput`, puis `createsuperuser --noinput` en utilisant `SUPERUSER_EMAIL` (`admin@example.com`) et le mot de passe superutilisateur de Secret Manager. Le mot de passe administrateur initial se trouve dans Secret Manager (`secret-<prefix>-<app>-superuser-password`).
@@ -216,18 +216,18 @@ La sortie standard et les erreurs standard (stdout/stderr) des pods sont achemin
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour GlitchTip sont répertoriés ; tous les autres paramètres sont hérités de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -235,7 +235,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés (labels) appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -244,7 +244,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_description` | `GlitchTip Open-source Error Tracking on GKE Autopilot` | Brève description de l'application. |
 | `application_version` | `7.0.3` | Tag de l'image GlitchTip ; pilote le build `FROM glitchtip/glitchtip:<tag>`. La version 7 nécessite une base de données vers laquelle la version 6.0.9 ou ultérieure a été migrée ; toutes les versions fournies par ce module sont plus récentes. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -257,7 +257,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_cloudsql_volume` | `true` | Sidecar du proxy d'authentification Cloud SQL (requis sur GKE). |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image de base dans Artifact Registry. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -266,7 +266,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret. |
 | `secret_rotation_period` | `2592000s` | Fréquence des notifications de rotation Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -277,21 +277,21 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `termination_grace_period_seconds` | `60` | Secondes d'attente après SIGTERM avant l'envoi de SIGKILL. |
 | `enable_network_segmentation` | `false` | Créer des ressources NetworkPolicy Kubernetes. |
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `null` | Activer les PVC par pod. Inutile — l'état de GlitchTip réside dans PostgreSQL/NFS. |
 | `stateful_pvc_size` / `stateful_pvc_mount_path` / `stateful_pvc_storage_class` | `10Gi` / `/data` / `standard-rwo` | Paramètres du modèle de PVC. |
 
-### Group 8 — Resource Quota {#group-8--resource-quota}
+### Groupe 8 — Quota de ressources {#group-8--resource-quota}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_resource_quota` | `false` | Créer un ResourceQuota d'espace de noms. |
 | `quota_memory_requests` / `quota_memory_limits` | `""` | **L'utilisation d'unités binaires est obligatoire** (`"4Gi"`) — les nombres entiers bruts sont interprétés comme des octets et bloquent la planification. |
 
-### Group 9 — Reliability Policies {#group-9--reliability-policies}
+### Groupe 9 — Politiques de fiabilité {#group-9--reliability-policies}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -299,7 +299,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `pdb_min_available` | `1` | Nombre minimal de pods disponibles lors de perturbations volontaires. |
 | `enable_topology_spread` / `topology_spread_strict` | `false` | Répartir les pods sur plusieurs zones/nœuds. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -309,7 +309,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `uptime_check_config` | désactivé (`enabled=false`, chemin `/`) | Test de disponibilité Cloud Monitoring. |
 | `alert_policies` | `[]` | Règles d'alerte sur les métriques. |
 
-### Group 11 — Jobs & Scheduled Tasks {#group-11--jobs--scheduled-tasks}
+### Groupe 11 — Jobs et tâches planifiées {#group-11--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -317,23 +317,23 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecars ou auxiliaires. |
 
-### Group 12 — CI/CD & Binary Authorization {#group-12--cicd--binary-authorization}
+### Groupe 12 — CI/CD et Binary Authorization {#group-12--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_GKE — consultez [App_GKE](App_GKE.md). Paramètres clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
 Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Stockage de rattachement NFS. |
 | `nfs_mount_path` | `/opt/glitchtip/storage` | Chemin de montage à l'intérieur du conteneur. |
 | `nfs_volume_name` | `nfs-data-volume` | Nom du volume Kubernetes. |
 
-### Group 14 — Cloud Storage & Artifact Registry {#group-14--cloud-storage--artifact-registry}
+### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Création de buckets GCS supplémentaires au-delà du bucket de données provisionné automatiquement. |
 | `storage_buckets` | (data bucket) | Un bucket de données `storage` est déclaré par `GlitchTip_Common`. |
@@ -341,18 +341,18 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Politique de nettoyage d'Artifact Registry. |
 
-### Group 15 — Redis Cache & Queue {#group-15--redis-cache--queue}
+### Groupe 15 — Cache et file d'attente Redis {#group-15--redis-cache--queue}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Laisser `false` : GlitchTip ne l'utilise pas (voir Redis / Valkey ci-dessus). |
 | `redis_host` | `""` | Point de terminaison Redis. Laisser vide pour utiliser l'IP du serveur NFS (nécessite `enable_nfs = true`). |
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — GlitchTip requiert PostgreSQL 15. |
 | `application_database_name` | `glitchtip` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
@@ -360,34 +360,34 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production ou la conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restauration à partir d'une sauvegarde lors du déploiement. `backup_file` est le nom de fichier brut dans le bucket de sauvegardes ; `backup_uri` n'est pas utilisé. Après une restauration sur un nouveau site, connectez-vous avec le mot de passe du site d'origine de la sauvegarde. |
 
-### Group 18 — Custom SQL Scripts {#group-18--custom-sql-scripts}
+### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`,
 `custom_sql_scripts_use_root` — exécuter du code SQL à partir d'un bucket GCS après le provisionnement.
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_domain` | `true` | Provisionner un Ingress pour les noms d'hôtes personnalisés + certificat géré. |
 | `application_domains` | `[]` | Noms d'hôtes à desservir. |
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 > **Avertissement :** L'activation d'IAP requiert une authentification d'identité Google pour **toutes** les requêtes
 > entrantes, y compris l'ingestion d'événements par les SDK. N'activez IAP que pour un déploiement
 > limité au tableau de bord où les SDK utilisent un chemin d'ingestion séparé.
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Exiger la connexion Google en amont de GlitchTip. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
@@ -396,18 +396,18 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 > Une personne autorisée à accéder à une application via IAP passe également la connexion Google des autres applications protégées par IAP dans le même projet :
 > n'en prévoyez qu'une par projet, ou les mêmes personnes partout. Pour en savoir plus, consultez [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
-### Group 21 — Cloud Armor {#group-21--cloud-armor}
+### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_cloud_armor` | `false` | Associer une politique Cloud Armor (WAF) au backend de l'Ingress. |
 | `admin_ip_ranges` | `[]` | CIDR disposant d'un accès privilégié. |
 | `cloud_armor_policy_name` | `default-waf-policy` | Nom de la politique. |
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'Ingress GKE. |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_vpc_sc` | `false` | Appliquer un périmètre VPC-SC (nécessite `organization_id`). |
 | `vpc_cidr_ranges` / `vpc_sc_dry_run` | _(set)_ | CIDR du niveau d'accès / mode simulation (dry-run). |
@@ -415,12 +415,12 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser
 et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
@@ -449,14 +449,14 @@ et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration par l'intermédiaire du moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et leurs combinaisons* lors du plan — réplica de lecture sans son primaire, IAP sans identités autorisées, runtime `gen1` avec montages NFS/GCS, `database_type` ne correspondant pas à une extension activée, ou `redis_port`/`backup_retention_days` hors limites. Une configuration invalide provoque l'échec du **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données ou l'utilisateur et détruit tous les événements et projets stockés. |
 | `SECRET_KEY` (généré automatiquement) | Ne jamais faire de rotation à la légère | Élevé | Sa rotation invalide toutes les sessions et déconnecte tous les utilisateurs. |

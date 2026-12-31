@@ -57,7 +57,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Associer un WAF Cloud Armor qui bloque les injections SQL, les failles XSS et limite le taux de requêtes, et observer le rôle exact de `enable_cdn` | 35 min | Oui (règle Armor, équilibreur de charge) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit du projet ; étudier un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -67,7 +67,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 - Reconnaître les paramètres que ce module affiche mais n'utilise pas, ainsi que ceux qui ne s'appliquent qu'au moment de la création de la charge de travail.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, le serveur NFS, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -110,7 +110,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 `NS`, `SERVICE`, `PREFIX` et `DB_SECRET` sont vides tant que le premier déploiement n'est pas terminé ; réexécutez le bloc après la Tâche 1. La Tâche 1 ajoute `HOST` et `URL` (l'adresse HTTPS publique). Plusieurs labs ci-dessous ont été écrits pour le formulaire générique du socle et font référence à `LB_IP` ; sur ce module, l'équivalent est l'adresse de la Gateway, de sorte que la Tâche 1 définit également `LB_IP` sur cette dernière.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plans) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Mise à jour sécurisée ou non.** Le tableau des paramètres de chaque lab contient une colonne **Update-safe** issue des métadonnées propres au module. Un champ marqué comme sécurisé pour les mises à jour peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce marqueur affiche un avertissement avant toute modification, car celle-ci peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non marqués sont en lecture seule — il s'agit d'une protection de la plateforme pour un déploiement de production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -121,7 +121,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle de référence (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer ; il est donc traité ici plutôt que dans son propre lab.
 
@@ -157,7 +157,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 `region` n'est **pas sécurisé pour les mises à jour** : les ressources régionales du module (adresses statiques, bucket de sauvegarde, jobs exécutés en tant que Cloud Run jobs) sont créées dans cette région. Par conséquent, la modifier sur un déploiement en cours d'exécution entraîne leur recréation plutôt que leur déplacement. Choisissez cette valeur une seule fois, lors du premier déploiement. (La référence du 10/09/2026 n'a pas testé le changement de région.)
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Memos fonctionne via la passerelle (Gateway) :
 
@@ -209,23 +209,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objective :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à toutes les ressources créées par le module.
 
 **Ce que vous allez faire :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs devant se voir accorder l'accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Oui | Paires clé-valeur de libellés appliquées à toutes les ressources créées par ce module (ex. &#123; environment = "dev", team = "platform" }). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -235,11 +235,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux stratégies d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié le `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -261,17 +261,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ressources ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `Memos - GKE Dashboard (…)` (nommé d'après `application_display_name`). Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une seconde adresse et confirmez qu'un second canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de CPU.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les libellés doivent comporter des clés et des valeurs en minuscules (règles des libellés GCP). Un libellé invalide provoque l'échec du apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 5), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -282,14 +282,14 @@ La rétrogradation (revert) supprime les canaux, les alertes et le tableau de bo
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objective :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Ce que vous allez faire :** définir un nom d'affichage et une description et trouver où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -298,18 +298,18 @@ La rétrogradation (revert) supprime les canaux, les alertes et le tableau de bo
 | `application_description` | `"Memos note-taking service on GKE"` | Oui | Brève description de l'objectif de l'application (ex. 'Memos on GKE'). |
 | `application_version` | `"latest"` | Oui | Tag de version appliqué à l'image conteneur (ex. 'latest', '0.28.0'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Lab Memos"                         # shows up in the dashboard title
 application_description  = "Memos lab deployment"              # documentation only
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié le `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -318,18 +318,18 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SERVICE — names did not move
 ```
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Changement de version (version bump) :** définissez `application_version` sur un tag de version Memos existant en amont (consultez les releases `usememos/memos`). La valeur devient l'argument de build `MEMOS_VERSION`, qui sélectionne l'image de base `ghcr.io/usememos/memos` ; `latest` est mappé sur `0.28.0`. Surveillez **Cloud Build → History** pour observer un nouveau build, puis confirmez le nouveau tag : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, de sorte qu'une image reconstruite sous un tag réutilisé est tout de même récupérée (pulled).
 - `application_name` n'est **pas** update-safe : le service, l'espace de noms, la base de données et tous les noms dérivés sont construits à partir de celui-ci.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Un changement de version reconstruit l'image — cela teste Cloud Build autant que le module. Si le build échoue, la charge de travail conserve l'image précédente. Un tag qui n'existe pas en amont fait échouer le build au niveau de `FROM`.
 - Memos met à jour son schéma de base de données (migration) au démarrage ; passer à une version **plus ancienne** face à une base de données migrée par une version plus récente n'est pas pris en charge par Memos. Effectuez d'abord un export (Lab 17).
 - Le socle utilise la stratégie **Recreate** (NFS est monté), de sorte qu'un déploiement de version entraîne une brève interruption pendant que l'ancien pod s'arrête avant que le nouveau ne démarre.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Memos"
@@ -337,14 +337,14 @@ application_description  = "Memos note-taking service on GKE"
 application_version      = "latest"     # only if you bumped it; triggers another build
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** contrôler le nombre de pods en cours d'exécution et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et comprendre quels paramètres de runtime ne sont appliqués qu'à la création de la charge de travail.
 
 **Vous allez :** augmenter les limites basse et haute du HPA et observer l'apparition d'un deuxième pod · allonger le délai d'attente (timeout) de l'équilibreur de charge · modifier la taille du pod et le voir remplacé · constater que le plan refuse un VPA avec un minimum supérieur à 1.
 **Durée :** 30 min · **Coût :** chaque pod supplémentaire est facturé pour les demandes (requests) de CPU/mémoire qu'il spécifie (Autopilot facture les demandes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -366,7 +366,7 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 | `service_labels` | `{}` | Oui | Labels personnalisés appliqués à la ressource Service Kubernetes. |
 | `workload_type` | `"Deployment"` | **Non** | Type de contrôleur de charge de travail Kubernetes. Utilisez 'Deployment' pour les charges de travail sans état (par défaut pour Memos). |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts
@@ -380,11 +380,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le HPA est mis à jour sur place et met à l'échelle le Deployment à 2 pods en une ou deux minutes. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -399,12 +399,12 @@ kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 
 Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressources affichent les tailles que vous avez définies (Autopilot peut arrondir une taille à l'une de celles qu'il autorise) : les pods sont remplacés par la nouvelle taille. *Lu à partir du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouvez la protection du plan :** définissez `enable_vertical_pod_autoscaling = true` pendant que `min_instance_count = 2`. La mise à jour échoue lors du plan avec l'erreur *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Essayez ensuite `min_instance_count = 1` avec le VPA activé : cela s'applique, `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa`, et `kubectl get hpa -n "$NS"` affiche **No resources found**.
 - **Image préconstruite :** `container_image_source = "prebuilt"` avec un `container_image` vide fait échouer le plan — essayez pour voir le message. Une véritable image préconstruite doit écouter sur `container_port` et répondre au chemin de la sonde, sinon le déploiement ne devient jamais Ready.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` ne s'appliquent qu'à la **création** sur un déploiement en cours d'exécution : apply vert, pas de diff, pas de changement.
 - Sur Autopilot, vous payez pour les **demandes (requests)**. Laisser les demandes non définies les rend égales aux limites.
@@ -434,7 +434,7 @@ Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressou
   privée de l'instance, et le point d'entrée bascule vers `sslmode=require` ; ce chemin n'a pas été
   testé sur ce module.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count = 0
@@ -448,14 +448,14 @@ Le HPA repasse à un seul pod.
 
 ---
 
-### Lab 5 — Identity-Aware Proxy (Group 5) {#lab-5--identity-aware-proxy-group-5}
+### Lab 5 — Identity-Aware Proxy (Groupe 5) {#lab-5--identity-aware-proxy-group-5}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant qu'quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée aboutir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est obsolète) ; la Gateway active (elle l'est par défaut : `enable_custom_domain = true`) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les vérifications au moment du plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -466,13 +466,13 @@ Le HPA repasse à un seul pod.
 | `iap_oauth_client_secret` | `""` | Oui | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Oui | E-mail de support affiché sur l'écran de consentement IAP. Requis lorsque enable_iap est défini sur true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs et services → Écran de consentement OAuth** : configurez-le (type *Interne* si votre projet est dans une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **APIs et services → Identifiants → Créer des identifiants → ID client OAuth**, type **Application Web**. Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # the default: Gateway with HTTPS
@@ -487,7 +487,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client / le secret : le plan échoue avec l'erreur *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et faites un **Update**. Environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -501,18 +501,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous arrivez sur la propre page de connexion de Memos — IAP est un filtre supplémentaire, les comptes Memos s'appliquent toujours. Un utilisateur ne figurant pas sur la liste voit une page d'accès refusé par IAP.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - IAP convient bien à l'inscription ouverte de Memos : lorsqu'il est activé, seules les personnes figurant sur la liste d'autorisation peuvent atteindre la page d'inscription et créer un compte ordinaire.
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un service `LoadBalancer` est créé sous le nom `ClusterIP`, il n'y a donc pas de deuxième adresse (voir Lab 19 *Explore further*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il ouvre donc également d'autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisation vide est refusée au moment du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 enable_iap              = false
@@ -526,14 +526,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 6 — GKE Backend & Cluster (Group 6) {#lab-6--gke-backend--cluster-group-6}
+### Lab 6 — Backend GKE et cluster (Groupe 6) {#lab-6--gke-backend--cluster-group-6}
 
 > **Objectif :** injecter des variables d'environnement en clair et secrètes dans le pod Memos, isoler l'espace de noms Memos avec une NetworkPolicy et ajuster les délais d'arrêt et de déploiement, tout en maintenant le fonctionnement du chemin de la Gateway.
 
 **Vous allez :** ajouter une variable en clair et un secret Secret Manager et observer une valeur d'apparence confidentielle se déplacer dans un Secret Kubernetes ; activer la segmentation réseau et prouver que Memos accède toujours à Cloud SQL et que le chemin de la Gateway fonctionne toujours ; ajuster la période de grâce et le délai d'attente du déploiement.
 **Durée :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (vous créez un secret). Multi-Cluster Services nécessite un fleet enregistré et le service mesh nécessite Cloud Service Mesh — tous deux facultatifs et non utilisés ici.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -554,7 +554,7 @@ iap_support_email       = ""
 | `enable_network_segmentation` | `false` | **Non** | Applique les règles de NetworkPolicy Kubernetes pour restreindre le trafic de pod à pod au sein de l'espace de noms. |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de démarrer le nouveau). Laissez à null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Memos lit ses propres paramètres à partir des variables `MEMOS_*`, mais le point d'entrée **définit lui-même `MEMOS_DSN`, `MEMOS_DRIVER`, `MEMOS_MODE` et `MEMOS_PORT`** à chaque démarrage, de sorte que les valeurs que vous fournissez pour ces quatre éléments sont écrasées. Utilisez les variables ci-dessous pour observer les mécanismes d'injection ; elles ne modifient pas le comportement de Memos. Créez d'abord un secret :
 
@@ -578,11 +578,11 @@ deployment_timeout               = 2400    # first boots and big images take tim
 session_affinity                 = "ClientIP"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Crée une NetworkPolicy et met à jour le Secret explicite (explicit-secrets) ; le modèle de pod change (variables d'env, période de grâce), donc Memos redémarre — avec `Recreate`, une courte interruption. 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -606,13 +606,13 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationG
 
 Connectez-vous à Memos et ouvrez une note : cette lecture passe par le proxy vers Cloud SQL. La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les plages de l'équilibreur de charge et des sondes de santé de Google, le DNS, l'IP privée de l'instance Cloud SQL, le serveur NFS et Redis.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Démarrez un pod jetable dans un autre espace de noms et essayez d'atteindre Memos directement — cela doit expirer (timeout) : `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/`.
 - Définissez `protect_sensitive_environment_variables = false` (uniquement pour un projet apporté par vos soins — le champ est masqué dans les projets gérés par RAD) et observez `LAB_API_TOKEN` devenir une valeur en clair dans la spécification du pod.
 - Lisez les règles de trafic sortant (egress) et notez que la règle Cloud SQL cible la véritable IP privée de l'instance.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne sont pas modifiables en toute sécurité : les modifier relocalise l'application (et recrée la Gateway ainsi que son IP réservée). Si vous les épinglez un jour, épinglez-les aux valeurs dérivées que vous voyez aujourd'hui (`$CLUSTER`, `$NS`).
 - `deployment_strategy` **est** transmis au socle, bien que sa description sur le formulaire indique "Non référencé". Laissé vide, il est déduit comme étant `Recreate` car NFS est monté. `"RollingUpdate"` exécute brièvement deux pods Memos sur le même partage NFS et la même base de données lors d'une mise à jour ; ne le remplacez que si vous acceptez ce chevauchement. Vérifiez le résultat avec `kubectl get deploy "$SERVICE" -n "$NS" -o jsonpath='{.spec.strategy.type}'`.
@@ -620,7 +620,7 @@ Connectez-vous à Memos et ouvrez une note : cette lecture passe par le proxy ve
 - `secret_rotation_period` programme uniquement des **notifications** de rotation Secret Manager ; `secret_propagation_delay` est un temps d'attente après la création d'un secret. Aucun des deux ne modifie Memos.
 - Activer `configure_service_mesh` ou `enable_multi_cluster_service` sans la fonctionnalité de plateforme sous-jacente fait échouer l'apply ou ne fait rien d'utile.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables            = {}
@@ -633,14 +633,14 @@ session_affinity                 = "None"
 
 Supprimez le secret si vous n'en avez plus besoin : `gcloud secrets delete lab-gke-api-key --project="$PROJECT"`.
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Attribuer à chaque réplica son propre disque persistant par blocs en basculant la charge de travail vers un StatefulSet, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en StatefulSet avec un PVC HDD de 10 Gio · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod, puis relire le marqueur depuis le réplica de remplacement.
 **Durée :** 35 min · **Coût :** un disque persistant standard de 10 Gio par réplica (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -657,7 +657,7 @@ Supprimez le secret si vous n'en avez plus besoin : `gcloud secrets delete lab-g
 
 Memos n'en a pas besoin : ses pièces jointes se trouvent déjà sur le partage NFS (Lab 13) et ses notes sont dans PostgreSQL. Le lab monte le disque à un chemin distinct afin de démontrer le mécanisme sans déplacer les données de Memos. `stateful_pvc_mount_path` a pour valeur par défaut `/var/opt/memos` — le même chemin que `nfs_mount_path` — de sorte que l'activation du PVC **sans** modifier l'un d'eux fait échouer le plan avec le message *"A container cannot mount two volumes at one path."* (et la description du champ, "Not needed for Memos (stateless)", minimise le fait que les fichiers de pièces jointes de Memos nécessitent l'un ou l'autre).
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -671,7 +671,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1000            # any non-zero GID makes the PVC group-writable
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent pas être mis à jour en toute sécurité. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une brève interruption. ~10 minutes. Ensuite :
 
@@ -679,7 +679,7 @@ Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent p
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -697,21 +697,21 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- cat /srv/appdata/marker.txt   # 
 curl -s -o /dev/null -w "%{http_code}\n" "$URL/"      # 200, still serving
 ```
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Essayez `stateful_pvc_mount_path = "/var/opt/memos"` (le chemin NFS) : le plan échoue — *"A container cannot mount two volumes at one path."* Pour placer les pièces jointes de Memos sur un disque par pod au lieu du NFS, vous définiriez d'abord `enable_nfs = false` ; cela ne déplace aucun fichier existant (ils restent sur le partage), et cela n'a pas été exercé sur ce module.
 - **Planning de sauvegarde (Group 7) :** `backup_schedule` et `backup_retention_days` se trouvent dans ce groupe sur le formulaire mais appartiennent à l'exportation de la base de données — ils définissent le planning du CronJob `$SERVICE-db-export` et la durée de conservation de ses archives. Le lab 17 les modifie et les vérifie.
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue en même temps que les éléments associés de taille/chemin s'ils sont manquants.
 - Augmentez `min_instance_count` à 2 : un second pod `$SERVICE-1` ne démarre qu'après que `-0` est Ready (`OrderedReady`) et obtient son **propre** PVC `data-$SERVICE-1` — le stockage par pod n'est pas un stockage partagé (utilisez le NFS, Lab 13, pour cela).
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` ne s'applique qu'à la création sur un StatefulSet : le modifier ultérieurement apparaît en vert dans le plan mais ne change rien.
 - Modifier `stateful_pvc_storage_class` ultérieurement n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans différence dans le plan.
 - La classe par défaut utilise des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; un passage à l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue parfois avec le message *"Missing Resource Identity After Update"* (un bug du provider). Le changement a généralement bien pris effet : relancez **Apply** à l'identique ; l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = "Deployment"       # back to Deployment
@@ -729,14 +729,14 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner la consommation totale de CPU, de mémoire et le nombre d'objets que l'espace de noms peut utiliser, avec une marge dimensionnée pour que les déploiements normaux passent toujours.
 
 **Vous allez :** créer un ResourceQuota avec une marge de sécurité · lire l'utilisation en direct par rapport à ce quota · constater que le plan rejette une valeur de mémoire sous forme de nombre entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -746,7 +746,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 | `quota_memory_requests` | `""` | Oui | Requêtes de mémoire totales autorisées sur l'ensemble des pods de l'espace de noms. Doit utiliser des suffixes d'unités binaires (ex. '4Gi', '8192Mi'). |
 | `quota_memory_limits` | `""` | Oui | Limites de mémoire totales autorisées sur l'ensemble des pods de l'espace de noms. Doit utiliser des suffixes d'unités binaires (ex. '8Gi', '16384Mi'). |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 enable_resource_quota = true
@@ -758,11 +758,11 @@ quota_memory_limits   = "16Gi"
 
 Ce module n'expose que les quatre champs CPU/mémoire ; les limites de comptage d'objets (pods, services, PVC) ne figurent pas sur son formulaire.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -773,30 +773,30 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Attendu : `Used` montre le ou les pods en cours d'exécution — application plus sidecar proxy — largement en dessous de `Hard`.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue lors de la validation des variables avant toute modification.
 - Serrez le quota juste au-dessus de l'utilisation actuelle (par ex. `quota_cpu_requests` égal à la valeur utilisée) et effectuez une modification de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Memos utilise `Recreate` (NFS), de sorte qu'un redémarrage ne nécessite pas de marge de surcapacité (surge) ; configurez `deployment_strategy = "RollingUpdate"` (Lab 6) pour observer le refus d'un pod de surcapacité (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota comptabilise **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, pas pour l'état stable.
 - Un quota ajusté exactement à l'ensemble des pods en cours d'exécution bloque les mises à jour progressives (rolling updates).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
 ```
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** maintenir le service de l'application malgré des perturbations volontaires telles que les mises à niveau des nœuds Autopilot, répartir les réplicas entre les domaines de défaillance et exécuter vos propres scripts SQL sur la base de données Memos.
 
 **Vous allez :** exécuter deux réplicas avec un PDB autorisant exactement une éviction · ajouter des contraintes de répartition par topologie (topology spread constraints) et les observer sur la spécification du pod · découvrir quelles valeurs de PDB bloquent indéfiniment les drains.
 **Temps :** 20 min (+20 min pour les scripts SQL) · **Coût :** un second pod · **Prérequis / configuration externe :** aucun pour le PDB ; vous préparez un bucket pour les scripts SQL.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -809,7 +809,7 @@ enable_resource_quota = false
 | `enable_topology_spread` | `false` | Oui | Ajoute des contraintes Kubernetes TopologySpreadConstraints pour répartir uniformément les pods entre les zones de nœuds GKE. |
 | `topology_spread_strict` | `false` | Oui | Contrôle le comportement whenUnsatisfiable de la contrainte de répartition par topologie. Quand il est défini sur true, les pods sont rejetés si la contrainte de répartition ne peut pas être satisfaite. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -820,13 +820,13 @@ enable_topology_spread       = true
 topology_spread_strict       = false  # safe with few replicas/zones
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Le PDB est créé (le module l'ignore tant que `max_instance_count` vaut 1), le modèle de pod reçoit les contraintes de répartition (un rollout) et le HPA effectue la mise à l'échelle (scale) à 2. Environ 5 à 10 minutes. Sur un StatefulSet (si vous avez conservé le lab 7), vous risquez de voir l'erreur « Missing Resource Identity » du provider — relancez un **Update**.
 
 Deux pods Memos partagent alors le partage NFS et la base de données. L'exécution de Memos avec plus d'un réplica n'a pas été testée sur ce module, conservez donc le second pod uniquement le temps d'observer le PDB, puis effectuez un retour arrière.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -838,18 +838,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 # kubernetes.io/hostname       ScheduleAnyway
 ```
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` est `0` — 50 % d'un réplica donne un arrondi supérieur à un, de sorte qu'un seul pod ne peut jamais être évincé volontairement.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant tous les réplicas bloquerait définitivement les drains de nœuds.
 - `topology_spread_strict = true` avec deux réplicas est généralement planifié sans problème sur Autopilot ; avec plus de réplicas que de zones, surveillez les événements `FailedScheduling`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque chaque drain et chaque mise à niveau GKE. Conservez une marge.
 - `pdb_min_available = "1"` sur un seul réplica autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 min_instance_count     = 0
@@ -899,14 +899,14 @@ table `lab_order_check` reste dans la base de données jusqu'à ce que vous la s
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** affiner les sondes qui déterminent quand le pod Memos est démarré, vivant et prêt (ready) — ce qui, sur ce module, pilote également la vérification de santé (health check) de la Gateway — et ajouter une surveillance synthétique et basée sur des métriques.
 
 **Vous allez :** configurer les deltas des sondes et les observer sur le pod en cours d'exécution · créer un test de disponibilité (uptime check) ciblant l'hôte `nip.io` par défaut · ajouter une règle d'alerte personnalisée.
 **Temps :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :** le composant `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -922,7 +922,7 @@ HTTP `/`, auquel Memos répond par un littéral 200 — ce dont la vérification
 exemples dans les descriptions de champs mentionnent `/health` ; Memos ne possède pas un tel chemin (son point de terminaison dédié
 est `/healthz`), conservez donc `/`.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 startup_probe_config = {
@@ -959,11 +959,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le modèle de pod change (un rollout), un test de disponibilité et une règle d'alerte sont créés. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -982,18 +982,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** (Surveillance → Tests de disponibilité) indique que le test réussit depuis plusieurs régions.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Remplacez `uptime_check_config.path` par `/healthz` et comparez — sur GKE, il atteint Memos (`Service ready.`), contrairement à Cloud Run où le front-end intercepte `/healthz` ; mais un chemin dédié uniquement aux sondes prouve moins de choses que la vraie page.
 - Provoquez intentionnellement une panne de la sonde de vivacité (`path = "/nope"`) : le kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, `kubectl get pods` montre l'augmentation des redémarrages, et comme la vérification de santé de la Gateway emprunte le même chemin, le site devient `503`. (Une application monopage peut répondre aux chemins inconnus par sa page d'index ; lisez le résultat de la sonde avec `kubectl describe pod` plutôt que de supposer un 404.) Rétablissez la situation sans tarder.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un test de disponibilité n'est créé que lorsque le point de terminaison dispose d'un hôte public stable : un service LoadBalancer avec `reserve_static_ip = true` (testé en tant que `<ip>.nip.io` via HTTP), un domaine personnalisé, ou la Gateway avec `enable_custom_domain = true`. Sur une IP éphémère ou un service ClusterIP, le test est ignoré silencieusement.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 - Un chemin de sonde qui renvoie 3xx ou 204 maintient le kubelet satisfait mais fait échouer la vérification de santé de la Gateway (qui requiert un littéral 200) dès que vous arrivez au lab 19.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 startup_probe_config = { enabled = true, path = "/" }     # the module defaults
@@ -1002,14 +1002,14 @@ uptime_check_config  = { enabled = false, path = "/" }
 alert_policies       = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié et un service auxiliaire que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'init (en plus des valeurs par défaut `db-init` et `create-admin`) · ajouter un CronJob et l'exécuter à la demande · ajouter un service auxiliaire `nginx` et l'appeler depuis le conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1024,7 +1024,7 @@ Memos ne possède pas encore d'utilisateur. Il n'y a pas de job de migration : M
 que vous transmettez dans `initialization_jobs` s'exécutent en parallèle de ceux-ci ; un job portant le même nom remplace
 le job intégré.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -1071,11 +1071,11 @@ additional_services = [{
 Un chemin `script_path` relatif se résout à côté du module socle, c'est pourquoi l'entrée
 réaffirmée commence par `../Memos_Common` ; il s'agit du même script que celui utilisé par défaut.
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. Nouveaux jobs, CronJob, Deployment + Service pour `nginx`, et déploiement de l'application (elle reçoit `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1096,20 +1096,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- python3 -c \
 # 200 b'<!DOCTYPE html>...'   (the Memos image ships python3 for its entrypoint)
 ```
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et réexécutez (modifiez son `args` pour que le Job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` fait en sorte que Terraform attende l'**achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → chaîné → profond). Un cinquième niveau ou un cycle provoque l'échec du plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Un job nommé `db-init` ou `create-admin` dans `initialization_jobs` **remplace** le job intégré.
 - Les jobs ne sont recréés que lorsque leur définition ou leur script monté change ; un apply sans modification laisse les jobs terminés tranquilles.
 - Les pods auxiliaires sont pris en compte dans un ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []      # back to the Memos default (db-init and create-admin)
@@ -1119,14 +1119,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, voir ce qu'il fait et ne fait pas, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous possédez un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (PAT) (`repo`, `admin:repo_hook`) ou une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1139,7 +1139,7 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Stages Cloud Deploy. Définit le pipeline de promotion. La suppression d'un stage de la liste supprime la base de données et les buckets de ce stage. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque le cluster les vérifie et que la politique du projet exige des attestations. Les deux sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true
@@ -1148,11 +1148,11 @@ enable_binary_authorization = true
 `binauthz_evaluation_mode` est répertorié dans l'annexe mais **ce wrapper ne le transmet pas**, si bien
 que la valeur par défaut du socle, `ALWAYS_ALLOW` (chaque image s'exécute), s'applique toujours.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour** (le formulaire prévient : non update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1167,7 +1167,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **This blocks nothing by itself.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations **et** que le cluster vérifie les images. Les deux sont définis dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et comptent ensuite pour chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous définiriez :
 
@@ -1180,30 +1180,30 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par stage ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Un mode d'évaluation plus strict (`REQUIRE_ATTESTATION`, `ALWAYS_DENY`) ne peut pas être choisi depuis ce module, car `binauthz_evaluation_mode` n'est pas transmis. Durcir manuellement la politique du projet affecte toutes les charges de travail du projet — voir *Watch out for*.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé au moment du plan — les versions (releases) proviennent uniquement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms par stage.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
 ```
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Vérifier que le partage NFS est monté là où Memos écrit ses pièces jointes, et prouver qu'une pièce jointe survit au remplacement d'un pod.
 
 **Ce que vous allez faire :** lire le point de montage depuis le pod en cours d'exécution · importer une pièce jointe, remplacer le pod et la récupérer · voir ce que modifierait le déplacement du point de montage.
 **Durée :** 20 min · **Coût :** nul (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1213,7 +1213,7 @@ enable_binary_authorization = false
 | `nfs_instance_name` | `""` | **Non** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour une découverte automatique. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour la VM GCE NFS intégrée (inline). L'ID de déploiement y est ajouté pour garantir l'unicité. (par ex. 'app-nfs') Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Rien à modifier : les valeurs par défaut correspondent à la configuration que ce lab démontre.
 
@@ -1225,11 +1225,11 @@ nfs_volume_name = "nfs-data-volume"
 
 Memos écrit les pièces jointes importées sous forme de fichiers dans `/var/opt/memos/assets` ; seule leur ligne de métadonnées va dans PostgreSQL. Avant le correctif du 2026-09-10, rien n'était monté à cet endroit, et une pièce jointe renvoyait un code 200 avant un redémarrage de pod et 404 après — tandis que la note l'affichait toujours, sous forme de pièce jointe cassée.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 Rien à appliquer pour les valeurs par défaut. Assurez-vous que la tâche 2, étape 5 a bien laissé une pièce jointe en place.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur la version de référence de ce module* (2026-09-10) : la même séquence écriture-remplacement-lecture a été exécutée sur cette variante GKE et la pièce jointe est revenue avec des octets identiques. La mécanique de montage est également vérifiée sur `App_GKE`.
 
@@ -1247,33 +1247,33 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'md5sum /var/opt/memos/assets/* 2
 
 Ouvrez ensuite dans le navigateur la note contenant la pièce jointe et téléchargez-la : elle doit toujours s'ouvrir. Une correspondance de checksum sur le partage ainsi qu'un téléchargement fonctionnel constituent la preuve ; dire que « le montage existe » n'en est pas une.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - **Ne déplacez pas réellement le point de montage.** Le paramètre `nfs_mount_path = "/srv/shared"` vous donnerait un partage sain et vide tandis que les pièces jointes de Memos retournent sur le disque éphémère du pod — exactement le défaut corrigé lors de la passe du 2026-09-10. Si vous testez cela dans un déploiement jetable, importez une pièce jointe, remplacez le pod et observez l'échec du téléchargement, puis faites un retour arrière (rollback).
 - `kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$REDIS_HOST'`
   affiche l'IP du serveur NFS et un `REDIS_HOST` vide : Redis est désactivé sur ce module (Lab 15), le partage est donc sollicité uniquement pour les pièces jointes.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - `enable_nfs = false` ne peut pas être modifié sans risque et fait à nouveau écrire les pièces jointes de Memos sur le disque propre du pod ; elles disparaissent à chaque remplacement de pod.
 - Le partage est par service (`/share/<service>`) sur la VM NFS de Services_GCP ; il est supprimé lors de la suppression du déploiement, pièces jointes comprises. La sauvegarde (Lab 17) contient les fichiers, mais son compartiment (bucket) est également supprimé avec le déploiement.
 - La description de `enable_nfs` le qualifie de « Cloud Filestore » ; le partage provient en réalité de la VM NFS de Services_GCP.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 Rien à annuler sauf si vous avez déplacé le point de montage ; le cas échéant, configurez à nouveau `nfs_mount_path = "/var/opt/memos"`
 et `nfs_volume_name = "nfs-data-volume"`.
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un compartiment (bucket) applicatif, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur applicatif non root et le chiffrer avec une clé gérée par le client.
 
 **Ce que vous allez faire :** créer un compartiment `assets` avec gestion des versions · le monter sur `/srv/gcs` avec des options de montage définissant la propriété · écrire un fichier depuis le pod et le retrouver dans le compartiment · activer CMEK sur les compartiments.
 **Durée :** 30 min · **Coût :** faible (stockage en compartiment, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1286,7 +1286,7 @@ et `nfs_volume_name = "nfs-data-volume"`.
 | `delete_untagged_images` | `true` | Oui | Si vrai, supprime automatiquement d'Artifact Registry les images de conteneurs sans étiquette. REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement avec un module socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : configurer 7 jours laisse la politique du dépôt à la valeur de 30 jours définie par Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées d'Artifact Registry. Définissez à 0 pour désactiver. (par ex. 30) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement avec un module socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : configurer 7 jours laisse la politique du dépôt à la valeur de 30 jours définie par Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 create_cloud_storage = true
@@ -1306,11 +1306,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne peuvent pas être modifiés sans risque). Un compartiment et éventuellement une clé KMS sont créés, et le pod est recréé avec le conteneur secondaire (sidecar) Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1328,20 +1328,20 @@ L'écriture doit atteindre le **compartiment** et ne pas seulement réussir dans
 
 Memos n'utilise pas ce compartiment : ses pièces jointes restent sur NFS (Lab 13). Le montage illustre le mécanisme ; ne le pointez pas vers `/var/opt/memos`.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Supprimez les options `uid`/`gid`/mode : le montage appartiendra alors à root, et un processus non root (tel que l'UID 10001 de Memos) obtiendra généralement `Permission denied` — le pilote GKE Fuse ne configure pas par défaut un propriétaire inscriptible pour les utilisateurs non root. (Sur un StatefulSet avec `stateful_fs_group` configuré, fsGroup permet à la place une écriture de groupe — c'est ainsi que cela fonctionnait lors des tests sur le module de référence.)
 - Importez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le compartiment de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` n'est **pas** modifiable sans risque et `force_destroy` a pour valeur par défaut `true` : supprimer une entrée supprime le compartiment **avec son contenu**. Sa description (« Memos ne nécessite pas de stockage de fichiers ») n'est vraie que parce que les pièces jointes sont sur NFS.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé gère sa propre politique.
 - Un chemin de montage GCS ne doit pas être identique au chemin de montage PVC (vérification lors du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1353,14 +1353,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** voir exactement quelles variables Redis le module injecte et comprendre pourquoi Memos n'en a pas besoin.
 
 **Vous allez :** activer Redis et lire les variables injectées · modifier le port · confirmer que `redis_auth` n'est pas transmis.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun. Memos n'a pas de client Redis, ce lab inspecte donc uniquement la configuration injectée.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1368,7 +1368,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 | `redis_host` | `""` | Oui | Hôte Redis ; vide = IP du serveur NFS (Redis est hébergé conjointement sur la VM NFS de Services_GCP). |
 | `redis_port` | `"6379"` | Oui | Port ; validé en tant que nombre au moment du plan. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_redis = true
@@ -1376,11 +1376,11 @@ redis_port   = "6380"     # a visible change in the pod env
 # redis_host left empty -> the NFS server's IP (Redis is co-hosted on the Services_GCP NFS VM)
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Le pod redémarre avec les nouvelles variables. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1393,18 +1393,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 
 Memos ne lit aucune d'entre elles ; l'application se comporte exactement comme avant.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - `redis_auth` se trouve dans l'annexe, mais **ce wrapper ne la transmet pas** : sa modification ne change
   rien dans le pod — aucun `REDIS_AUTH` n'apparaît et `REDIS_URL` reste.
 - `enable_redis = true` avec `enable_nfs = false` et sans `redis_host` échoue lors du plan, car l'hôte Redis par
   défaut **est** le serveur NFS.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Laissez `enable_redis = false` pour Memos. Son activation ajoute des variables que rien ne lit.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1413,14 +1413,14 @@ redis_port   = "6379"
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** trouver l'identité de la base de données de Memos, exposer sa connexion sous des noms de variables d'environnement supplémentaires, voir quelles configurations de base de données sont inertes et faire pivoter son mot de passe sans perturber Memos.
 
 **Vous allez :** ajouter des alias `MYAPP_DB_*` ; prouver que `application_database_name`/`user` sont inertes ; activer la rotation automatique et exécuter une rotation de bout en bout.
 **Temps :** 40 min · **Coût :** faible (un job Cloud Run et un déclencheur Eventarc pour la rotation) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1440,7 +1440,7 @@ redis_port   = "6379"
 | `db_port_env_var_name` | `""` | Oui | Nom de variable d'environnement supplémentaire transportant le port de la base de données. |
 | `db_user_env_var_name` | `""` | Oui | Nom de variable d'environnement supplémentaire transportant l'utilisateur de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 application_database_name      = "labgkedb"          # set to prove it is inert
@@ -1459,12 +1459,12 @@ standard `DB_*` — ils montrent donc uniquement le mécanisme. Memos n'a besoin
 `enable_postgres_extensions` installerait celles que vous listez par le biais d'un
 job `$SERVICE-db-extensions`, et les champs MySQL ne s'appliquent pas.
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Le pod bascule avec les nouvelles variables d'environnement ; le job de rotation `<service>-pw-rotator`, un
 répartiteur et le déclencheur Eventarc `<service>-pw-rot-trigger` sont créés. 8 à 15 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1496,13 +1496,13 @@ kubectl logs -n "$NS" "$WL" -c "$APP" --tail=100 | grep -i -E "password authenti
 Connectez-vous ensuite à Memos et ouvrez une note — cela lit la base de données avec le nouveau mot de passe, que le
 point d'entrée a placé dans `MEMOS_DSN` au démarrage du pod redémarré.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - `database_type = "NONE"` avec `enable_cloudsql_volume = true` fait échouer le plan — lisez l'erreur,
   mais n'appliquez pas un `NONE` fonctionnel : Memos est configuré pour PostgreSQL uniquement, et le job
   `db-init` a besoin d'une base de données.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Redémarrage après une rotation.** Le pod en cours d'exécution conserve le mot de passe avec lequel il a démarré ; une fois l'ancien
   mot de passe désactivé, les nouvelles connexions à la base de données depuis ce pod peuvent échouer jusqu'à son redémarrage.
@@ -1513,7 +1513,7 @@ point d'entrée a placé dans `MEMOS_DSN` au démarrage du pod redémarré.
 - Sur GKE, chaque variable d'hôte de base de données, y compris `DB_IP` et l'alias d'hôte, se résout en `127.0.0.1`
   (le proxy). Sur Cloud Run, le même alias se résout en l'IP privée de l'instance.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 `application_database_name = "memos"`, `application_database_user = "memos"`,
 `enable_auto_password_rotation = false` (le job et le déclencheur sont supprimés ; le mot de passe actuel
@@ -1521,23 +1521,23 @@ reste valide), les cinq `db_*_env_var_name` renvoyés à `""`.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** planifier l'export de la base de données, effectuer une sauvegarde à la demande et comprendre ce que contient une sauvegarde Memos.
 
 **Vous allez :** modifier le planning du CronJob de sauvegarde et sa durée de rétention · exécuter un export immédiat et retrouver le fichier dans le bucket de sauvegarde · voir ce qu'une restauration implique.
 **Temps :** 25 min · **Coût :** faible (stockage dans le bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_backup_import` | `false` | **No** | Exécute le job d'import `<SERVICE>-db-import`, qui restaure `backup_file` dans une base de données **vide**. Cette opération est refusée si la base de données contient déjà des tables. Nécessite une base de données et `backup_file` (vérifications au moment du plan). |
 | `backup_source` | `"gcs"` | Yes | Conserver `gcs` : sur GKE, l'import ne lit que le bucket des sauvegardes. `gdrive` est refusé au moment du plan. |
 | `backup_file` | `"backup.sql"` | Yes | Nom du fichier de sauvegarde à importer. |
 | `backup_format` | `"sql"` | Yes | Format du fichier de sauvegarde (ex. : 'sql', 'tar', 'gz', 'auto'). |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 `backup_schedule` et `backup_retention_days` sont des champs du groupe 7 sur le formulaire de ce module (Lab 7) ;
 ils pilotent le CronJob de ce lab : son planning et la durée de conservation de ses archives.
@@ -1547,11 +1547,11 @@ backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update**. Le planning du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour sur place. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1572,7 +1572,7 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"    # a new backup-<tim
 kubectl exec -n "$NS" "$WL" -c "$APP" -- tar -C /var/opt/memos -czf - assets > memos-assets.tgz
 ```
 
-#### Step 4 — A restore, if you need one {#step-4--a-restore-if-you-need-one}
+#### Étape 4 — Une restauration, si vous en avez besoin {#step-4--a-restore-if-you-need-one}
 
 Une sauvegarde ne peut être restaurée que dans une base de données **vide** ; sur un site contenant déjà des données, l'import s'arrête et ne modifie rien. Restaurez donc dans un nouveau déploiement et conservez l'ancien tant que vous n'avez pas vérifié le résultat.
 
@@ -1598,17 +1598,17 @@ Une sauvegarde ne peut être restaurée que dans une base de données **vide** ;
 
 *Ces étapes sont lues à partir du code ; la restauration n'a pas été exécutée sur Memos.*
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et listez son contenu (`tar tzf <file>`) : `database.sql`, ainsi que les fichiers de pièces jointes sous `nfs_files/`.
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* (« contient déjà des tables, la sauvegarde n'a donc pas été restaurée ») et la mise à jour échoue. Définissez `enable_backup_import = false` et relancez la mise à jour.
 - Supprimez votre job manuel par la suite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1618,23 +1618,23 @@ enable_backup_import  = false
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre l'équilibreur de charge de l'API Gateway derrière lequel Memos s'exécute déjà, le déplacer vers votre propre domaine si vous en possédez un, et contrôler son IP statique.
 
 **Vous allez :** inspecter la Gateway, le certificat et la sonde de santé créés par la ligne de base · basculer éventuellement sur votre propre domaine · comprendre l'effet du renommage de l'IP statique.
 **Temps :** 30 min · **Coût :** un équilibreur de charge d'application externe global et une IP statique globale — déjà inclus dans la ligne de base · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement `A` DNS si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_custom_domain` | `true` | **No** | Provisionne une ressource Ingress Kubernetes pour acheminer le trafic en utilisant les noms d'hôtes spécifiés dans application_domains. |
 | `application_domains` | `[]` | **No** | Noms de domaine personnalisés à associer à l'Ingress de l'application. Utilisé uniquement lorsque enable_custom_domain est défini sur true (ex. : ['analytics.example.com']). |
 | `reserve_static_ip` | `true` | Yes | Provisionne une adresse IP externe statique globale pour l'équilibreur de charge. Recommandé pour les déploiements de production. |
 | `static_ip_name` | `""` | **No** | Nom de l'adresse IP statique. Laisser vide pour une génération automatique. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate
@@ -1647,14 +1647,14 @@ leur application ne change rien. Utilisez ce lab pour inspecter la Gateway, puis
 votre propre domaine (`application_domains = ["notes.example.com"]`, puis un enregistrement `A` pointant vers
 l'IP de la Gateway), soit, dans la section *Pour aller plus loin*, la désactiver.
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 Uniquement si vous avez défini un domaine : **Update** (attention : `enable_custom_domain` n'est pas sécurisé pour les mises à jour). La
 Gateway `$PREFIX-gateway`, l'objet HTTPRoute, `HealthCheckPolicy`, `GCPBackendPolicy` et l'IP globale
 `$SERVICE-gateway-ip` existent déjà ; un certificat pour votre domaine est ajouté. ~10 minutes, puis jusqu'à
 une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1673,7 +1673,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $GKE_SERVICE_URL'          
 L'enregistrement du 2026-09-10 a mesuré `/` à 200 avec le backend `HEALTHY`. Memos construit ses liens à partir
 de l'adresse utilisée par le navigateur, il ne nécessite donc aucun paramètre d'URL de la part du module.
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - **Confirmer qu'il n'existe pas de seconde porte d'entrée.** `kubectl get svc "$SERVICE" -n "$NS"` affiche `ClusterIP`
   avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé sous
@@ -1685,7 +1685,7 @@ de l'adresse utilisée par le navigateur, il ne nécessite donc aucun paramètre
 - **Renommage de l'IP statique (non sécurisé pour les mises à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway
   — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat et nouvelle URL publique pour Memos.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Modifier l'adresse publique déplace l'URL de Memos ; les signets (favoris) et les clients d'API configurés avec
   l'ancienne adresse cessent de fonctionner.
@@ -1694,7 +1694,7 @@ de l'adresse utilisée par le navigateur, il ne nécessite donc aucun paramètre
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers
   l'IP de la Gateway.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_domain = true
@@ -1706,7 +1706,7 @@ Supprimez tout enregistrement DNS que vous auriez créé.
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément le rôle de `enable_cdn` sur GKE.
 
@@ -1903,7 +1903,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1928,7 +1928,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lorsque ce module a été testé groupe par groupe sur un projet en direct.
 
@@ -1955,7 +1955,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue de suppression **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail et l'espace de noms Kubernetes, la base de données et l'utilisateur, les secrets Secret Manager, les buckets GCS, les jobs Kubernetes, la passerelle et les adresses IP statiques, la politique Cloud Armor et les objets de surveillance. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE, le serveur Cloud SQL partagé, le serveur NFS, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1994,7 +1994,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 - **Dépannage — l'échec du build d'image :** généralement, `application_version` désigne un tag qui n'existe pas pour `ghcr.io/usememos/memos`.
 - **Suppression (Teardown) :** la suppression du déploiement supprime le répertoire du partage NFS pour ce service, et avec lui toutes les pièces jointes. Copiez d'abord `/var/opt/memos/assets` si vous en avez besoin.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 
@@ -2029,7 +2029,7 @@ Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les défin
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré. Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget de temps réel pour un Job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, le premier job après une période d'inactivité attend donc qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, la valeur par défaut propre à App_GKE s'applique donc - le même schéma inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

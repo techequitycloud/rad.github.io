@@ -351,7 +351,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`, `custom_sql_scripts_use_root` — exécutent du SQL depuis un bucket GCS après le provisionnement. Voir [App_GKE](App_GKE.md).
 
-### Group 11 — Jobs & Services {#group-11--jobs--services}
+### Groupe 11 — Jobs et services {#group-11--jobs--services}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -434,7 +434,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 > Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
 > n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
-### Group 21 — Cloud Armor & Redis Cache {#group-21--cloud-armor--redis-cache}
+### Groupe 21 — Cloud Armor et cache Redis {#group-21--cloud-armor--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

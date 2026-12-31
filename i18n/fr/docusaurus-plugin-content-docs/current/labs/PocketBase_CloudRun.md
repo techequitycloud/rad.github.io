@@ -52,7 +52,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 | [Lab 14](#lab-14--observability--health-group-14) | 14 | Ajuster les sondes `/api/health` de PocketBase, créer un test de disponibilité et une politique d'alerte personnalisée | 20 min | Faible | Aucune |
 | [Lab 23](#lab-23--vpc-service-controls--audit-logging-group-23) | 23 | Activer la journalisation d'audit détaillée et tenter de configurer un périmètre VPC-SC, en vérifiant s'il a réellement été créé | 20 à 30 min | Oui (volume de journaux) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -61,7 +61,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 - Expliquer pourquoi cette application exécute exactement un réplica (instance) et pourquoi son stockage est le point faible sur Cloud Run.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer ceci vous-même au préalable — la plateforme détecte automatiquement si le projet cible existe déjà et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -82,7 +82,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 `pocketbasedemo1a2b3c4d`) et les ressources associées à l'application d'après lui : le bucket de stockage est
 `gcs-$SERVICE-storage`. La Tâche 1 définit `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour en mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les entrées indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des logs en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms des variables.
 - **Modifications sécurisées ou non.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. Modifier un champ **non marqué** déclenche un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -93,7 +93,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **PocketBase (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel si vous disposez de crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec des logs en temps réel.
 
@@ -131,7 +131,7 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms (namespace) distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex. prod, dev, t1) — la limite est imposée par la limite de 30 caractères des ID de compte de service de GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond :
 
@@ -188,9 +188,9 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > PocketBase sous son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -201,7 +201,7 @@ dédié · découvrir comment fonctionne la barrière de refus IAM optionnelle e
 `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être
 accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -211,7 +211,7 @@ accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (IAM deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du locataire perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources isolées de cette application lorsque fence_enabled est activé : la personne qui la déploie et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -221,13 +221,13 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux
 de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une
 **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -258,7 +258,7 @@ et n'a pas été exécuté sur PocketBase). La seule vérification spécifique �
 doit pouvoir lire et écrire dans le bucket `/pb_data`. Ouvrez également `$SERVICE_URL/_/` et connectez-vous —
 la collection que vous avez créée dans la tâche 2 doit toujours s'y trouver.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du locataire : listez les rôles de `cloudrun-sa-*` de la même manière. Le
   compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application du locataire ; le compte dédié
@@ -272,7 +272,7 @@ la collection que vous avez créée dans la tâche 2 doit toujours s'y trouver.
   ressources de l'application et une politique de refus qui bloque tout mandant (principal) à l'exception du compte dédié et
   de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte tous les jobs et le service ; effectuez
   cette opération pendant une période calme. Vider ce champ ramène PocketBase sur le compte partagé. Chaque modification
@@ -282,7 +282,7 @@ la collection que vous avez créée dans la tâche 2 doit toujours s'y trouver.
   le compte partagé du locataire ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, et pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -299,14 +299,14 @@ est supprimé par l'apply.
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre la montée de version jusqu'à l'obtention d'une nouvelle image et d'un nouveau réplica.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'un nouveau réplica · confirmer le nom qui ne doit jamais changer.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -315,7 +315,7 @@ est supprimé par l'apply.
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif du déploiement (par exemple, « Backend PocketBase pour votre application »). |
 | `application_version` | `"latest"` | Oui | Tag de version de l'image Docker PocketBase. Utilisez « latest » pour la version la épinglée à une version spécifique (par exemple, « latest », « v1.9.0 »). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "PocketBase (lab)"             # free text, safe to change any time
@@ -325,11 +325,11 @@ application_version      = "0.22.21"                      # was "latest" — a n
 
 `description` est la variable propre de ce module : la configuration partagée la transmet au socle en tant que description de l'application, qui est inscrite sur le service Cloud Run. Le paramètre `application_description` (Annexe) du socle n'est pas lu par ce wrapper. `application_version` atteint le Dockerfile en tant qu'argument de build `POCKETBASE_VERSION` (et non le propre paramètre `APP_VERSION` du socle, qui forcerait `latest`) ; `latest` est converti en la version épinglée `0.22.21` pour le build, de sorte que passer de `latest` à `0.22.21` compile la même version sous un tag honnête. L'image amont `ghcr.io/muchobien/pocketbase` est taguée avec des numéros de version bruts (`0.22.21`), de sorte que l'exemple `v1.9.0` dans la description de la variable n'est pas un tag qui y existe.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** (Update) avec le mode avancé. Le changement de version exécute Cloud Build (~3 à 5 min) et crée un nouveau réplica ; les champs de nommeté mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -351,18 +351,18 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 La collection et l'enregistrement que vous avez créés dans la tâche 2 se trouvent toujours dans le tableau de bord à l'adresse `$SERVICE_URL/_/` — la base de données réside dans le bucket, pas dans le réplica. Vérifié sur App_CloudRun (montée de version → nouveau build et nouveau réplica) ; non réexécuté sur PocketBase.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et réappliquez : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute d'après le tag. Lisez plutôt le **digest** de l'image à partir du réplica (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Réappliquez avec la *même* version : aucun nouveau build ni réplica n'est créé — un nouveau build nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement** — le formulaire affiche un avertissement, car aucun des deux n'est update-safe. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un service et un bucket de stockage flambant neufs et détruit les anciens — or l'ancien bucket contient l'intégralité de votre base de données PocketBase.
 - **Une montée de version est une mise à niveau de la base de données.** PocketBase migre les fichiers SQLite situés dans `/pb_data` lors du premier démarrage d'une version plus récente. Copiez d'abord le bucket (Lab 7) ; il est impossible de revenir à l'ancien tag avec des données mises à niveau. Les versions 0.23 et ultérieures modifient également le modèle d'administrateur et le flux de premier démarrage, testez donc un saut par-delà cette limite sur une copie, et non sur vos données de production.
 - `application_name` plus `tenant_id` doivent respecter la limite de 63 caractères pour les noms — un contrôle au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "PocketBase"` et la valeur par défaut `description`. Laisser `application_version = "0.22.21"` est sans danger (c'est la même version `latest` que les builds) ; le réinitialiser à `latest` déclenche un autre build.
 
@@ -372,7 +372,7 @@ Restaurez `application_display_name = "PocketBase"` et la valeur par défaut `de
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner PocketBase, comprendre pourquoi il s'exécute sur une seule instance exactement, et appréhender ce que signifient le scale-to-zero et la répartition du trafic pour une application dont la base de données est un fichier.
 
@@ -380,7 +380,7 @@ Restaurez `application_display_name = "PocketBase"` et la valeur par défaut `de
 **Temps :** 20 à 30 min · **Coût :** aucun au-delà de l'unique instance que la valeur par défaut maintient déjà en service ·
 **Prerequisites :** Tâche 2 effectuée (un compte administrateur et une collection existent).
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -402,7 +402,7 @@ Restaurez `application_display_name = "PocketBase"` et la valeur par défaut `de
 
 `cpu_limit` et `memory_limit` sont les variables propres de ce module : la configuration partagée les convertit en limites de ressources du conteneur (le paramètre `container_resources` du socle figurant dans l'Annexe n'est pas lu par ce wrapper). `min_instance_count` et `max_instance_count` transitent également par la configuration partagée. **`cpu_always_allocated` n'est pas déclaré par ce wrapper**, il n'apparaît donc pas sur le formulaire et la valeur par défaut du socle (`false`, CPU basé sur les requêtes) s'applique toujours ; PocketBase n'exécute aucune tâche planifiée en interne que la valeur par défaut pénaliserait, à moins d'ajouter vos propres hooks de cron. Trois descriptions ci-dessus sont des textes hérités qui ne décrivent pas cette application : PocketBase n'a pas d'interface gRPC (conservez `container_protocol = "http1"`), son image provient de `ghcr.io` et non de Docker Hub, et le « chargement des index » mentionné dans la description de `min_instance_count` n'a pas été mesuré par ce module — un démarrage à froid (cold start) correspond ici à l'ouverture par le binaire de ses fichiers SQLite via GCS Fuse.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 Soumettez d'abord une deuxième instance seule, et lisez l'erreur du plan :
 
@@ -421,12 +421,12 @@ service_labels       = { tier = "backend" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 La première mise à jour échoue au stade du **plan** avec `max_instance_count (2) must be 1: PocketBase uses a single
 embedded SQLite database and cannot run multiple concurrent writers against the same /pb_data path.` (une condition préalable dans le paramètre `validation.tf` de ce module) ; rien ne change. La seconde crée une mise à jour sur place du service et **un nouveau réplica**. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -436,13 +436,13 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/health"       # 200 o
 
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1'`, `cpu-throttling: 'true'` (basé sur les requêtes — ce module ne peut pas le modifier), ainsi que votre libellé et votre annotation. Le dimensionnement et les libellés sont vérifiés sur App_CloudRun ; la condition préalable `max_instance_count` relève du code de ce module et n'a pas été sollicitée par sa configuration de base.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Réduction à zéro (Scale to zero).** Définissez `min_instance_count = 0`, appliquez, laissez le service inactif pendant 30 minutes, puis chronométrez une requête : `time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/health"`. La première requête subit un démarrage à froid (le binaire ouvre ses fichiers SQLite via GCS Fuse). Rien n'est perdu — les fichiers se trouvent dans le bucket —, mais les abonnements en temps réel (realtime) sont interrompus lorsque l'instance est recyclée, et le test de disponibilité du Lab 14 est supprimé. La durée exacte du démarrage à froid sur ce module n'a jamais été mesurée. Rétablissez `min_instance_count = 1` par la suite.
 - **Répartition du trafic** (à lire, ne pas exécuter sur des données importantes). `traffic_split` maintient deux réplicas actifs simultanément, ce qui signifie que deux instances ouvrent les mêmes fichiers SQLite sur le même bucket. Le contrôle d'instance unique du wrapper ne vérifie que `max_instance_count`, le plan accepte donc une répartition ; rien ne protège la base de données d'un second processus d'écriture.
 - Essayez `min_instance_count = 1` avec `max_instance_count = 0` pour observer le contrôle `min_instance_count must not exceed max_instance_count` du wrapper.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Conservez une seule instance.** Le plan impose `max_instance_count <= 1` ; ne contournez pas cette règle avec `traffic_split`.
 - `container_port` doit rester à 8090 — l'image dessert `--http=0.0.0.0:8090` et les sondes l'interrogent.
@@ -450,7 +450,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1
 - `execution_environment` doit rester `gen2` : le montage GCS Fuse à l'emplacement `/pb_data` en a besoin.
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du Lab 14.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -466,14 +466,14 @@ La restauration crée un réplica supplémentaire.
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler les réseaux pouvant atteindre l'URL `run.app` de PocketBase et exiger une connexion Google avant qu'un utilisateur n'accède à l'API ou au tableau de bord `/_/`.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -483,7 +483,7 @@ La restauration crée un réplica supplémentaire.
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP (ex. : ['user:alice@example.com']). |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via IAP (ex. : ['group:engineering@example.com']). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -492,11 +492,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise sur place (in-place), environ 2 minutes. Aucun changement de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -507,7 +507,7 @@ curl -s "$SERVICE_URL/api/health" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api/health` renvoie 200. Vérifié sur App_CloudRun (l'ingress, l'egress et IAP font partie du code du socle) ; non réexécuté sur PocketBase. Tant que l'ingress est `internal`, chaque application cliente appelant l'API REST de PocketBase depuis Internet est également bloquée — PocketBase ne dispose pas d'écouteurs publics et d'administration séparés.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -531,7 +531,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
   S3 si configuré dans le tableau de bord) via le VPC et Cloud NAT. Vérifiez que
   le service renvoie toujours 200 par la suite.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ;
   la page `Error 404 (Not Found)!!1` de Google = permission d'invoqueur manquante ; un petit corps JSON PocketBase
@@ -541,7 +541,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
   que quiconque trouve l'URL accède à la page de connexion du tableau de bord. Les règles de l'API des collections
   de PocketBase déterminent qui peut lire ou écrire des données ; l'ingress seul n'identifie pas les utilisateurs.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -558,14 +558,14 @@ La désactivation d'IAP restaure la liaison d'invoqueur public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre correctement la configuration et les identifiants au conteneur, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · voir une variable en clair nommée comme un identifiant être convertie en secret · ajouter une annotation de service personnalisée et des libellés de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -575,7 +575,7 @@ La désactivation d'IAP restaure la liaison d'invoqueur public.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer. Permet la fin de la réplication globale de Secret Manager. Plage valide : 0 à 300 (ex. : 30). |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager (ex. : '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui respecte les règles d'organisation limitant les emplacements) :
 
@@ -597,11 +597,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -622,33 +622,33 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — pourtant, le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez le secret créé par le module pour `LAB_PASSWORD` : `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name)" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le paramètre `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont volontairement laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` entraîne l'échec de l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification ; rien ne fait pivoter automatiquement une valeur. Cette application n'a pas de mot de passe de base de données, donc `enable_auto_password_rotation` (Lab 12) ne s'applique pas.
 - Vérifié sur App_CloudRun ; non réexécuté sur PocketBase. Hormis le premier mot de passe administrateur, le module ne transmet aucune configuration à PocketBase via l'environnement : les paramètres SMTP, S3 et OAuth2 sont saisis dans le tableau de bord `/_/` et stockés dans la base de données SQLite. Les éléments `LOG_LEVEL` et `LAB_PASSWORD` ci-dessus illustrent uniquement la gestion du module ; PocketBase ne les utilise pas.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis effectuez un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre le rôle de ce groupe pour une application sans base de données Cloud SQL, savoir ce que fait un import de sauvegarde dans ce contexte et sauvegarder les `/pb_data` de PocketBase de la seule manière qui fonctionne.
 
 **Vous allez :** trouver le job de sauvegarde de fichiers et son planificateur (scheduler) · comprendre ce que fait un import de sauvegarde ici · copier le bucket `/pb_data` vers une sauvegarde datée et savoir comment restaurer à partir de celle-ci.
 **Durée :** 15 à 20 min · **Coût :** faible (une copie du bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -665,7 +665,7 @@ Ce que cela fait ici, d'après le code :
   "NONE"` (figé par la configuration partagée), il n'y en a pas. Comme ce site possède son propre bucket, le socle crée à la place le job `$SERVICE-files-export`, et le planificateur `$SERVICE-backup-schedule` le démarre à `backup_schedule`. Le job copie les fichiers de `gcs-$SERVICE-storage` dans `files/storage/` du bucket `gcs-$SERVICE-backups`, tels quels : les fichiers SQLite dans un bucket ne sont pas vérifiés. Un site sans dossier sur le disque partagé n'obtient aucune archive `backups/backup-<time>.tar.gz`, uniquement cette copie. `backup_retention_days` n'a rien à supprimer sur ce site : le job de sauvegarde supprime les archives plus anciennes que ce nombre de jours, et un site ne comportant que des buckets n'en a aucune ; la copie en cours d'exécution dans `files/` n'est jamais purgée.
 - `enable_backup_import = true` n'est plus refusé au moment du plan. La mise à jour crée le job `$SERVICE-files-import` et l'exécute. Sur un site ne comportant que des buckets, ce job ne nécessite aucune archive : il recopie chaque bucket depuis `files/<bucket>/` du bucket de sauvegardes vers un nouveau site dont les buckets ne contiennent aucun fichier, de sorte que `backup_file` et `backup_format` peuvent rester tels quels (`backup_source` doit être `"gcs"`). (L'ancien `backup_uri` est masqué dans l'Annexe et n'a aucun effet.)
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à configurer. Ne soumettez pas d'import sur ce site en cours d'exécution :
 
@@ -673,14 +673,14 @@ Rien à configurer. Ne soumettez pas d'import sur ce site en cours d'exécution 
 enable_backup_import = false          # leave it off
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Rien à appliquer. Avant l'existence de la sauvegarde de fichiers, le plan refusait un import (`enable_backup_import
 = true requires database_type to be set to a valid database engine (not "NONE")`). Désormais, la mise à jour créerait le job `$SERVICE-files-import` et l'exécuterait. Le bucket de ce site en cours d'exécution contient des fichiers, le job s'arrête donc avec le message *"ERROR: bucket … already holds files. Files that are there are never replaced. Nothing has been changed."* et la mise à jour échoue.
 Pour restaurer, déployez un nouveau site avec `deploy_application = false`, copiez le dossier `files/` du bucket de sauvegardes de l'ancien site dans le nouveau (`gcloud storage rsync -r gs://OLD-BACKUPS/files gs://NEW-BACKUPS/files`), puis mettez à jour avec `deploy_application = true` et `enable_backup_import = true` ; consultez la section *A site that has only buckets* dans le [guide App_CloudRun](../modules/App_CloudRun.md).
 *Lu dans le code du socle (`App_CloudRun/files_backup.tf` et ses deux scripts) ; non exécuté sur PocketBase.*
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # The files backup job and its scheduler
@@ -703,17 +703,17 @@ La protection du plan qui refusait un import s'appliquait avant l'existence de l
 
 **La copie par bucket d'une base de données SQLite active n'est pas garantie cohérente.** Cela vaut également pour la copie nocturne de `$SERVICE-files-export`. La copie ci-dessus lit `data.db` alors que PocketBase est susceptible d'être en train de l'écrire (ainsi que tout fichier `-wal` associé). Pour une sauvegarde sur laquelle vous pouvez compter, utilisez la fonctionnalité de sauvegarde propre à PocketBase : dans le tableau de bord à `$SERVICE_URL/_/`, ouvrez **Settings → Backups** et créez-en une. PocketBase écrit un fichier zip sous `/pb_data/backups`, qui correspond au même bucket ; la commande de copie ci-dessus capture alors une archive cohérente. Ce guide n'a exécuté ni l'un ni l'autre de ces chemins sur ce module.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Restaurez en recopiant les fichiers uniquement lorsqu'aucune écriture n'est en cours : définissez `min_instance_count = 0` (Lab 4), attendez que le nombre d'instances atteigne zéro, recopiez les fichiers dans `gs://gcs-$SERVICE-storage/`, puis définissez à nouveau `min_instance_count = 1`. Ou restaurez un fichier zip depuis **Settings → Backups** dans le tableau de bord, que PocketBase applique lui-même avant de redémarrer.
 - Effectuez une sauvegarde avant chaque changement de version (Lab 3) et chaque modification créant une nouvelle révision.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une restauration par copie de fichiers sous une instance en cours d'exécution peut être écrasée par la prochaine écriture de l'application, ou désynchroniser la base de données de son fichier WAL. Arrêtez d'abord les écriture, comme indiqué ci-dessus.
 - La suppression du déploiement supprime `gcs-$SERVICE-storage` ainsi que tout son contenu (`force_destroy` est défini dans la configuration partagée). Votre bucket de sauvegarde vous appartient et n'est pas supprimé avec lui.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import = false
@@ -724,14 +724,14 @@ Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire (Binary Authorization) pour le service, observer ses actions effectives, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre depuis le service et ses dépendances associées · observer une protection au moment du plan sur les bascules Cloud Deploy · *(external)* connecter un dépôt GitHub et lancer un build sur un push · *(external)* promouvoir une version de dev vers staging puis prod.
 **Durée :** 20 min (autorisation binaire) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -744,7 +744,7 @@ Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique s'applique à l'ensemble du projet et se paramètre dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (sans configuration externe) :
 
@@ -761,11 +761,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -787,25 +787,25 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à trouver un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Protections (Guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(external)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des différentes étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; ce paramètre se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque étape possède son propre service et son propre stockage. Pour cette application, cela signifie que chaque étape dispose de **son propre bucket `/pb_data`** — sa propre base de données SQLite, son compte administrateur et ses collections — de sorte que les données créées dans `dev` n'apparaissent pas dans `prod`.
 - Vérifié sur App_CloudRun (relecture de l'autorisation binaire et protections Cloud Deploy au moment du plan) ; les chemins GitHub et Cloud Deploy nécessitent une configuration externe et relèvent du *code uniquement* pour ce module.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont retirés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** voir le plan refuser du SQL personnalisé sur une app sans base de données, et comprendre les
 > deux paramètres de découverte NFS qui partagent ce groupe.
@@ -813,7 +813,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 **Vous allez :** soumettre une configuration SQL personnalisé et lire l'erreur du plan · lire ce que les paramètres de découverte NFS sélectionneraient si vous activiez le NFS.
 **Temps :** 10–15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -831,7 +831,7 @@ auto-découvre le serveur NFS partagé que `Services_GCP` fournit ; un nom épin
 `nfs_instance_base_name` nomme la VM que le socle crée lui-même uniquement dans un
 déploiement autonome sans `Services_GCP`.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -839,12 +839,12 @@ custom_sql_scripts_bucket = "gcs-<service>-storage"   # any bucket; the plan fai
 custom_sql_scripts_path   = "sqlscripts"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. La mise à jour échoue au stade du **plan** avec `enable_custom_sql_scripts = true requires
 database_type to be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE-custom-sql" --format="value(metadata.name)"
@@ -854,13 +854,13 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.
 La protection est du code du socle (`App_CloudRun/validation.tf`) ; le job de SQL personnalisé en lui-même est
 vérifié sur Odoo_CloudRun, qui dispose d'une base de données pour l'exécuter.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Lire le résultat de découverte NFS du socle sans activer le NFS pour cette app : lister les VM NFS
   que `Services_GCP` exécute avec `gcloud compute instances list --project="$PROJECT" --filter="name~nfs"`.
   C'est le serveur qu'un `nfs_instance_name` vide sélectionnerait.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - N'activez pas `enable_nfs` pour cette app afin de « la rendre persistante » : `/pb_data` est déjà le
   bucket, et un partage NFS au `/mnt/nfs` par défaut est un chemin sur lequel PocketBase n'écrit jamais. Le
@@ -871,7 +871,7 @@ vérifié sur Odoo_CloudRun, qui dispose d'une base de données pour l'exécuter
   correction approuvée même s'il pouvait y être monté.
 
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -881,7 +881,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer PocketBase derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application web,
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -893,7 +893,7 @@ bloquées · activer le CDN · pointer les propres liens de PocketBase vers le n
 globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :**
 aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -905,7 +905,7 @@ aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contr�
 | `delete_untagged_images` | `true` | Yes | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. (ex. true)  REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée (inline). Dans un déploiement avec socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à 30 selon Services_GCP. |
 | `image_retention_days` | `30` | Yes | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. Réglez sur 0 pour désactiver. (ex. 30)  REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée (inline). Dans un déploiement avec socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à 30 selon Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -914,14 +914,14 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15–17 nouvelles ressources (politique de sécurité, NEG, service backend, mappage d'URL, IP globale,
 certificat, proxy HTTPS, règles de transfert) et à un changement de trafic entrant sur le service. L'apply prend
 5–10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15–60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -946,7 +946,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 incluent votre plage administrative, des règles préconfigurées SQLi/XSS/LFI/RCE et un bannissement basé sur le taux, et les deux
 URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de charge, les règles WAF, le basculement du trafic entrant et la protection CDN sont du code du socle) ; non réexécuté sur PocketBase.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `pb.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["pb.<your-domain>"]`. Surveillez le certificat avec
@@ -964,7 +964,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de ch
   celle que vous saisissez est conservée.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la politique ne fonctionne pas.
@@ -976,7 +976,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de ch
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec l'IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -993,7 +993,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un second montage GCS Fuse sans perdre le montage `/pb_data`,
 > prouver que vos données surviennent à une nouvelle révision et comprendre pourquoi SQLite sur GCS Fuse est le point
@@ -1005,7 +1005,7 @@ confiance à accorder à ce déploiement.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un trousseau de clés et des clés KMS ; elles n'ont pas été testées sur ce module.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1048,7 +1048,7 @@ reproduite, le mode journal de PocketBase sur cette image n'a pas été vérifi�
 ci-dessous comme la preuve que les données persistent lors d'un redémarrage sans trafic, **et non** comme la preuve que des écritures concurrentes lors d'un déploiement sont sans danger. Évitez d'écrire pendant les déploiements, effectuez une sauvegarde avant chacun
 d'eux (Lab 7), et utilisez la variante GKE pour les données que vous ne pouvez pas vous permettre de perdre.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 storage_buckets = [
@@ -1060,11 +1060,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-exports` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -1089,12 +1089,12 @@ reconnecter), et les deux enregistrements doivent toujours figurer dans la colle
 Odoo_CloudRun. (La **mise à jour** suivante supprime à nouveau
 la variable `LAB_RESTART` ; cela est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets à l'aide d'une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-storage" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne nommez pas une entrée `gcs_volumes` par `storage`.** Cela remplacerait le montage `/pb_data` du module.
 - `create_cloud_storage = false` supprime le bucket de stockage, et avec lui la base de données.
@@ -1103,7 +1103,7 @@ la variable `LAB_RESTART` ; cela est sans conséquence.)
 - **SQLite sur GCS Fuse ne dispose d'aucun mécanisme de verrouillage fiable** (voir ci-dessus). Une seule instance est garantie ; la superposition
   durant un déploiement ne l'est pas. N'exécutez pas la répartition du trafic du Lab 4 et effectuez une sauvegarde avant chaque modification.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1114,7 +1114,7 @@ Ceci supprime `gcs-$SERVICE-exports` et rétablit le propre montage `/pb_data` d
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** confirmer à partir du service en cours d'exécution que PocketBase ne possède pas de base de données Cloud SQL, observer
 > le plan refuser la rotation du mot de passe, et savoir quels paramètres de ce groupe n'ont aucun effet ici.
@@ -1123,7 +1123,7 @@ Ceci supprime `gcs-$SERVICE-exports` et rétablit le propre montage `/pb_data` d
 lire l'erreur du plan.
 **Durée :** 10 à 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1144,18 +1144,18 @@ alias `db_*_env_var_name` sont transmis (depuis le 15-09-2026) mais n'ont aucune
 `service_url_env_var_name` est déclaré mais **non transmis** par `main.tf`, de sorte que sa configuration n'injecte
 rien.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation = true     # will be refused at plan
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Le plan échoue avec `enable_auto_password_rotation = true requires database_type to
 be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json \
@@ -1172,7 +1172,7 @@ protections sont vérifiés sur App_CloudRun ; les valeurs
 restantes `DB_*` sont vérifiées sur Homepage_CloudRun (exécution représentative du 18-11-2026). PocketBase ne
 lit aucune variable `DB_*`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **N'essayez pas de doter PocketBase d'une base de données Cloud SQL.** Il ne peut pas en utiliser : son moteur de stockage est
   le SQLite intégré. Modifier `database_type` dans le formulaire ne change pas le moteur que
@@ -1180,7 +1180,7 @@ lit aucune variable `DB_*`.
   protections du plan qui se déclenchent.
 - `database_password_length` et les paramètres de rotation ne modifient rien ici.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1188,7 +1188,7 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajoutez vos propres jobs Cloud Run ponctuels et périodiques aux côtés de PocketBase,
 > dont un qui lit `/pb_data` depuis le bucket de stockage.
@@ -1197,7 +1197,7 @@ enable_auto_password_rotation = false
 de `/pb_data` via un point de montage GCS Fuse · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1209,7 +1209,7 @@ a donc rien à récapituler : tout ce que vous listez constitue l'ensemble compl
 nommant son volume dans `mount_gcs_volumes` (`"storage"`), et celui-ci est alors monté au même
 chemin `/pb_data` qu'utilise le service.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1229,12 +1229,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-pbdata-size` et le déclencheur
 scheduler, et exécute la chaîne d'init dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1254,11 +1254,11 @@ Attendu : les deux jobs d'init ont réussi, `lab-second` se terminant après `la
 chaînage de jobs et la planification par cron sont vérifiés sur Odoo_CloudRun ; le montage du volume GCS propre
 du module dans un job relève du *code uniquement* sur ce module.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Maintenez les jobs en **lecture seule** (**read-only**) par rapport à `/pb_data`, et n'ouvrez jamais `data.db` avec un client SQLite depuis un
   job. L'application en cours d'exécution est le seul auteur de la base de données (Lab 4), et les verrous de SQLite ne traversent pas le
@@ -1268,7 +1268,7 @@ du module dans un job relève du *code uniquement* sur ce module.
 
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1279,7 +1279,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajustez les sondes de PocketBase, obtenez un test de disponibilité qui vous envoie des alertes et ajoutez
 > votre propre alerte de métrique.
@@ -1290,7 +1290,7 @@ alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (la valeur par défaut ici) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1301,7 +1301,7 @@ ci-dessous) · **Prérequis :** `min_instance_count >= 1` (la valeur par défaut
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité Google Cloud Monitoring pour le service PocketBase. |
 | `alert_policies` | `[]` | Oui | Politiques d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4 default; a scale-to-zero service deliberately gets no uptime check
@@ -1328,12 +1328,12 @@ formulaire indiquent `/health` — et celle de vivacité indique "Do not change 
 `/api/health`. `startup_probe_config` et `health_check_config` (également dans ce groupe) ne sont **pas
 lues** par le chemin du socle de ce wrapper — les modifier ne change rien.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte,
 et déploie une nouvelle révision pour la modification de sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1351,7 +1351,7 @@ est vérifié sur App_CloudRun. La ligne de base du module (configuration par d�
 avec ces sondes `/api/health` et a servi du trafic, ce qu'une sonde de démarrage défaillante aurait
 empêché ; le test de disponibilité en lui-même n'a pas été exécuté sur ce module.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est délibéré — un
   test ciblant un service à mise à l'échelle à zéro (scale-to-zero) signale soit qu'il est hors service pendant qu'il dort, soit le maintient
@@ -1359,7 +1359,7 @@ empêché ; le test de disponibilité en lui-même n'a pas été exécuté sur c
 - Modifiez `startup_probe_config` ou `health_check_config` et constatez qu'aucun changement n'a lieu sur la révision —
   ce qui confirme quels champs sont actifs.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, donc
   un test externe échouerait indéfiniment alors que le service est en bonne santé.
@@ -1372,7 +1372,7 @@ empêché ; le test de disponibilité en lui-même n'a pas été exécuté sur c
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/health" }
@@ -1389,14 +1389,14 @@ liveness_probe = {
 
 ---
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume dans Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien en externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1406,7 +1406,7 @@ liveness_probe = {
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la stratégie Access Context Manager VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1417,11 +1417,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1442,17 +1442,17 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Listez le bucket `/pb_data` (`gcloud storage ls "gs://gcs-$SERVICE-storage/"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée. Notez que les lectures et écritures GCS Fuse effectuées par l'application en cours d'exécution sont consignées de la même manière ; sur un PocketBase très sollicité, ce groupe peut donc générer un volume de journaux important.
 - Vérifié sur App_CloudRun (relecture de la configuration d'audit et signalement de VPC-SC comme ignoré dans un projet sans organisation).
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1462,7 +1462,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
@@ -1489,7 +1489,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1512,7 +1512,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour faire face aux pannes les plus probables. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1542,7 +1542,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (déploiements), ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete** (supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (supprimer)) : cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD « oublie » ainsi le déploiement). Cela supprime tout ce que le module a créé — le service Cloud Run,
 les buckets GCS (y compris `gcs-$SERVICE-storage`, **l'intégralité de votre base de données PocketBase et vos fichiers importés**), les éventuels jobs Cloud Run
@@ -1564,7 +1564,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### PocketBase-specific notes for Tasks 3–6 {#pocketbase-specific-notes-for-tasks-36}
+### Notes propres à PocketBase pour les tâches 3 à 6 {#pocketbase-specific-notes-for-tasks-36}
 
 - **Mise à niveau de PocketBase.** Définissez `application_version` sur un tag exact de
   `ghcr.io/muchobien/pocketbase` (des numéros bruts tels que `0.22.21`) (Lab 3). L'image est reconstruite
@@ -1586,7 +1586,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Avant de supprimer,** extrayez `/pb_data` si vous souhaitez conserver vos données :
   `gcloud storage cp -r "gs://gcs-$SERVICE-storage" ./pocketbase-pb_data`.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Elles n'apparaissent jamais sur le formulaire ; la plateforme les définit.
 
@@ -1641,7 +1641,7 @@ Elles n'apparaissent jamais sur le formulaire ; la plateforme les définit.
 | `sql_instance_base_name` | `"app-sql"` | Oui | **Non transmis par ce wrapper** (`main.tf` ne le transmet jamais), donc sa modification ne change rien. Pas de base de données. |
 | `sql_instance_name` | `""` | **Non** | **Non transmis par ce wrapper** (`main.tf` ne le transmet jamais), donc sa modification ne change rien. Pas de base de données. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

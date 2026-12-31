@@ -203,7 +203,7 @@ généré de l'administrateur (sortie `admin_password_secret`).
   kubectl get svc -n "$NAMESPACE" -o wide
   ```
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 - **CLI :**
   ```bash

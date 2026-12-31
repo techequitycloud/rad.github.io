@@ -255,7 +255,7 @@ Le service est accessible via son URL `run.app` par défaut. Un équilibreur de 
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les domaines personnalisés et les adresses IP statiques.
 
-### I. Cloud Logging & Monitoring {#i-cloud-logging--monitoring}
+### I. Cloud Logging et Monitoring {#i-cloud-logging--monitoring}
 
 Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques Cloud Run et Cloud SQL sont acheminées vers Cloud Monitoring. Des tests de disponibilité et des règles d'alerte facultatifs sont disponibles.
 
@@ -374,7 +374,7 @@ où n8n active le chiffrement de lui-même. `EMAIL_FROM` est nécessaire lorsque
 (sous forme de référence dans `secret_environment_variables`) ou une nouvelle version du secret derrière `N8N_SMTP_PASS`. Quiconque définit
 `N8N_SMTP_HOST` utilise les noms propres de n8n pour tous ces éléments, et les noms ci-dessus sont alors ignorés.
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -399,7 +399,7 @@ ce fichier unique, et le journal du job de sauvegarde l'indique ; n8n recrée le
 - Si une personne qui n'aurait pas dû lire une archive a pu le faire, modifiez les mots de passe et les jetons des comptes
   enregistrés dans n8n. Ne modifiez pas `N8N_ENCRYPTION_KEY` elle-même : ce qui y est enregistré ne pourrait plus être lu.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

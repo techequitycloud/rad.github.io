@@ -306,7 +306,7 @@ Métadonnées de plateforme standard (`module_description`, `module_documentatio
 
 Également dans ce groupe, suivant le comportement standard d'App_GKE : `enable_vertical_pod_autoscaling` (`false`), `container_protocol` (`http1`), `timeout_seconds` (`300`), `cloudsql_volume_mount_path` (`/cloudsql`), `service_annotations` / `service_labels` (`{}`).
 
-### Group 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
+### Groupe 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

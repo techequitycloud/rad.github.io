@@ -394,7 +394,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_environment_variables` | `{}` | Correspondance variable d'environnement → nom du secret Secret Manager (ex. `SMTP_PASSWORD`). |
 | `explicit_secret_values` | `{}` | Valeurs sensibles écrites dans Secret Manager pendant le déploiement. Utiliser pour définir un `ODOO_MASTER_PASS` personnalisé. |
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -402,7 +402,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `backup_retention_days` | `7` | Rétention ; augmenter à 90+ pour les données financières ou de conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer un dump PostgreSQL lors du déploiement. |
 
-### Group 8 — CI/CD & GitHub Integration {#group-8--cicd--github-integration}
+### Groupe 8 — CI/CD et intégration GitHub {#group-8--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

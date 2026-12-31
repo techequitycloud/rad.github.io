@@ -9,7 +9,7 @@ description: "Référence de configuration partagée pour le module InvoiceNinja
 
 Le module `InvoiceNinja Common` définit la configuration de l'application Invoice Ninja pour l'écosystème RAD Modules. Il s'agit d'un **module de configuration pure** — il ne crée aucune ressource GCP directement et produit une sortie `config` consommée par les modules encapsuleurs spécifiques à chaque plateforme (`InvoiceNinja CloudRun` et `InvoiceNinja GKE`).
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 **Objectif** : centraliser toute la configuration spécifique à Invoice Ninja (image de conteneur, configuration de la base de données MySQL 8.0, mappage des variables d'environnement, sondes de santé, bucket de stockage, secrets générés automatiquement et définitions des jobs d'initialisation) dans un module unique partagé par les déploiements Cloud Run et GKE.
 
@@ -42,7 +42,7 @@ Layer 1: App_Common (networking, database, storage, secrets, IAM)
 
 ---
 
-## 2. Outputs {#2-outputs}
+## 2. Sorties {#2-outputs}
 
 ### `config` {#config}
 L'objet de configuration de l'application transmis au module de plateforme via `application_config`.
@@ -177,7 +177,7 @@ Deux jobs sont provisionnés par défaut lorsque `initialization_jobs = []` :
 
 ### Job 1: `db-init` {#job-1-db-init}
 
-| Field | Value |
+| Champ | Valeur |
 |---|---|
 | Image | `mysql:8.0-debian` |
 | Script | `scripts/db-init.sh` |
@@ -197,7 +197,7 @@ Comportement de `db-init.sh` :
 
 ### Job 2: `artisan-migrate` {#job-2-artisan-migrate}
 
-| Field | Value |
+| Champ | Valeur |
 |---|---|
 | Image | `null` — utilise par défaut l'image de conteneur de l'application elle-même (sortie `container_image`/build de la configuration Common) |
 | Script | `scripts/migrate.sh`, qui exécute `php artisan migrate --force` |
@@ -250,7 +250,7 @@ Cloud Run et GKE résolvent cette référence au démarrage du conteneur en inje
 
 ---
 
-## 8. Platform-Specific Differences {#8-platform-specific-differences}
+## 8. Différences propres à chaque plateforme {#8-platform-specific-differences}
 
 | Aspect | InvoiceNinja CloudRun | InvoiceNinja GKE |
 |---|---|---|
@@ -266,7 +266,7 @@ Cloud Run et GKE résolvent cette référence au démarrage du conteneur en inje
 
 ---
 
-## 9. Implementation Pattern {#9-implementation-pattern}
+## 9. Modèle d'implémentation {#9-implementation-pattern}
 
 ```hcl
 # Example: how InvoiceNinja_CloudRun instantiates InvoiceNinja_Common
@@ -311,7 +311,7 @@ module "app_cloudrun" {
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Invoice Ninja on Google Cloud Run](InvoiceNinja_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Invoice Ninja GKE Module — Configuration Guide](InvoiceNinja_GKE.md) — cette configuration déployée sur GKE.

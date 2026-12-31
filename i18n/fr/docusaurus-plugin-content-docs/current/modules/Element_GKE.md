@@ -116,7 +116,7 @@ frais propres de RAD et estimations de crédits quotidiens de [radmodules.dev/pr
 [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects)
 pour les mécanismes et la fenêtre de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Element s'exécute comme une charge de travail web nginx sans état. Le déploiement relie un ensemble délibérément restreint de services Google Cloud :
 
@@ -177,7 +177,7 @@ L'image d'Element est compilée par Cloud Build à partir d'un Dockerfile minima
 
 Consultez [App_GKE](App_GKE.md) pour le pipeline de build, la mise en miroir des images et le comportement de `imagePullPolicy=Always` en cas de réutilisation de tags personnalisés.
 
-### C. Networking & ingress {#c-networking--ingress}
+### C. Réseau et entrée {#c-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing (`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique est réservée par défaut afin que l'adresse persiste lors des redéploiements.
 
@@ -190,7 +190,7 @@ Par défaut, la charge de travail est exposée via une IP externe Cloud Load Bal
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### D. Identity-Aware Proxy (optional) {#d-identity-aware-proxy-optional}
+### D. Identity-Aware Proxy (facultatif) {#d-identity-aware-proxy-optional}
 
 Element est livré ouvert par défaut afin que les utilisateurs puissent se connecter au homeserver. Pour restreindre l'accès à l'interface client de l'application aux seules identités Google, activez IAP (`enable_iap = true`) avec un client OAuth.
 
@@ -265,9 +265,9 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 | `support_users` | `[]` | E-mails autorisés à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `element` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `application_version` | `latest` | Tag de l'image Element ; `latest` construit le `v1.12.38` épinglé. Épinglez un tag `element-web` spécifique en production. |
@@ -349,7 +349,7 @@ Hérité et **non utilisé par Element** (déploiement sans état). `stateful_pv
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
@@ -381,7 +381,7 @@ Hérité de [App_GKE](App_GKE.md) et **inactif** — une SPA statique n'a pas de
 Hérité de [App_GKE](App_GKE.md) et **inactif** — `Element_Common` définit
 `database_type = "NONE"`. Aucune instance Cloud SQL, utilisateur ou mot de passe n'est créé.
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
 Hérité et **sans effet pour Element** (rien à sauvegarder, aucun job de sauvegarde n'est donc créé) : `backup_schedule`, `backup_retention_days`, `backup_source`, `backup_file`, `backup_format`. `enable_backup_import = true` est refusé lors du plan, car il n'y a rien dans quoi restaurer.
 
@@ -390,7 +390,7 @@ Hérité et **sans effet pour Element** (rien à sauvegarder, aucun job de sauve
 Hérité ; non utilisé par Element. `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`,
 `custom_sql_scripts_path`, `custom_sql_scripts_use_root`.
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -457,7 +457,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

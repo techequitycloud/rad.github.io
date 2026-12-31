@@ -66,7 +66,7 @@ La suppression ne fait faire des économies que si Grocy devait par ailleurs res
 
 Sauvegardez d'abord vos données : les sauvegardes nocturnes vont dans un seau situé à l'intérieur du déploiement et sont supprimées avec lui ; veillez donc à copier la sauvegarde la plus récente avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 Les sessions de lab, pour la formation : un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 
@@ -76,7 +76,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les frais propres à RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression et la restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) concernant les affirmations sur la mise en pause et la restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Grocy s'exécute sous la forme d'un conteneur nginx + php-fpm (l'image amont LinuxServer.io `grocy`, non modifiée) sur Cloud Run v2. Le déploiement connecte un ensemble ciblé de services Google Cloud :
 
@@ -101,11 +101,11 @@ Grocy s'exécute sous la forme d'un conteneur nginx + php-fpm (l'image amont Lin
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#6-outputs) du déploiement.
 
-### A. Cloud Run — the Grocy service {#a-cloud-run--the-grocy-service}
+### A. Cloud Run — le service Grocy {#a-cloud-run--the-grocy-service}
 
 Grocy s'exécute sous la forme d'un service Cloud Run v2 à instance unique. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements sécurisés.
 
@@ -144,7 +144,7 @@ Un bucket `storage` **Cloud Storage** dédié est provisionné automatiquement, 
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Le service est joignable via son URL `run.app` par défaut. Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, de Cloud CDN et de Cloud Armor peut être superposé ; les paramètres d'ingress et le contrôle de l'egress VPC régissent la connectivité.
 
@@ -157,7 +157,7 @@ Le service est joignable via son URL `run.app` par défaut. Un équilibreur de c
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 Les logs des conteneurs affluent vers Cloud Logging ; les métriques Cloud Run affluent vers Cloud Monitoring, avec des tests de disponibilité et des règles d'alerte optionnels.
 
@@ -285,7 +285,7 @@ Tous les autres paramètres d'entrée sont hérités de [App_CloudRun](App_Cloud
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
 | `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe de l'utilisateur admin. |
 
-## 7. Configuration Pitfalls & Sensible Defaults {#7-configuration-pitfalls--sensible-defaults}
+## 7. Pièges de configuration et valeurs par défaut judicieuses {#7-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -308,7 +308,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Grocy sur Cloud Run](../labs/Grocy_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Grocy sur GKE Autopilot](Grocy_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

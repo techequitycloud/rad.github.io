@@ -205,7 +205,7 @@ L'accès externe s'effectue via une IP Cloud Load Balancing (`service_type = Loa
 
 ---
 
-## 3. Immich Application Behaviour {#3-immich-application-behaviour}
+## 3. Comportement de l'application Immich {#3-immich-application-behaviour}
 
 - **Le point d'entrée cloud fait correspondre les noms de variables d'environnement à l'exécution.** Le paramètre `cloud-entrypoint.sh` de l'image personnalisée mappe les variables injectées par le socle `DB_HOST`/`DB_IP` → `DB_HOSTNAME` (en réécrivant le chemin du répertoire de sockets Auth Proxy vers TCP `127.0.0.1`), `DB_USER` → `DB_USERNAME`, `DB_NAME` → `DB_DATABASE_NAME` et `REDIS_HOST` → `REDIS_HOSTNAME`/`REDIS_PORT` — le socle pouvant injecter `REDIS_HOST` sous la forme `host` ou `host:port`, le point d'entrée le découpe en un nom d'hôte nu suivi d'un port (valeur par défaut `6379` lorsqu'aucun n'est présent). Les références de variables d'environnement Kubernetes `$(VAR)` ne pourraient accomplir cela : K8s résout `$(VAR)` uniquement par rapport aux entrées de variables définies *auparavant* dans la liste rendue par ordre alphabétique, et `DB_DATABASE_NAME` se trie avant `DB_NAME`, de sorte que `$(DB_NAME)` resterait une chaîne littérale. `DB_PASSWORD` ne requiert aucun mappage. Le point d'entrée résout également le script de démarrage amont à travers les architectures d'images — Immich v3 a déplacé l'application vers `/usr/src/app/server` (script de démarrage sur `server/bin/start.sh`) tandis que les images plus anciennes conservent `/usr/src/app/start.sh` ; les deux sont testés et le répertoire de travail est ajusté avant `exec`. Le point d'entrée affiche la configuration résolue au sommet des logs du pod — toujours le premier endroit où jeter un œil.
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` (`postgres:15-alpine`) exécute `db-init.sh` de manière idempotente : utilisateur, base de données, droits d'accès, extensions `pgvector` + `earthdistance`, et un droit d'accès `cloudsqlsuperuser` afin que les migrations amont puissent gérer les extensions elles-mêmes. Immich applique ses propres migrations de schéma à chaque démarrage.
@@ -218,18 +218,18 @@ L'accès externe s'effectue via une IP Cloud Load Balancing (`service_type = Loa
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Immich sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région de repli lorsque la découverte réseau ne parvient pas à la déterminer. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -237,7 +237,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `support_users` | `[]` | Adresses électroniques disposant d'un accès au projet et des alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -245,7 +245,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `application_version` | `latest` | Version d'Immich à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v4.0.1`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. Le même tag est utilisé pour le serveur et l'image d'apprentissage automatique. Un tag évolutif tel que `release` suit chaque nouvelle version sans test préalable et n'est pas recommandé. |
 | `admin_email` | `admin@example.com` | Adresse e-mail de connexion du premier administrateur. Utilisé uniquement tant que le site ne compte aucun utilisateur. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -258,14 +258,14 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `enable_cloudsql_volume` | `true` | Conteneur d'accompagnement (sidecar) Cloud SQL Auth Proxy. |
 | `enable_image_mirroring` | `true` | Mettre en miroir les images dans Artifact Registry. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres supplémentaires fusionnés par-dessus les valeurs par défaut d'Immich (`IMMICH_PORT`, `IMMICH_MEDIA_LOCATION`, `DB_VECTOR_EXTENSION`, `IMMICH_ENV`, télémétrie). Ne définissez pas `DB_*`/`REDIS_*` ici — le point d'entrée gère lui-même ce mappage. |
 | `secret_environment_variables` | `{}` | Correspondance variable d'environnement → nom de secret Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -275,7 +275,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `termination_grace_period_seconds` | `60` | Délai de grâce avant la suppression forcée (force-kill). |
 | `deployment_timeout` | `1800` | Secondes pendant lesquelles Terraform patiente lors du déploiement. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -290,14 +290,14 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `initialization_jobs` | `[]` | Laisser vide pour le job intégré `db-init`. Immich migre son propre schéma au démarrage. |
 | `additional_services` | `[]` | Ajouté à la suite du service d'apprentissage automatique intégré. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | **Doit rester à true** — validé à la planification. L'intégralité de la bibliothèque multimédia réside sur NFS ; Immich ne possède aucun backend S3/GCS. |
 | `nfs_mount_path` | `/usr/src/app/upload` | Monté exactement sur `IMMICH_MEDIA_LOCATION`. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -305,14 +305,14 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `db_user` | `immich_user` | Utilisateur de la base de données de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur sont nommés d'après le déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Expression cron des sauvegardes automatisées de la base de données et du NFS (UTC). |
 | `backup_retention_days` | `7` | À augmenter pour la production — la bibliothèque NFS constitue l'unique copie de vos photos. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -320,7 +320,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `application_domains` | `[]` | Noms d'hôtes à desservir. |
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 > **Avertissement :** les applications mobiles Immich s'authentifient auprès du serveur Immich et non de Google — l'utilisation d'IAP en amont de l'API perturbe la sauvegarde automatique mobile à moins que chaque appareil ne puisse mener à bien le flux de connexion Google.
 
@@ -338,7 +338,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `redis_host` | `""` | Vide = l'IP du Redis co-hébergé sur le serveur NFS est injectée. |
 | `enable_cloud_armor` | `false` | Attacher une politique WAF au backend d'entrée (Ingress). |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
 Entrées standard App_GKE : `enable_vpc_sc`, `vpc_cidr_ranges`, `vpc_sc_dry_run`, `organization_id`, `enable_audit_logging`. Voir [App_GKE](App_GKE.md).
 

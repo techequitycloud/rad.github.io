@@ -174,7 +174,7 @@ Le service est accessible via son URL `run.app` par défaut (`ingress_settings =
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL vont vers Cloud Monitoring, avec un test de disponibilité (uptime check) optionnel et des politiques d'alerte. Le point d'entrée journalise sa progression (`WriteFreely: rendered config.ini …`, `… seeded stable encryption keys …`, `… starting server …`), ce qui est utile lors du diagnostic du premier démarrage.
 

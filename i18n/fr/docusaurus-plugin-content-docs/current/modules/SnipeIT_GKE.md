@@ -129,7 +129,7 @@ Les pods Snipe-IT sont planifiés sur Autopilot, qui facture le processeur et la
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à échelle et le type de charge de travail (Deployment vs StatefulSet) sont gérés.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 Snipe-IT stocke toutes les données de l'application (actifs, licences, accessoires, consommables, utilisateurs, journal d'audit) dans une instance gérée Cloud SQL for MySQL 8.0. Les pods y accèdent via le sidecar **Cloud SQL Auth Proxy** sur `127.0.0.1:3306` ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée la base de données de l'application, l'utilisateur et les privilèges ; le job `migrate` exécute ensuite la commande Laravel `artisan migrate --force` pour créer le schéma.
 

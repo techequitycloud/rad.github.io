@@ -345,7 +345,7 @@ Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localis
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut de la journalisation d'audit et de CMEK. |
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 Le module intègre une validation au moment du plan (plan-time validation) pour les configurations erronées les plus destructrices (par exemple `min_instance_count <= max_instance_count`), mais plusieurs paramètres méritent une attention particulière :
 
@@ -372,7 +372,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : ActualBudget sur Cloud Run](../labs/ActualBudget_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [ActualBudget sur GKE Autopilot](ActualBudget_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

@@ -61,7 +61,7 @@ application n'ajoute pas une deuxième base de données.
 - L'empreinte de Jellyfin (1 vCPU, 1 GiB) est légère ; un Hetzner CPX22 ou un droplet DigitalOcean de 2 vCPU/4 Go (environ 24 $/mois) est plus que suffisant, et un GCP Compute Engine e2-standard-2 (environ 49 $/mois) est confortablement surdimensionné — mais vous gérez alors vous-même le système d'exploitation, le stockage et les correctifs de sécurité.
 - Ce que RAD ajoute par rapport à un VPS nu ici, c'est principalement le partage NFS pour votre médiathèque et la gestion du réseau et de la surveillance ; Jellyfin lui-même n'a pas besoin de base de données, il n'y a donc pas d'administration de base de données à décharger.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Jellyfin tourne dans un projet géré pour vous par RAD et que vous prévoyez d'y revenir (une pause entre deux cours, un creux saisonnier ou tout simplement l'incertitude quant à votre besoin le mois prochain), c'est la meilleure option, et elle ne coûte presque rien.
 
@@ -104,7 +104,7 @@ Jellyfin purement et simplement et à le redéployer plus tard.
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Jellyfin s'exécute sous la forme d'un conteneur .NET unique sur Cloud Run v2. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -194,7 +194,7 @@ classe `STANDARD`, `force_destroy = true`, la gestion des versions est désactiv
 
 Voir [App_CloudRun](App_CloudRun.md) pour les options de montage GCS FUSE et CMEK.
 
-### D. First sign-in & the media library {#d-first-sign-in--the-media-library}
+### D. Première connexion et médiathèque {#d-first-sign-in--the-media-library}
 
 L'assistant de configuration est déjà terminé à l'ouverture de Jellyfin. Connectez-vous sur `/web` (ou `/`) en tant que
 `admin` avec le mot de passe du secret indiqué dans la sortie `admin_password_secret`, modifiez-le et ajoutez
@@ -210,7 +210,7 @@ depuis le volume monté `/config` ou depuis des montages GCS FUSE supplémentair
   # open <url>/web in a browser (requires ingress=all or an LB/IAP path)
   ```
 
-### E. Secret Manager & the optional API key {#e-secret-manager--the-optional-api-key}
+### E. Secret Manager et la clé API facultative {#e-secret-manager--the-optional-api-key}
 
 Le module génère toujours un secret : le mot de passe du premier administrateur
 (`secret-<prefix>-<app>-admin-password`, sortie `admin_password_secret`). Il n'est lu
@@ -266,7 +266,7 @@ avec des tests de disponibilité et des stratégies d'alerte facultatifs.
 
 ---
 
-## 3. Jellyfin Application Behaviour {#3-jellyfin-application-behaviour}
+## 3. Comportement de l'application Jellyfin {#3-jellyfin-application-behaviour}
 
 - **Pas de job d'initialisation.** Jellyfin n'a pas besoin d'étape `db-init` — il crée et
   migre ses propres bases de données SQLite sous `/config` lors de son premier démarrage. Laissez
@@ -322,7 +322,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -373,7 +373,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -381,7 +381,7 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `backup_retention_days` | `7` | Rétention ; à augmenter pour la production. |
 | `enable_backup_import` / `backup_source` / `backup_format` | options de restauration | Restaure une archive des fichiers de sauvegarde dans un **nouveau** site dont le dossier `/config` ne contient aucun fichier (`backup_source = "gcs"`, archive nommée par `backup_file`) ; voir [App_CloudRun](App_CloudRun.md). |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy de App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -455,7 +455,7 @@ conservé pour la compatibilité de la fondation. Héberge également `nfs_insta
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -481,7 +481,7 @@ Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

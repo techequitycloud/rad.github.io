@@ -72,7 +72,7 @@ Dans votre propre projet, ou une fois le délai de 30 jours mentionné ci-dessus
 - **Quand cela en vaut la peine :** Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit. Il n'y a ici aucune base de données ni données persistantes, de sorte que la suppression d'Istio supprime à elle seule l'intégralité de son coût d'exécution.
 - **Conservez vos données en amont.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement, et ce bucket est supprimé avec lui — copiez la dernière sauvegarde vers l'extérieur (sur Google Drive ou dans un bucket que vous conservez) avant la suppression si vous souhaitez la garder.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions), pour la formation.** Un formateur anime une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés (Managed Environments), pour les cabinets de conseil.** Un partenaire exécute l'application pour le compte d'un client à partir d'un portefeuille cloisonné (wallet) qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -82,7 +82,7 @@ Dans votre propre projet, ou une fois le délai de 30 jours mentionné ci-dessus
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
@@ -196,7 +196,7 @@ Prometheus, Jaeger, Grafana et Kiali sont installés dans `istio-system`. On y a
   kubectl port-forward svc/prometheus 9090:9090 -n istio-system
   ```
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les journaux système du cluster et des charges de travail convergent vers Cloud Logging ; les métriques du cluster et de Managed Prometheus convergent vers Cloud Monitoring.
 
@@ -209,7 +209,7 @@ Les journaux système du cluster et des charges de travail convergent vers Cloud
 
 ---
 
-## 3. Behaviour {#3-behaviour}
+## 3. Comportement {#3-behaviour}
 
 **Séquence au moment du déploiement :**
 
@@ -242,30 +242,30 @@ Les journaux système du cluster et des charges de travail convergent vers Cloud
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Groupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Les paramètres de métadonnées du module (Groupe 0) sont gérés par la plateforme et ne sont pas affichés ici.
 
 ### Group 1 — Project & Region {#group-1--project--region}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet GCP de destination où le cluster et le mesh sont déployés. Doit déjà exister. |
 | `tenant_id` | `demo` | Identifiant du tenant. Doit comporter de 1 à 20 caractères alphanumériques minuscules ou tirets. **N'a actuellement aucun effet** — il est validé mais n'est référencé par aucune ressource de ce module ; les noms de ressources utilisent le suffixe d'ID de déploiement à la place. |
 | `region` | `us-central1` | Région du cluster, du VPC et de toutes les ressources régionales. Assurez-vous d'avoir un quota suffisant. |
 
-### Group 2 — Network {#group-2--network}
+### Groupe 2 — Réseau {#group-2--network}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_network` | `true` | Crée un nouveau VPC et un nouveau sous-réseau. Définissez `false` pour l'installer dans un réseau/sous-réseau existant. |
 | `network_name` | `vpc-network` | Nom de base du VPC. Lorsque `create_network = true`, le VPC est créé sous le nom `<network_name>-<deployment_id>` (un suffixe aléatoire est ajouté) ; lorsque `create_network = false`, ce nom est comparé à l'identique au réseau existant. |
 | `subnet_name` | `vpc-subnet` | Nom du sous-réseau — créé ou référencé selon la valeur de `create_network`. |
 | `ip_cidr_ranges` | `["10.132.0.0/16", "192.168.1.0/24"]` | Blocs CIDR pour les plages du sous-réseau (utilisés uniquement lors de la création d'un réseau). Le premier correspond à la plage de nœuds principale. |
 
-### Group 3 — GKE Cluster {#group-3--gke-cluster}
+### Groupe 3 — Cluster GKE {#group-3--gke-cluster}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_cluster` | `true` | Crée un nouveau cluster GKE Standard. Définissez `false` pour installer Istio sur un cluster existant. |
 | `gke_cluster` | `gke-cluster` | Nom du cluster — créé ou référencé selon la valeur de `create_cluster`. |
@@ -275,16 +275,16 @@ Groupées exactement telles qu'elles apparaissent sur la plateforme de déploiem
 
 ### Group 4 — Istio Features {#group-4--istio-features}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `istio_version` | `1.32.2` | Version d'Istio open-source à installer (majeure.mineure.correctif). Doit être prise en charge par le canal de publication choisi. |
 | `install_ambient_mesh` | `false` | `false` installe le mode sidecar (Envoy par pod) ; `true` installe le mode ambient (ztunnel par nœud + waypoints optionnels). |
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `deployment_id` | Reprend l'**entrée** `deployment_id` et non le suffixe généré. Lorsque l'entrée est laissée à sa valeur par défaut (`null`), cette sortie est vide bien que les ressources soient tout de même nommées avec un suffixe aléatoire généré automatiquement. |
 | `project_id` | L'ID du projet de destination. |
@@ -293,7 +293,7 @@ Groupées exactement telles qu'elles apparaissent sur la plateforme de déploiem
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

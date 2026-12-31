@@ -84,7 +84,7 @@ catalogue. Chaque étape n'a pas été réexécutée sur ce module. Chaque étap
 - Reconnaître les paramètres affichés par ce module mais non utilisés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement si le service existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -192,16 +192,16 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Tandoor avec son propre compte de service à moindre privilège (least privilege) au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des labels · faire passer l'identité d'exécution à un compte de service dédié · découvrir le fonctionnement de la barrière IAM-deny facultative et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Temps :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -211,7 +211,7 @@ Paramètres du Groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont tagués, et une stratégie de refus IAM (deny policy) permet uniquement à son propre compte de service et aux fence_administrators d'y accéder. Le compte partagé du tenant perd ainsi son accès à l'échelle du projet à ces ressources. Nécessite dedicated_service_account_id. Le déployeur doit disposer des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources isolées de cette application lorsque fence_enabled est activé : quiconque déploie l'application, ainsi que les administrateurs d'urgence (break-glass). (par ex. ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -221,11 +221,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et à la création du compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois stratégies d'alerte, à des modifications de labels sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -251,20 +251,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/accounts/login/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application du tenant ; le compte dédié est limité aux secrets de cette application spécifique, ce qui l'empêche de lire les identifiants d'une autre application.
 - Lisez la stratégie IAM du secret pour observer l'attribution par secret :
   `gcloud secrets get-iam-policy "$ADMIN_SECRET" --project="$PROJECT"`.
 - **Barrière (guide pas à pas en lecture seule si vous n'avez pas les rôles au niveau de l'organisation).** Avec `fence_enabled = true`, le plan commence par sonder les autorisations de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **le plan échoue** en affichant un message indiquant l'autorisation manquante avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une stratégie de refus (deny policy) qui bloque tous les principals à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne chaque job et le service ; effectuez cette opération lors d'une période creuse. Supprimer cette valeur ramène Tandoor sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (sa portée est limitée à l'application) ; le compte partagé du tenant ne l'est pas.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et non à de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -280,14 +280,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et le versionnage de l'application, et suivre la mise à jour d'une version jusqu'à la création d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · identifier le nom qui ne doit jamais changer.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -298,7 +298,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant sous le compte par
 
 **Sur ce module**, `application_version` est le tag de l'image amont `vabene1111/recipes` qui est mise en miroir et exécutée. Il détermine ainsi la version de Tandoor ; aucun build n'est réalisé. Le script de démarrage de Tandoor exécute les migrations de la nouvelle version au démarrage de la nouvelle révision.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Tandoor (lab)"                 # free text, safe to change any time
@@ -306,11 +306,11 @@ application_description  = "Tandoor lab walkthrough"
 application_version      = "<a real vabene1111/recipes tag>"   # was latest — mirrors that tag, new revision
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** (update) en mode avancé. Le changement de version met en miroir le nouveau tag dans Artifact Registry et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Aucune ressource n'est détruite.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -332,31 +332,31 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/accounts/login/"` répond toujours 200 et vos recettes sont toujours présentes — la base de données survit à une nouvelle révision. Non exécuté sur ce module.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et réappliquez la configuration : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute d'après le tag. Lisez plutôt le **digest** de l'image à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Réappliquez avec la *même* version : aucune nouvelle révision n'est créée.
 - Effectuez une sauvegarde (Lab 7) avant de passer à une nouvelle version de Tandoor ; les migrations ne sont pas réversibles.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; une modification crée un service, une base de données, des buckets et des secrets flambant neufs, tout en rendant les anciens orphelins ou en les détruisant.
 - `application_name` et `tenant_id` réunis doivent respecter la limite de 63 caractères pour les noms — un contrôle effectué lors du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Tandoor"` et la description par défaut. Conservez `application_version` au niveau du nouveau tag ; revenir à une version plus ancienne de Tandoor après l'exécution de ses migrations n'est pas pris en charge.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Tandoor, supprimer les démarrages à froid (cold starts) et déployer en toute sécurité grâce au découpage du trafic (traffic splitting).
 
 **Vous allez :** augmenter le CPU/la mémoire · garder une instance active (warm) · autoriser une deuxième instance · étiqueter et répartir le trafic entre révisions · voir quels champs d'exécution sont dynamiques (live).
 **Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance active en permanence · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -382,7 +382,7 @@ Restaurez `application_display_name = "Tandoor"` et la description par défaut. 
 
 **Remarques spécifiques au module.** `cpu_limit` et `memory_limit` sont dynamiques (ils atteignent le service via la configuration de Tandoor). `container_port` doit rester `80`, là où le serveur nginx de l'image écoute. `container_image_source` doit rester `prebuilt` : ce module ne fournit aucun Dockerfile, par conséquent `container_build_config` n'a rien à compiler et reste inutilisé tant que la source est `prebuilt`. `cpu_always_allocated` peut rester `false` : Tandoor effectue son travail au sein des requêtes (une importation d'URL s'exécute dans la requête qui la lance) et ne dispose d'aucun planificateur interne (scheduler) susceptible d'être pénalisé par la mise à l'échelle à zéro (scale-to-zero). Avoir plus d'une instance ne pose aucun problème : les sessions et les recettes sont stockées dans PostgreSQL et les images dans le compartiment partagé.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -394,11 +394,11 @@ service_labels       = { tier = "recipes" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à **une nouvelle révision**. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -414,7 +414,7 @@ Vérifiez ensuite qu'une instance reste active (warm) : attendez 20 minutes sans
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/accounts/login/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Découpage du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -432,13 +432,13 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/accounts/login/"
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ; chaque tag dispose de sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée REVISION sans `revision`, feront échouer le plan (plan).
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - Cloud Run gen2 nécessite au moins 512 Mio ; maintenez `memory_limit` à 1 Gio ou plus pour Tandoor.
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité (uptime check) du Lab 14 ; revenir à 0 le supprime.
 - Deux révisions se chevauchent lors d'un déploiement et exécutent toutes deux les migrations de Tandoor au démarrage sur la même base de données ; maintenez les fenêtres de répartition du trafic courtes lors d'un changement de version.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -455,14 +455,14 @@ La réversion crée une révision supplémentaire et arrête la facturation alwa
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Tandoor et exiger une connexion Google avant qu'un utilisateur ne puisse voir la page de connexion Tandoor.
 
 **Vous allez :** restreindre l'ingress et observer l'erreur 404 spécifique · choisir un mode d'egress · configurer (ou simuler) IAP et voir les garde-fous au moment du plan · voir ce que `additional_cloudrun_sa_roles` octroie.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé depuis la console Cloud (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -475,7 +475,7 @@ La réversion crée une révision supplémentaire et arrête la facturation alwa
 
 **`additional_cloudrun_sa_roles`** ajoute des rôles au niveau du projet au compte d'exécution du service. En l'absence de `dedicated_service_account_id` (Lab 2), il s'agit du compte **partagé par le locataire (tenant-shared)** `cloudrun-sa-…`, si bien qu'un rôle accordé ici s'applique à l'ensemble des applications du locataire, et le module ne le supprime pas lorsque vous videz la liste. Tandoor ne nécessite aucun rôle supplémentaire ; n'utilisez cette option que pour une intégration que vous ajoutez vous-même.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (sans configuration externe) :
 
@@ -484,11 +484,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Pas de modification de la base de données ou du stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -501,7 +501,7 @@ curl -s "$SERVICE_URL/accounts/login/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/accounts/login/` renvoie 200.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -515,13 +515,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/acc
 - **Garde-fous, sans marque :** configurez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. Le plan échoue avant toute modification.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Tandoor (importations de recettes depuis d'autres sites) via Cloud NAT. Vérifiez qu'une importation fonctionne toujours.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'invokateur manquante ; la page 404 de Tandoor = chemin incorrect.
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec le paramètre `enable_cdn` du Lab 10.
 - IAP ajoute une étape de connexion en amont de Tandoor ; Tandoor continue d'exiger sa propre authentification en aval, et les clients d'API utilisant des jetons Tandoor ne peuvent plus passer.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -535,14 +535,14 @@ La désactivation d'IAP restaure la liaison d'invokateur public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · voir une variable en clair au nom d'identifiant convertie en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Durée :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -557,7 +557,7 @@ pour le même nom (par exemple `ALLOWED_HOSTS`, `"*"` par défaut). Tandoor lit 
 l'environnement, tels que `TZ` ou `ENABLE_SIGNUP` (consultez la référence de configuration de Tandoor ; aucun
 n'a été testé sur ce module). Les variables ci-dessous sont des marqueurs de lab que Tandoor ignore.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -579,11 +579,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -606,32 +606,32 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — pourtant, le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et observez l'échec : les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` provoque l'échec de l'apply (ce sont des annotations système).
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à une rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30` et appliquez (apply). Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de base de données, en effectuer une à la demande et comprendre ce qu'une sauvegarde de base de données omet.
 
 **Vous allez :** modifier le planning et la rétention des sauvegardes · exécuter une sauvegarde à la demande et retrouver le fichier · voir quel fichier lit une restauration.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun ; une restauration nécessite un dump personnel dans le bucket de sauvegardes.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -647,18 +647,18 @@ situé dans `gs://gcs-$SERVICE-backups/`, et rien n'en prépare un. L'export con
 (recettes, utilisateurs, plans de repas) ; les **images** de recettes se trouvent dans `gs://gcs-$SERVICE-data` et n'y sont pas incluses.
 La restauration n'a pas été exécutée sur ce module.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le planificateur et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -676,7 +676,7 @@ Attendez-vous à voir `30 4 * * *`, une règle de cycle de vie unique qui suppri
 (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives dans `backups/`
 plus anciennes que cette période et conserve les trois plus récentes), ainsi qu'un nouveau fichier de dump horodaté.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Copiez également les images : `gcloud storage cp -r "gs://gcs-$SERVICE-data" ./tandoor-media`.
 - Déclenchez le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
@@ -685,13 +685,13 @@ plus anciennes que cette période et conserve les trois plus récentes), ainsi q
   `backup_file = "<that file name>"` et `backup_format = "sql"`, appliquez (apply), puis définissez
   `enable_backup_import = false` immédiatement après.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"* et l'apply échoue. Définissez `enable_backup_import = false` et relancez la mise à jour.
 - `backup_file` est un nom de fichier, pas un URI. Un nom erroné fait échouer le job d'importation, et l'apply avec lui.
 - Une base de données restaurée fait référence aux images par leur chemin ; restaurez également le contenu du bucket `data` correspondant.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -701,14 +701,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ses effets, et comprendre (ou exécuter) le pipeline de build et de promotion Cloud Deploy piloté par GitHub.
 
 **Vous allez :** activer Binary Authorization et récupérer le paramètre depuis le service et ses éléments associés · observer une protection au moment du plan sur les options Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build à chaque push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Temps :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un identifiant d'installation d'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -722,7 +722,7 @@ backup_retention_days = 7
 | `cicd_enable_cloud_deploy` | `false` | Oui | Détermine si le trigger CI/CD Cloud Build crée des releases Google Cloud Deploy (true) ou met directement à jour le service Cloud Run (false). |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique l'exige via des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -739,11 +739,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le trigger (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -767,31 +767,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un trigger dont le nom contient votre tenant et le nom de l'application, ainsi qu'un nouveau build (et révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Protections.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : lorsque le trigger fonctionne, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à tout le projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image de la même manière que le chemin direct.
 - Le token GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le trigger et le pipeline sont retirés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** stocker deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Temps :** 20–30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab en crée un.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -805,7 +805,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 **Les paramètres du serveur NFS se trouvent également dans ce groupe.** `nfs_instance_name` nomme une VM NFS existante à utiliser, `nfs_instance_base_name` est le nom de base pour celle que ce déploiement créerait si aucune n'est trouvée, et `nfs_volume_name` nomme le volume Cloud Run. Ils ne comptent que lorsque `enable_nfs = true` (Lab 11) ; Tandoor n'utilise pas NFS, vous pouvez donc conserver leurs valeurs par défaut.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Placez deux scripts dont le second dépend du premier, de sorte qu'un mauvais ordre provoque un échec explicite :
 
@@ -824,11 +824,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Crée et exécute le job (~2–3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -841,18 +841,18 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide exécuterait silencieusement rien du tout).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` situé sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - Utilisez vos propres tables, et non celles de Tandoor : les migrations Django gèrent ce schéma.
 - `use_root = true` exécute du SQL arbitraire avec des privilèges globaux sur l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites apply. Supprimez le bucket préparé : `gcloud storage rm -r "gs://$SQL_BUCKET"`. La table `lab_order` reste dans la base de données.
 
@@ -861,14 +861,14 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; fait
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Tandoor derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web, d'un CDN facultatif et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · atteindre Tandoor sur un nom d'hôte automatique `nip.io` · prouver que les sondes XSS et par injection SQL sont bloquées · activer le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -880,7 +880,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; fait
 | `delete_untagged_images` | `true` | Oui | Lorsque cette valeur est définie sur true, supprime automatiquement les images de conteneur sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé en mode intégré (inline). Dans un déploiement avec le module socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 jours (valeur de Services_GCP). |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définissez sur 0 pour désactiver la suppression basée sur l'âge (par ex., 30). REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé en mode intégré (inline). Dans un déploiement avec le module socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 jours (valeur de Services_GCP). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -889,11 +889,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du module socle (Foundation) ; cette étape n'a pas été relancée sur ce module.
 
@@ -918,14 +918,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/accounts/login/"         
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` vaut `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un blocage basé sur le taux, et les deux URL de sonde renvoient **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `recipes.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["recipes.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le trafic HTTP sur le port 80 est redirigé vers HTTPS tout en préservant l'hôte : `curl -sI "http://$LB_HOST/accounts/login/" | grep -i location`.
 - Vérifiez les accès au CDN sur une ressource statique (récupérez un chemin `/static/…` dans la source de la page de connexion) avec `curl -sI "https://$LB_HOST/static/<path>" | grep -i -E "age|cache"` lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles du WAF mettent environ 5 à 10 minutes à se propager** après l'apply ; les sondes peuvent renvoyer 200 d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
 - Tandoor accepte n'importe quel hôte (`ALLOWED_HOSTS = "*"`) ; connectez-vous via le nom d'hôte de l'équilibreur de charge, et non via l'URL fermée `run.app`, une fois que Cloud Armor est activé. La connexion via l'équilibreur de charge n'a pas été testée sur ce module.
@@ -933,7 +933,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` vaut `
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -949,14 +949,14 @@ Le retour arrière supprime l'équilibreur de charge, la règle, le certificat e
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** comprendre le bucket d'images de recettes monté par défaut, ajouter un second point de montage sans le perdre, et prouver que les images survivent à une nouvelle révision.
 
 **Vous allez :** ajouter un bucket et un deuxième montage GCS Fuse à côté du montage `data` · effectuer une opération écriture-redémarrage-lecture sur le répertoire d'images · comprendre pourquoi le NFS n'est pas nécessaire.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -970,7 +970,7 @@ Le retour arrière supprime l'équilibreur de charge, la règle, le certificat e
 
 **Ce que monte la configuration par défaut.** La configuration Tandoor crée `gs://gcs-$SERVICE-data` et le monte sur `/opt/recipes/mediafiles`, ce qui correspond à `MEDIA_ROOT` dans l'élément `boot.sh` de l'image, avec `uid=0,gid=0`, car Tandoor s'exécute en tant que root. Vos entrées `gcs_volumes` sont ajoutées à ce montage. Seule une entrée nommée `data` le remplace, alors n'utilisez pas ce nom : avec un autre chemin, les images de recettes iraient sur le disque temporaire du conteneur, qui est perdu lors de la révision suivante ou lors de la mise à l'échelle à zéro (scale-to-zero). `storage_buckets` s'ajoute également aux buckets du module (fusionnés par `name_suffix`). `enable_nfs` reste `false` : Tandoor ne conserve rien sur un système de fichiers partagé, et la base de données Postgres élimine les problèmes liés à SQLite sur le stockage réseau qui poussent d'autres applications à utiliser NFS.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -983,11 +983,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du module socle (Foundation) ; cette étape n'a pas été relancée sur ce module.
 
@@ -1008,16 +1008,16 @@ gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
 
 Rechargez la recette : la photo doit toujours s'afficher. (La mise à jour **Update** suivante supprime à nouveau la variable `LAB_RESTART` ; c'est sans conséquence.) L'importation via l'interface utilisateur n'a pas été testée sur l'une ou l'autre variante ; sur GKE, une écriture directe en tant qu'uid 0 a bien atteint le bucket.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Ne nommez pas une entrée `gcs_volumes` par `data` : cela remplacerait le montage `/opt/recipes/mediafiles`. Avec un autre chemin, les nouvelles images disparaîtront lors de la révision suivante alors que la base de données les listera toujours.
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket ainsi que son contenu (`force_destroy` a par défaut la valeur true).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1028,7 +1028,7 @@ Cela supprime `gcs-$SERVICE-media`. Le montage d'images propre au module est con
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** découvrir comment Tandoor trouve sa base de données et son premier administrateur, et faire pivoter automatiquement le mot de passe de la base de données sans interrompre Tandoor.
 
@@ -1036,7 +1036,7 @@ Cela supprime `gcs-$SERVICE-media`. Le montage d'images propre au module est con
 activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
 **Temps :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de routage) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1078,18 +1078,18 @@ activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
   portent le nom du service. Tandoor ne nécessite aucune extension (`enable_postgres_extensions`,
   `postgres_extensions`), et `enable_mysql_plugins` / `mysql_plugins` ne s'appliquent pas.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute le job de rotation, le service de routage (dispatcher), le déclencheur Eventarc et un compte de service de rotation dédié (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1119,13 +1119,13 @@ utilise le nouveau mot de passe, forcez-en une : appliquez un **Update** avec un
 `environment_variables = { ROTATION_CHECK = "1" }`) et rechargez la page de connexion — elle ne s'affiche
 qu'avec une connexion à la base de données fonctionnelle.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `application_database_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît
   (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `POSTGRES_DB`
   reste inchangé.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt la connexion s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau
   mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données contient toujours l'ancien
@@ -1134,19 +1134,19 @@ qu'avec une connexion à la base de données fonctionnelle.
 - Ne modifiez pas les valeurs par défaut `db_*_env_var_name` ; Tandoor cesserait de trouver sa base de données.
 - L'adresse par défaut `admin_email` est une adresse de mise en correspondance (placeholder) dans le module ; définissez la vôtre avant le premier déploiement.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rotation, le routeur, le déclencheur et le compte
 de rotation sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
-### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
+### Lab 13 — Tâches cron, services additionnels et sidecars (Groupe 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
 
 > **Objectif :** exécuter des traitements en parallèle du service principal (un job planifié, un service Cloud Run jumeau et un sidecar intégré à la révision) et démontrer comment joindre le service jumeau.
 
 **Vous allez :** ajouter un job déclenché par Cloud Scheduler · déployer un service jumeau et voir son URL injectée · ajouter un conteneur sidecar · prouver que le service jumeau est joignable depuis l'intérieur du VPC.
 **Durée :** 30 à 40 min · **Coût :** faible (un service supplémentaire, passage à zéro) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1162,7 +1162,7 @@ crée l'administrateur si ce nom d'utilisateur n'existe pas encore. Vos propres
 `initialization_jobs` s'exécutent à côté ; seul un job portant l'un de ces noms remplace celui intégré. Ce lab
 les laisse de côté et ajoute des traitements à côté du service.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 Obtenez d'abord la forme future de l'URL du service jumeau : c'est `https://$SERVICE-api-$PROJECT_NUMBER.$REGION.run.app`. Affichez-la et collez-la dans le cron job ci-dessous :
 
@@ -1196,11 +1196,11 @@ cron_jobs = [{
 vpc_egress_setting = "ALL_TRAFFIC"   # Group 15 — REQUIRED for the internal-only sibling to be reachable (see Watch out for)
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Update**. Crée le service jumeau, le cron job et son déclencheur de planification, ainsi qu'une nouvelle révision à deux conteneurs du service principal (~4–6 min).
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1228,19 +1228,19 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Depuis votre station de travail, le service jumeau n'est **pas** joignable — il est réservé à un usage interne : `curl -s -o /dev/null -w "%{http_code}\n" "https://${SERVICE}-api-${PROJECT_NUMBER}.${REGION}.run.app/"` renvoie 404.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `vpc_egress_setting = "PRIVATE_RANGES_ONLY"` (la valeur par défaut), ré-appliquez et relancez le job : il affiche désormais `SIBLING_HTTP=404`. L'URL injectée est le nom d'hôte public `run.app` du service jumeau ; par conséquent, avec l'accès sortant par plages privées, l'appel n'entre jamais dans le VPC et le service jumeau interne le rejette.
 - Définissez `paused = true` sur le cron job et confirmez que l'état du planificateur devient `PAUSED` tandis que le job reste exécutable manuellement.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les init jobs (exécutés à chaque apply, avant le service) se trouvent également dans ce groupe — voir la note ci-dessus. Les cron jobs s'exécutent selon un calendrier et ne bloquent jamais l'apply.
 - `additional_services` héritent de `cpu_always_allocated` ; avec un processeur toujours actif (always-on), ils ont besoin d'au moins 1000m/512Mi (les valeurs par défaut).
 - Dans les chaînes HCL, `%{` initie une directive de modèle — protégez-la en écrivant `%%{`.
 - Un sidecar avec `mount_nfs = true` monte le partage à **son propre** emplacement `nfs_mount_path` (par défaut `/data/db`), et non au chemin du conteneur principal.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 additional_services   = []
@@ -1256,7 +1256,7 @@ Le service jumeau, le job et le déclencheur sont supprimés, et la révision pr
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** découvrir quels paramètres de sonde sont actifs sur ce module, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter votre propre alerte sur métrique.
 
@@ -1266,7 +1266,7 @@ ajouter une alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1283,7 +1283,7 @@ la page de connexion publique de Django, qui ne s'affiche qu'une fois PostgreSQL
 exécutées (Cloud Run n'accepte pas de sonde de vivacité TCP). `startup_probe_config` et
 `health_check_config` ne sont **pas utilisées**, quelles que soient leurs descriptions.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1302,12 +1302,12 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte,
 et déploie une nouvelle révision suite à la modification des sondes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1323,20 +1323,20 @@ Attendu : la sonde de vivacité indique `periodSeconds: 60` ; un test de disponi
 `/accounts/login/` ciblant l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 10 est appliqué) ; une
 politique `$SERVICE-tandoor-request-volume`.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et ré-appliquez : le test de disponibilité est supprimé. C'est intentionnel — un
   test ciblant un service à mise à l'échelle à zéro le signalera soit comme arrêté pendant qu'il dort, soit le maintiendra actif en arrière-plan tout en le facturant silencieusement comme toujours actif.
 - Modifiez `startup_probe_config` ou `health_check_config` et observez l'absence de changement sur la révision.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas une sonde ou un test de disponibilité vers `/` : il répond par une redirection 302. N'utilisez pas `/healthz` pour un test de
   disponibilité : l'infrastructure front-end de Cloud Run répond elle-même sur ce chemin.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1348,20 +1348,20 @@ liveness_probe = {
 min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 ```
 
-### Lab 15 — Access & Networking (Group 15) {#lab-15--access--networking-group-15}
+### Lab 15 — Accès et réseau (Groupe 15) {#lab-15--access--networking-group-15}
 
 > **Objectif :** contrôler qui peut accéder au service et comment il se connecte à l'extérieur, et interpréter correctement les erreurs 404 de Cloud Run.
 
 **Ce que vous allez faire :** restreindre l'ingress au réseau interne et observer la page 404 correspondante · acheminer tout l'egress par le VPC · associer explicitement le réseau par son nom · découvrir les trois formes d'erreurs 404.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `network_name` | `""` | Yes | VPC auquel se connecter ; vide = découvrir le réseau `Services_GCP`. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Recherchez le réseau utilisé actuellement par le service, puis associez-le explicitement et restreignez l'ingress :
 
@@ -1375,11 +1375,11 @@ vpc_egress_setting = "ALL_TRAFFIC"               # all outbound traffic through 
 network_name       = "<services-gcp-network>"    # the network shown above, e.g. vpc-network-<tenant-prefix>
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Met à jour l'ingress du service et crée une nouvelle révision pour la modification de l'egress ou du réseau (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1398,18 +1398,18 @@ Trois types d'erreurs 404 se présentent comme une « 404 sans logs de conteneur
 | `Error 404 (Not Found)!!1` (la page de Google) | Absence de `run.invoker` pour l'appelant, ou chemin géré par le front-end (`/healthz`) | Vérifier `gcloud run services get-iam-policy` ; éviter d'exposer `/healthz` en externe |
 | `404 Page not found` | L'ingress a rejeté la requête (interne uniquement) | Émettre la requête depuis l'intérieur du VPC ou assouplir `ingress_settings` |
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Avec un ingress de type `internal`, ajoutez le job de sonde du Lab 13 pointant vers `$SERVICE_URL/accounts/login/` : depuis l'intérieur du VPC avec l'egress `ALL_TRAFFIC`, il obtient un code 200.
 - Avec `ALL_TRAFFIC`, les imports de recettes Tandoor provenant d'autres sites sortent par le Cloud NAT du VPC.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `PRIVATE_RANGES_ONLY` envoie les appels vers des adresses *publiques* – y compris l'URL `run.app` d'un autre service – directement vers l'internet, en contournant le VPC. Les cibles internes uniquement les rejettent alors (Lab 13).
 - `ALL_TRAFFIC` modifie l'adresse IP sortante de l'application pour utiliser celle du Cloud NAT du VPC.
 - Associer `network_name` à un réseau autre que `Services_GCP` désactive la découverte de la base de données partagée et du serveur NFS, et le plan échoue si l'application en a besoin.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 ingress_settings   = "all"
@@ -1422,7 +1422,7 @@ network_name       = ""
 
 ---
 
-### Lab 16 — Redis Cache (Group 16) {#lab-16--redis-cache-group-16}
+### Lab 16 — Cache Redis (Groupe 16) {#lab-16--redis-cache-group-16}
 
 > **Objectif :** observer précisément les informations transmises par le module à l'application concernant Redis, et voir l'impact de la définition d'un mot de passe.
 
@@ -1434,7 +1434,7 @@ network_name       = ""
 Redis, la mise en garde relative au service Redis partagé entre locataires, qui s'applique à d'autres modules, ne s'applique pas ici.
 `redis_auth` ne figure pas sur le formulaire de ce module.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1442,18 +1442,18 @@ Redis, la mise en garde relative au service Redis partagé entre locataires, qui
 | `redis_host` | `""` | Yes | Nom d'hôte ou adresse IP du serveur Redis injecté en tant que variable d'environnement REDIS_HOST. Utilisé uniquement lorsque enable_redis est à true (par ex., '10.0.0.5'). |
 | `redis_port` | `"6379"` | Yes | Injecté en tant que `REDIS_PORT`. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis = true
 redis_port   = "6380"                     # changes only what is injected; it does not reconfigure Redis
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update**. Une nouvelle révision incluant les variables Redis (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1471,16 +1471,16 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide – vérifiez les deux dans la même sortie.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte de repli.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `redis_port` et `redis_auth` décrivent le serveur mais ne le modifient pas. Des valeurs erronées entraînent l'échec de connexion de l'application, bien que le déploiement réussisse.
 - Définissez `enable_redis = false` pour Tandoor ; `/accounts/login/` répond un code 200 dans les deux cas.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_redis = false
@@ -1491,14 +1491,14 @@ Les variables `REDIS_*` disparaissent lors de la révision suivante.
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a bien été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ, DATA_WRITE et ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui – les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin des droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier requiert `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite aucun élément externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1508,7 +1508,7 @@ Les variables `REDIS_*` disparaissent lors de la révision suivante.
 | `organization_id` | `""` | Yes | ID de l'organisation GCP pour la stratégie Access Context Manager de VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **No** | Active les journaux d'audit Cloud (Cloud Audit Logs) détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1519,11 +1519,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le log affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit néanmoins.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1546,16 +1546,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de logs (Logs Explorer) – elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_vpc_sc        = false

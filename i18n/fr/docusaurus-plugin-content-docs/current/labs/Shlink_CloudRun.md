@@ -114,7 +114,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Shlink (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
@@ -146,7 +146,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 
 1. Confirmez que le service répond (le premier appel après une période d'inactivité inclut un démarrage à froid) :
@@ -191,16 +191,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Shlink sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -210,7 +210,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -220,11 +220,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -248,21 +248,21 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/rest/health"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$KEY_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération pendant une période creuse. Le vider remet Shlink sur le compte partagé.
 - Vérifié sur App_CloudRun (compte dédié, étiquettes, règles d'alerte, barrière de protection) ; ce module n'ajoute rien au Groupe 2.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -275,14 +275,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom de Shlink dans la plateforme, reconstruire son image via `application_version` et voir exactement ce que cela contrôle.
 
 **Vous allez :** définir le nom d'affichage et la description · modifier `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · consulter la version de Shlink réellement exécutée.
 **Durée :** 15 à 20 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -304,7 +304,7 @@ Ce que le code fait avec chacun :
 
 Ce lab utilise `5.2.1`, un tag fixe qui correspondait à la même image que `stable` au moment de la rédaction de ce guide. `stable` évolue, vérifiez donc ce que vous exécutez actuellement (`curl -s "$SERVICE_URL/rest/health"`). S'il est plus récent que 5.2.1, utilisez ce numéro à la place : ne passez pas à une version plus ancienne. Effectuez d'abord une sauvegarde (Lab 7).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Shlink (lab)"
@@ -312,11 +312,11 @@ description         = "Shlink URL shortener — lab walkthrough"
 application_version = "5.2.1"     # was "stable" — forces a rebuild
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version exécute Cloud Build (~3–5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service sur place. Rien n'est détruit et vos URL courtes ne sont pas touchées — elles résident dans PostgreSQL.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -329,30 +329,30 @@ curl -s "$SERVICE_URL/rest/health"; echo        # the Shlink version actually ru
 
 Attendu : le tag de l'image est `5.2.1`, une nouvelle révision dessert 100 % du trafic, la description est la vôtre et `/rest/health` indique la version `5.2.1`. Les builds personnalisés et les révisions déclenchées par une version sont vérifiés sur App_CloudRun et ne sont pas réexécutés sur ce module.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Un test précédent a enregistré qu'une reconstruction sous un tag **inchangé** n'atteignait pas d'elle-même le service en cours d'exécution (Terraform signalait un succès tandis que l'ancienne révision continuait de servir). Après une reconstruction, confirmez toujours qu'une nouvelle révision existe, comme ci-dessus.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Une version plus récente peut mettre à niveau votre base de données.** Shlink exécute ses migrations au démarrage. Une mise à niveau ne peut pas être annulée sans sauvegarde.
 - **`stable` évolue.** Une reconstruction sur ce tag peut apporter une version plus récente. Définissez un tag fixe pour rester sur une version spécifique.
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans chaque nom de ressource ; une modification crée un service, une base de données et des secrets flambant neufs, et laisse les anciens orphelins ou les détruit. Le secret de la clé d'API porte également le nom de `application_name`.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `display_name = "Shlink"`, la description par défaut et `application_version = "stable"` (un autre build ; si `stable` a évolué, cela apporte la version la plus récente).
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Shlink, déterminer si sa première redirection après une période d'inactivité risque d'être lente, et déployer en toute sécurité grâce au découpage du trafic.
 
 **Vous allez :** redimensionner le processeur/la mémoire et la plage d'instances · maintenir une instance active pour observer l'impact sur les coûts · étiqueter et répartir le trafic entre les révisions.
 **Durée :** 30 à 40 min · **Coût :** aucun avec les valeurs par défaut ; une instance maintenue active en permanence est facturée en continu · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -375,7 +375,7 @@ Restaurez `display_name = "Shlink"`, la description par défaut et `application_
 
 Le raisonnement propre au module, issu de la description `min_instance_count` : Shlink n'effectue des tâches qu'au sein des requêtes (redirections et appels d'API), il se met donc à l'échelle zéro et ne coûte rien lorsqu'il est inactif ; le prix à payer est un démarrage à froid de plusieurs secondes lors de la première redirection après une période d'accalmie. Ce wrapper ne propose pas de `cpu_always_allocated`, et Shlink ne possède pas de boucle en arrière-plan qui en aurait besoin.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -386,11 +386,11 @@ service_labels      = { tier = "links" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 2 à 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -400,7 +400,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/lab1"    # 302, no c
 
 Attendu : `memory: 1Gi`, `minScale: '1'`, `maxScale: '3'`, votre libellé et annotation, ainsi qu'un code 302 rapide même après une période d'inactivité du service. Les paramètres de redimensionnement et de mise à l'échelle sont vérifiés sur Odoo_CloudRun ; la latence n'a pas été mesurée sur Shlink.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente :
 
@@ -414,12 +414,12 @@ Attendu : `memory: 1Gi`, `minScale: '1'`, `maxScale: '3'`, votre libellé et ann
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"`. Les deux révisions partagent la base de données, de sorte que les liens courts créés via l'une ou l'autre sont visibles par les deux.
 - Essayez `min_instance_count = 4` avec `max_instance_count = 3` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - La documentation de Shlink recommande un service Redis partagé pour les verrous et la mise en cache lorsque plusieurs instances s'exécutent ; ce module n'en intègre pas (Lab 21). À `max_instance_count = 3`, cela n'a pas posé de problème, mais le système n'a pas non plus fait l'objet de tests de charge.
 - `min_instance_count = 1` est la condition préalable à un test de disponibilité (Lab 14) — et cela coûte une instance toujours active.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -433,14 +433,14 @@ service_annotations = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Shlink, et comprendre l'impact de l'intégration de la connexion Google en amont d'un réducteur de liens sur ses liens.
 
 **Vous allez :** restreindre les entrées (ingress) et observer la réponse 404 distincte · lire (ou appliquer) IAP et découvrir les garde-fous au moment du plan.
 **Temps :** 15 min (entrées) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -450,7 +450,7 @@ service_annotations = {}
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs autorisés à accéder via IAP. Utilisez le format 'user:email@example.com'. |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés à accéder via IAP. Utilisez le format 'group:name@example.com'. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -459,11 +459,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -474,7 +474,7 @@ curl -s "$SERVICE_URL/rest/health" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/rest/health` renvoie un code 200. Le comportement des entrées (ingress) et d'IAP est vérifié sur Odoo_CloudRun.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -487,13 +487,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/res
   Vérifiez : une requête non authentifiée vers `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/lab1"` renvoie désormais un code **403** au lieu d'un 302. Seuls les utilisateurs connectés et autorisés peuvent suivre un lien court — ce qui convient pour un service de liens internes, mais est inutile pour des liens publics. Les clients de l'API utilisant `X-Api-Key` sont également bloqués, car IAP se place en amont de la vérification de clé propre à Shlink.
 - **Garde-fous, sans marque :** configurez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. Le plan échoue avant toute modification.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = entrée (ingress) interne ; la page `Error 404 (Not Found)!!1` de Google = autorisation d'appel manquante ; le JSON 404 de Shlink = un slug ou un chemin inconnu.
 - Avec les entrées internes (internal ingress), les liens courts cessent de fonctionner pour toutes les personnes situées en dehors du VPC.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -505,14 +505,14 @@ iap_authorized_groups = []
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** configurer Shlink via des variables d'environnement, fixer le domaine utilisé par ses liens courts, et observer le module empêcher que des valeurs ressemblant à des identifiants n'apparaissent en texte clair.
 
 **Vous allez :** définir des options Shlink sous forme de variables d'environnement · référencer un secret Secret Manager existant · observer la conversion automatique d'une variable au nom d'identifiant en secret.
 **Temps :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -527,7 +527,7 @@ iap_authorized_groups = []
 - `DEFAULT_DOMAIN` — si vous la définissez, le wrapper du point d'entrée la laisse intacte et tous les liens courts l'utilisent. Si vous la laissez vide, le wrapper utilise l'hôte `run.app` du service.
 - `IS_HTTPS_ENABLED` — dérivé du schéma de l'URL du service sauf si vous le définissez ; `true` sur Cloud Run.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qui est requis pour les projets gérés par RAD) :
 
@@ -546,11 +546,11 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à la création d'un nouveau secret (pour `SMTP_PASSWORD`), à l'attribution de rôles IAM sur les secrets et à une nouvelle révision. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -560,18 +560,18 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE
 
 Attendu : `TIMEZONE` et `DB_DRIVER` affichent des lignes `value:` en clair ; `SHLINK_LAB_SECRET`, `SMTP_PASSWORD` et `INITIAL_API_KEY` comportent des blocs `secretKeyRef` (pas de texte en clair) ; un secret pour `SMTP_PASSWORD` existe. Vérifié sur App_CloudRun et Odoo_CloudRun.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - **Fixer le domaine des liens courts.** Si l'un de vos domaines pointe déjà vers ce service (Lab 10), définissez `DEFAULT_DOMAIN = "s.<your-domain>"` ici et relancez un apply ; la ligne de journal de démarrage `shlink-entrypoint: DEFAULT_DOMAIN=…` affiche votre valeur, et les liens courts (nouveaux et existants) sont renvoyés avec celle-ci (Shlink compose l'URL au moment de sa lecture). Non mesuré sur ce module.
 - **Géolocalisation des visites.** Shlink résout l'emplacement des visiteurs à l'aide d'une base de données GeoLite lorsqu'on lui fournit une `GEOLITE_LICENSE_KEY` ; placez cette clé dans `secret_environment_variables` et non dans les variables d'environnement en clair. Non exercé ici.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus au démarrage d'une instance. Une nouvelle version d'un secret référencé n'est prise en compte par Shlink qu'au niveau de l'instance ou de la révision suivante.
 - `INITIAL_API_KEY` n'est utilisé que sur une base de données vide. Effectuer une rotation de son secret ultérieurement ne modifie pas la clé déjà enregistrée par Shlink ; créez et révoquez plutôt les clés via Shlink.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec réplication automatique (globale) est refusé par la politique d'emplacement.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -584,14 +584,14 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete shlink
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de base de données, en effectuer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le planning et la durée de rétention des sauvegardes · exécuter une sauvegarde à la demande et trouver le fichier · voir quel fichier une restauration lit réellement.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage Cloud Storage) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -604,18 +604,18 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete shlink
 
 L'importation du socle lit `backup_file`, un nom de fichier simple situé dans le bucket de sauvegardes du module. Rien n'y prépare de fichier pour Shlink, vous devez donc d'abord importer votre dump sous ce nom. Pour Shlink, la base de données représente l'intégralité des données : URLs courtes, visites, clés API.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud scheduler jobs describe "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION" --format="value(schedule)"
@@ -626,17 +626,17 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous à voir la nouvelle planification, une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives situées dans `backups/` plus anciennes que cette durée et conserve les trois plus récentes), ainsi qu'un nouveau fichier de dump dans le bucket de sauvegardes après l'export. Vérifié sur App_CloudRun, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant des données, l'importation s'arrête et ne modifie rien. Par conséquent, effectuez un second déploiement avec d'autres `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom de fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis configurez `enable_backup_import = false`. Shlink applique toutes les migrations plus récentes lors de son prochain démarrage.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une base de données restaurée apporte ses propres clés API avec elle ; la clé présente dans le secret de ce déploiement ne fonctionne que si elle en fait partie.
 - `backup_file` est un nom de fichier, et non un URI. Un nom incorrect fait échouer le job d'importation, ainsi que l'apply.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -646,14 +646,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -666,7 +666,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe requise). Le mode d'application correspond à la variable `ALWAYS_ALLOW` du socle : ce wrapper déclare `binauthz_evaluation_mode` uniquement en tant que variable d'annexe cachée et ne la transmet pas.
 
@@ -683,11 +683,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -709,25 +709,25 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Barrière de sécurité.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs, de sorte que le Shlink de chaque étape dispose de ses propres URLs courtes et de sa propre URL d'étape en tant que `DEFAULT_DOMAIN`.
 - Vérifié sur App_CloudRun (relecture de Binary Authorization et règle de sécurité Cloud Deploy au moment du plan) ; les chemins GitHub et Cloud Deploy nécessitent une configuration externe et relèvent du *code uniquement* pour ce module.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objective:** run your own ordered SQL scripts against Shlink's database as part of a
 > deployment.
@@ -735,7 +735,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 **Vous ferez :** la mise en scène de deux scripts interdépendants dans un bucket · leur exécution via le job du module · la preuve de leur exécution dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour vos fichiers `.sql` ; ce lab utilise le bucket de sauvegardes du module, `gcs-$SERVICE-backups`.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -748,7 +748,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 `nfs_instance_name` et `nfs_instance_base_name` appartiennent à ce groupe mais ne concernent pas SQL : ils déterminent quel serveur NFS partagé le module doit monter, et n'interviennent qu'avec `enable_nfs = true` (Lab 11). Laissez-les vides.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un ordre erroné entraîne un échec manifeste. Utilisez un nom de table qui n'appartient pas à Shlink :
 
@@ -765,11 +765,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                     # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -780,24 +780,24 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à voir `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`. Vérifié sur App_CloudRun (PostgreSQL) ; non réexécuté sur ce module.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe
   vide n'exécuterait silencieusement rien).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Ne modifiez pas les tables internes de Shlink** avec du SQL personnalisé ; Shlink migre son schéma au démarrage, et une modification manuelle peut compromettre la migration suivante.
 - Chaque `.sql` situé sous le préfixe s'exécute à chaque apply où le job est exécuté — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; effectuez l'apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-backups/sqlscripts/**"`. Supprimez `lab_order` dans Cloud SQL Studio si vous le souhaitez.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Shlink derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'application Web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré — tout en maintenant ses URLs courtes pointant vers un emplacement opérationnel.
 
@@ -808,7 +808,7 @@ le domaine d'URL courte de Shlink vers le nouveau nom d'hôte.
 globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration
 externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -823,7 +823,7 @@ externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que
 Les trois paramètres de rétention des images sont décrits comme nettoyant les anciennes images ; ils ne peuvent pas purger le
 dépôt Artifact Registry **partagé** que possède `Services_GCP`.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -832,13 +832,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = false                 # see Watch out for
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -882,14 +882,14 @@ environment_variables = { DEFAULT_DOMAIN = "<LB_HOST value>" }   # or your custo
 Les URLs courtes nouvelles et existantes sont alors renvoyées sur l'hôte du load-balancer. Non mesuré sur ce
 module.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `s.<your-domain>` pointant vers `LB_IP`, définissez
   `application_domains = ["s.<your-domain>"]` et `DEFAULT_DOMAIN = "s.<your-domain>"`. Surveillez le
   certificat jusqu'à ce qu'il soit `ACTIVE`.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 d'ici
   là.
@@ -901,7 +901,7 @@ module.
   règle.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor    = false
@@ -916,7 +916,7 @@ les URLs courtes retournent sur l'hôte `run.app`. Supprimez tout enregistrement
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse à une application sans état (stateless), et voir ce qu'un changement
 > de révision conserve et perd.
@@ -926,7 +926,7 @@ Cloud Storage · confirmer que Shlink lui-même n'a besoin de ni l'un ni l'autre
 **Durée :** 20 min · **Coût :** faible · **Prérequis / configuration externe :** les options CMEK créent un trousseau de clés
 et des clés KMS ; elles ne sont pas exercées ici.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -942,7 +942,7 @@ Shlink conserve toutes ses données dans PostgreSQL. La configuration partagée 
 volume, `storage_buckets` est vide et `enable_nfs` est désactivé. Tout ce que vous ajoutez ici est pour votre propre
 usage ; Shlink n'écrira pas dedans.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -953,11 +953,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-exports` et déploie une nouvelle révision avec le point de montage. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -970,19 +970,19 @@ Attendu : le bucket existe et est monté sur `/mnt/exports` ; n'importe quelle i
 Cloud Run ne dispose pas de terminal (shell) d'accès à une instance en cours d'exécution, lisez donc les fichiers via le bucket et non via le
 conteneur. Les points de montage GCS Fuse sont vérifiés sur Odoo_CloudRun.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `enable_nfs = true` monterait le partage NFS partagé sur `nfs_mount_path` (`/mnt/nfs`). Shlink ne
   l'utilise pas ; ce n'est pas compatible avec les mises à jour, et le plan refuse `execution_environment = "gen1"` avec cette option.
 - `manage_storage_kms_iam = true` chiffre les buckets du module avec une clé gérée par le client ; vérifiez
   avec `gcloud storage buckets describe "gs://gcs-$SERVICE-exports" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket et son contenu (`force_destroy`
   vaut true par défaut).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -993,7 +993,7 @@ Ceci supprime `gcs-$SERVICE-exports` et son contenu.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver l'identité de la base de données de Shlink et ses identifiants, et faire pivoter le mot de passe
 > automatiquement sans perturber Shlink.
@@ -1003,7 +1003,7 @@ activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de répartition) ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1021,18 +1021,18 @@ Ce qui est actif ici, lu depuis le code :
 - `db_password_env_var_name = "DB_PASSWORD"` nomme la variable qui contient déjà le mot de passe, elle n'apporte donc rien.
 - `database_type` propose `POSTGRES_15` et `NONE`. Shlink a besoin d'une base de données ; `NONE` ne constitue pas une configuration opérationnelle pour ce service.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Ajoute le job de rotation, le service de répartition (dispatcher), le déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1048,12 +1048,12 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/lab1"      # still 302
 
 Attendez-vous à `DB_DRIVER = postgres`, `DB_HOST`, au répertoire de sockets `/cloudsql/<project>:<region>:<instance>`, aux éléments préfixés par le client `DB_NAME`/`DB_USER` (et non `shlink`), ainsi qu'à `DB_PASSWORD` en tant que référence secrète ; puis à `=== Rotation complete. … ===`, une nouvelle version `ENABLED` avec la précédente `DISABLED`, le lien court continuant de rediriger. La rotation est vérifiée sur App_CloudRun et Odoo_CloudRun ; elle n'est pas réexécutée sur Shlink. La vérification de la redirection est une lecture en base de données, que `/rest/health` ne suffirait pas à prouver à lui seul.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt les connexions s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager alors que la base de données conserve l'ancien. Pour rétablir la situation, réexécutez le job idempotent `db-init` du module, qui réinitialise le mot de passe de l'utilisateur à partir du secret : `gcloud run jobs execute "$SERVICE-db-init" --project="$PROJECT" --region="$REGION" --wait`.
   Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation  = false
@@ -1064,14 +1064,14 @@ Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur so
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et périodiques autour de Shlink sans perdre le job `db-init` du module.
 
 **Vous allez :** enchaîner votre propre job après le job intégré `db-init` · ajouter un job nocturne qui appelle l'API de Shlink avec sa clé · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1080,7 +1080,7 @@ Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur so
 
 Le module intègre un job d'initialisation, `db-init` (`postgres:15-alpine` exécutant le `db-init.sh` de `Shlink_Common`), qui crée ou met à jour l'utilisateur et la base de données. Vos propres jobs s'exécutent en parallèle.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1102,11 +1102,11 @@ cron_jobs = [{
 
 Les jobs Cron reçoivent l'environnement du module socle, qui inclut `CLOUDRUN_SERVICE_URL`.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-link-count` ainsi que le déclencheur du planificateur, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in db-init lab-marker; do
@@ -1123,19 +1123,19 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-link-count\"" --project
 
 Résultat attendu : les deux jobs d'initialisation ont réussi, `lab-marker` après `db-init` ; le planificateur est `ENABLED` avec votre cron ; l'exécution manuelle renvoie les logs de la réponse JSON de Shlink. Le chaînage des jobs et la planification par cron sont vérifiés sur Odoo_CloudRun ; ils ne sont pas réexécutés sur Shlink.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Le script `db-init` enregistre son gestionnaire d'arrêt pour le proxy Cloud SQL avant sa première sortie, afin de s'exécuter proprement dans tous les cas de figure.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Vos propres jobs s'exécutent aux côtés du job intégré `db-init` ; il n'est pas nécessaire de le répéter. Seul un job nommé explicitement `db-init` remplace le job intégré.
 - `script_path` est relatif au répertoire du module, tel qu'indiqué.
 - Les jobs d'initialisation exécutent des conteneurs standard avec votre commande ; ils n'exécutent pas le programme d'installation de Shlink.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1146,14 +1146,14 @@ Le `db-init` du module réapparaît ; vos jobs et le déclencheur sont supprimé
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes de Shlink, créer un test de disponibilité pertinent et ajouter votre propre règle d'alerte sur métrique.
 
 **Vous allez :** lire les sondes en direct · maintenir une instance active et ajouter un test de disponibilité · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité, plus une instance active en permanence) · **Prérequis :** `support_users` (Lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1164,7 +1164,7 @@ Le `db-init` du module réapparaît ; vos jobs et le déclencheur sont supprimé
 
 Les deux sondes ciblent `/rest/health`, l'URL de santé non authentifiée de Shlink, et sont actives : elles sont transmises à la révision via la configuration partagée. La sonde de démarrage alloue environ cinq minutes pour un premier démarrage, qui inclut l'installateur de Shlink et les migrations.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1          # Lab 4; an uptime check is created only with a warm instance
@@ -1179,11 +1179,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte en cas d'échec (lorsque `support_users` est défini) et votre politique d'alerte. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1195,17 +1195,17 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Résultat attendu : les deux sondes sur `/rest/health` ; un test de disponibilité `$SERVICE-uptime-check` sur `/rest/health` ; une règle `$SERVICE-shlink-request-volume`. Les sondes, les tests de disponibilité et les règles d'alerte sont vérifiés sur Odoo_CloudRun.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Laissez `min_instance_count = 0` et activez le test de disponibilité : aucun test n'est créé. C'est un choix délibéré — un test sur un service à mise à l'échelle à zéro (scale-to-zero) le déclarera soit indisponible pendant qu'il dort, soit le maintiendra actif en le facturant silencieusement comme une instance en permanence allumée.
 - `/rest/health` a renvoyé 200 alors que la base de données de Shlink était vide. Pour un test plus probant, suivez un lien court que vous avez créé à titre de témoin (canary) — `/lab1` renvoie un code 302, et un test de disponibilité s'attend par défaut à un code 2xx, ce qui vous obligera à le configurer en conséquence.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin.
 - Chaque requête effectuée par un test sur un lien court est enregistrée comme une visite.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 min_instance_count  = 0
@@ -1215,14 +1215,14 @@ alert_policies      = []
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** découvrir ce que `enable_redis` injecte et pourquoi Shlink ne l'utilise pas dans sa configuration actuelle.
 
 **Vous allez :** lire les paramètres Redis · (éventuellement) activer Redis et lire les variables injectées.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** un point de terminaison Redis, ou la machine virtuelle NFS partagée (qui héberge également Redis) via `enable_nfs = true`.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1233,18 +1233,18 @@ alert_policies      = []
 
 La description de `enable_redis` indique que Shlink peut utiliser Redis pour la mise en cache et le verrouillage. Shlink lit sa connexion Redis depuis `REDIS_SERVERS` ; le module socle injecte `REDIS_HOST`, `REDIS_PORT` et `REDIS_URL`, mais le module ne mappe aucun d'eux vers `REDIS_SERVERS`. Par conséquent, activer `enable_redis` ajoute des variables que Shlink ignore.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
 redis_host   = "<redis-ip>"      # or leave empty with enable_nfs = true to use the NFS VM's Redis
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour** (non sécurisée pour les mises à jour : le formulaire prévient). Une nouvelle révision, environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1254,17 +1254,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 Attendu : `REDIS_HOST`, `REDIS_PORT` et `REDIS_URL`, et aucun `REDIS_SERVERS`. L'injection
 Redis du socle est vérifiée sur App_CloudRun.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Pour donner réellement Redis à Shlink, définissez vous-même `REDIS_SERVERS` dans `environment_variables` (lab 6), selon
   le format indiqué dans la documentation de Shlink. Non exercé sur ce module.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Avec `enable_redis = true` et sans `redis_host`, l'hôte injecté dépend de la VM NFS ; ce
   wrapper ne dispose d'aucune vérification au plan de configuration pour cette combinaison.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1273,14 +1273,14 @@ redis_host   = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1290,7 +1290,7 @@ redis_host   = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. Découverte automatique si vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1301,11 +1301,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1326,18 +1326,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 - Un périmètre régit les appels aux API Google, et non les redirections publiques servies par Shlink.
 - La journalisation d'audit et le chemin d'exclusion VPC-SC sont vérifiés sur App_CloudRun.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1459,7 +1459,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

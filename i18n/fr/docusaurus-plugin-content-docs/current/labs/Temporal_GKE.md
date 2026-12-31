@@ -65,7 +65,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 
 ---
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -78,7 +78,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 
 ---
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, l'instance Cloud SQL PostgreSQL, l'Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement si le projet cible existe déjà et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -129,7 +129,7 @@ Réexécutez le bloc de noms dérivés après la Tâche 1, une fois que l'espace
 
 ---
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plans) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Modifiable en cours d'exécution ou non (Update-safe).** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées propres au module. Un champ marqué comme sûr pour la mise à jour (update-safe) peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce marqueur affiche un avertissement avant que vous ne le modifiiez, car la modification peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est réglé sur **Enforce Update Safe**, les champs non marqués sont en lecture seule — c'est la plateforme qui protège un déploiement de production, il ne s'agit pas d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -140,7 +140,7 @@ Réexécutez le bloc de noms dérivés après la Tâche 1, une fois que l'espace
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le Groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -168,7 +168,7 @@ Ce que les valeurs par défaut vous apportent : un pod de serveur Temporal (limi
 | `region` | `"us-central1"` | **Non** | La région GCP pour le déploiement des ressources. Laissez vide pour une auto-découverte à partir de Services_GCP. (ex. : 'us-central1') |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques en minuscules, sans tirets (ex. prod, dev, t1) — la limite est fixée par la limite de 30 caractères des ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Server health.** Les sondes sont TCP sur le port 7233 — il n'y a pas de point de terminaison de santé HTTP sur le frontend. Un pod `1/1 Ready` avec 0 redémarrage signifie que la sonde de démarrage (startup) a réussi, ce qui ne se produit qu'une fois que la configuration du schéma est terminée et que le frontend écoute :
 
@@ -225,23 +225,23 @@ Ce que les valeurs par défaut vous apportent : un pod de serveur Temporal (limi
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun au-delà des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels l'accès au projet et aux alertes de surveillance sera accordé. |
 | `resource_labels` | `{}` | Oui | Paires clé-valeur de libellés appliquées à toutes les ressources créées par ce module. |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -251,11 +251,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -275,16 +275,16 @@ Attendu : les deux libellés présents sur les trois ressources ; un canal `$SER
 
 Les bases de données Cloud SQL et l'utilisateur sont créés par les ressources propres de ce module, qui ne prennent pas de libellés ; le **secret du mot de passe** de la base de données comporte bien `resource_labels`.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les libellés doivent être des clés/valeurs en minuscules (règles des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. Il n'accorde aucun droit dans Temporal, qui n'a pas d'utilisateurs.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -295,23 +295,23 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et comprendre ce qu'implique le changement de version de Temporal.
 
 **You will:** définir un nom d'affichage et une description et trouver où ils apparaissent · comprendre pourquoi `application_name` est fixe · lire l'impact d'un changement de `application_version` sur le schéma.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** Le paramètre `support_users` du Lab 2 permet d'afficher le tableau de bord, qui est l'endroit où le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `application_name` | `"temporal"` | **Non** | Identifiant interne de l'application. Utilisé dans les noms de ressources et les libellés. Doit être en minuscules, commencer par une lettre et ne pas contenir d'espaces (par ex. 'temporal'). |
 | `application_display_name` | `"Temporal"` | Oui | Nom convivial (lisible par l'homme) de l'application. |
 | `application_description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. |
 | `application_version` | `"1.25.0"` | Oui | [Temporal] Tag d'image du serveur et des outils d'administration (admin-tools). Détermine la version du serveur Temporal et de l'outil de migration de schéma. Épinglez (pin) une version spécifique ; les migrations de schéma doivent être exécutées avant la mise à niveau (par ex. '1.25.0'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Lab Temporal"                    # shows up in the dashboard title
@@ -321,11 +321,11 @@ application_description  = "Lab Temporal server"             # documentation onl
 `application_name` nomme l'espace de noms, le Deployment, les Services et le secret du mot de passe.
 Modifier cette valeur sur un déploiement en cours d'exécution crée un second Temporal à côté du premier — et, étant donné que l'utilisateur de la base de données et les noms des bases de données sont dérivés du préfixe **tenant** plutôt que du nom du service, le nouveau déploiement essaierait de créer les **mêmes** utilisateur et bases de données que l'ancien (voir le Lab 15).
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Seul le tableau de bord est mis à jour sur place ; aucune modification de charge de travail. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -334,30 +334,30 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SERVICE — names did not move
 ```
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Changement de version :** `application_version` sélectionne le tag `temporalio/auto-setup`. Un nouveau tag est mis en miroir (sans build) et le pod est remplacé ; au démarrage, le script de configuration met les deux schémas à jour vers la nouvelle version avant que le serveur ne commence à desservir le trafic. Lisez d'abord les notes de version de Temporal : les mises à niveau sont prises en charge une version mineure à la fois, et un schéma mis à jour ne peut pas être rétrogradé. Sauvegardez d'abord les deux bases de données (Lab 17). *Code présent uniquement sur Temporal.*
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - La description indique que le tag s'applique à l'image *"Server and admin-tools image"*. Seule l'image du serveur (`temporalio/auto-setup`) l'utilise ; aucune image d'outils d'administration n'est déployée. L'UI possède son propre champ de version (Lab 11).
 - Le fichier `config/deploy.tfvars` inclus dans le module définit `application_version = "latest"`. Évitez cela sur tout ce que vous conservez : `latest` peut faire progresser le schéma lors de n'importe quelle nouvelle mise en miroir.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Temporal"
 application_description  = "<the value you had>"
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le serveur Temporal tout-en-un via les champs actifs de ce module et comprendre pourquoi il reste à un seul réplica.
 
 **Vous allez :** redimensionner le serveur avec `cpu_limit`/`memory_limit` · comprendre pourquoi `container_resources` n'est pas le champ à utiliser · comprendre `container_protocol` · voir pourquoi le serveur reste à un seul réplica.
 **Durée :** 20 min · **Coût :** un pod plus grand est facturé pour ses requêtes plus élevées · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -384,7 +384,7 @@ application_description  = "<the value you had>"
 
 **`container_image_source`** est `prebuilt` et `container_build_config` n'a rien à compiler — le module ne fournit aucun Dockerfile. `cloudsql_volume_mount_path` est inerte : il n'y a pas de proxy.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit    = "2000m"
@@ -392,11 +392,11 @@ memory_limit = "6Gi"          # the pod is replaced with this size (see Verify)
 timeout_seconds = 600         # only used by a Gateway (Lab 20)
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le pod est remplacé par la nouvelle taille. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -408,16 +408,16 @@ kubectl get svc "$SERVICE" -n "$NS" -o jsonpath='{.spec.ports[0].port}{"  "}{.sp
 
 Attendu : le Deployment indique la taille que vous avez définie (CPU `2` / `6Gi` ; Autopilot peut arrondir une taille à une valeur autorisée), et le pod est remplacé par celle-ci. Les bases de données conservent l'ensemble de l'état. *Lecture effectuée depuis le code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - `enable_vertical_pod_autoscaling = true` (avec `min_instance_count = 1`) ajoute un VPA qui redimensionne le pod en le recréant — lisez sa recommandation via `kubectl get vpa -n "$NS"` avant de lui faire confiance. *Code uniquement sur Temporal.*
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Autopilot facture les requêtes**, et en l'absence de requêtes définies, elles sont égales aux limites : 2 vCPU / 4 Gio représentent un pod conséquent. Sur un petit projet de lab, le pod de l'UI est resté `Pending` pour le CPU jusqu'à ce que d'autres applications soient réduites (enregistrement du 2026-07-30).
 - `service_annotations` (l'annotation de l'équilibreur de charge interne, Lab 19) et `service_labels` ne s'appliquent qu'à la création sur le Service.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 memory_limit    = "4Gi"
@@ -426,14 +426,14 @@ timeout_seconds = 300
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre des paramètres supplémentaires et un secret Secret Manager au serveur Temporal, et apprendre quelles variables intégrées ne doivent pas être surchargées.
 
 **Vous allez :** ajouter une variable d'environnement simple et une référence Secret Manager · observer le déplacement d'une valeur nommée par jeton vers un Secret Kubernetes · lire la liste des variables déjà définies par le module.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -445,7 +445,7 @@ timeout_seconds = 300
 
 **Ce que le module configure déjà.** La base de données et la topologie du serveur proviennent de variables d'environnement définies par le module : `DB`, `DB_PORT`, `POSTGRES_SEEDS`, `POSTGRES_USER`, `POSTGRES_PWD`, `DBNAME`, `VISIBILITY_DBNAME`, `NUM_HISTORY_SHARDS`, `SERVICES`, ainsi que les paramètres TLS `PGSSLMODE`, `SQL_TLS_ENABLED`, `SQL_TLS_DISABLE_HOST_VERIFICATION`, `POSTGRES_TLS_ENABLED` et `POSTGRES_TLS_DISABLE_HOST_VERIFICATION`. Les paramètres TLS permettent au serveur et à son script d'installation de se connecter à une instance Cloud SQL qui n'accepte que les connexions chiffrées. Ne surchargez l'une d'elles que si vous savez exactement pourquoi ; supprimer le TLS, par exemple, laissera le pod en attente indéfinie de la base de données.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 ```bash
 printf 'lab-secret-value' | gcloud secrets create lab-gke-api-key --project="$PROJECT" \
@@ -462,11 +462,11 @@ secret_environment_variables = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Les secrets sont mis à jour et le pod du serveur est remplacé (courte interruption pour les workers). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -477,12 +477,12 @@ podenv | grep -E "^LAB_"
 # LAB_API_TOKEN  <PREFIX>-explicit-secrets   (moved out of plain text)
 ```
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Ces variables atteignent uniquement le **serveur**, et non l'interface Web (Web UI). Les paramètres de l'UI appartiennent à sa propre définition, que le module configure.
 - `secret_rotation_period` planifie uniquement les notifications. Le mot de passe de la base de données possède son propre secret, qu'aucun mécanisme ne fait pivoter (Lab 16).
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -493,14 +493,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** ajuster les paramètres du Service, du rollout et de l'arrêt, et comprendre pourquoi la segmentation réseau coupe Temporal de sa base de données.
 
 **Vous allez :** modifier le délai de grâce d'arrêt et le délai d'expiration du rollout · découvrir le rôle de `service_type` et `workload_type` ici · comprendre pourquoi `enable_network_segmentation` doit rester désactivé.
 **Durée :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** aucune.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -527,18 +527,18 @@ référencé"* ; si laissé à `null`, le socle déduit `RollingUpdate`, de sort
 
 **Pourquoi la segmentation réseau casse Temporal.** `enable_network_segmentation = true` crée une NetworkPolicy de refus par défaut dont les règles de trafic sortant autorisent DNS, HTTPS (443), le serveur de métadonnées, les ports du **proxy** Cloud SQL (la boucle locale et 3307), NFS et Redis. Temporal se connecte à Cloud SQL **directement sur le port 5432**, ce qu'aucune de ces règles n'autorise (`App_GKE/network_policy.tf`). Le serveur perdrait sa base de données au prochain démarrage de pod, tandis que l'UI continuerait à communiquer avec elle à l'intérieur de l'espace de noms. *Lu dans le code ; non exercé lors d'un test.* Laissez-le désactivé ; isolez plutôt Temporal avec la valeur par défaut `ClusterIP`. (La description du champ IAP recommande une politique réseau pour Temporal ; sur ce module, ce conseil ne fonctionne pas.)
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 termination_grace_period_seconds = 60       # let in-flight tasks finish on shutdown
 deployment_timeout               = 2400     # first starts run the schema set-up
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Le pod du serveur est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -547,16 +547,16 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.strategy.type}{"  "}{.spec.templa
 kubectl get networkpolicy -n "$NS"                                   # No resources found
 ```
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - `session_affinity = "ClientIP"` épingle chaque client à un seul pod ; avec un seul réplica, cela ne change rien.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne sont pas sécurisés pour les mises à jour (update-safe) : les modifier redéploie l'application. Si vous décidez de les épinglez, épinglez-les aux valeurs dérivées visibles aujourd'hui (`$CLUSTER`, `$NS`).
 - `configure_service_mesh` et `enable_multi_cluster_service` nécessitent un maillage ou une flotte ; aucun des deux n'est utilisé ici.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 termination_grace_period_seconds = 30
@@ -565,14 +565,14 @@ deployment_timeout               = 1800
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** comprendre pourquoi Temporal n'a pas besoin de disque par pod, et ce qu'ajouteraient les paramètres du StatefulSet.
 
 **Vous allez :** confirmer que le serveur ne conserve aucun état sur son propre système de fichiers · découvrir ce qu'un PVC monterait.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucune.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -586,15 +586,15 @@ deployment_timeout               = 1800
 
 **Ce qui s'applique ici.** Temporal conserve tout son état dans ses deux bases de données PostgreSQL. Un StatefulSet avec un PVC (`workload_type = "StatefulSet"`, `stateful_pvc_enabled = true`) monterait un disque vide sur `stateful_pvc_mount_path` (`/data`), où Temporal n'écrit rien.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à modifier.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence du 18-11-2026)*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -603,25 +603,25 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.kind}{"  "}{.spec.template.spec.volume
 kubectl get pvc -n "$NS"                                     # No resources found
 ```
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` provoque l'échec du plan.
 - Un PVC est facturé jusqu'à sa suppression, même après la disparition du StatefulSet.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 Rien à annuler.
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** plafonner les totaux de CPU, de mémoire et de nombre d'objets que l'espace de noms peut utiliser, dimensionnés pour le serveur, l'UI et un rollout.
 
 **Vous allez :** créer un ResourceQuota avec de la marge · consulter l'utilisation en direct par rapport à celui-ci · voir le plan rejeter une valeur de mémoire en entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucune.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -636,7 +636,7 @@ Rien à annuler.
 
 Ce module intègre également les limites de nombre d'objets dans le formulaire (`quota_max_pods`, `quota_max_services`, `quota_max_pvcs`).
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -646,11 +646,11 @@ quota_memory_requests = "12Gi"    # binary suffix: "12Gi", never "12"
 quota_memory_limits   = "16Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -660,15 +660,15 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Attendu : `Used` affiche les pods du serveur et de l'UI, bien en deçà de `Hard`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue lors de la validation des variables avant que quoi que ce soit ne change.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris l'UI et d'éventuels Jobs. Un quota dimensionné exactement pour les pods en cours d'exécution bloque le rollout suivant du serveur, car le nouveau pod démarre avant que l'ancien ne s'arrête.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -680,14 +680,14 @@ quota_memory_limits   = ""
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** voir ce qui maintient un serveur Temporal à réplica unique disponible malgré des interruptions volontaires, et ce qu'apportent les paramètres de répartition.
 
 **Vous allez :** confirmer qu'il n'y a pas de PodDisruptionBudget avec un seul réplica · ajouter des contraintes de répartition de topologie et les lire sur la spécification du pod.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -704,18 +704,18 @@ là où ils s'étaient arrêtés et les workers réessayent leurs connexions. `e
 `topology_spread_strict` ajoutent des contraintes au modèle de pod, mais avec un seul pod, il n'y a rien
 à répartir.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_topology_spread = true
 topology_spread_strict = false    # never strict with one replica
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le modèle de pod intègre les contraintes, le pod du serveur est donc remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`* (Groupe 9), qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -724,11 +724,11 @@ kubectl get pdb -n "$NS"                                    # No resources found
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySpreadConstraints[*]}{.topologyKey}{"  "}{.whenUnsatisfiable}{"\n"}{end}'
 ```
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Augmenter le nombre de réplicas pour obtenir un PDB n'est pas pris en charge sur cette image tout-en-un (Lab 4).
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_topology_spread = false
@@ -736,14 +736,14 @@ enable_topology_spread = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** lire les sondes qui déterminent quand le serveur est démarré et en vie, comprendre pourquoi les champs de sonde du formulaire ne les modifient pas et ajouter une surveillance basée sur des métriques.
 
 **Vous allez :** lire les sondes TCP sur le pod en cours d'exécution · constater que `health_check_config` et `startup_probe_config` sont sans effet ici · ajouter une règle d'alerte personnalisée · comprendre pourquoi le test de disponibilité n'a rien à vérifier.
 **Temps :** 20 min · **Coût :** aucun · **Prérequis / configuration externe :** `support_users` du Lab 2 si vous souhaitez qu'une personne soit notifiée par l'alerte.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -763,7 +763,7 @@ rien. TCP est le bon choix : le frontend utilise gRPC, une sonde HTTP échouerai
 d'adresse IP externe), de sorte que `uptime_check_config` ne crée rien. Surveillez plutôt Temporal via l'alerte ci-dessous
 et à travers les journaux (logs).
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 alert_policies = [{
@@ -776,11 +776,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Une règle d'alerte est créée ; le pod n'est pas remplacé. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -791,21 +791,21 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
   --format="table(displayName,enabled)"
 ```
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Modifiez `health_check_config.period_seconds` et appliquez : la sonde active conserve `periodSeconds: 60`.
   C'est le comportement sans effet décrit par ce lab.
 - L'interface utilisateur dispose de sa propre sonde de démarrage HTTP sur `/` (définie par le module) ; lisez-la avec
   `kubectl get deploy "$UI" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].startupProbe}'`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Si un premier démarrage prend plus de 5 minutes (instance Cloud SQL lente, nombreux shards), la
   sonde de démarrage supprime le pod en plein milieu de la configuration et le démarrage suivant reprend. Aucun champ de formulaire ne permet de
   prolonger ce délai.
 - Les clés non déclarées sur l'objet `alert_policies` sont ignorées sans erreur.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 alert_policies = []
@@ -813,14 +813,14 @@ alert_policies = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** contrôler l'interface web (Web UI) ajoutée par le module, exécuter des jobs ponctuels dans l'ordre ainsi qu'un CronJob planifié, et ajouter un service compagnon à côté de l'interface utilisateur.
 
 **Vous allez :** épingler la version de l'interface utilisateur · ajouter une chaîne ordonnée de jobs (Temporal n'en propose aucun par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un compagnon `nginx` et constater que l'interface utilisateur est conservée.
 **Temps :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -837,7 +837,7 @@ pendant que `deploy_temporal_ui = true`. Le socle nomme le Deployment et le Serv
 `TEMPORAL_ADDRESS = <SERVICE>:7233` (le Service frontend dans le même espace de noms) et est `ClusterIP` car le module
 la marque comme interne. Choisissez un `name` autre que `ui` pour vos propres compagnons.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 temporal_ui_version = "2.34.0"        # the default; set another temporalio/ui tag to change it
@@ -871,11 +871,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. De nouveaux jobs, un CronJob, un Deployment et un Service pour `nginx`, ainsi qu'un déploiement progressif (rollout) du serveur (qui intègre `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`* pour les jobs et CronJobs, et sur `N8N_AI` (exécuté de manière représentative le 2026-11-18) pour un compagnon fourni par le module maintenu aux côtés de ceux ajoutés par l'utilisateur ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -890,13 +890,13 @@ kubectl get deploy "$UI" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0
 kubectl get deploy "$UI" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}={.value}{"\n"}{end}' | grep TEMPORAL_ADDRESS
 ```
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - `deploy_temporal_ui = false` supprime le Deployment et le Service de l'interface utilisateur ; le serveur n'est pas affecté.
 - Un job est l'endroit tout indiqué pour enregistrer un espace de noms Temporal destiné à vos workers à l'aide de l'outil CLI `temporal`
   en ciblant `$SERVICE:7233`. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les init jobs s'exécutent en même temps que le serveur ; sur GKE, ils ne bloquent pas le Deployment. Un job qui
   appelle le frontend doit effectuer des nouvelles tentatives jusqu'à ce que le serveur ait achevé son premier démarrage.
@@ -904,7 +904,7 @@ kubectl get deploy "$UI" -n "$NS" -o jsonpath='{range .spec.template.spec.contai
   via un transfert de port (port-forward). Ne donnez jamais d'adresse externe au compagnon de l'interface utilisateur.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -914,7 +914,7 @@ additional_services = []           # the UI stays: the module adds it itself
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer lautorisation binaire (Binary Authorization) pour cette application, observer son comportement, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
@@ -1033,7 +1033,7 @@ Rien à rétablir.
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application et le monter dans le pod du serveur avec GCS Fuse, puis observer ce que Temporal fait — et ne fait pas — avec celui-ci.
 
@@ -1106,14 +1106,14 @@ storage_buckets      = []        # DELETES gs://gcs-<SERVICE>-assets and its obj
 create_cloud_storage = false
 ```
 
-### Lab 15 — Database Backend (Group 15) {#lab-15--database-backend-group-15}
+### Lab 15 — Backend de base de données (Groupe 15) {#lab-15--database-backend-group-15}
 
 > **Objectif :** consulter les bases de données, l'utilisateur et le nombre de shards d'historique utilisés par Temporal, découvrir quels champs ne peuvent jamais être modifiés et voir ce dont la visibilité Elasticsearch a besoin.
 
 **Vous allez :** lister les deux bases de données et l'utilisateur sur l'instance partagée · lire le nombre de shards depuis le pod · découvrir la règle de nommage et sa limite · parcourir l'activation de la visibilité Elasticsearch.
 **Temps :** 20 min · **Coût :** aucun (Elasticsearch, si vous l'ajoutez, fait l'objet de son propre déploiement) · **Prérequis / configuration externe :** aucun ; un point de terminaison Elasticsearch 7 ou 8 accessible depuis le cluster pour la partie optionnelle.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1158,7 +1158,7 @@ champs `[Temporal]` proviennent de ce module et sont actifs :
 Le mot de passe (32 caractères, lettres et chiffres) est généré par ce module, stocké sous forme de
 `secret-<prefix>-<application_name>-temporal-db-password`, et injecté en tant que `POSTGRES_PWD`.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à modifier pour la relecture. Pour la partie Elasticsearch optionnelle, avec un point de terminaison que
 vous exécutez déjà (par exemple le `Elasticsearch_GKE` du catalogue exposé en interne) :
@@ -1170,13 +1170,13 @@ elasticsearch_version          = "v7"                             # v7 or v8, ma
 elasticsearch_index_visibility = "temporal_visibility_v1"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Aucun pour la relecture. Avec Elasticsearch : **Update** ; le pod du serveur redémarre avec `ENABLE_ES`,
 `ES_SEEDS`, `ES_PORT`, `ES_VERSION` et `ES_VIS_INDEX`. ~5 minutes. *Code uniquement — aucun enregistrement
 n'a activé Elasticsearch.*
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Observé sur Temporal dans l'enregistrement GKE du 2026-08-12 (un pod `1/1` sur Cloud SQL) et la campagne de solutions du 2026-07-30 (UI → frontend → Cloud SQL) ; les commandes ci-dessous lisent les mêmes objets.*
 
@@ -1187,13 +1187,13 @@ podenv | grep -E "^(NUM_HISTORY_SHARDS|DBNAME|VISIBILITY_DBNAME|POSTGRES_USER|EN
 gcloud secrets versions access latest --secret="secret-${PREFIX}-${APP}-temporal-db-password" --project="$PROJECT" | wc -c   # 32
 ```
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Explorez l'intérieur avec Cloud SQL Studio dans la console, en vous connectant en tant que `<PREFIX>` avec le
   mot de passe ci-dessus, et listez les tables de `<PREFIX>` (par exemple `executions`, `history_node`) —
   *code uniquement ; les noms de tables proviennent du schéma de Temporal*.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - **`num_history_shards`, les noms des bases de données et l'utilisateur ne sont pas update-safe.** Les modifier
   pointe Temporal vers un nouveau magasin vide — chaque workflow en cours d'exécution et tout l'historique restent dans
@@ -1204,7 +1204,7 @@ gcloud secrets versions access latest --secret="secret-${PREFIX}-${APP}-temporal
 - Le basculement du magasin de visibilité ne copie pas les enregistrements de visibilité existants ; les workflows démarrés
   avant le basculement peuvent ne pas être recherchables.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_elasticsearch = false
@@ -1213,14 +1213,14 @@ elasticsearch_url    = ""
 
 ---
 
-### Lab 16 — Database Configuration (Group 16) {#lab-16--database-configuration-group-16}
+### Lab 16 — Configuration de la base de données (Groupe 16) {#lab-16--database-configuration-group-16}
 
 > **Objectif :** comprendre pourquoi les champs de rotation des mots de passe et d'alias de variables d'environnement du socle n'ont aucun effet sur Temporal.
 
 **Vous allez :** confirmer qu'aucune tâche (job) de rotation et aucune variable d'alias n'existent · découvrir comment faire pivoter manuellement le mot de passe de la base de données de Temporal.
 **Temps :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1234,15 +1234,15 @@ elasticsearch_url    = ""
 
 **Ce qui s'applique ici.** La rotation et les alias `db_*_env_var_name` agissent sur la base de données gérée par le socle ; or, le socle est configuré sur `database_type = "NONE"`, il n'y en a donc pas. Les paramètres de base de données de Temporal arrivent sous les noms propres de Temporal (`POSTGRES_SEEDS`, `POSTGRES_USER`, `POSTGRES_PWD`, `DBNAME` — Tâche 2), il n'a donc besoin d'aucun alias. `enable_auto_password_rotation` ne crée rien, et le mot de passe de Temporal — géré par le propre `random_password` de ce module — n'est jamais soumis à rotation. Traitez le mot de passe généré comme fixe.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Rien à modifier.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence le 2026-11-18)* pour le parcours du socle sans base de données ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1251,24 +1251,24 @@ kubectl get cronjobs,jobs -n "$NS"                     # no rotation job
 podenv | grep -E "^DB_(HOST|NAME|USER|PASSWORD)=" || echo "no foundation DB_ variables"
 ```
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Faire pivoter le mot de passe manuellement implique de le modifier sur l'utilisateur Cloud SQL **et** dans les deux secrets lus par le serveur, puis de redémarrer le pod ; le module réappliquerait sa propre valeur lors du prochain apply. Considérez le mot de passe généré comme figé.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 Rien à annuler.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** comprendre pourquoi la sauvegarde du socle n'a aucune action ici, et comment protéger les deux bases de données de Temporal.
 
 **Vous allez :** confirmer qu'aucun CronJob de sauvegarde n'existe · découvrir le rôle des champs d'import ici · effectuer une sauvegarde Cloud SQL à la demande.
 **Temps :** 15 min · **Coût :** faible (stockage de sauvegarde) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1284,15 +1284,15 @@ L'export de base de données du socle agit sur la base qu'il gère ; avec `datab
 
 Les bases de données de Temporal résident sur l'instance partagée Services_GCP, elles sont donc couvertes par **les sauvegardes automatisées de cette instance**, et peuvent être exportées individuellement.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 Rien à modifier.
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Les jobs manquants sont lus depuis le code du socle ; les commandes Cloud SQL sont standard et n'ont pas été exécutées pour ce guide.*
 
@@ -1307,25 +1307,25 @@ gcloud sql export sql "$INSTANCE" "gs://gcs-$SERVICE-backups/temporal-visibility
 
 L'export nécessite que le compte de service de l'instance Cloud SQL dispose d'un accès en écriture sur le compartiment ; accordez `roles/storage.objectAdmin` sur le compartiment à ce compte si l'export signale une erreur de permission.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Une restauration au niveau de l'instance rétablit **toutes** les bases de données de l'instance partagée, et pas seulement celle de Temporal. Restaurez plutôt une seule base de données à partir d'un export.
 - Le compartiment de sauvegardes est supprimé avec le déploiement ; conservez les exports importants ailleurs.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 Rien à annuler.
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** voir le plan refuser les scripts SQL personnalisés sur un module dont la base de données du socle est `NONE`.
 
 **Vous allez :** activer la fonctionnalité et lire l'erreur au moment du plan · apprendre à exécuter du SQL sur les bases de données de Temporal à la place.
 **Temps :** 5 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1334,7 +1334,7 @@ Rien à annuler.
 | `custom_sql_scripts_path` | `""` | Yes | Non utilisé pour Temporal. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Non utilisé pour Temporal. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -1342,17 +1342,17 @@ custom_sql_scripts_bucket = "any-bucket"
 custom_sql_scripts_path   = "sql/"
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* (`App_GKE/validation.tf`). Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Code uniquement* — la protection est lue à partir de `App_GKE/validation.tf`.
 
 Pour exécuter du SQL sur les bases de données de Temporal, utilisez Cloud SQL Studio en tant qu'utilisateur `<PREFIX>`. Ne modifiez pas les tables de Temporal à la main ; son schéma est géré par son propre outil d'installation.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1362,14 +1362,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** choisir la manière dont les workers accèdent au frontend Temporal — à l'intérieur du cluster ou via un équilibreur de charge interne — et observer le refus d'un point de terminaison public par le plan.
 
 **Vous allez :** lire l'adresse interne au cluster · basculer le frontend vers un `LoadBalancer` interne et lire son IP privée · voir le plan refuser un `LoadBalancer` public et une Gateway sans IAP.
 **Temps :** 30 min · **Coût :** un petit équilibreur de charge interne tant qu'il existe · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1389,7 +1389,7 @@ custom_sql_scripts_path   = ""
 
 **`reserve_static_ip`.** Sa description indique qu'elle est *"uniquement utile lorsque service_type est LoadBalancer"*. L'adresse qu'elle réserve est externe, ce qu'un équilibreur de charge interne ne peut pas utiliser — conservez-la à `false` avec l'option interne. **`network_tags`** (valeur par défaut `["nfsserver"]`) est transmis au socle et ne modifie rien sur les nœuds Autopilot.
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 Observez d'abord la protection : définissez `service_type = "LoadBalancer"` **et** `service_annotations = {}`, puis faites un **Update** — le plan échoue : *"A LoadBalancer Service without the networking.gke.io/load-balancer-type = Internal annotation (or any LoadBalancer under enable_cloud_deploy) puts Temporal's unauthenticated frontend on the internet. …"* Appliquez ensuite la configuration prise en charge :
 
@@ -1399,11 +1399,11 @@ service_type = "LoadBalancer"          # keep the default Internal annotation
 reserve_static_ip = false
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 Le formulaire avertit : `service_type` n'est pas update-safe. Le Service du frontend est recréé en tant qu'`LoadBalancer` interne. Comptez environ 5 minutes, plus quelques minutes pour l'adresse.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`* pour le Service ; les protections de Temporal ont été testées par plan lors de leur ajout (2026-11-18), et l'équilibreur de charge interne n'a pas été appliqué sur Temporal.
 
@@ -1414,31 +1414,31 @@ kubectl get svc "$SERVICE" -n "$NS" -o jsonpath='{.metadata.annotations}{"\n"}'
 
 Depuis une machine virtuelle ou un pod du même VPC, `temporal operator namespace list --address <that-ip>:7233` doit répondre. *Code uniquement.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Essayez `enable_custom_domain = true` avec `enable_iap = false` : le plan échoue — *"Temporal has no authentication of its own: a public Gateway (enable_custom_domain/enable_cdn/enable_cloud_armor) would let anyone run and terminate workflows. …"*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - N'importe quel élément du VPC peut désormais accéder à un serveur Temporal non authentifié. Considérez le VPC comme la limite de confiance, ou utilisez le mTLS propre à Temporal (non configuré par ce module).
 - L'interface Web (Web UI) reste `ClusterIP` ; ce paramètre n'affecte que le frontend.
 - Sous Cloud Deploy, tout `LoadBalancer` est refusé (Lab 12).
 - Chaque équilibreur de charge interne utilise une règle de transfert ; les projets soumis à des quotas stricts de règles de transfert peuvent les épuiser lors de campagnes d'envergure.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 service_type = "ClusterIP"
 ```
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** comprendre la seule option publique autorisée par le module — une Gateway devant le frontend avec IAP — et ce qu'elle permet ou non.
 
 **Vous allez :** lire la configuration · voir ce que l'IAP protégerait · comprendre pourquoi cela ne publie pas l'interface Web (Web UI).
 **Temps :** 15 min (lecture) · **Cost** : un load balancer global, une IP globale et un certificat si appliqué · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement).
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1475,12 +1475,12 @@ iap_oauth_client_secret = "<client-secret>"
 iap_support_email       = "<your-email>"
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Mise à jour**. ~10 minutes, plus jusqu'à une heure pour le certificat. *Code uniquement sur Temporal :
 l'enregistrement du 12-08-2026 indiquait que son groupe IAP nécessitait une configuration externe.*
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`* (Groupe 20) pour l'IAP sur une Gateway ; jamais appliqué sur Temporal.
 
@@ -1489,12 +1489,12 @@ kubectl get gateway,httproute,gcpbackendpolicy -n "$NS"
 kubectl get gcpbackendpolicy -n "$NS" -o jsonpath='{.items[0].spec.default.iap}{"\n"}'   # enabled: true
 ```
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Le rôle d'accès IAP est accordé au niveau du **projet**.
 - Un certificat pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_custom_domain    = false
@@ -1507,14 +1507,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** comprendre pourquoi Cloud Armor et le CDN nécessitent l'IAP sur ce module, et ce qu'ils protègeraient.
 
 **Vous allez :** voir le plan refuser Cloud Armor sans IAP · lire ce que la règle ajouterait par-dessus le Lab 20.
 **Temps :** 10 min · **Coût :** une règle Cloud Armor si appliquée · **Prérequis / configuration externe :** IAP comme dans le Lab 20 pour appliquer quoi que ce soit.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1528,27 +1528,27 @@ refusés sauf si `enable_iap = true` (la protection du Lab 19). Une fois l'IAP e
 la `<SERVICE>-waf-policy` du module (règles OWASP, interdiction basée sur le débit et règle d'autorisation pour
 `admin_ip_ranges`) au backend de la Gateway. Le CDN n'a aucun sens pour une API gRPC.
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true      # with enable_iap = false: refused at plan time
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Mise à jour**. Le plan échoue avec l'erreur "Gateway-needs-IAP" du Lab 19. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 *Code uniquement* — la protection est `validation.tf` dans ce module, testée par plan lors de son ajout
 (18-11-2026). Cloud Armor lui-même est *vérifié sur `App_GKE`*.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - `cloud_armor_policy_name` ne sélectionne pas de règle — seule la règle propre au module est systématiquement associée.
 - Les règles OWASP inspectent le contenu des requêtes HTTP ; sur du trafic gRPC, elles risquent de bloquer des charges utiles légitimes. *Non testé.*
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1557,14 +1557,14 @@ enable_cdn         = false
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données (data-access) et les relire · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'activation des journaux d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1574,7 +1574,7 @@ enable_cdn         = false
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1585,11 +1585,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-20}
+#### Étape 2 — Appliquer {#step-2--apply-20}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1602,12 +1602,12 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé le VPC-SC, le journal d'application (apply log) contient un avertissement lorsque le périmètre est ignoré, et les sorties (outputs) de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre.
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les récupérations d'images et les lectures de Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -1616,7 +1616,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspect the workloads** — le serveur et l'UI :
 
@@ -1649,7 +1649,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux (Logs)** — le serveur consigne des lignes JSON pour les quatre services dans un flux unique :
 
@@ -1674,7 +1674,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance enregistrés pour ce module.
 
@@ -1710,7 +1710,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour les
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la **Corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : les charges de travail du serveur et de l'UI, l'espace de noms, les **deux bases de données Temporal et leur utilisateur sur l'instance Cloud SQL partagée** (tout l'historique des workflows), le secret du mot de passe, le bucket de sauvegardes, les jobs Kubernetes, tout équilibreur de charge interne et les objets de surveillance. L'instance Cloud SQL elle-même et le reste de **Services_GCP** sont gérés séparément et ne sont pas supprimés. **Exportez d'abord les bases de données** si vous avez besoin de l'historique (Lab 17).
 
@@ -1735,7 +1735,7 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
@@ -1773,7 +1773,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | `""` | **Non** | **Non transmis par ce wrapper — la valeur par défaut du socle s'applique.** `/28` du plan de contrôle du cluster intégré. Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | **Non transmis par ce wrapper — la valeur par défaut du socle s'applique.** Budget temporel pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non à partir du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, de sorte que le premier job après une période d'inactivité attend qu'un nœud soit provisionné et cette attente est déduite de ce budget avant que le moindre travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, donc la propre valeur par défaut d'App_GKE s'applique - le même modèle inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

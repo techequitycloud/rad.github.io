@@ -114,7 +114,7 @@ supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
   et sont supprimées avec lui, pensez donc à copier la sauvegarde la plus récente avant la suppression si vous
   souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (Lab sessions), pour la formation.** Un formateur anime une session LimeSurvey pour une classe. Chaque
   participant dispose de LimeSurvey dans son propre projet Google Cloud pour une durée de 15 minutes à 24
@@ -135,7 +135,7 @@ frais RAD et estimation journalière de 32 crédits issus de
 [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Suppression et restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour
 la fenêtre de récupération de 30 jours et ses indications concernant les objets Cloud Storage sans suppression différée. [Tarifs LimeSurvey Cloud](https://www.limesurvey.org/pricing). Les prix sont susceptibles d'évoluer ; vérifiez chaque source avant de vous baser sur un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 LimeSurvey s'exécute sous la forme d'un conteneur PHP/Apache sur Cloud Run v2. Le déploiement relie
 un ensemble ciblé de services Google Cloud :
@@ -186,7 +186,7 @@ un ensemble ciblé de services Google Cloud :
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont
 indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the LimeSurvey service {#a-cloud-run--the-limesurvey-service}
+### A. Cloud Run — le service LimeSurvey {#a-cloud-run--the-limesurvey-service}
 
 LimeSurvey s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement en fonction de la charge de requêtes entre les
 nombres d'instances minimum et maximum. Chaque déploiement crée une révision immuable ;
@@ -204,7 +204,7 @@ le trafic peut être réparti entre les révisions pour des déploiements en dou
 Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution
 et la répartition du trafic.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 LimeSurvey stocke toutes les données applicatives (enquêtes, questions, réponses, utilisateurs, paramètres
 globaux) dans une instance gérée Cloud SQL pour MySQL 8.0. Par défaut, le service
@@ -254,7 +254,7 @@ automatiquement. Des buckets supplémentaires peuvent être déclarés via `stor
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
-### E. Redis (optional object cache) {#e-redis-optional-object-cache}
+### E. Redis (cache d'objets facultatif) {#e-redis-optional-object-cache}
 
 Redis est **désactivé par défaut** (`enable_redis = false`). Il s'agit d'un cache
 d'objets optionnel qui n'est pas requis pour exécuter LimeSurvey. Lorsque `redis_host` est laissé vide et
@@ -285,7 +285,7 @@ mot de passe de la base de données est géré séparément par le socle.
 
 Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
-### G. Networking & ingress {#g-networking--ingress}
+### G. Réseau et entrée {#g-networking--ingress}
 
 Le service est accessible via son URL `run.app` par défaut, ce qui autorise l'accès public
 nécessaire pour les répondants anonymes aux enquêtes. Un équilibreur de charge HTTPS externe avec un domaine
@@ -300,7 +300,7 @@ personnalisé, Cloud CDN et Cloud Armor peut être superposé ; les paramètres 
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### H. Cloud Logging & Monitoring {#h-cloud-logging--monitoring}
+### H. Cloud Logging et Monitoring {#h-cloud-logging--monitoring}
 
 Les logs des conteneurs sont acheminés vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL sont acheminées vers Cloud
 Monitoring, avec des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels.
@@ -313,7 +313,7 @@ Monitoring, avec des tests de disponibilité (uptime checks) et des politiques d
 
 ---
 
-## 3. LimeSurvey Application Behaviour {#3-limesurvey-application-behaviour}
+## 3. Comportement de l'application LimeSurvey {#3-limesurvey-application-behaviour}
 
 - **Configuration de la base de données lors du premier déploiement.** Un job d'initialisation exécute `db-init.sh` en utilisant
   `mysql:8.0-debian`. Il se connecte via le socket Cloud SQL (s'il est monté) ou la
@@ -356,13 +356,13 @@ Monitoring, avec des tests de disponibilité (uptime checks) et des politiques d
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres
 spécifiques ou notables pour LimeSurvey sont répertoriés ; chaque autre paramètre d'entrée est hérité de
 [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -371,7 +371,7 @@ spécifiques ou notables pour LimeSurvey sont répertoriés ; chaque autre param
 | `accept_unreadable_encrypted_data` | `false` | Uniquement pour une mise à jour qui s'est interrompue parce que l'ancienne clé de chiffrement est perdue. Reportez-vous à la section [clé de chiffrement](LimeSurvey_Common.md#3-encryption-key). |
 | `application_version` | `latest` | Version (release) de LimeSurvey à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `6.17.18-261222-apache`, garantissant qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. Le tag correspond à l'une des images martialblog/limesurvey. Un tag mobile tel que `6-apache` suit chaque nouvelle version sans test préalable et n'est pas recommandé. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -385,14 +385,14 @@ spécifiques ou notables pour LimeSurvey sont répertoriés ; chaque autre param
 | `timeout_seconds` | `300` | Durée maximale d'une requête ; à augmenter pour les importations massives de fichiers CSV. |
 | `enable_cloudsql_volume` | `false` | `false` utilise TCP sur IP privée vers MySQL ; définissez `true` pour le socket du proxy d'authentification (Auth Proxy). |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `ingress_settings` | `all` | `all` autorise les répondants anonymes aux enquêtes. `internal` bloque le public. |
 | `enable_iap` | `false` | Exiger la connexion Google. **Bloque les répondants anonymes.** |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -401,7 +401,7 @@ spécifiques ou notables pour LimeSurvey sont répertoriés ; chaque autre param
 | `create_cloud_storage` | `true` | Crée les buckets GCS déclarés. |
 | `gcs_volumes` | `[]` | Montages de volumes GCS Fuse (nécessite gen2). |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -409,7 +409,7 @@ spécifiques ou notables pour LimeSurvey sont répertoriés ; chaque autre param
 | `db_name` | `limesurvey` | Nom de la base de données (injecté en tant que `DB_NAME`). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `limesurvey` | Utilisateur de la base de données de l'application (injecté en tant que `DB_USERNAME`). Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -421,7 +421,7 @@ Tous les autres paramètres d'entrée suivent le comportement standard de [App_C
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyés lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les
 ressources en cours d'exécution.
@@ -452,7 +452,7 @@ ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

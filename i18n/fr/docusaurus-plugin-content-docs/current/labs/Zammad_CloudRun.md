@@ -79,7 +79,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET` et `SQL_INSTANCE`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update with advanced mode.** Sur la page **Deployments** (Déploiements), ouvrez votre déploiement, cliquez sur **Update** (Mettre à jour), cochez **Enable advanced mode** (Activer le mode avancé) pour afficher tous les groupes, modifiez les saisies selon le nom des labs, puis validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms des champs correspondent aux noms des variables.
 - **Update-safe vs not.** Les champs signalés comme sécurisés pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** déclenche un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple, un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'étape *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** (Appliquer la sécurité des mises à jour) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -90,7 +90,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET` et `SQL_INSTANCE`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Zammad (Cloud Run)** dans la liste **Platform Modules**, puis choisissez **Configuration Form** (Formulaire de configuration) sous *How would you like to configure this deployment?* (Le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous possédez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** (Confirmation de déploiement) et cliquez sur **Submit** (Soumettre) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -123,7 +123,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant de locataire (tenant) utilisé pour nommer les ressources. Partagé par tous les modules déployés pour le même locataire dans ce projet : réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple, prod, dev, t1). La limite est fixée par la limite de 30 caractères des ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Sign in as the administrator.** Lors de son premier démarrage, avant que le site ne soit public, le conteneur crée l'administrateur `admin@example.com` avec un mot de passe généré. Les **Outputs** (Sorties) du déploiement affichent `admin_password_secret`, le nom du secret Secret Manager qui le contient :
 
@@ -170,16 +170,16 @@ Attendez-vous au job `db-init` (ainsi qu'aux jobs de base de données et de sauv
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Zammad sous son propre compte de service de moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des labels · faire passer l'identité d'exécution à un compte de service dédié · découvrir comment fonctionne la barrière IAM-deny facultative et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -189,7 +189,7 @@ Attendez-vous au job `db-init` (ainsi qu'aux jobs de base de données et de sauv
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une règle de refus (IAM deny) permet uniquement à son propre compte de service et aux fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque la déploie, et les administrateurs d'urgence (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -199,11 +199,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois règles d'alerte, à des modifications de labels sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -229,20 +229,20 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 
 *Vérifié le `Odoo_CloudRun` ; non réexécuté sur Zammad.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application du tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la règle IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (procédure pas à pas en lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les autorisations de l'identité de déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment de la planification** avec un message indiquant l'autorisation manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une règle de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` a posteriori réaffecte chaque job et le service ; effectuez cette opération pendant une période calme. La vider ramène Zammad sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors d'un destroy** (il est lié au périmètre de l'application) ; le compte partagé du tenant ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -255,14 +255,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre la mise en place d'une nouvelle version à travers une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -271,7 +271,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 | `description` | see `variables.tf` | Yes | Brève description de l'objectif de l'application. (ex. : 'Zammad open-source helpdesk on Cloud Run') |
 | `application_version` | `"7.3.1"` | Yes | Tag de version de Zammad. À incrémenter pour déclencher le build d'une nouvelle image et une révision. (ex. : '7.3.1') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 description         = "Zammad helpdesk (lab)"   # recorded on the Cloud Run service
@@ -285,11 +285,11 @@ Le tag correspond à l'image de base du build personnalisé (`FROM zammad/zammad
 - `description` est actif : le wrapper l'intègre dans la configuration de l'application et le socle l'écrit dans la description du service Cloud Run.
 - `display_name` est **inerte** sur cette variante. La configuration de Zammad ne comporte aucun nom d'affichage, le socle utilise donc par défaut `Cloud Run Application` pour le tableau de bord de surveillance quel que soit le texte saisi. Cela ne modifie pas le nom affiché par Zammad ; celui-ci se paramètre sous **Settings → Branding**.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Un changement de version exécute Cloud Build (plusieurs minutes ; l'image de base est volumineuse) et crée une nouvelle révision ; la description est mise à jour sur place. Rien n'est détruit. Au premier démarrage de la nouvelle révision, `zammad-init` effectue la migration de la base de données vers la version supérieure. Effectuez d'abord une sauvegarde (Lab 7) — un retour arrière (rollback) de révision n'annule pas une migration.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # The image the revision runs
@@ -309,30 +309,30 @@ gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION"
 
 Vos tickets sont toujours là : le contenu réside dans Cloud SQL, et non dans la révision. *Incrémentation de version, build personnalisé et nouvelle révision vérifiés sur `App_CloudRun` et `Odoo_CloudRun` ; non réexécuté sur Zammad.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé. Le test a également mis en évidence le piège inverse — une image reconstruite sous un tag inchangé n'a pas généré de nouvelle révision — par conséquent, après avoir modifié la définition de l'image, changez également la version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire ne prévient pas. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un tout nouveau service, une nouvelle base de données, de nouveaux buckets et secrets, et laisse les anciens orphelins ou les détruit.
 - `application_name` plus `tenant_id` doivent respecter la limite de 63 caractères pour les noms — une vérification au moment du plan rejette les noms trop longs.
 - Passer à une version de Zammad plus ancienne que celle ayant migré la base de données n'est pas pris en charge en amont.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez la valeur par défaut `description`. Laissez `application_version` sur le tag vers lequel vous avez migré.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Zammad, comprendre pourquoi une instance reste active pour son planificateur en arrière-plan et déployer en toute sécurité avec le fractionnement du trafic.
 
 **Vous allez :** configurer le processeur et la mémoire · vérifier le processeur toujours alloué et l'instance toujours active · apprendre à laisser le site en veille · étiqueter et fractionner le trafic entre révisions · voir quels champs d'exécution sont dynamiques.
 **Durée :** 30–40 min · **Coût :** aucun au-delà de la base, qui facture déjà une instance en continu · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans recréer | Ce qu'elle fait |
 |---|---|---|---|
@@ -356,7 +356,7 @@ Restaurez la valeur par défaut `description`. Laissez `application_version` sur
 | `container_protocol` | `"http1"` | Oui | Version du protocole HTTP utilisée par le service Cloud Run (par ex. 'http1' ou 'h2c'). |
 | `cloudsql_volume_mount_path` | `"/cloudsql"` | Oui | Chemin du système de fichiers pour le socket Unix Cloud SQL Auth Proxy (par ex. '/cloudsql'). |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # Rails + scheduler + WebSocket share one container
@@ -371,11 +371,11 @@ service_annotations  = { "lab/owner" = "<your-email>" }
 
 `min_instance_count` et `cpu_always_allocated` sont les valeurs par défaut, détaillées ici. Les deux ont leur importance, et pour des raisons différentes : `min_instance_count = 1` garantit qu'une instance — et donc le planificateur — existe bel et bien ; `cpu_always_allocated = true` lui fournit du processeur lorsqu'aucune requête n'est en cours.
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -388,7 +388,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '1
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -408,7 +408,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 - **Processeur basé sur les requêtes avec une instance active.** Définissez `cpu_always_allocated = false` tout en conservant `min_instance_count = 1` : l'instance reste active, mais le processeur est bridé entre les requêtes, ce qui ralentit ou bloque le planificateur de Zammad. Zammad enregistre chaque exécution du planificateur : dans Cloud SQL Studio, exécutez `SELECT name, last_run, status FROM schedulers ORDER BY last_run DESC NULLS LAST;` et observez `Check channels.` (période de 30 s). *Code uniquement* sur Cloud Run — l'enregistrement de test a lu cette table sur GKE.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour voir la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `container_port` doit rester sur 3000 — le serveur Rails s'y lie (`ZAMMAD_RAILSSERVER_PORT`). Le serveur WebSocket sur le port 6042 n'est pas accessible sur Cloud Run ; le navigateur revient au mécanisme de sondage (polling).
 - `memory_limit` en deçà de 2 Gio est inférieur à ce que demande le texte du formulaire.
@@ -416,7 +416,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du Lab 14 ; le définir sur 0 supprime le test de disponibilité.
 - **Chaque instance exécute son propre planificateur et serveur WebSocket.** Le Zammad d'origine n'exécute qu'un seul planificateur, c'est pourquoi `max_instance_count` vaut 1 par défaut. Si vous augmentez cette valeur, une seconde instance lance un second planificateur, et la récupération des e-mails ainsi que les jobs planifiés s'exécutent une fois par conteneur. Ce cas de figure n'a pas été mesuré. N'augmentez cette valeur que si vous l'acceptez.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -434,14 +434,14 @@ La restauration (revert) crée une révision supplémentaire et rétablit les va
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Zammad et exiger une connexion Google avant qu'un utilisateur ne voie la page de connexion de Zammad.
 
 **Vous allez :** restreindre le trafic entrant (ingress) et observer la page 404 spécifique · choisir un mode de trafic sortant (egress) · lire (ou apply) l'IAP et observer les garde-fous (guardrails) lors du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -451,7 +451,7 @@ La restauration (revert) crée une révision supplémentaire et rétablit les va
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs ayant obtenu l'accès via l'IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google ayant obtenu l'accès via l'IAP. (ex. : ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par le trafic entrant (ingress, sans configuration externe) :
 
@@ -460,11 +460,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement sur la base de données ou le stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -475,7 +475,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` renvoie 200. *Vérifié sur `App_CloudRun` ; non réexécuté sur Zammad.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -492,13 +492,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
 - **Garde-fous, sans marque :** définissez `enable_iap = true` sans aucun utilisateur ou dans un projet sans écran de consentement. Le plan échoue avant qu'aucun changement ne soit appliqué. C'est voulu : l'activation de l'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Zammad injoignable par quiconque.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Zammad (récupération IMAP/POP3, SMTP) via Cloud NAT. Vérifiez que le service répond toujours avec le code 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = permission invoker manquante ; la page 404 propre à Zammad = mauvais chemin.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le composant `enable_cdn` du Lab 10.
 - L'IAP ajoute une étape de connexion en amont de Zammad ; Zammad requiert toujours sa propre authentification derrière. Les clients qui ouvrent des tickets via le formulaire web devront également disposer d'un compte Google figurant sur votre liste d'autorisations (allow-list).
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -512,14 +512,14 @@ Désactiver l'IAP rétablit la liaison invoker publique.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre des configurations et des identifiants à Zammad en toute sécurité, et voir le module masquer les valeurs ressemblant à des identifiants en dehors du texte en clair.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret existant dans Secret Manager · observer la conversion automatique d'une variable nommée comme un identifiant en secret.
 **Durée :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -530,7 +530,7 @@ Désactiver l'IAP rétablit la liaison invoker publique.
 | `secret_propagation_delay` | `30` | Oui | Nombre de secondes à attendre après la création d'un secret avant de continuer. (ex. : 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation des secrets dans Secret Manager. (ex. '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, comme l'exigent les projets gérés par RAD) :
 
@@ -550,12 +550,12 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à la création d'un nouveau secret (pour `SMTP_PASSWORD`), à l'attribution de rôles IAM sur les secrets et à une nouvelle révision.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -565,18 +565,18 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE
 
 Attendu : `TZ` et `ZAMMAD_LAB_MARKER` comportent des lignes `value:` en clair ; `ZAMMAD_LAB_SECRET` et `SMTP_PASSWORD` affichent des blocs `secretKeyRef` (aucun texte en clair) ; un secret nommé `secret-$SERVICE-env-smtp-password-...` existe. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Zammad.* Vos variables sont fusionnées après celles de la configuration propre à Zammad ; par conséquent, une clé que vous définissez ici (par exemple `ELASTICSEARCH_ENABLED`) remplace la valeur du module.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et réappliquez (re-apply) : `SMTP_PASSWORD` s'affiche désormais en texte brut pour toute personne disposant d'un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
 - Référencez un secret qui n'existe pas : le plan affiche un avertissement indiquant son nom (il n'échoue pas), puis la révision ne parvient pas à démarrer car le secret ne peut pas être résolu.
 - **Canaux de messagerie.** Les comptes de messagerie entrants et sortants de Zammad sont configurés dans l'interface utilisateur (**Settings → Channels → Email**) et stockés dans sa base de données, et non dans les variables d'environnement.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus lorsqu'une instance démarre. L'ajout d'une nouvelle version d'un secret référencé n'est pris en compte par Zammad qu'lors de la révision suivante ou du redémarrage de l'instance.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec une réplication automatique (globale) est rejeté par la stratégie d'emplacement.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -589,14 +589,14 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete zammad
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de la base de données, en effectuer une à la demande et savoir comment la restaurer.
 
 **Vous allez :** modifier le calendrier de sauvegarde et la durée de rétention · exécuter une sauvegarde à la demande et examiner le contenu de l'archive · observer le fonctionnement d'une restauration.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -607,7 +607,7 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete zammad
 | `backup_file` | `"backup.sql"` | **Non** | Nom du fichier de sauvegarde à importer. Pour la source GCS, indiquez le nom du fichier au sein du bucket de sauvegardes (ex. : 'backup.sql'). Pour la source Google Drive, indiquez l'ID du fichier. Utilisé uniquement lorsque enable_backup_import est à true. |
 | `backup_format` | `"sql"` | Oui | Format du fichier de sauvegarde. (ex. : 'sql', 'gz') |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Modifiez d'abord uniquement le calendrier de sauvegarde et la rétention, puis effectuez une sauvegarde :
 
@@ -616,11 +616,11 @@ backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Modifie sur place le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (environ 1 minute) ; le service n'est pas touché.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # Schedule and retention
@@ -635,7 +635,7 @@ gcloud storage ls -r -l "gs://gcs-$SERVICE-backups/backups/"
 
 Attendez-vous au nouveau calendrier, à une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : à partir de sa prochaine exécution, il supprime les archives situées dans `backups/` plus anciennes que cette durée et conserve les trois plus récentes), ainsi qu'à un nouveau `backups/backup-<timestamp>.tar.gz` contenant un `pg_dump` de la base de données Zammad (tickets, utilisateurs, paramètres et — avec le stockage de base de données par défaut de Zammad — les pièces jointes). *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Zammad.*
 
-#### Step 4 — A restore, if you need one {#step-4--a-restore-if-you-need-one}
+#### Étape 4 — Une restauration, si vous en avez besoin {#step-4--a-restore-if-you-need-one}
 
 Une sauvegarde effectuée par ce module contient la base de données (tickets, utilisateurs, paramètres et, avec le stockage par défaut de Zammad, les pièces jointes) ainsi que le disque partagé. Une sauvegarde ne peut être restaurée que dans une base de données **vide** ; sur un site contenant déjà des données, l'importation s'arrête et ne modifie rien. Par conséquent, effectuez la restauration dans un nouveau déploiement et conservez l'ancien jusqu'à ce que vous ayez vérifié le résultat.
 
@@ -658,20 +658,20 @@ Une sauvegarde effectuée par ce module contient la base de données (tickets, u
 
 *Cette opération a été exécutée sur `Zammad_GKE`, et non sur Cloud Run : le ticket, les textes et la pièce jointe étaient présents, et l'administrateur s'est connecté avec le mot de passe de l'ancien site.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et listez son contenu (`tar tzf <file>`) : `database.sql`, ainsi que le disque partagé sous `nfs_files/`.
 - Déclenchez le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - Zammad dispose également de ses propres scripts de sauvegarde en amont ; ils ne sont pas intégrés à ce module.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'interrompt avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et mettez à jour à nouveau.
 - `backup_file` est un chemin au sein du bucket de sauvegardes, et non un URI. Un nom incorrect fait échouer le job d'importation, et l'apply avec lui.
 - Le bucket de sauvegardes est supprimé avec le déploiement. Copiez les archives que vous souhaitez conserver ailleurs avant la tâche 6.
 - Une importation qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données et le secret ont divergé (voir le Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -681,14 +681,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ses actions (et ce qu'il ne fait pas), et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses composants associés · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements de Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (étendues `repo`, `admin:repo_hook`), soit un identifiant d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'il fait |
 |---|---|---|---|
@@ -701,7 +701,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque la politique exige des attestations. La politique s'applique à l'ensemble du projet et se définit dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -718,11 +718,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -744,31 +744,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de l'application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push vers la branche. *Binary Authorization vérifié sur `App_CloudRun` ; le pipeline GitHub est ici *code only* (il nécessite votre dépôt). Non réexécuté sur Zammad.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Gardes-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : tous deux échouent au plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des différentes étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, y compris pour les retours arrière.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape dispose de son propre service, de sa propre base de données et de ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à l'instar du chemin direct.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** stocker deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le bucket de sauvegardes du déploiement (`gcs-$SERVICE-backups`).
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'il fait |
 |---|---|---|---|
@@ -777,7 +777,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin au sein du bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL personnalisés en tant qu'utilisateur racine de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue de manière explicite :
 
@@ -794,11 +794,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -809,17 +809,17 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à voir `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Zammad.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour observer quelles instructions nécessitent l'utilisateur racine.
 - Configurez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait silencieusement rien du tout).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` situé sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire doté de privilèges globaux à l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; appliquez. Supprimez les fichiers mis en scène : `gcloud storage rm "gs://gcs-$SERVICE-backups/sqlscripts/**"`. La table `lab_order` demeure dans la base de données.
 
@@ -827,14 +827,14 @@ Ne modifiez pas les tables propres de Zammad à partir de SQL ; Zammad met en ca
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Zammad derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui déploie l'équilibreur de charge et active le trafic entrant) · accéder à Zammad via un nom d'hôte automatique `nip.io` · vérifier que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus clair du temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé requiert un DNS que vous maîtrisez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -846,7 +846,7 @@ Ne modifiez pas les tables propres de Zammad à partir de SQL ; Zammad met en ca
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc aucun effet dans ce cas (vérifié en conditions réelles : la définition à 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP). |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées (par ex. 30). REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc aucun effet dans ce cas (vérifié en conditions réelles : la définition à 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -855,11 +855,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Prévoyez environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) ainsi qu'une modification du trafic entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut nécessiter 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -882,21 +882,21 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un blocage basé sur le taux, et les deux URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Zammad.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `support.<your-domain>` pointant vers `LB_IP`, puis configurez `application_domains = ["support.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le trafic HTTP sur le port 80 est redirigé vers HTTPS tout en préservant l'hôte : `curl -sI "http://$LB_HOST/" | grep -i location`.
 - Vérifiez le comportement du CDN sur un élément statique avec `curl -sI "https://$LB_HOST/favicon.ico" | grep -i -E "age|cache"` lors de requêtes répétées (*code uniquement* : non mesuré sur Zammad).
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour observer la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles du WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
 - Zammad génère les liens dans les e-mails et les notifications à partir de son propre paramètre **System URL** (situé sous **Settings → System → Base**). Modifiez-le pour y inscrire le nom d'hôte de l'équilibreur de charge une fois Cloud Armor activé, sous peine de voir les liens pointer vers l'URL fermée `run.app`.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -909,14 +909,14 @@ Le retour arrière (rollback) supprime l'équilibreur de charge, la règle, le c
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et un point de montage GCS Fuse, comprendre à quoi sert réellement le partage NFS de Zammad, et prouver qu'une pièce jointe de ticket survit à un redémarrage.
 
 **Vous allez :** ajouter un bucket et un point de montage GCS Fuse · vérifier l'emplacement de stockage des pièces jointes · effectuer un test d'écriture, de redémarrage et de lecture sur une pièce jointe.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test du groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -930,7 +930,7 @@ Le retour arrière (rollback) supprime l'équilibreur de charge, la règle, le c
 | `manage_storage_kms_iam` | `false` | **Non** | Si défini sur true, crée un trousseau de clés KMS CMEK et active le chiffrement CMEK sur les buckets de stockage. |
 | `enable_artifact_registry_cmek` | `false` | **Non** | Si défini sur true, active le chiffrement CMEK sur le dépôt Artifact Registry. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -946,11 +946,11 @@ gcs_volumes = [
 
 La configuration de Zammad ajoute son propre bucket `attachments` en plus de `storage_buckets`, de sorte que celui-ci reste présent indépendamment de ce que vous listez ici.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="table(name,versioning_enabled)" | grep "$SERVICE"
@@ -972,18 +972,18 @@ gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
 
 Rechargez le ticket et téléchargez la pièce jointe : elle doit toujours s'ouvrir. (La **Update** suivante supprime à nouveau la variable `LAB_RESTART`, ce qui est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La suppression d'une entrée de `storage_buckets` (y compris la valeur par défaut `data`) entraîne la suppression de ce bucket et de son contenu (`force_destroy` est défini sur true par défaut).
 - **Ne désactivez pas `enable_nfs` tant que `enable_redis = true` et `redis_host` sont vides.** Le serveur NFS héberge également le Redis du tenant ; la variable injectée `REDIS_HOST` est égale à `NFS_SERVER_IP`, et sans ce serveur, Zammad perd Redis. Vérifiez à l'aide de la commande de la tâche 2 avant toute modification.
 - `gcs-$SERVICE-attachments` est créé par la configuration de Zammad mais n'est monté nulle part ; il ne contient pas les pièces jointes de Zammad.
 - `nfs_instance_name` et `nfs_instance_base_name` permettent de sélectionner le serveur NFS utilisé par le module (un serveur nommé ou le nom de base pour celui créé en mode autonome). Ce serveur héberge également le Redis du tenant, de sorte que pointer Zammad vers un autre serveur déplace aussi son Redis. Conservez leurs valeurs par défaut.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data" }]
@@ -994,14 +994,14 @@ Ceci supprime `gcs-$SERVICE-media` et retire le point de montage.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver l'identité de la base de données créée par le module socle et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
 **Vous allez :** confirmer quelles variables nomment réellement la base de données · comparer `DB_HOST` et `DB_IP` · activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service répartiteur) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1012,7 +1012,7 @@ Ceci supprime `gcs-$SERVICE-media` et retire le point de montage.
 | `enable_auto_password_rotation` | `false` | Oui | Déploie un job automatisé de rotation du mot de passe de la base de données. |
 | `rotation_propagation_delay_sec` | `90` | Oui | Secondes à attendre après la rotation du mot de passe avant de redémarrer le service Cloud Run (par ex. 90). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
@@ -1024,11 +1024,11 @@ Ne les modifiez pas.
 
 Les champs d'alias (`db_host_env_var_name` et associés) appartiennent au groupe 0 (Annexe) et ne figurent pas sur le formulaire.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute le job de rotation, le service répartiteur, le déclencheur Eventarc et un compte de service dédié au rotateur (environ 4 minutes).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 # The database and role the foundation really created
@@ -1059,38 +1059,38 @@ Attendez-vous à voir `=== Rotation complete. New=… Old=… ===` et une nouvel
 `gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" --update-env-vars=ROTATION_CHECK="$(date +%s)"`
 et reconnectez-vous.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Le script de démarrage encode en URL l'utilisateur et le mot de passe dans `DATABASE_URL` mais laisse
   `POSTGRESQL_PASS` brut, car Zammad lit ces deux éléments via des chemins de code différents. Un mot de passe pivoté contenant `@` ou `%` est donc sûr — la raison de cette distinction est expliquée dans le script.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` rompt la connexion en cas de modification sur un déploiement en cours d'exécution.** Cela écrit un nouveau mot de passe dans Secret Manager alors que la base de données conserve l'ancien. Pour rétablir la situation, relancez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - **Ne modifiez pas `database_type`.** Zammad 6 nécessite PostgreSQL 15 ou une version ultérieure ; `MYSQL` ou `NONE` l'empêche de démarrer.
 - Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond au nouvel essai sans SSL de psql, et non à une erreur TLS — corrigez les identifiants.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents autour de Zammad sans perdre le job `db-init` essentiel du module.
 
 **Vous allez :** enchaîner un job après le job d'initialisation par défaut · ajouter un job planifié qui vérifie les réponses de Zammad · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `initialization_jobs` | `[]` | Oui | Liste des jobs Cloud Run exécutés pendant le déploiement pour initialiser Zammad. |
 | `cron_jobs` | `[]` | Oui | Liste des tâches planifiées récurrentes pour la maintenance de Zammad. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1118,11 +1118,11 @@ cron_jobs = [{
 
 Remplacez `<your service host>` par la partie hôte de `$SERVICE_URL`.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-helpdesk-check` et le déclencheur du planificateur, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in db-init lab-marker; do
@@ -1142,12 +1142,12 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-helpdesk-check\"" --pro
 
 Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne (`lab-marker` se termine après `db-init`), le planificateur est `ENABLED` avec votre expression cron, et l'exécution manuelle enregistre le code d'état dans les journaux. *Jobs d'initialisation enchaînés et jobs planifiés vérifiés sur `Odoo_CloudRun` ; non réexécutés sur Zammad.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Ajoutez `secret_env_vars` à un job pour lui associer un secret, comme le fait `db-init`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs que vous transmettez dans `initialization_jobs` s'exécutent parallèlement à `db-init` ; un job nommé `db-init` le **remplace**. Un remplacement qui ne crée pas le rôle de base de données empêche Zammad de démarrer.
 - `script_path` est relatif au répertoire du module, tel qu'indiqué.
@@ -1155,7 +1155,7 @@ Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne (`lab
 - Un job Cloud Run n'est pas l'endroit approprié pour les tâches récurrentes de Zammad — celles-ci relèvent du planificateur interne au service (Lab 4).
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1164,14 +1164,14 @@ cron_jobs           = []
 
 Les valeurs par défaut du module sont rétablies ; vos jobs et le déclencheur sont supprimés.
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de Zammad pour tenir compte de son démarrage lent, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter votre propre alerte sur une métrique.
 
 **Vous allez :** inspecter et ajuster les sondes en cours d'exécution · créer un test de disponibilité sur `/` · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité ; nécessite l'instance toujours active, qui est la valeur par défaut) · **Prérequis :** `min_instance_count >= 1` (par défaut) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1182,7 +1182,7 @@ Les valeurs par défaut du module sont rétablies ; vos jobs et le déclencheur 
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité Google Cloud Monitoring (uptime check). |
 | `alert_policies` | `[]` | Oui | Politiques d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # the default; a scale-to-zero service deliberately gets no uptime check
@@ -1201,11 +1201,11 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) ainsi que votre politique d'alerte, et déploie une nouvelle révision pour la modification de la sonde. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1217,18 +1217,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Attendu : la sonde de vivacité indique `periodSeconds: 60` ; un test de disponibilité `$SERVICE-uptime-check` sur `/` ciblant l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 10 est appliqué) ; une politique `$SERVICE-zammad-request-volume`. Dans la console, **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions en quelques minutes. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Zammad.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et ré-appliquez : le test de disponibilité est supprimé. C'est voulu — un test ciblant un service passant à zéro le signale soit comme arrêté pendant qu'il veille, soit le maintient actif tout en le facturant silencieusement comme toujours actif.
 - Modifiez `startup_probe_config` et constatez qu'aucun changement n'apparaît sur la révision — confirmant ainsi quels champs sont dynamiques.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : l'interface front-end de Cloud Run répond elle-même à ce chemin, de sorte qu'un test externe échouerait indéfiniment alors que le service est sain.
 - Ne raccourcissez pas la sonde de démarrage. Sa valeur par défaut (HTTP `/`, délai de 60 s, jusqu'à 30 tentatives espacées de 15 s) couvre `zammad-init`, qui exécute les migrations avant le démarrage du serveur web à chaque lancement ; l'enregistrement de test a mesuré environ 106 s entre l'état froid et la première réponse.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1241,14 +1241,14 @@ liveness_probe = {
 
 ---
 
-### Lab 20 — Module settings (Group 20) {#lab-20--module-settings-group-20}
+### Lab 20 — Paramètres du module (Groupe 20) {#lab-20--module-settings-group-20}
 
 > **Objectif :** connecter Zammad à un cluster Elasticsearch pour la recherche en texte intégral, et vérifier via les retours que la configuration a bien atteint le conteneur et les paramètres internes de Zammad.
 
 **Vous allez :** pointer Zammad vers un point de terminaison Elasticsearch · lire les variables injectées et le journal de démarrage · vérifier le paramètre `es_url` enregistré par Zammad.
 **Durée :** 30 min · **Coût :** oui — le déploiement Elasticsearch en lui-même · **Prérequis / configuration externe :** **[Configuration externe requise]** un point de terminaison Elasticsearch accessible par Cloud Run. Dans le catalogue, il s'agit de `Elasticsearch_GKE` exposé sur un équilibreur de charge **interne** (un service Cloud Run ne peut pas résoudre `*.svc.cluster.local`), avec l'ID du secret contenant son mot de passe.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1256,7 +1256,7 @@ liveness_probe = {
 | `elasticsearch_username` | `""` | Oui | Nom d'utilisateur pour l'authentification Elasticsearch. Laissez vide lorsque xpack.security.enabled est à false. |
 | `elasticsearch_password_secret` | `""` | Oui | ID du secret Secret Manager contenant le mot de passe Elasticsearch (fourni en sortie sous le nom elasticsearch_password_secret_id par le module Elasticsearch). Lorsqu'il est défini, injecté en tant que ELASTICSEARCH_PASSWORD et le socle accorde au compte de service de la charge de travail le rôle secretAccessor. Laissez vide pour un cluster non authentifié. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 elasticsearch_url             = "http://<internal LB address>:9200"   # host:port also accepted
@@ -1266,11 +1266,11 @@ elasticsearch_password_secret = "<secret ID from Elasticsearch_GKE>"  # an ID, n
 
 Laissez les trois champs vides pour désactiver Elasticsearch (valeur par défaut).
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Ajoute les variables ainsi qu'une référence de secret, et déploie une nouvelle révision (comptez environ 3 minutes plus le temps de démarrage de Zammad).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1283,19 +1283,19 @@ Attendu : `ELASTICSEARCH_ENABLED = true`, `ELASTICSEARCH_URL` et `ELASTICSEARCH_
 at http://…`, `Elasticsearch authentication enabled (user: elastic)` et `Overriding es_url in DB
 to …`. Le script de démarrage découpe l'URL en noms `ELASTICSEARCH_HOST` / `_PORT` / `_SCHEMA` lus par le point d'entrée propre à Zammad, associe l'utilisateur et le mot de passe à `ELASTICSEARCH_USER` / `_PASS`, et après `zammad-init` écrit l'URL dans le paramètre `es_url` de Zammad. Recherchez ensuite le texte d'un ticket dans la barre de recherche de Zammad. *Code uniquement* — l'enregistrement de test de Zammad a été exécuté avec Elasticsearch désactivé, rien de tout cela n'a donc été mesuré.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Laissez `elasticsearch_url` vide et lisez le journal : `No ELASTICSEARCH_URL set — disabling
   Elasticsearch`. Sans cela, le processus d'initialisation de Zammad attendrait un hôte nommé `zammad-elasticsearch` qui n'existe pas.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **Le point de terminaison doit être accessible depuis le VPC.** Un nom DNS Kubernetes interne au cluster ou une adresse externe uniquement entraînera l'échec de `zammad-init` à chaque démarrage. Conservez `vpc_egress_setting = "PRIVATE_RANGES_ONLY"` (Lab 5) pour une adresse interne.
 - Un cluster sécurisé dont le mot de passe est manquant provoque l'échec de la reconstruction de l'index de recherche au démarrage avec une erreur HTTP 401, et l'instance ne devient jamais prête.
 - `elasticsearch_password_secret` correspond à l'ID du secret, et non à sa valeur. Le secret doit déjà exister.
 - Ne copiez pas l'adresse d'un Elasticsearch ou l'ID d'un secret provenant de la configuration d'un autre déploiement ; ils appartiennent à ce locataire (tenant) et à ce projet.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 elasticsearch_url             = ""
@@ -1305,7 +1305,7 @@ elasticsearch_password_secret = ""
 
 Les variables sont supprimées et le script de démarrage désactive à nouveau Elasticsearch. Le paramètre `es_url` enregistré dans Zammad conserve l'ancienne adresse jusqu'à ce que vous la supprimiez sous **Settings → System → Elasticsearch** (Paramètres → Système → Elasticsearch) (*code uniquement*).
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module indique à Zammad concernant Redis, et de quelle manière la définition d'un mot de passe modifie ce comportement.
 
@@ -1314,7 +1314,7 @@ Les variables sont supprimées et le script de démarrage désactive à nouveau 
 
 > **Un seul Zammad par tenant.** Le Redis du tenant (sur la machine virtuelle NFS partagée) constitue un espace de clés unique utilisé par toutes les applications du tenant, sans mot de passe, et ce module ne définit aucun préfixe de clé par déploiement pour Zammad. Deux déploiements de Zammad dans un même tenant partageraient par conséquent le même espace de clés Redis. Ce cas n'a pas été mesuré sur Zammad ; déployez un second Zammad sous un `tenant_id` différent, ou dotez-le de son propre serveur Redis avec `redis_host`.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1323,7 +1323,7 @@ Les variables sont supprimées et le script de démarrage désactive à nouveau 
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis (par ex., '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si aucun n'est requis. La définition d'une valeur MODIFIE également ce que le socle injecte : tant que cette valeur est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois définie, le socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit par conséquent le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis = true
@@ -1331,11 +1331,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 Lire les variables avant et après :
 
@@ -1354,17 +1354,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 **Ce que Zammad en fait.** Son script de démarrage utilise `REDIS_URL` lorsque le socle en fournit un ; lorsque `redis_auth` est défini et que `REDIS_URL` est retiré, il construit lui-même `redis://:<password>@host:port` à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH` (et ne l'affiche jamais). Ainsi, contrairement à une application qui ne lit que `REDIS_URL`, Zammad continue de fonctionner lorsqu'un mot de passe est défini, à condition que le serveur possède réellement ce mot de passe. Dans ce lab, ce n'est pas le cas : le port et le mot de passe ci-dessus ne pointent vers rien, attendez-vous donc à ce que la connexion Redis de Zammad échoue jusqu'à ce que vous effectuiez un retour arrière.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a aucun hôte vers lequel se replier.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée produit une application qui ne peut pas se connecter tandis que le déploiement réussit.
 - Ne désactivez pas `enable_redis` sur Zammad 6 : il utilise Redis, et sans cela le script de démarrage ne dispose d'aucun `REDIS_URL` à lui fournir (*code uniquement*).
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 redis_port = "6379"
@@ -1375,14 +1375,14 @@ redis_auth = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un tel périmètre a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id`, et `admin_ip_ranges` doit ne pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1392,7 +1392,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1403,11 +1403,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le log affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit néanmoins.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 # Audit logging is real
@@ -1430,16 +1430,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe qu'avec la journalisation d'audit activée.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une IP venait à manquer dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1605,7 +1605,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; elles sont définies par la 
 | `sql_instance_base_name` | voir `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | voir `""` | **Non** | Cible une instance spécifique au lieu de la découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

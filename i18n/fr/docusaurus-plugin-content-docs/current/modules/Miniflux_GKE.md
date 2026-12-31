@@ -172,7 +172,7 @@ Par défaut, la charge de travail est exposée via une adresse IP Cloud Load Bal
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriques de GKE et de Cloud SQL vont vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des règles d'alerte optionnels sont disponibles. Le point d'entrée journalise son mode de connexion `DATABASE_URL` au démarrage — ce qui s'avère utile lors du diagnostic de la connectivité à la base de données.
 

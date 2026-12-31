@@ -80,7 +80,7 @@ Dans votre propre projet, ou une fois que la fenêtre de 30 jours ci-dessus est 
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Jellystat s'exécute sous la forme d'un conteneur Node.js/Express unique (avec une interface React intégrée) sur Cloud Run v2. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -129,7 +129,7 @@ minimum et maximum d'instances.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la
 concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Jellystat stocke toutes les données de lecture et d'analyse dans une instance Cloud SQL for PostgreSQL 15 managée. Le service se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix. Lors du premier déploiement, un job d'initialisation crée la base de données de l'application et l'utilisateur. Jellystat applique ensuite automatiquement ses propres migrations de schéma au démarrage.
 
@@ -199,7 +199,7 @@ disponibilité et des stratégies d'alerte facultatifs.
 
 ---
 
-## 3. Jellystat Application Behaviour {#3-jellystat-application-behaviour}
+## 3. Comportement de l'application Jellystat {#3-jellystat-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation s'exécute `db-init.sh`
   en utilisant `postgres:15-alpine`. Il se connecte via le Cloud SQL Auth Proxy et
@@ -294,7 +294,7 @@ avec un comportement standard.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sorties | Description |
 |---|---|
@@ -317,7 +317,7 @@ avec un comportement standard.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
 > dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

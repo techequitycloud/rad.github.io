@@ -81,7 +81,7 @@ GKE maintient au moins un pod en cours d'exécution, de sorte que Fider ne passe
 - **Conserver les données au préalable.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui. Veillez donc à copier la sauvegarde la plus récente avant la suppression si vous souhaitez la conserver.
 - **Noter vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous devez saisir à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (Lab sessions) pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient Fider dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour son propre compte. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés (Managed Environments) pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné (wallet) qu'il alimente et règle directement avec le client. Si le solde du portefeuille faibli, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -90,7 +90,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud issus de l'API Cloud Billing Catalog ; tarifs propres de RAD et estimation des crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Suppression et restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration ; [Tarification de Fider Pro](https://fider.io/pricing). Les prix sont susceptibles d'évoluer ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Fider s'exécute sous la forme d'un unique service web Go. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -121,7 +121,7 @@ Fider s'exécute sous la forme d'un unique service web Go. Le déploiement relie
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définies. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Fider workload {#a-gke-autopilot--the-fider-workload}
+### A. GKE Autopilot — la charge de travail Fider {#a-gke-autopilot--the-fider-workload}
 
 Les pods Fider sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par les pods. L'autoscaling horizontal (Horizontal Pod Autoscaling) dimensionne le déploiement entre le nombre minimum et maximum de réplicas.
 
@@ -135,7 +135,7 @@ Les pods Fider sont planifiés sur Autopilot, qui facture le processeur et la m�
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment vs StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Fider stocke toutes les données applicatives (publications, votes, commentaires, utilisateurs, paramètres) dans une instance gérée Cloud SQL for PostgreSQL 15. Les pods y accèdent de manière privée via le conteneur secondaire (sidecar) **Cloud SQL Auth Proxy** sur la boucle locale `127.0.0.1` ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, le Job `db-init` crée le rôle applicatif et la base de données ; Fider exécute ensuite ses propres migrations au démarrage.
 
@@ -189,7 +189,7 @@ Deux secrets sont générés automatiquement et stockés dans Secret Manager : `
 
 Le nom du secret contenant le mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour l'intégration Secret Store CSI et la rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing (`service_type = LoadBalancer`). Un domaine personnalisé doté d'un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée afin que l'adresse persiste lors des redéploiements. Définissez `BASE_URL` (via `environment_variables`) sur l'URL externe une fois que l'adresse IP est connue.
 
@@ -202,7 +202,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe Cloud 
 
 Consultez [App_GKE](App_GKE.md) pour les détails concernant les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les flux de sortie standard (stdout/stderr) des pods sont acheminés vers Cloud Logging ; les métriques GKE et Cloud SQL sont acheminées vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des règles d'alerte optionnels sont disponibles.
 
@@ -215,7 +215,7 @@ Les flux de sortie standard (stdout/stderr) des pods sont acheminés vers Cloud 
 
 ---
 
-## 3. Fider Application Behaviour {#3-fider-application-behaviour}
+## 3. Comportement de l'application Fider {#3-fider-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le Job `db-init` exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il se connecte via Cloud SQL Auth Proxy et crée de manière idempotente le rôle et la base de données `fider`, accorde les privilèges, réattribue la propriété du schéma `public` au rôle applicatif, et signale au sidecar du proxy de s'arrêter pour que le pod Job se termine. Le job peut être réexécuté sans risque.
 - **Migrations de schéma au démarrage.** Le point d'entrée personnalisé exécute `./fider migrate` avant de lancer le serveur (la commande `CMD` de l'image est remplacée uniquement par `./fider`). Les migrations sont idempotentes, de sorte que la mise à niveau de la version de l'application applique les modifications de schéma au prochain démarrage sans nécessiter d'étape de migration séparée.
@@ -260,11 +260,11 @@ Les flux de sortie standard (stdout/stderr) des pods sont acheminés vers Cloud 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Fider sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -272,7 +272,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `application_version` | `latest` | Version (release) de Fider à exécuter, sous la forme d'un tag exact de son image. `latest` désigne la version testée `v0.42.0`, ce qui évite qu'un site ne change de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez les modifications. Un tag mobile tel que `stable` suit chaque nouvelle version sans test préalable et n'est pas recommandé. |
 | `admin_email` | `admin@example.com` | Adresse e-mail de l'administrateur du site. Fider n'utilise pas de mots de passe : les utilisateurs se connectent via un lien envoyé par e-mail. Sur un site ne comportant aucun utilisateur, le module crée cet administrateur ainsi qu'un premier lien de connexion (Secret Manager, sortie `admin_sign_in_link_secret` : ajoutez sa valeur à l'adresse du site ; ce lien fonctionne une seule fois, dans un délai de sept jours). Chaque connexion ultérieure requiert un serveur de messagerie. (ex. : `you@example.com`) |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -284,14 +284,14 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `enable_cloudsql_volume` | `true` | Conteneur secondaire Cloud SQL Auth Proxy pour les connexions. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Fider dans Artifact Registry avant le déploiement. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires. Configurez ici un véritable serveur SMTP (`EMAIL_SMTP_*`, `EMAIL_NOREPLY`) ou l'élément externe `BASE_URL`. Ne définissez pas `DATABASE_URL`, `JWT_SECRET` ou `PORT`. |
 | `secret_environment_variables` | `{}` | Correspondance entre variable d'environnement et nom de secret Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -300,27 +300,27 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `session_affinity` | `ClientIP` | Routage avec affinité (par défaut). |
 | `container_protocol` | `http1` | Fider sert du trafic HTTP/1.1 standard. |
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `null` | Utilise par défaut la logique intégrée du module. Fider stocke son état dans PostgreSQL, de sorte que des PVC par pod ne sont pas requis. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Laisser désactivé : Fider stocke les pièces jointes dans PostgreSQL et n'écrit jamais sur le point de montage. Les pods s'appuyant sur NFS se déploient avec `Recreate`. |
 | `nfs_mount_path` | `/opt/fider/storage` | Chemin de montage à l'intérieur du conteneur. |
 
-### Group 15 — Redis Cache & Queue {#group-15--redis-cache--queue}
+### Groupe 15 — Cache et file d'attente Redis {#group-15--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Fider s'appuie sur Postgres ; laissez désactivé sauf si vous déportez ces éléments vers Redis. |
 | `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Pertinent uniquement si Redis est activé. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -332,7 +332,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -364,7 +364,7 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
 | `admin_sign_in_link_secret` | Secret Secret Manager contenant le premier lien de connexion de l'administrateur : ajoutez sa valeur à l'adresse du site. Il fonctionne une seule fois, dans les sept jours suivant le job `fider-first-admin`. |
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -393,7 +393,7 @@ Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Fider sur GKE Autopilot](../labs/Fider_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Fider sur Google Cloud Run](Fider_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

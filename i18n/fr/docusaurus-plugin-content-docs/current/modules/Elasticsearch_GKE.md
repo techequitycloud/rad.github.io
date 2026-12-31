@@ -62,7 +62,7 @@ _Note : la vue d'ensemble de ce module indique qu'il est entièrement autonome, 
 - Elastic (l'entreprise derrière Elasticsearch) vend Elastic Cloud sur une base de paiement à l'usage, basée sur les ressources, sans prix fixe publié à citer ici. La comparaison honnête est donc un VPS nu : une instance Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go coûte environ 24 $ US par mois, ou une instance GCP Compute Engine e2-standard-2 environ 49 $ US — proche de la valeur par défaut de 2 vCPU/4 GiB de ce module — plus votre propre temps pour exécuter et patcher Elasticsearch, l'optimiser pour la JVM et gérer son stockage vous-même.
 - Un nœud unique autogéré n'a pas de prise de clichés automatisée prête à l'emploi ; le module de RAD l'exécute en tant que StatefulSet GKE avec un volume persistant, qui survit à un redémarrage de pod, mais vous devez toujours exporter des clichés pour tout ce que vous ne pouvez pas vous permettre de perdre (voir **Payez uniquement pendant que vous l'utilisez**, ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Elasticsearch s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien
 au-delà du passage à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour un coût
@@ -91,7 +91,7 @@ activité saisonnière — que de le laisser tourner en continu.
   supprimer ce dernier si vous souhaitez récupérer vos index, même pour une pause de 30 jours.
 
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE conserve au moins un pod en cours d'exécution, de sorte qu'il ne passe jamais à zéro de lui-même. L'option
 ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30
@@ -124,7 +124,7 @@ Frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pr
 pour les mécanismes et la fenêtre de pause/restauration.
 
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Elasticsearch s'exécute en tant que charge de travail StatefulSet. Le déploiement associe un ensemble ciblé
 de services Google Cloud :
@@ -250,7 +250,7 @@ true`). Cela évite les limites de débit du registre Elastic et maintient les i
   gcloud artifacts docker images list "$REGION-docker.pkg.dev/$PROJECT/<repo>" --project "$PROJECT"
   ```
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Le Service LoadBalancer expose Elasticsearch sur le port 9200. Une IP externe statique peut
 être réservée. Cloud Armor peut être superposé sur le backend Ingress pour une protection WAF (bien
@@ -400,7 +400,7 @@ spécifiques ou notables pour Elasticsearch sont listés ; toutes les autres ent
 | `secret_rotation_period` | `2592000s` | Cadence de notification de rotation de Secret Manager. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -462,7 +462,7 @@ La persistance des données est essentielle — toutes les données d'index Elas
 | `cron_jobs` | `[]` | CronJobs Kubernetes récurrents (par exemple, tâches de gestion du cycle de vie des index). |
 | `additional_services` | `[]` | Services GKE sidecar ou auxiliaires déployés avec Elasticsearch. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration CI/CD standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
@@ -490,29 +490,29 @@ pour l'image Elasticsearch mise en miroir :
 | `image_retention_days` | `30` | Âge après lequel les images sont éligibles à la suppression. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options de chiffrement CMEK. |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Expression Cron (UTC) du CronJob `SERVICE-files-export`, qu'un site doté d'un disque de données obtient : un snapshot du disque est archivé dans le bucket de sauvegardes (`backups/backup-<time>.tar.gz`), avec les fichiers tels qu'ils étaient à ce moment-là. Il ne s'agit pas d'un snapshot Elasticsearch ; envisagez également les snapshots Elasticsearch natifs vers GCS. Voir [App_GKE](App_GKE.md), Groupe 17. |
 | `backup_retention_days` | `7` | Nombre de jours pendant lesquels le job de sauvegarde conserve ses archives (les plus anciennes sont supprimées une fois qu'une nouvelle est terminée ; les trois plus récentes sont conservées) ; à augmenter pour la production ou la conformité. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_domain` | `false` | Provisionner un Ingress pour le nom d'hôte personnalisé + le certificat géré. Ne prend effet que lorsque `application_domains` n'est pas vide. |
 | `application_domains` | `[]` | Noms d'hôtes à desservir. |
 | `reserve_static_ip` | `false` | IP externe stable lors des redéploiements. |
 | `network_tags` | `["nfsserver"]` | Tags réseau des pods GKE pour les règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 L'IAP est **déconseillé** pour Elasticsearch — préférez des contrôles au niveau
 du réseau (`enable_network_segmentation`, règles de pare-feu). Les variables IAP sont présentes
 par souci d'exhaustivité.
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Exiger une connexion Google devant Elasticsearch. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
@@ -541,7 +541,7 @@ par souci d'exhaustivité.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le
 plus rapide de localiser et d'explorer les ressources en cours d'exécution.

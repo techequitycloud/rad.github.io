@@ -84,7 +84,7 @@ GKE maintient au moins un pod en cours d'exécution, de sorte que Focalboard ne 
 - **Conservez vos données au préalable.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui. Copiez donc la dernière sauvegarde à l'extérieur avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant dispose de Focalboard dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements managés, pour les sociétés de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il alimente, et règle les comptes directement avec le client. Si le portefeuille s'épuise, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -93,7 +93,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Tarifs publics de Google Cloud provenant de l'API Cloud Billing Catalog ; tarifs propres à RAD et estimation des crédits journaliers issus de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration. Les prix sont sujets à modification ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Focalboard s'exécute sous la forme d'un unique workload web Go/React. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -126,7 +126,7 @@ Focalboard s'exécute sous la forme d'un unique workload web Go/React. Le déplo
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Focalboard workload {#a-gke-autopilot--the-focalboard-workload}
+### A. GKE Autopilot — la charge de travail Focalboard {#a-gke-autopilot--the-focalboard-workload}
 
 Par défaut, Focalboard s'exécute sous la forme d'un **StatefulSet** (car `stateful_pvc_enabled =
 true` est la valeur par défaut du module), ce qui confère au pod unique une identité stable et son propre PVC. Si vous désactivez le PVC de bloc, le workload se résout en un `Deployment` à la place.
@@ -141,7 +141,7 @@ true` est la valeur par défaut du module), ce qui confère au pod unique une id
 
 Consultez [App_GKE](App_GKE.md), groupe 6 (Backend Config) et groupe 7 (StatefulSet/PVC) pour savoir comment le type de workload et la mise à l'échelle Autopilot sont résolus.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Focalboard stocke toutes les données de l'application (tableaux, cartes, blocs, utilisateurs) dans une instance Cloud SQL pour PostgreSQL 15 managée. Les pods y accèdent via le sidecar **Cloud SQL Auth Proxy** sur `127.0.0.1:5432` ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, le job `db-init` (`postgres:15-alpine`) crée de manière idempotente la base de données de l'application, le rôle et les privilèges — le binaire de Focalboard exécute ensuite les migrations de schéma au démarrage.
 
@@ -187,7 +187,7 @@ Un secret spécifique à Focalboard est généré automatiquement et stocké dan
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, le workload est exposé via une adresse IP Cloud Load Balancing externe (`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse persiste lors des redéploiements) avec un Ingress Kubernetes pour le routage de domaine personnalisé activé (`enable_custom_domain = true`).
 
@@ -200,7 +200,7 @@ Par défaut, le workload est exposé via une adresse IP Cloud Load Balancing ext
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les flux de sortie standard (stdout/stderr) des pods sont envoyés vers Cloud Logging ; les métriques de GKE et de Cloud SQL vont vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels sont disponibles (`uptime_check_config.enabled` par défaut à `false`).
 
@@ -213,7 +213,7 @@ Les flux de sortie standard (stdout/stderr) des pods sont envoyés vers Cloud Lo
 
 ---
 
-## 3. Focalboard Application Behaviour {#3-focalboard-application-behaviour}
+## 3. Comportement de l'application Focalboard {#3-focalboard-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il attend que Cloud SQL accepte les connexions, crée de manière idempotente le rôle de l'application (privilège `CREATEDB`) et la base de données, accorde tous les privilèges sur la base de données, accorde/réassigne le schéma `public` à l'utilisateur de l'application (la réassignation du propriétaire du schéma est non fatale en cas d'échec), puis signale au sidecar Cloud SQL Auth Proxy de s'arrêter (`quitquitquit`) afin que le pod du job se termine. Le job peut être relancé en toute sécurité (`execute_on_apply = true`).
 - **Pas de job de migration séparé — Focalboard migre lui-même au démarrage.** Le commentaire du module `Focalboard_Common` l'indique explicitement : "Focalboard runs its own schema migrations on boot; no Postgres extensions are required." (Focalboard exécute ses propres migrations de schéma au démarrage ; aucune extension Postgres n'est requise.) L'utilisateur de l'application a besoin d'une propriété complète du schéma `public` pour que cela fonctionne, ce que `db-init.sh` accorde.
@@ -231,11 +231,11 @@ Les flux de sortie standard (stdout/stderr) des pods sont envoyés vers Cloud Lo
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la seule et même manière qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Focalboard sont listés ; tous les autres paramètres d'entrée sont hérités de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -244,7 +244,7 @@ Les variables sont regroupées exactement de la seule et même manière qu'elles
 | `admin_username` | `siteadmin` | Nom du premier compte. Utilisé une seule fois, sur un site sans aucun compte. |
 | `admin_email` | `admin@example.com` | Adresse du premier compte. Utilisé une seule fois ; définissez la vôtre. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -253,7 +253,7 @@ Les variables sont regroupées exactement de la seule et même manière qu'elles
 | `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy (boucle locale `127.0.0.1:5432`) — requis sur GKE. |
 | `container_image_source` | `custom` | Construit `FROM mattermost/focalboard` comme un wrapper léger ajoutant le point d'entrée cloud. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -270,21 +270,21 @@ Les variables sont regroupées exactement de la seule et même manière qu'elles
 | `stateful_pvc_mount_path` | `/data` | Doit correspondre à `filespath` de Focalboard ; également transmis en tant que `data_dir` à `Focalboard_Common`, ce qui définit `FOCALBOARD_FILESPATH`. |
 | `stateful_pvc_storage_class` | `standard-rwo` | Persistent Disk équilibré basé sur SSD ; sollicite le quota plus strict `SSD_TOTAL_GB` (voir [App_GKE](App_GKE.md) / conventions du dépôt concernant le passage aux HDD). |
 
-### Group 10 — Observability {#group-10--observability}
+### Groupe 10 — Observabilité {#group-10--observability}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/`, délai de 60s, 30 essais @ 15s | Régit la sonde de démarrage réelle du conteneur (câblée via `Focalboard_Common`, et non la sonde générique `startup_probe_config`). |
 | `liveness_probe` | HTTP `/`, délai de 60s, 3 essais @ 30s | Régit la sonde de vivacité réelle du conteneur. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Provisionne Filestore, mais le chemin de stockage des pièces jointes propre à Focalboard (`FOCALBOARD_FILESPATH`) est le PVC de bloc situé à `stateful_pvc_mount_path`, et non le montage NFS — voir la [section 1](#1-overview). |
 | `nfs_mount_path` | `/opt/focalboard/storage` | Emplacement où le volume NFS (actuellement inutilisé par Focalboard) est monté. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -292,7 +292,7 @@ Les variables sont regroupées exactement de la seule et même manière qu'elles
 | `application_database_name` | `focalboard` | Nom de la base de données. Quasiment immuable après le premier déploiement (le renommage isole les données existantes). |
 | `application_database_user` | `focalboard` | Utilisateur de la base de données de l'application ; mot de passe généré automatiquement dans Secret Manager. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -303,7 +303,7 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'[App_GK
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -336,7 +336,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -366,7 +366,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Focalboard sur GKE Autopilot](../labs/Focalboard_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [Focalboard sur Google Cloud Run](Focalboard_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

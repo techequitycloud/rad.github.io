@@ -9,7 +9,7 @@ description: "Lab pratique : déployer Dolibarr sur GKE Autopilot dans votre pro
 
 📖 **[Configuration Guide](https://docs.radmodules.dev/docs/modules/Dolibarr_GKE)**
 
-## Overview {#overview}
+## Vue d'ensemble {#overview}
 
 **Temps estimé :** parcours principal (tâches 1 et 2) environ 45 à 60 minutes, dont une grande partie passée à attendre le build de l'image, le premier déploiement, l'installeur de premier démarrage de Dolibarr et le certificat de la Gateway ; chaque lab de fonctionnalité prend 15 à 40 minutes ; l'ensemble des labs de bout en bout prend environ 9 à 10 heures.
 
@@ -19,20 +19,20 @@ Il s'agit d'un wrapper léger : les éléments spécifiques à Dolibarr provienn
 
 Ce lab porte sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur les fonctionnalités métiers de Dolibarr. Il s'agit de nombreux labs en un : tout le monde déploie et vérifie une base de référence, puis vous choisissez les labs de fonctionnalités qui vous intéressent dans le menu ci-dessous.
 
-### How this lab is organised {#how-this-lab-is-organised}
+### Comment ce lab est organisé {#how-this-lab-is-organised}
 
 - **Partie 1 — Socle (tâches 1 et 2).** Déployer une base de référence avec les valeurs par défaut et la vérifier, y compris la première connexion en tant qu'administrateur généré. Tout le monde réalise cette partie.
 - **Partie 2 — Labs de fonctionnalités.** Un lab par groupe de variables du formulaire de déploiement, numéroté par groupe (Lab 4 = Groupe 4). Après la base de référence, ils sont indépendants les uns des autres et peuvent être exécutés dans n'importe quel ordre. Chacun indique son objectif, son temps, son coût et ses prérequis, puis vous guide à travers les étapes de configuration, d'apply, de vérification, d'exploration et de retour arrière.
 - **Partie 3 — Exploiter, observer, dépanner et supprimer (tâches 3 à 6).**
 
-### What was tested, and how {#what-was-tested-and-how}
+### Ce qui a été testé et comment {#what-was-tested-and-how}
 
 Ce lab a été conçu à partir de tests du code du socle partagé et de déploiements antérieurs de ce catalogue. Chaque étape n'a pas été réexécutée sur ce module. Chaque étape de *Vérification* indique sur quoi elle repose :
 
 - *Vérifié sur* un autre module : l'étape y a été exécutée et ce module utilise le même code de socle.
 - *Code uniquement* : l'étape décrit ce que fait le code et n'a pas été exécutée.
 
-### Lab menu {#lab-menu}
+### Menu des labs {#lab-menu}
 
 | Lab | Groupe | Objectif (ce que vous serez capable de faire) | Temps | Ajoute un coût ? | Configuration externe |
 |---|---|---|---|---|---|
@@ -59,7 +59,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attacher un WAF Cloud Armor qui bloque les injections SQL et les attaques XSS et applique une limitation de débit, et observer ce que fait et ne fait pas `enable_cdn` | 35 min | Oui (règle Armor, équilibreur de charge) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'audit des logs du projet ; parcourir un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -68,7 +68,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution et prouver que chaque modification a pris effet en consultant la charge de travail (workload), le job, le bucket, le secret ou la règle déployés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer ceci vous-même au préalable — la plateforme détecte automatiquement si le module existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -109,7 +109,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 Réexécutez le bloc de noms dérivés après la Tâche 1, une fois que l'espace de noms existe. Deux variables supplémentaires proviennent du déploiement en cours et sont définies dans la Tâche 1 : `HOST` (le nom d'hôte HTTPS public) et `URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Mise à jour sans risque vs avec risque.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées du module. Un champ marqué comme sûr pour la mise à jour (update-safe) peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce repère affiche un avertissement avant sa modification, car le changement risque de détruire ou de remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non marqués sont en lecture seule — il s'agit d'une protection de la plateforme pour un déploiement en production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -120,7 +120,7 @@ Réexécutez le bloc de noms dérivés après la Tâche 1, une fois que l'espace
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle de base (baseline) correspond aux valeurs par défaut du module. Le Groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc traité ici plutôt que dans un lab dédié.
 
@@ -161,7 +161,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme solution de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex., prod, dev, t1) — la limite supérieure est fixée par la limite de 30 caractères des identifiants de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Health.** `/` est la page de connexion de Dolibarr et ne nécessite aucune authentification. C'est le chemin des sondes de vivacité et de disponibilité (readiness) et de la vérification de santé de la Gateway, qui nécessite un `200` littéral :
 
@@ -215,23 +215,23 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objective:** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **You will:** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent à un espace de noms (namespace), un Deployment et un bucket **déjà existants**.
 **Time:** 15 min · **Cost:** aucun au-delà des objets d'alerte et de tableau de bord · **Prerequisites / external setup:** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Destinataires des e-mails d'alerte Cloud Monitoring. Une liste non vide active également la surveillance : un canal de notification e-mail par adresse, des alertes d'utilisation processeur et mémoire, et un tableau de bord GKE. N'accorde aucun accès IAM. |
 | `resource_labels` | `{}` | Oui | Libellés clé-valeur appliqués à toutes les ressources créées par ce module. À utiliser pour appliquer les politiques organisationnelles de marquage telles que le centre de coûts, l'environnement ou l'équipe propriétaire (par ex. &#123; environment = "dev", team = "platform" &#125;). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -241,11 +241,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur les objets de l'espace de noms (namespace), du Deployment, du compte de service et des buckets. Rien n'est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -265,17 +265,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/" >/dev/null; done`) pour observer l'évolution des graphiques de requêtes et de processeur.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -286,14 +286,14 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objective:** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **You will:** définir un nom d'affichage et une description et trouver où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Time:** 10 min · **Cost:** aucun · **Prerequisites / external setup:** Le paramètre `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -302,18 +302,18 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 | `application_description` | `"Dolibarr wiki on GKE Autopilot"` | Oui | Brève description de l'objectif de l'application. Alimente les annotations du déploiement Kubernetes et la documentation de la plateforme (par ex. 'Dolibarr asset management on GKE'). |
 | `application_version` | `"latest"` | Oui | Tag d'image pour l'image officielle dolibarr/dolibarr et la version de suivi du déploiement. À modifier pour déployer une version différente (par ex. 'latest', 'version-v24.10'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Dolibarr (lab)"                    # shows up in the dashboard title
 application_description  = "Dolibarr lab deployment"           # inert on this module — see below
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail (workload). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Dolibarr (lab)"
@@ -322,17 +322,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 Attendu : le titre du tableau de bord contient `Dolibarr (lab)` ; la charge de travail (workload) est toujours `$SERVICE`. *Vérifié le `App_GKE` ; non réexécuté sur Dolibarr.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Épinglage de version (Version pin) :** la valeur par défaut `latest` n'est **pas** transmise à Docker Hub en tant que `latest` : la configuration de Dolibarr la mappe vers le tag épinglé `24.0.4` et le transmet au Dockerfile conteneurisé en tant qu'argument de build `DOLIBARR_VERSION` (il ne s'agit délibérément pas de `APP_VERSION`, que le socle injecte et qui écraserait cette valeur). Définissez `application_version` sur un tag exact `dolibarr/dolibarr` et l'image est **reconstruite** avec Cloud Build `FROM dolibarr/dolibarr:<tag>`, puis le pod est remplacé ; confirmez avec `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'` et **Home → Admin tools → About Dolibarr**. Le job `dolibarr-install` met d'abord à niveau la base de données ; en cas d'échec, il restaure la base de données et l'ancien pod continue de tourner. Effectuez d'abord une sauvegarde (Lab 17) : le retour à une version antérieure est refusé. L'exemple de tag du formulaire `version-v24.10` n'est pas un format de tag `dolibarr/dolibarr` ; utilisez une version simple telle que le tag épinglé `24.0.4`.
 - **`application_description` est sans effet ici.** La configuration de l'application Dolibarr déclare une entrée `description` mais ne l'utilise jamais dans sa configuration, de sorte que le socle en reçoit une vide quel que soit ce que vous saisissez. Son texte par défaut, *"Dolibarr wiki on GKE Autopilot"*, est copié à partir d'un module wiki.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Un tag qui n'existe pas provoque l'échec de l'étape Cloud Build (`FROM` ne parvient pas à le récupérer) ; la charge de travail (workload) conserve l'image précédente.
 - Le socle utilise la stratégie **Recreate** (NFS est monté), de sorte qu'un déploiement de version entraîne une brève interruption pendant que l'ancien pod s'arrête avant que le nouveau ne démarre.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Dolibarr"
@@ -340,14 +340,14 @@ application_description  = "Dolibarr wiki on GKE Autopilot"
 application_version      = "latest"     # only if you pinned a tag; rebuilds 24.0.4
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Contrôler le nombre de pods en cours d'exécution et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et comprendre quels paramètres de runtime ne sont appliqués qu'à la création de la charge de travail.
 
 **Vous allez :** augmenter les seuils minimal et maximal du HPA et observer l'apparition d'un deuxième pod · allonger le délai d'expiration (timeout) de l'équilibreur de charge · modifier la taille d'un pod et observer son remplacement · constater que le plan refuse un VPA avec un minimum supérieur à 1.
 **Durée :** 30 min · **Coût :** chaque pod supplémentaire est facturé selon ses demandes (requests) de CPU et de mémoire (Autopilot facture les demandes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -373,7 +373,7 @@ application_version      = "latest"     # only if you pinned a tag; rebuilds 24.
 | `upload_max_filesize` | `"64M"` | Oui | Taille maximale d'un fichier unique pouvant être téléchargé via le chargeur de médias Dolibarr ou pour les images de produits WooCommerce. Doit être inférieure ou égale à post_max_size. (ex. : '64M', '256M') |
 | `post_max_size` | `"64M"` | Oui | Taille maximale d'un corps de requête HTTP POST complète acceptée par PHP. Doit être supérieure ou égale à upload_max_filesize pour autoriser le téléchargement de médias de la taille configurée. (ex. : '64M', '256M') |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts
@@ -387,11 +387,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le HPA est mis à jour sur place et met à l'échelle le Deployment à 2 pods en une minute ou deux. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 2  MAXPODS 5  REPLICAS 2
@@ -404,12 +404,12 @@ kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 
 Résultat attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressources affichent les tailles que vous avez définies (Autopilot peut arrondir une taille à une valeur qu'il autorise) : les pods sont remplacés par la nouvelle taille. *Lu à partir du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.* *Vérifié sur `App_GKE`, Groupe 4 ; non réexécuté sur Dolibarr.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la protection du plan :** définissez `enable_vertical_pod_autoscaling = true` alors que `min_instance_count = 2`. La mise à jour échoue au moment du plan avec le message *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Essayez ensuite `min_instance_count = 1` avec le VPA activé : l'application réussit, `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa`, et `kubectl get hpa -n "$NS"` affiche **No resources found**.
 - **Image pré-construite :** Dolibarr utilise `container_image_source = "custom"` (le build avec une enveloppe légère). Passer à `"prebuilt"` avec `container_image = "dolibarr/dolibarr:24.0.4"` met plutôt en miroir l'image amont (upstream) et ignore le build. Sur GKE, l'application devrait quand même démarrer — la commande de démarrage du module (`sh -c 'export DOLI_URL_ROOT=…; exec docker-run.sh apache2-foreground'`) appelle directement le script amont, et les noms `DOLI_DB_*` proviennent des alias du Groupe 16 plutôt que de l'enveloppe — mais il s'agit d'un test *uniquement basé sur le code*, non testé. Cette image s'installe au premier démarrage et ne met jamais à jour une base de données existante. Toute autre image doit écouter sur le port 80 et répondre à `GET /` avec le code 200.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` ne s'appliquent qu'à la **création** sur un déploiement en cours d'exécution : apply vert, pas de diff, aucun changement.
 - Sur Autopilot, vous payez pour les **requêtes (requests)**. Si vous ne définissez pas de requêtes, elles deviennent égales aux limites.
@@ -421,7 +421,7 @@ Résultat attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes
 - `cpu_limit` (par défaut `1000m`) et `memory_limit` (par défaut `2Gi`) dimensionnent le conteneur Dolibarr lorsque `container_resources` est laissé à `null` ; configurez `container_resources` et ils sont ignorés. Tout comme pour `container_resources`, une modification remplace le pod.
 - `php_memory_limit`, `upload_max_filesize` et `post_max_size` définissent les limites PHP via les variables `PHP_INI_*` de l'image. Une vérification au moment du plan refuse un `upload_max_filesize` supérieur à `post_max_size`. *Vérifié dans le pod : 512M, 64M et 64M.*
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count = 1
@@ -433,14 +433,14 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 
 Le HPA repromut l'échelle à un seul pod.
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre de manière sécurisée la configuration et les secrets au pod — les valeurs en clair sous forme de variables d'environnement, les secrets Secret Manager via la synchronisation Secret Manager de GKE, et les valeurs en clair ressemblant à des identifiants retirées automatiquement de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · observer une valeur nommée comme un jeton devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -450,7 +450,7 @@ Le HPA repromut l'échelle à un seul pod.
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de notification de rotation sur les secrets gérés par le module (le suffixe `s` est requis). Publie une notification ; cela ne fait pivoter aucun secret par soi-même — voir le lab 16 pour la rotation réelle des mots de passe de base de données. |
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création/mise à jour d'un secret avant que les étapes dépendantes ne s'exécutent. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -473,11 +473,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les secrets Kubernetes sont mis à jour et le pod est redémarré (rolling). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -501,18 +501,18 @@ gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotatio
 
 Un pod qui est `2/2 Running` constitue en soi une preuve ici : une variable `secretKeyRef` indéchiffrable empêche un pod de démarrer. Dolibarr ignore les variables `LAB_*` ; elles démontrent uniquement la transmission. *Vérifié sur `App_GKE`, groupe 5 ; non rejoué sur Dolibarr.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes effectue une rotation toutes les **120 s** environ, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double souligné (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait pivoter aucun élément — il programme uniquement des notifications.
 - Les valeurs ayant subi une rotation atteignent le secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -524,14 +524,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend & Cluster (Group 6) {#lab-6--gke-backend--cluster-group-6}
+### Lab 6 — Backend GKE et cluster (Groupe 6) {#lab-6--gke-backend--cluster-group-6}
 
 > **Objectif :** isoler l'espace de noms Dolibarr à l'aide d'une NetworkPolicy et ajuster les délais d'arrêt et de déploiement, tout en maintenant le fonctionnement du chemin du répartiteur de charge (load balancer).
 
 **Vous allez :** activer la segmentation réseau ; prouver que Dolibarr accède toujours à Cloud SQL et à son partage NFS, et que le chemin public fonctionne toujours ; ajuster le délai de grâce (grace period) et le délai d'expiration du déploiement.
 **Durée :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** Multi-Cluster Services nécessite une flotte enregistrée ; le service mesh nécessite Cloud Service Mesh — tous deux sont optionnels et ne sont pas requis pour ce lab.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -547,7 +547,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `deployment_timeout` | `1800` | Oui | Durée pendant laquelle l'apply attend la fin du déploiement. |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du déploiement Kubernetes : 'RollingUpdate' (zéro interruption, deux pods se chevauchent brièvement) ou 'Recreate' (arrêter complètement l'ancien pod avant de démarrer le nouveau). Laissez vide pour laisser le système déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 enable_network_segmentation      = true    # default-deny with explicit allow rules
@@ -557,11 +557,11 @@ session_affinity                 = "ClientIP"
 service_type                     = "LoadBalancer"
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Crée une NetworkPolicy ; le modèle de pod change (délai de grâce), ce qui entraîne le redémarrage de Dolibarr (environ une demi-minute sans réponse). 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"
@@ -577,32 +577,32 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationG
 
 La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les plages du répartiteur de charge et des sondes de santé de Google, le DNS, l'IP privée de l'instance Cloud SQL, le serveur NFS et Redis.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Démarrez un pod jetable dans un autre espace de noms et essayez d'atteindre directement Dolibarr — la requête doit expirer :
   `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/`.
 - Lisez les règles de trafic sortant (egress) et notez que la règle Cloud SQL cible l'adresse IP privée réelle de l'instance.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne sont pas update-safe : les modifier relocalise l'application (et recrée la passerelle ainsi que son IP réservée). Si vous devez les épingler, épinglez-les aux valeurs dérivées visibles aujourd'hui (`$CLUSTER`, `$NS`).
 - `deployment_strategy = "RollingUpdate"` exécute brièvement deux pods Dolibarr sur le même partage NFS et la même base de données lors d'une mise à jour, l'un avec les nouveaux fichiers et l'autre avec les anciens. Le texte du formulaire du champ indique qu'il est *"Non référencé"* (*"Not referenced"*) ; il l'est bien — le wrapper le transmet au module socle. La valeur déduite `Recreate` évite précisément ce chevauchement ; ne la remplacez que si vous l'acceptez. Vérifiez le résultat avec `kubectl get deploy "$SERVICE" -n "$NS" -o jsonpath='{.spec.strategy.type}'`.
 - Activer `configure_service_mesh` ou `enable_multi_cluster_service` sans la fonctionnalité de plateforme sous-jacente fait échouer l'apply ou n'a aucun effet utile.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 `enable_network_segmentation = false`, `termination_grace_period_seconds = 30`, `deployment_timeout = 1800`.
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Déplacer la racine de données de Dolibarr, `/var/www/documents`, du partage NFS partagé vers un disque de bloc persistant par pod en basculant la charge de travail vers un StatefulSet, et prouver que les documents survivent au remplacement d'un pod.
 
 **Vous allez :** désactiver le NFS et activer le PVC sur le même chemin · convertir le Deployment en StatefulSet avec un PVC HDD de 10 Gio · importer un document, supprimer le pod et le retrouver dans le pod de remplacement.
 **Durée :** 35 min · **Coût :** un disque persistant standard de 10 Gio (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun. **Ce lab démarre avec une racine de données vide** — voir l'étape 2.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -615,7 +615,7 @@ La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les 
 | `stateful_update_strategy` | `null` | Oui | `RollingUpdate` ou `OnDelete`. |
 | `stateful_fs_group` | `0` | Oui | Pod `fsGroup` : Kubernetes rend le volume accessible en écriture pour ce GID et l'ajoute aux groupes de chaque conteneur, permettant ainsi à une application sans privilèges (non-root) d'écrire. |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Le module utilise déjà le bon chemin pour cela : `stateful_pvc_mount_path` a pour valeur par défaut
 `/var/www/documents`, soit le même chemin que `nfs_mount_path`. Un chemin ne peut comporter qu'un seul volume — le
@@ -641,7 +641,7 @@ possédé par `www-data:www-data`, mais l'identifiant numérique n'a pas été e
 kubectl exec -n "$NS" "$WL" -c "$APP" -- id www-data
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire avertit : `stateful_pvc_enabled` (et par conséquent le type de charge de travail) n'est pas update-safe. Le
 Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte
@@ -656,7 +656,7 @@ et `install.lock` qui se trouvaient sur le NFS n'y sont plus. Le partage NFS `in
 de l'image s'exécute à nouveau au démarrage face à une base de données déjà installée — la même situation que celle
 enregistrée par la référence du 2026-09-10 avant sa correction (l'application est revenue et a répondu normalement, mais l'installeur s'était réexécuté). Effectuez ce lab sur un déploiement neuf, ou copiez d'abord le contenu du partage (`kubectl cp` hors de l'ancien pod, puis dans le nouveau) si vous souhaitez le conserver.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
@@ -678,7 +678,7 @@ le cycle écriture–redémarrage–lecture ont été vérifiés le `App_GKE`,
 Groupe 7 ; les documents de Dolibarr sur un PVC n'ont pas été testés — la référence du 2026-09-10 a prouvé le
 même test de survie sur le partage NFS à la place (Lab 13).*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Laissez `enable_nfs = true` et appliquez : le plan échoue sur le chemin partagé, avant qu'aucun changement ne soit effectué.
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue.
@@ -686,7 +686,7 @@ même test de survie sur le partage NFS à la place (Lab 13).*
   PVC vide, de sorte que chaque réplica voit des documents différents et son propre état d'installeur. Le stockage
   par pod n'est pas un stockage partagé — pour plus d'un réplica, le NFS (par défaut) est la bonne configuration.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` s'applique uniquement à la création sur un StatefulSet : le modifier ultérieurement s'affiche en vert et ne change rien.
 - Modifier `stateful_pvc_storage_class` ultérieurement n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans différence dans le plan.
@@ -694,7 +694,7 @@ même test de survie sur le partage NFS à la place (Lab 13).*
 - Le NFS étant désactivé et Redis activé, `redis_host` doit être défini : l'hôte Redis par défaut est le serveur NFS (Lab 15).
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un bogue du fournisseur). Le changement a généralement bien eu lieu : relancez **Apply** sans modification, l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_nfs                     = true
@@ -715,14 +715,14 @@ PVC. **Les PVC ne sont pas supprimés avec le StatefulSet** — supprimez-les po
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner l'utilisation totale du CPU, de la mémoire et du nombre d'objets par l'espace de noms (namespace), avec des dimensions permettant aux déploiements normaux de s'y intégrer.
 
 **Vous allez :** créer un ResourceQuota avec de la marge · consulter l'utilisation en direct par rapport à celui-ci · constater le rejet par le plan d'une valeur mémoire exprimée en nombre entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -732,7 +732,7 @@ PVC. **Les PVC ne sont pas supprimés avec le StatefulSet** — supprimez-les po
 | `quota_memory_requests` | `""` | Oui | Total des demandes de mémoire. **Suffixe binaire requis** — un entier brut représente des octets et est rejeté au moment du plan. |
 | `quota_memory_limits` | `""` | Oui | Total des limites de mémoire ; ≥ demandes. Suffixe binaire requis. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -745,11 +745,11 @@ quota_memory_limits   = "16Gi"
 Les plafonds de nombre d'objets (`quota_max_pods`, `quota_max_services`, `quota_max_pvcs`) ne figurent pas sur
 le formulaire de ce module et le wrapper ne les transmet pas, de sorte que le quota ne couvre que le CPU et la mémoire.
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -758,17 +758,17 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Résultat attendu : `Used` montre le ou les pods en cours d'exécution — application plus sidecar proxy — largement en dessous de `Hard`. *Vérifié le `App_GKE`, Groupe 8 ; non réexécuté sur Dolibarr.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue sur la validation de la variable avant tout changement.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par ex. `quota_cpu_requests` égal à la valeur utilisée) et effectuez une mise à niveau de version ou `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surplus est refusé (`kubectl get events -n "$NS" | grep -i quota` indique `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms (namespace), y compris les Jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, pas pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les mises à jour progressives (rolling updates).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -776,14 +776,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objective:** Maintenir l'application active lors de perturbations volontaires telles que les mises à niveau de nœuds Autopilot, et répartir les réplicas entre les domaines de défaillance.
 
 **Vous allez :** exécuter deux réplicas avec un PDB qui autorise exactement une éviction · ajouter des contraintes de répartition par topologie (topology spread constraints) et les observer sur le manifeste du pod · apprendre quels valeurs de PDB bloquent définitivement les drains.
 **Temps :** 20 min · **Coût :** un deuxième pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -792,7 +792,7 @@ enable_resource_quota = false
 | `enable_topology_spread` | `false` | Oui | Ajoute la zone et le nœud `topologySpreadConstraints` à la spécification du pod. |
 | `topology_spread_strict` | `false` | Oui | `true` = `DoNotSchedule` (les pods peuvent rester dans l'état Pending) ; `false` = `ScheduleAnyway`. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -803,11 +803,11 @@ enable_topology_spread       = true
 topology_spread_strict       = false  # safe with few replicas/zones
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le PDB est mis à jour, le modèle de pod intègre les contraintes de répartition (ce qui déclenche un déploiement progressif ou rollout), et le HPA passe à 2. Comptez environ 5 à 10 minutes. Sur un StatefulSet (si vous avez conservé le lab 7), vous risquez de rencontrer l'erreur « Missing Resource Identity » du fournisseur : relancez **Update**.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb "$PREFIX-pdb" -n "$NS"                     # MIN AVAILABLE 1  ALLOWED DISRUPTIONS 1
@@ -819,18 +819,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 
 *Vérifié sur `App_GKE`, groupe 9 (après une nouvelle tentative suite à un bug du fournisseur) ; non retesté sur Dolibarr.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` équivaut à `0` — 50 % d'un réplica est arrondi à l'unité supérieure, de sorte qu'un seul pod ne peut jamais être évincé volontairement.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : la planification échoue — un PDB exigeant tous les réplicas bloquerait définitivement les drains de nœuds.
 - `topology_spread_strict = true` avec deux réplicas parvient généralement à se planifier sur Autopilot ; avec plus de réplicas que de zones, surveillez les événements `FailedScheduling`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque chaque opération de drain et de mise à niveau GKE. Conservez une marge.
 - `pdb_min_available = "1"` sur un réplica unique autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 min_instance_count     = 1
@@ -841,14 +841,14 @@ enable_topology_spread = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objective:** Ajuster les sondes qui déterminent le moment où un pod est démarré, vivant et prêt, et ajouter une surveillance synthétique et basée sur des métriques.
 
 **You will:** configurer les délais des sondes et les observer sur le pod en cours d'exécution · créer un test de disponibilité (uptime check) sur l'hôte par défaut `nip.io` · ajouter une règle d'alerte personnalisée.
 **Temps :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** la ressource `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -859,7 +859,7 @@ enable_topology_spread = false
 | `startup_probe` | voir `variables.tf` | Oui | Configuration de la sonde de démarrage Kubernetes, qui détermine quand le conteneur Dolibarr est prêt à recevoir du trafic après son lancement. Kubernetes ne redirigera pas de requêtes vers le pod tant que cette sonde n'aura pas réussi. Dolibarr nécessite un failure_threshold généreux pour laisser le temps d'établir la connexion à la base de données et d'effectuer la configuration initiale au premier démarrage. Exemple : &#123; enabled = true, type = "TCP", path = "/", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 15, failure_threshold = 20 }. |
 | `liveness_probe` | voir `variables.tf` | Oui | Configuration de la sonde de vivacité Kubernetes, qui vérifie périodiquement si le conteneur Dolibarr en cours d'exécution est sain. Si la sonde échoue failure_threshold fois consécutives, Kubernetes redémarre le conteneur. Le chemin '/' (page de connexion) confirme que Dolibarr traite les requêtes. Exemple : &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 300, timeout_seconds = 60, period_seconds = 60, failure_threshold = 3 }. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 **Quels champs de sonde sont actifs sur ce module.** Les sondes de Dolibarr proviennent de `startup_probe` et
 `liveness_probe`, que la configuration de l'application Dolibarr transmet au socle.
@@ -897,11 +897,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Le modèle de pod est modifié (ce qui déclenche un déploiement progressif), un test de disponibilité et une règle d'alerte sont créés. Comptez environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -918,19 +918,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions. *Vérifié sur `App_GKE`, groupe 10 — le câblage de niveau module `liveness_probe` correspond au chemin par défaut du socle ; non retesté sur Dolibarr.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Modifiez `health_check_config.path` en `/nope` et appliquez : les sondes du pod ne changent pas — relisez-les comme décrit ci-dessus. C'est la démonstration d'un champ inerte.
 - Provoquez volontairement une panne de la sonde de vivacité (`liveness_probe.path = "/nope"`) : un chemin qui n'existe pas renvoie un code autre que 200, le kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, et `kubectl get pods` montre une augmentation des redémarrages. Rétablissez la situation rapidement.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un test de disponibilité n'est créé que lorsque l'adresse dispose d'un hôte public stable : un service LoadBalancer avec `reserve_static_ip = true` (testé comme `<ip>.nip.io` en HTTP), un domaine personnalisé, ou la passerelle avec `enable_custom_domain = true`. Sur une IP éphémère ou un service ClusterIP, le test est ignoré silencieusement.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 - Un chemin de sonde qui renvoie du 3xx ou du 204 satisfait le kubelet mais fait échouer la sonde de santé de la passerelle (qui nécessite un code 200 littéral). Le paramètre `/` de Dolibarr renvoyait 200 sur l'IP du pod dans la version de référence du 10-09-2026, car le schéma était installé ; il n'y a donc pas de redirection d'installateur. Conservez ce comportement : ne pointez pas la sonde vers une page nécessitant une authentification, ce qui provoquerait une redirection.
 - Un test de disponibilité sur une application à démarrage lent déclenchera des alertes à chaque redémarrage tant que le pod n'aura pas dépassé son délai de disponibilité.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 liveness_probe = {
@@ -948,7 +948,7 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié et un service complémentaire (sibling) que l'application joint via une URL injectée.
 
@@ -1057,7 +1057,7 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, observer son fonctionnement, et comprendre comment sont configurés le pipeline Cloud Build déclenché par GitHub et le pipeline de promotion Cloud Deploy.
 
@@ -1136,14 +1136,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Prouver que la racine des données de Dolibarr se trouve sur le partage NFS mutualisé et qu'un document survit au remplacement d'un pod — le test exact qui a mis en évidence le défaut de stockage de ce module — et comprendre pourquoi le NFS fournit également Redis.
 
 **Vous allez :** relire le point de montage à l'adresse `/var/www/documents` · importer un document, remplacer le pod et le relire · voir ce que produirait le déplacement du montage.
 **Temps :** 20 min · **Coût :** aucun (serveur NFS mutualisé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1153,7 +1153,7 @@ enable_binary_authorization = false
 | `nfs_instance_name` | `""` | **Non** | Utilise une machine virtuelle NFS spécifique au lieu d'en découvrir une. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour une machine virtuelle NFS intégrée (déploiements autonomes uniquement). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est découvert ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 Rien à modifier : le montage par défaut est déjà le bon. Confirmez que le formulaire affiche
 
@@ -1167,11 +1167,11 @@ nfs_volume_name = "nfs-data-volume"
 
 **Pourquoi ce chemin.** Dolibarr écrit les documents importés, les PDF générés et `install.lock` sous sa racine de données, `dolibarr_main_data_root`, que son fichier `conf.php` généré définit sur `/var/www/documents` ; l'image officielle déclare également ce répertoire en tant que `VOLUME`. Le module montait auparavant le partage sur `/var/lib/dolibarr`, un répertoire dans lequel Dolibarr n'écrit jamais.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Aucune mise à jour n'est nécessaire ; passez directement à la section Vérification.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1192,31 +1192,31 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format=
 
 Un fichier `install.lock` inchangé importe autant que le document : s'il est régénéré, l'installateur s'est exécuté à nouveau sur votre base de données peuplée. *Vérifié dans la référence du 10/09/2026 : avec le partage à l'adresse `/var/www/documents`, un document injecté a survécu au remplacement d'un pod avec un md5 identique et `install.lock` a persisté ; avec l'ancien chemin, un document a disparu et `install.lock` a été régénéré. Les mécanismes du montage NFS sont vérifiés sur `App_GKE`, Groupe 13.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - **Observer l'ancienne défaillance sans altérer vos données** — à lire, sans appliquer : définir `nfs_mount_path` sur n'importe quel autre répertoire vous donne un partage sain, monté et *vide*, tandis que `/var/www/documents` retombe sur le disque éphémère du pod. Tout semble encore correct dans la tâche 2 ; seule une séquence écriture–redémarrage–lecture révèle la perte.
 - Définir `enable_nfs = false` alors que `enable_redis = true` et sans `redis_host` : le plan échoue, car l'hôte Redis par défaut **est** le serveur NFS.
 - Avec `enable_nfs = false` (et sans PVC — Lab 7), la stratégie déduite devient `RollingUpdate` et la racine des données de Dolibarr se trouve sur un disque éphémère : les documents sont perdus à chaque redémarrage. Ne l'exécutez pas de cette manière.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Montez le partage là où l'application **écrit réellement**. Pour Dolibarr, il s'agit de `/var/www/documents`. Un montage sur un mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seule une séquence écriture–redémarrage–lecture le prouve.
 - Deux réplicas partagent ce même partage et le même `install.lock` ; c'est la disposition multi-pod prise en charge (un PVC par pod du Lab 7 ne l'est pas).
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 Rien à annuler. Le partage conserve les documents de Dolibarr ; il est supprimé lorsque le déploiement est effacé.
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur applicatif non root et le chiffrer à l'aide d'une clé gérée par le client.
 
 **Vous allez :** créer un bucket `assets` avec versionnement · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer le chiffrement CMEK sur les buckets.
 **Temps :** 30 min · **Coût :** faible (stockage dans un bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1229,7 +1229,7 @@ Rien à annuler. Le partage conserve les documents de Dolibarr ; il est supprim�
 | `delete_untagged_images` | `true` | Oui | Même portée que ci-dessus. |
 | `image_retention_days` | `30` | Oui | Même portée que ci-dessus. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1249,13 +1249,13 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Avant d'appliquer, lisez les identifiants numériques de `www-data` — le propriétaire des fichiers écrits par Dolibarr, tel qu'enregistré dans la référence du 10/09/2026 — et placez-les à la place de `<uid>` / `<gid>` : `kubectl exec -n "$NS" "$WL" -c "$APP" -- id www-data`.
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas protégés contre les mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le conteneur secondaire (sidecar) Fuse. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1273,20 +1273,20 @@ La liste `storage_buckets` ci-dessus **remplace** l'entrée de bucket `data` par
 
 Ne montez **pas** de bucket par-dessus `/var/www/documents`. Un montage GCS Fuse ne fournit pas le comportement de verrouillage de fichiers et de renommer attendu par le répertoire de données d'une application PHP, et il entrerait en outre en collision avec le montage NFS au même emplacement.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Supprimez les options `uid`/`gid`/mode et écrivez à nouveau. Sur un Deployment, le montage appartient alors à root et un processus non root obtient généralement `Permission denied` — le pilote GKE Fuse ne définit pas par défaut un propriétaire accessible en écriture pour les utilisateurs non root. (Sur un StatefulSet avec `stateful_fs_group` défini, le groupe fsGroup le rend inscriptible pour le groupe à la place — c'est ainsi que cela fonctionnait lors des tests.)
 - Importez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache de statistiques (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` n'est **pas** protégé contre les mises à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre mutualisé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être identique au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1296,14 +1296,14 @@ manage_storage_kms_iam = false
 
 Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GCP ; la clé reste (inutilisée) dans le projet.
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** pointer l'application vers un serveur Redis et comprendre exactement quelles variables le module injecte, avec et sans mot de passe.
 
 **Vous allez :** modifier le port Redis · définir `redis_auth` et observer `REDIS_URL` disparaître et `REDIS_AUTH` apparaître en tant que secret.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun. Redis est **désactivé** par défaut pour Dolibarr, et ce lab inspecte uniquement ce que le module injecte — voir la note ci-dessous quant à l'utilisation effective de Redis par Dolibarr.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Maintien lors d'une mise à jour | Ce qu'elle fait |
 |---|---|---|---|
@@ -1312,7 +1312,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 | `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis est à l'écoute. Doit correspondre au port configuré sur l'instance Redis. Dolibarr l'utilise pour se connecter lors des opérations de cache d'objets (par ex., '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne requiert pas d'authentification. Pour les déploiements en production utilisant Memorystore avec AUTH activé, définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les logs, mais une copie peut être stockée dans l'état Terraform ; restreignez donc l'accès à l'état. La définition d'une valeur MODIFIE également ce que le Socle injecte : tant qu'il est vide, le Socle injecte REDIS_URL (redis://hote:port) ; une fois défini, le Socle injecte REDIS_AUTH sous forme de SECRET plutôt que de simple variable d'environnement et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc la construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true                        # off by default for Dolibarr
@@ -1320,11 +1320,11 @@ redis_port   = "6380"                      # visible change in the pod env
 redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Le secret explicite est mis à jour et le pod redémarre. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep REDIS
@@ -1338,17 +1338,17 @@ Avec `enable_redis = true` et sans mot de passe, `REDIS_URL=redis://<nfs-ip>:<po
 
 **Est-ce que Dolibarr l'utilise ?** Non, du point de vue du module. Le socle injecte les variables `REDIS_*`, mais aucun élément de la configuration de Dolibarr, de son image conteneurisée (wrapper) ou de sa commande de démarrage ne les lit, et la configuration de Dolibarr accepte `enable_redis`, `redis_host` et `redis_port` sans les utiliser. Le texte du formulaire — *"Enables Redis as the Dolibarr object cache backend … persistent object caching"* — décrit le plugin object-cache de WordPress, pas Dolibarr. Activer Redis ici ajoute des variables d'environnement et rien d'autre ; ce lab porte sur l'injection par le socle, et non sur une fonctionnalité de Dolibarr.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'est le comportement par défaut de Dolibarr.
 - Pointez `redis_host` vers l'adresse IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour utiliser un Redis géré.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui lit `REDIS_URL` doit la construire elle-même une fois que `redis_auth` est défini, car le module cesse de composer une URL afin de ne pas y intégrer le mot de passe.
 - Pointer `redis_host` vers une adresse inexistante se déploie sans erreur et échoue uniquement au sein de l'application. Lorsque la segmentation réseau (Lab 6) est activée, la NetworkPolicy autorise le trafic sortant (egress) vers l'hôte Redis configuré.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1358,7 +1358,7 @@ redis_auth   = ""
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** trouver la véritable identité MySQL de Dolibarr, comprendre les cinq alias `DOLI_DB_*` qui permettent à Dolibarr de se connecter, et faire pivoter le mot de passe de la base de données avec un redémarrage planifié.
 
@@ -1366,7 +1366,7 @@ redis_auth   = ""
 **Durée :** 35 min · **Coût :** faible (un job Cloud Run de rotation, un service de répartition et un déclencheur Eventarc) ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Maintien lors d'une mise à jour | Ce qu'elle fait |
 |---|---|---|---|
@@ -1390,18 +1390,18 @@ redis_auth   = ""
 
 **Champs qui ne nomment rien.** `application_database_name` et `application_database_user` (par défaut `dolibarr`) ne choisissent pas les noms : le socle nomme toujours la base de données et l'utilisateur d'après le service, et `printenv DOLI_DB_NAME` dans le pod affiche le nom réel. La paire `postgres_extensions` est réservée à PostgreSQL. `mysql_plugins` installe des plugins pour le serveur MySQL ; Dolibarr n'en a pas besoin. `database_type` doit rester MySQL : la configuration de Dolibarr définit `DOLI_DB_TYPE=mysqli` et son job `db-init` utilise le client MySQL, de sorte que bien que le formulaire propose `POSTGRES`, le choisir provisionne une base de données que Dolibarr n'est pas configuré pour utiliser.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 120
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour**. Crée le job de rotation `<service>-pw-rotator`, un service de répartition, un déclencheur Eventarc et un compte de service dédié au système de rotation. Environ 8 à 15 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # The real database identity, and the aliases (the host points at the proxy sidecar)
@@ -1430,33 +1430,33 @@ curl -s -o /dev/null -w "%{http_code}\n" "${URL}/"     # 200 once the new pod is
 
 Ensuite, **connectez-vous** et ouvrez une page s'appuyant sur la base de données : un code HTTP 200 renvoyé par la seule page de connexion ne prouve pas que le nouveau mot de passe est utilisé. L'installateur de Dolibarr écrit également les paramètres de connexion dans son fichier `conf.php` lors de l'installation ; le fait qu'un redémarrage récupère ou non le nouveau mot de passe depuis l'environnement n'a pas été testé. La rotation elle-même a été vérifiée sur PostgreSQL (`Odoo_GKE`, Groupe 16, après correctifs). Sur Cloud SQL pour MySQL, la rotation n'a pas été testée ; le [lab WordPress](Wordpress_GKE.md) décrit le même parcours. Considérez la rotation MySQL comme du *code uniquement* pour Dolibarr.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Comparez les empreintes (fingerprints) plutôt que les valeurs pour observer le Secret Kubernetes suivre Secret Manager :
   `gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT" | sha256sum`
   par rapport à la clé `DB_PASSWORD` du Secret synchronisé (`kubectl get secret -n "$NS"`).
 - Définissez `application_database_name = "labdolibarr"` et confirmez que `printenv DOLI_DB_NAME` ne change pas et qu'aucune telle base de données n'apparaît (`gcloud sql databases list --instance="$INSTANCE"`).
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Redémarrer après une rotation**, puis se connecter. Un pod conserve le mot de passe avec lequel il a démarré ; une fois l'ancien mot de passe désactivé, les opérations sur la base de données échouent jusqu'à ce que le pod redémarre avec le nouveau.
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours d'exécution.** Cela écrit un nouveau mot de passe dans Secret Manager tandis que la base de données conserve l'ancien, et l'ancienne version du secret est détruite — les connexions échouent jusqu'à ce que le job de configuration de la base de données soit réexécuté (Tâche 3). La rotation est la méthode prise en charge pour modifier le mot de passe.
 - La rotation ne touche jamais le mot de passe administrateur (`DOLI_ADMIN_PASSWORD`) ni `DOLI_INSTANCE_UNIQUE_ID` (notes de la Tâche 6).
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 `enable_auto_password_rotation = false`, puis appliquez. Le job de rotation, le service de répartition, le déclencheur et le compte de service de rotation sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Planifier l'export de la base de données, effectuer une sauvegarde à la demande et savoir comment la restaurer.
 
 **Vous allez :** modifier le planning CronJob et la rétention des sauvegardes · exécuter un export immédiat et trouver le fichier dans le bucket de sauvegarde · parcourir (ou exécuter) la restauration de cet export.
 **Durée :** 25 min · **Coût :** faible (stockage du bucket de sauvegarde) · **Prérequis / configuration externe :** aucun pour l'export. Dolibarr n'inclut **aucun** exemple `backup.sql` (son répertoire de scripts ne contient que `db-init.sh`, le Dockerfile et `entrypoint.sh`), de sorte qu'une restauration utilise un export réalisé ici, et qu'elle **s'effectue par-dessus la base de données active**.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1467,18 +1467,18 @@ Ensuite, **connectez-vous** et ouvrez une page s'appuyant sur la base de donnée
 | `backup_file` | `"backup.sql"` | Yes | Un simple **nom de fichier** dans le bucket de sauvegarde — le module construit lui-même l'URI `gs://`. |
 | `backup_format` | `"sql"` | Yes | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. Le planning du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour en place ; la charge de travail n'est pas modifiée. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
@@ -1504,12 +1504,12 @@ backup_format        = "sql"           # match the file: sql, gz, tar, tgz …
 
 Confirmez ensuite avec `kubectl logs -n "$NS" job/"$SERVICE"-db-import --all-containers`, et définissez `enable_backup_import = false`. Un même fichier n'est pas restauré deux fois : une note dans le bucket de sauvegarde l'empêche. Le chemin d'import a été vérifié sur `App_GKE` avec PostgreSQL ; sur MySQL, il relève du *code uniquement*.
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 - Déplacez un Dolibarr existant : téléversez une archive `mysqldump` de celui-ci dans le bucket de sauvegarde et restaurez-le comme décrit ci-dessus, puis copiez son répertoire de documents sur le partage NFS (`/var/www/documents`). Restaurer la base de données sans les documents laisse des enregistrements pointant vers des fichiers absents. La restauration d'un dump provenant d'une autre version relève du *code uniquement*.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Un import ne remplace jamais de lui-même les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* (« possède déjà des tables…, la sauvegarde n'a donc pas été restaurée »), et la mise à jour échoue. Restaurez dans un nouveau site. Pour remplacer volontairement les données, activez l'autorisation ponctuelle mentionnée par l'erreur ; tout ce qui a été enregistré depuis la sauvegarde sera alors perdu. Un même fichier n'est pas restauré deux fois : une note dans le bucket de sauvegarde l'empêche. Définissez `enable_backup_import = false` une fois la restauration exécutée.
 - Un import **s'effectue par-dessus la base de données active**. Effectuez d'abord un export.
@@ -1517,7 +1517,7 @@ Confirmez ensuite avec `kubectl logs -n "$NS" job/"$SERVICE"-db-import --all-con
 - `backup_file` est un nom de fichier, pas un URI `gs://`.
 - Supprimez votre Job manuel par la suite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1527,14 +1527,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** Exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre a de l'importance · les exécuter en tant qu'utilisateur de l'application · lire le journal du Job prouvant le bon ordre.
 **Durée :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (Étape 1). Le module accorde à la charge de travail le droit de lecture sur ce bucket.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1543,7 +1543,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe à l'intérieur du bucket ; une valeur vide est refusée car elle n'exécuterait silencieusement rien. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécuter en tant qu'utilisateur administrateur (root) de la base de données (pour `CREATE EXTENSION`, les rôles…) au lieu de l'utilisateur de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1562,11 +1562,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 gcloud storage buckets get-iam-policy "gs://$SQL_BUCKET" --format="table(bindings.role,bindings.members)" | grep objectViewer
@@ -1578,18 +1578,18 @@ kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLET
 
 *L'ordre et les lignes de journal ci-dessus ont été vérifiés sur `App_GKE` (Groupe 18) avec PostgreSQL ; le chemin des scripts SQL personnalisés pour MySQL n'a pas été testé — code uniquement pour Dolibarr.* Les deux scripts sont du SQL simple accepté par MySQL. Vérifiez la table depuis l'application : `kubectl exec -n "$NS" "$WL" -c "$APP" -- php -r '$m=new mysqli(getenv("DOLI_DB_HOST"),getenv("DOLI_DB_USER"),getenv("DOLI_DB_PASSWORD"),getenv("DOLI_DB_NAME")); echo $m->query("select count(*) from lab_order_check")->fetch_row()[0], PHP_EOL;'`.
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez n'importe quel script pour que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` s'exécute en tant qu'utilisateur root de l'instance — nécessaire uniquement pour les instructions au niveau du serveur, jamais pour les tables propres à Dolibarr.
 - N'utilisez pas de SQL personnalisé pour modifier le schéma `llx_` de Dolibarr ; son installateur et sa procédure de mise à niveau en ont la charge.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les par `01-`, `02-`…
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant amène le Job à ne rien trouver.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1601,7 +1601,7 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le mentionne également) : `g
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Comprendre l'équilibreur de charge mondial Gateway API par lequel Dolibarr est publié par défaut (son certificat `nip.io`, sa sonde de santé et son IP statique) et le basculer vers votre propre domaine.
 
@@ -1681,7 +1681,7 @@ Si vous avez renommé l'IP statique, le retour en arrière réadresse à nouveau
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à l'application.
 
@@ -1755,7 +1755,7 @@ iap_support_email       = ""
 
 `curl` vers `https://$HOST/` renvoie à nouveau 200. Supprimez le client OAuth dans la Console si vous n'en avez plus besoin.
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le taux de requêtes des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
@@ -1839,7 +1839,7 @@ La règle est dissociée et supprimée. La Gateway est conservée, car `enable_c
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
@@ -2005,7 +2005,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : la charge de travail Kubernetes
 et l'espace de noms, la base de données et l'utilisateur, les secrets Secret Manager, les buckets GCS,
@@ -2039,7 +2039,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
 
 ---
 
-### Dolibarr-specific notes for Tasks 3–6 {#dolibarr-specific-notes-for-tasks-36}
+### Notes propres à Dolibarr pour les tâches 3 à 6 {#dolibarr-specific-notes-for-tasks-36}
 
 - **Le mot de passe administrateur se trouve dans Secret Manager.** `DOLI_ADMIN_PASSWORD`
   (`secret-<tenant><hash>-dolibarr-admin-password`) est généré une seule fois et transmis à l'installateur
@@ -2059,7 +2059,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
   les données du partage NFS. Exportez la base de données (Lab 17) et copiez `/var/www/documents` au préalable si vous avez
   besoin du contenu.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 
@@ -2096,7 +2096,7 @@ Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les défin
 | `prereq_gke_master_cidr_override` | `""` | **Non** | Plan de contrôle `/28` du cluster intégré (inline). Intégré uniquement. **Non transmis par ce wrapper — aucun effet ici.** |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget de temps (wall-clock) pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB (JOB CREATION) - et non du démarrage du pod. Sur Autopilot, cette distinction a de l'importance : le cluster passe à zéro, donc le premier job après une période d'inactivité attend qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le module socle (Foundation) ; main.tf ne le transmet pas, c'est donc la valeur par défaut propre à App_GKE qui s'applique — le même schéma inerte que job_execution_wait_timeout. **Non transmis par ce wrapper — aucun effet ici.** |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

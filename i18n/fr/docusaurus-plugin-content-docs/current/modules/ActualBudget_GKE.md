@@ -173,7 +173,7 @@ Par défaut, une Gateway publique avec HTTPS sur `<reserved-ip>.nip.io` mène au
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring. Un test de disponibilité optionnel (`uptime_check_config`, désactivé par défaut) nécessite un point de terminaison accessible publiquement, ce que fournit la Gateway par défaut.
 
@@ -357,7 +357,7 @@ Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : ActualBudget sur GKE Autopilot](../labs/ActualBudget_GKE.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.
 - [ActualBudget sur Google Cloud Run](ActualBudget_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

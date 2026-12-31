@@ -75,7 +75,7 @@ La majeure partie du coût de fonctionnement de Formbricks provient de la base d
 
 Conservez d'abord vos données : les sauvegardes nocturnes vont dans un bucket situé à l'intérieur du déploiement et sont supprimées avec lui. Veillez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation :** un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans la limite d'un montant défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les cabinets de conseil :** un partenaire exécute l'application pour un client à partir d'un portefeuille isolé qu'il alimente, et règle directement ses comptes avec le client. Si le portefeuille s'épuise, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de prélèvement imprévu. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -83,7 +83,7 @@ Conservez d'abord vos données : les sauvegardes nocturnes vont dans un bucket s
 
 **Sources (8 octobre 2026) :** liste des prix de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression et la restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de suspension et de restauration ; [tarification de Formbricks Cloud](https://formbricks.com/pricing) pour les chiffres de Formbricks Cloud.
 
-## Standard Configuration Reference {#standard-configuration-reference}
+## Référence de la configuration standard {#standard-configuration-reference}
 
 Les zones de configuration suivantes sont fournies par le module sous-jacent `App_GKE`.
 
@@ -122,7 +122,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 
 ---
 
-## How Formbricks GKE Relates to App GKE {#how-formbricks-gke-relates-to-app-gke}
+## Lien entre Formbricks GKE et App GKE {#how-formbricks-gke-relates-to-app-gke}
 
 `Formbricks GKE` transmet toutes les variables à `App GKE` et ajoute un sous-module `Formbricks Common` qui fournit les valeurs par défaut, les secrets et la configuration d'application spécifiques à Formbricks. Les principaux effets sont les suivants :
 
@@ -137,7 +137,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 
 ---
 
-## Group 0: Module Metadata {#group-0-module-metadata}
+## Groupe 0 : Métadonnées du module {#group-0-module-metadata}
 
 Métadonnées de plateforme et d'UI lues par la plateforme RAD pour le référentiel du catalogue, l'ordre des dépendances, la facturation des crédits et le contrôle d'accès. Aucune d'entre elles n'est transmise à `App_GKE` — elles n'ont aucun effet sur l'infrastructure déployée.
 
@@ -164,7 +164,7 @@ Métadonnées de plateforme et d'UI lues par la plateforme RAD pour le référen
 
 ---
 
-## Group 1: Project & Identity {#group-1-project--identity}
+## Groupe 1 : Projet et identité {#group-1-project--identity}
 
 Identique à `App_GKE`.
 
@@ -178,7 +178,7 @@ Identique à `App_GKE`.
 
 ---
 
-## Group 2: Application Identity {#group-2-application-identity}
+## Groupe 2 : Identité de l'application {#group-2-application-identity}
 
 **Le premier compte est créé avant que le site ne soit public.** Sur un site sans aucun compte, le script de démarrage crée `admin_email` (par défaut `admin@example.com`), avec le mot de passe généré provenant du secret Secret Manager se terminant par `-admin-password`. Modifiez-le après la première connexion. Lors de la première connexion, Formbricks demande à cette personne de nommer l'organisation ; un nouveau site n'en a aucune, et les enquêtes ainsi que les clés API en ont besoin. Ensuite, Formbricks n'accepte que les personnes invitées. Si les comptes ne peuvent pas être lus, rien n'est modifié et le site ne démarre pas.
 
@@ -195,7 +195,7 @@ Identique à `App_GKE`.
 
 ---
 
-## Group 3: Runtime & Scaling {#group-3-runtime--scaling}
+## Groupe 3 : Exécution et mise à l'échelle {#group-3-runtime--scaling}
 
 **Valeurs par défaut et comportement spécifiques à Formbricks :**
 
@@ -242,7 +242,7 @@ Identique à `App_GKE` — aucune valeur par défaut spécifique à Formbricks.
 
 ---
 
-## Group 4: Access & Networking {#group-4-access--networking}
+## Groupe 4 : Accès et réseau {#group-4-access--networking}
 
 Les variables réseau suivantes sont disponibles dans `Formbricks GKE` :
 
@@ -266,7 +266,7 @@ Les variables réseau suivantes sont disponibles dans `Formbricks GKE` :
 
 > **Configuration de l'URL Formbricks :** Lors de l'utilisation d'un domaine personnalisé, définissez `webapp_url` pour qu'il corresponde au domaine. Formbricks utilise cette valeur pour générer les URI de redirection NextAuth.js, les liens de confirmation par e-mail et les URL de partage d'enquêtes. Une non-correspondance entre l'URL réelle du service et `webapp_url` rompt l'authentification et génère des liens brisés dans les e-mails d'enquêtes.
 
-## Group 4b: Custom SQL Scripts {#group-4b-custom-sql-scripts}
+## Groupe 4b : Scripts SQL personnalisés {#group-4b-custom-sql-scripts}
 
 Identique à `App_GKE`. Exécute des scripts SQL personnalisés depuis un bucket GCS lors de l'initialisation, en plus (et non à la place) du job `db-init` fourni par `Formbricks_Common`.
 
@@ -279,7 +279,7 @@ Identique à `App_GKE`. Exécute des scripts SQL personnalisés depuis un bucket
 
 ---
 
-## Group 4c: Resource Quotas {#group-4c-resource-quotas}
+## Groupe 4c : Quotas de ressources {#group-4c-resource-quotas}
 
 Identique à `App_GKE`. Crée un objet ResourceQuota Kubernetes limitant le total des CPU, de la mémoire et du nombre d'objets dans l'espace de noms Formbricks — utile dans les clusters partagés. Les valeurs de mémoire nécessitent des suffixes binaires (`Gi`/`Mi`) ; les entiers bruts sont traités comme des octets et bloquent la planification de tous les pods.
 
@@ -296,7 +296,7 @@ Identique à `App_GKE`. Crée un objet ResourceQuota Kubernetes limitant le tota
 
 ---
 
-## Group 4d: VPC Service Controls {#group-4d-vpc-service-controls}
+## Groupe 4d : VPC Service Controls {#group-4d-vpc-service-controls}
 
 Identique à `App_GKE`.
 
@@ -310,7 +310,7 @@ Identique à `App_GKE`.
 
 ---
 
-## Group 5: Environment Variables & Secrets {#group-5-environment-variables--secrets}
+## Groupe 5 : Variables d'environnement et secrets {#group-5-environment-variables--secrets}
 
 `Formbricks Common` injecte automatiquement les variables d'environnement suivantes. Vous n'avez pas besoin de les définir dans `environment_variables` :
 
@@ -351,7 +351,7 @@ Les variables de secrets restantes (`secret_rotation_period`, `secret_propagatio
 
 ---
 
-## Group 6: Backup & Maintenance {#group-6-backup--maintenance}
+## Groupe 6 : Sauvegarde et maintenance {#group-6-backup--maintenance}
 
 **Valeurs par défaut spécifiques à Formbricks :**
 
@@ -375,7 +375,7 @@ Les variables de secrets restantes (`secret_rotation_period`, `secret_propagatio
 
 ---
 
-## Group 7: CI/CD & GitHub Integration {#group-7-cicd--github-integration}
+## Groupe 7 : CI/CD et intégration GitHub {#group-7-cicd--github-integration}
 
 Identique à `App_GKE`. Variables disponibles : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
@@ -383,7 +383,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## Group 8: Jobs & Scheduled Tasks {#group-8-jobs--scheduled-tasks}
+## Groupe 8 : Jobs et tâches planifiées {#group-8-jobs--scheduled-tasks}
 
 **Job `db-init` par défaut de Formbricks :**
 
@@ -405,7 +405,7 @@ Les jobs que vous ajoutez s'exécutent en parallèle de ceux intégrés ; un job
 
 > **Remarque :** Les tâches cron GKE (`cron_jobs`) utilisent les champs CronJob Kubernetes (`restart_policy`, `concurrency_policy`, `failed_jobs_history_limit`, `successful_jobs_history_limit`, `starting_deadline_seconds`, `suspend`) plutôt que les champs de type Cloud Run (`parallelism`, `paused`, `max_retries`, `task_count`) utilisés dans `Formbricks CloudRun`.
 
-## Group 9: Storage & Filesystem — NFS {#group-9-storage--filesystem--nfs}
+## Groupe 9 : Stockage et système de fichiers — NFS {#group-9-storage--filesystem--nfs}
 
 **Valeurs par défaut spécifiques à Formbricks :**
 
@@ -419,7 +419,7 @@ Les jobs que vous ajoutez s'exécutent en parallèle de ceux intégrés ; un job
 
 ---
 
-## Group 10: Storage & Filesystem — GCS {#group-10-storage--filesystem--gcs}
+## Groupe 10 : Stockage et système de fichiers — GCS {#group-10-storage--filesystem--gcs}
 
 Les imports de fichiers (images, logos, réponses avec un fichier) sont désactivés par défaut. Définissez `enable_s3_storage = true` pour les activer : le module crée alors un bucket `uploads` et une clé d'accès (HMAC) pour celui-ci. Certaines organisations interdisent de telles clés (`iam.disableServiceAccountKeyCreation`) ; le déploiement échoue alors. Tant qu'il est désactivé, Formbricks affiche « File storage not set up ».
 
@@ -431,7 +431,7 @@ Les variables `create_cloud_storage`, `storage_buckets`, `gcs_volumes`, `manage_
 
 ---
 
-## Group 11: Database Configuration {#group-11-database-configuration}
+## Groupe 11 : Configuration de la base de données {#group-11-database-configuration}
 
 **Valeurs par défaut et restrictions spécifiques à Formbricks :**
 
@@ -466,7 +466,7 @@ Les variables `create_cloud_storage`, `storage_buckets`, `gcs_volumes`, `manage_
 
 ---
 
-## Group 12: Redis Cache {#group-12-redis-cache}
+## Groupe 12 : Cache Redis {#group-12-redis-cache}
 
 Formbricks utilise Redis pour la mise en cache des réponses de l'API, la limitation du débit (rate limiting) et la coordination des jobs en arrière-plan. Redis est **obligatoire pour la mise à l'échelle horizontale** — sans Redis, plusieurs pods Formbricks ne peuvent pas partager l'état du cache, ce qui entraîne des compteurs de limitation de débit en double et des réponses d'API incohérentes.
 
@@ -499,7 +499,7 @@ gcloud redis instances list \
 
 ---
 
-## Group 13: Observability & Health {#group-13-observability--health}
+## Groupe 13 : Observabilité et santé {#group-13-observability--health}
 
 Formbricks expose `/api/v2/health` — un point de terminaison de santé dédié qui renvoie `HTTP 200` uniquement lorsque l'application et sa connexion PostgreSQL sont opérationnelles.
 
@@ -540,7 +540,7 @@ Toutes deux ont pour valeur par défaut `path = "/"`. Pour des vérifications de
 | `uptime_check_config` | 10 | `{ enabled = false, path = "/" }` |
 | `alert_policies` | 10 | `[]` |
 
-## Group 14: Reliability Policies {#group-14-reliability-policies}
+## Groupe 14 : Politiques de fiabilité {#group-14-reliability-policies}
 
 Identique à `App_GKE`. Variables disponibles : `enable_pod_disruption_budget` (par défaut `true`), `pdb_min_available` (par défaut `"1"`), `enable_topology_spread` (par défaut `false`), `topology_spread_strict` (par défaut `false`).
 
@@ -548,7 +548,7 @@ Pour les déploiements Formbricks de production avec `max_instance_count > 1`, d
 
 ---
 
-## Group 15: Stateful Workloads {#group-15-stateful-workloads}
+## Groupe 15 : Charges de travail avec état {#group-15-stateful-workloads}
 
 Lorsque `stateful_pvc_enabled = true`, le module utilise automatiquement un type de charge de travail `StatefulSet`. Cela provisionne une PVC par pod pour le stockage local de Formbricks.
 
@@ -566,7 +566,7 @@ Lorsque `stateful_pvc_enabled = true`, le module utilise automatiquement un type
 
 ---
 
-## Module Outputs {#module-outputs}
+## Sorties du module {#module-outputs}
 
 `Formbricks GKE` expose les sorties suivantes :
 
@@ -591,7 +591,7 @@ Lorsque `stateful_pvc_enabled = true`, le module utilise automatiquement un type
 
 ---
 
-## Exploring with the GCP Console {#exploring-with-the-gcp-console}
+## Explorer avec la console GCP {#exploring-with-the-gcp-console}
 
 Après le déploiement, utilisez la console GCP pour observer et exploiter le déploiement GKE de Formbricks.
 
@@ -747,7 +747,7 @@ gcloud builds list \
   --format="table(id, status, createTime, duration)"
 ```
 
-## Configuration Pitfalls & Sensible Defaults {#configuration-pitfalls--sensible-defaults}
+## Pièges de configuration et valeurs par défaut judicieuses {#configuration-pitfalls--sensible-defaults}
 
 > Niveaux de risque : **Critique** (perte de données, panne complète, faille de sécurité) — **Élevé** (service indisponible ou dégradation importante) — **Moyen** (fonctionnalité dégradée ou coût accru) — **Faible** (impact mineur).
 
@@ -771,7 +771,7 @@ gcloud builds list \
 | `stateful_pvc_size` | `"10Gi"` | **Moyen** | Les téléversements de fichiers de questionnaires augmentent rapidement. `10Gi` est un minimum pour le développement. Provisionnez 50 à 100 Gi pour les déploiements de production actifs acceptant les pièces jointes. La taille du PVC peut être augmentée mais pas réduite sans migration de données. |
 | `enable_cloud_armor` | `false` | **Moyen** | Sans Cloud Armor, le panneau d'administration Formbricks n'est protégé que par la propre authentification de Formbricks. Activez-le pour tout déploiement de production accessible publiquement. |
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Formbricks sur GKE Autopilot](../labs/Formbricks_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Formbricks sur Google Cloud Run](Formbricks_CloudRun.md) — la même application sur Cloud Run, pour lorsque vous avez besoin de l'autre cible de déploiement.

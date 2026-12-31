@@ -61,7 +61,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Grocy n'a pas d'offre SaaS hébergée officielle — il n'est livré qu'en tant que logiciel auto-hébergé, il s'agit donc d'une comparaison VPS vs. pile gérée par RAD, et non RAD vs. un abonnement.
 - Ce qu'un VPS nu ne vous offre pas : sauvegardes automatiques du fichier de données SQLite, rotation des secrets ou surveillance — la pile gérée de RAD couvre ces aspects même si la base de données sous-jacente ici n'est qu'un fichier.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage majeur d'un projet géré par RAD : il ne coûte rien lorsqu'il est mis en pause.
 La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (via la suppression douce récupérable de 30 jours propre à Google). Contrairement à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : tout le projet s'arrête simplement et aucun frais n'est facturé pendant cette période, puisque la facturation est déjà dissociée.
@@ -96,7 +96,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Grocy s'exécute en tant que conteneur nginx + php-fpm (l'image amont LinuxServer.io `grocy`, non modifiée) sur GKE Autopilot sous forme de **StatefulSet**. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -196,7 +196,7 @@ avec des vérifications de disponibilité et des stratégies d'alerte facultativ
 
 ---
 
-## 3. Grocy Application Behaviour {#3-grocy-application-behaviour}
+## 3. Comportement de l'application Grocy {#3-grocy-application-behaviour}
 
 - **Aucune configuration de base de données au premier déploiement.** Grocy n'a pas de base de données externe ni de job `db-init` — il crée et migre son propre schéma SQLite intégré sous `/config` lors du premier démarrage.
 - **La durabilité de `/config` dépend du PVC, pas d'une base de données gérée.** Étant donné que l'état complet de Grocy (base de données, configuration, imports, sauvegardes) réside dans des fichiers sur `/config`, la fiabilité du PVC de blocs *garantit* la fiabilité du déploiement. Confirmez que le PVC est lié et inscriptible avant de faire confiance à toute donnée qui y est écrite.
@@ -326,7 +326,7 @@ Toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec un comp
 
 ---
 
-## 6. Outputs {#6-outputs}
+## 6. Sorties {#6-outputs}
 
 | Sortie | Description |
 |---|---|
@@ -349,7 +349,7 @@ Toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec un comp
 
 ---
 
-## 7. Configuration Pitfalls & Sensible Defaults {#7-configuration-pitfalls--sensible-defaults}
+## 7. Pièges de configuration et valeurs par défaut judicieuses {#7-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
 > dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

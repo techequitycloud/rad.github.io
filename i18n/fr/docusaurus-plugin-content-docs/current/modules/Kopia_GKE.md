@@ -336,7 +336,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | État de l'audit logging et de CMEK. |
 | `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -370,7 +370,7 @@ La configuration d'application spécifique à Kopia est décrite dans
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Kopia sur GKE Autopilot](../labs/Kopia_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Kopia Common — Configuration d'application partagée](Kopia_Common.md) — la configuration partagée par les deux cibles de déploiement.

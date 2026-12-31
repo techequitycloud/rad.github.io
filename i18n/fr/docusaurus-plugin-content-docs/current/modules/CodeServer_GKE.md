@@ -111,7 +111,7 @@ Contrairement aux applications s'appuyant sur une base de données, il associe u
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the code-server workload {#a-gke-autopilot--the-code-server-workload}
+### A. GKE Autopilot — la charge de travail code-server {#a-gke-autopilot--the-code-server-workload}
 
 code-server s'exécute sous la forme d'un pod unique sur Autopilot (un StatefulSet par défaut, car `stateful_pvc_enabled = true` ; un Deployment lorsque le PVC est désactivé). Autopilot facture le processeur et la mémoire que le pod demande effectivement.
 
@@ -157,7 +157,7 @@ Lorsque `enable_password = true` (par défaut), un `PASSWORD` aléatoire de 24 c
 
 L'ID du secret apparaît dans la sortie `codeserver_password_secret_id`. Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, une passerelle publique avec HTTPS sur `<reserved-ip>.nip.io` mène au site (`enable_custom_domain = true`) ; le Service sous-jacent est `ClusterIP`. Définissez `application_domains` pour votre propre domaine. Pour maintenir le site en interne, définissez `enable_custom_domain = false` et `service_type = "ClusterIP"`. Conservez `enable_password = true` sur un site public : l'éditeur inclut un terminal.
 
@@ -170,7 +170,7 @@ Par défaut, une passerelle publique avec HTTPS sur `<reserved-ip>.nip.io` mène
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 La sortie standard et les erreurs (stdout/stderr) du pod sont acheminées vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des règles d'alerte facultatifs sont disponibles (un test de disponibilité nécessite un point de terminaison externe accessible).
 
@@ -183,7 +183,7 @@ La sortie standard et les erreurs (stdout/stderr) du pod sont acheminées vers C
 
 ---
 
-## 3. code-server Application Behaviour {#3-code-server-application-behaviour}
+## 3. Comportement de l'application code-server {#3-code-server-application-behaviour}
 
 - **Pas de configuration de base de données au premier déploiement.** code-server n'a pas de base de données SQL et aucun job d'initialisation. Le pod démarre dès que le conteneur se lie à `0.0.0.0:8080` (défini via `BIND_ADDR`).
 - **Pas de migrations.** La mise à niveau de `application_version` redémarre un nouveau pod sur l'image la plus récente ; il n'y a pas de schéma à migrer.
@@ -197,18 +197,18 @@ La sortie standard et les erreurs (stdout/stderr) du pod sont acheminées vers C
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour code-server sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -216,7 +216,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés (labels) appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -224,7 +224,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | Tag de l'image code-server ; `latest` épingle vers `4.151.0` au moment du build. Éinglez une version (release) en production. |
 | `enable_password` | `true` | Génère un `PASSWORD` d'éditeur aléatoire et l'exige à la connexion. **Conservez cette option activée pour tout déploiement exposé à l'extérieur.** |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -236,7 +236,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_cloudsql_volume` | `false` | code-server n'a pas de Cloud SQL — conserver à false. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image code-server dans Artifact Registry. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -246,7 +246,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `namespace_name` | `""` | Généré automatiquement à partir de `application_name` + `tenant_id` lorsqu'il est vide. |
 | `termination_grace_period_seconds` | `60` | Permet à code-server de vider (flush) les écritures en cours avant un SIGKILL. |
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -257,7 +257,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `stateful_pod_management_policy` | `null` | `OrderedReady` recommandé pour des redémarrages sécurisés. |
 | `stateful_fs_group` | `3000` | `fsGroup` au niveau du pod pour que le PVC soit inscriptible par le groupe (code-server s'exécute en UID 1000 / GID 2000). |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -266,28 +266,28 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `uptime_check_config` | `{ enabled = false, path = "/health" }` | Test de disponibilité (uptime) Cloud Monitoring ; désactivé par défaut (nécessite un point de terminaison externe). |
 | `alert_policies` | `[]` | Règles d'alerte sur les métriques. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | NFS est désactivé par défaut ; l'espace de travail utilise GCS FUSE ou un PVC bloc, pas NFS. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage si NFS est activé. |
 
-### Group 15 — Redis Cache & Queue {#group-15--redis-cache--queue}
+### Groupe 15 — Cache et file d'attente Redis {#group-15--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_redis` | _(forcé à `false`)_ | Non applicable à code-server ; le wrapper remplace la valeur par défaut d'App_GKE qui est `true`. |
 | `redis_auth` | `""` | Non applicable ; transmis au socle pour des raisons de compatibilité. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `db_name` | `codeserverdb` | Non référencé — code-server n'a pas de base de données SQL ; transmis pour des raisons de compatibilité. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `codeserveruser` | Non référencé — transmis pour des raisons de compatibilité. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -299,7 +299,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -330,7 +330,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -355,7 +355,7 @@ Pour le comportement du socle référencé tout au long de ce document — IAM e
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : code-server sur GKE Autopilot](../labs/CodeServer_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [code-server sur Google Cloud Run](CodeServer_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

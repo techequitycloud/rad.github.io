@@ -113,7 +113,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspect the workload** — déploiement, pods et autoscaler horizontal :
 
@@ -136,7 +136,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -151,7 +151,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour faire face aux modes de défaillance les plus fréquents. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions de phpMyAdmin.
 
@@ -174,15 +174,15 @@ Consultez la section *Configuration Pitfalls & Sensible Defaults* du guide de co
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait « oublier » le déploiement à RAD). Cette action supprime tout ce que le module a créé : la charge de travail Kubernetes, l'espace de noms (namespace), la Gateway et l'image Artifact Registry. Étant donné que phpMyAdmin ne provisionne aucune base de données, aucun secret Secret Manager ni aucun bucket de stockage propre, ce module n'a rien d'autre à nettoyer — le serveur MySQL/MariaDB vers lequel il pointait n'est **pas** touché (il est géré ailleurs, généralement par Services_GCP ou un autre module d'application). Les ressources possédées par **Services_GCP** (le VPC, le cluster GKE, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
-| Task | Type | Outcome |
+| Tâche | Type | Résultat |
 |---|---|---|
 | 1 — Deploy | Automated | Le module compile/met en miroir l'image et déploie uniquement la charge de travail GKE + Gateway — aucune base de données, aucun secret ni aucun bucket de stockage n'est créé |
 | 2 — Access & verify | Manual | Connexion au cluster ; la page de connexion renvoie 200 ; confirmation de la cible MySQL configurée ; authentification avec les identifiants propres de ce serveur |

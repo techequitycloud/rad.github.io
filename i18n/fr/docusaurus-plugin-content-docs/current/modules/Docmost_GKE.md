@@ -161,7 +161,7 @@ la stratégie `Recreate` pour les mises à jour afin d'éviter que deux pods n'�
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail
 (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Docmost stocke toutes les données applicatives (espaces, pages, commentaires, utilisateurs, permissions) dans une
 instance gérée Cloud SQL for PostgreSQL 15. Les pods l'atteignent de manière privée par l'intermédiaire du sidecar
@@ -248,7 +248,7 @@ Par défaut, la charge de travail est exposée via une adresse IP de Cloud Load 
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; les métriques de GKE et de Cloud SQL vont vers Cloud
 Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte facultatifs sont disponibles.
@@ -466,7 +466,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -497,7 +497,7 @@ d'application spécifique à Docmost partagée avec la variante Cloud Run est d�
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Docmost sur GKE Autopilot](../labs/Docmost_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Docmost sur Google Cloud Run](Docmost_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

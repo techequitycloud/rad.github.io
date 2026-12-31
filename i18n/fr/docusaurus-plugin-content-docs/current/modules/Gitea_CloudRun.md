@@ -80,7 +80,7 @@ Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket �
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [tarification de Gitea Cloud](https://about.gitea.com/pricing) pour les chiffres de Gitea Cloud.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Gitea s'exécute sous la forme d'un conteneur binaire Go unique sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -128,7 +128,7 @@ Gitea s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement e
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Gitea stocke toutes les données relationnelles (utilisateurs, métadonnées des dépôts, tickets, pull requests, état des Actions) dans une instance gérée Cloud SQL for PostgreSQL 15, accessible via l'**IP privée du VPC** (aucun point de terminaison public). Lors du premier déploiement, un job `db-init` crée le rôle applicatif et la base de données préfixés par le tenant.
 
@@ -143,7 +143,7 @@ Gitea stocke toutes les données relationnelles (utilisateurs, métadonnées des
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Filestore (NFS) and Cloud Storage {#c-filestore-nfs-and-cloud-storage}
+### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
 Les données des dépôts (dépôts Git bruts, objets LFS et pièces jointes des tickets) sont écrites sous `GITEA__server__APP_DATA_PATH` sur un partage **NFS** monté dans le service, ce qui garantit leur persistance entre les redémarrages et les révisions. Un bucket **Cloud Storage** `data` est également provisionné, et les sauvegardes planifiées atterrissent dans le bucket de sauvegarde du socle. L'environnement d'exécution gen2 est requis pour les montages NFS.
 
@@ -206,7 +206,7 @@ Les journaux des conteneurs sont acheminés vers Cloud Logging ; les métriques 
 
 ---
 
-## 3. Gitea Application Behaviour {#3-gitea-application-behaviour}
+## 3. Comportement de l'application Gitea {#3-gitea-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job `db-init` (`postgres:15-alpine`) attend l'instance Cloud SQL, puis crée de manière idempotente le rôle d'application préfixé par le tenant (avec `CREATEDB`), crée la base de données Gitea possédée par ce rôle et accorde les privilèges. Le job s'exécute à chaque apply (`execute_on_apply = true`, jusqu'à 3 nouvelles tentatives) et peut être relancé en toute sécurité.
 - **Routage de la base de données au moment de l'exécution.** Le point d'entrée de la plateforme journalise une ligne telle que `Gitea DB wired: host=… sslmode=… name=… user=…` à chaque démarrage, puis passe le relais au point d'entrée standard de Gitea (qui écrit toutes les variables d'environnement `GITEA__*` dans `app.ini` et lance le serveur sous s6). Lorsque `DB_HOST` démarre avec `/`, il est traité comme le répertoire de sockets du Cloud SQL Auth Proxy (`SSL_MODE=disable`) ; un hôte de boucle locale (loopback) désigne un sidecar proxy (`disable`) ; toute autre valeur correspond à l'IP privée sur TCP (`SSL_MODE=require`).
@@ -275,7 +275,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 6 — Environment Variables, Secrets & Public URL {#group-6--environment-variables-secrets--public-url}
+### Groupe 6 — Variables d'environnement, secrets et URL publique {#group-6--environment-variables-secrets--public-url}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -289,7 +289,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -311,7 +311,7 @@ Comportement standard d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). E
 | `storage_buckets` | un bucket `data` | Bucket GCS provisionné par la fondation. |
 | `application_domains` | `[]` | Noms d'hôtes personnalisés pour l'équilibreur de charge externe — maintenir synchronisé avec `public_domain`. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -353,7 +353,7 @@ Les entrées Redis (`enable_redis`, `redis_host`, `redis_port`, `redis_auth`) so
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -383,7 +383,7 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

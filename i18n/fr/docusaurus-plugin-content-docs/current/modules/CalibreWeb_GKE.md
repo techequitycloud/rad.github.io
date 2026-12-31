@@ -77,7 +77,7 @@ Dans votre propre projet, ou une fois la fenêtre de restauration de 30 jours pa
 - La majeure partie du coût de fonctionnement est généralement constituée par la base de données et/ou la machine virtuelle ou le cluster de fichiers/cache partagés. Ils ne s'arrêtent que lorsque plus rien d'autre dans le projet ne les utilise, de sorte que la suppression de Calibre-Web alors qu'une autre application partage le projet ne permet d'économiser que la partie calcul propre à Calibre-Web.
 - **Conservez vos données d'abord.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui. Veillez donc à copier la sauvegarde la plus récente avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance l'ensemble des places, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il alimente, et règle ses comptes directement avec le client. Si le portefeuille s'épuise, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux de ce dernier.
@@ -86,7 +86,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics Google Cloud issus de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits journaliers issus de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde concernant le bucket de sauvegarde ; les prix sont sujets à modification, veuillez vérifier chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Calibre-Web s'exécute en tant que charge de travail unique avec état. Elle ne possède **aucune base de données externe** — l'intégralité de son état (la base de données de l'application, la base de données de métadonnées de la bibliothèque Calibre, la configuration, le cache et les journaux) réside dans des fichiers SQLite internes sous `/config`. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -173,7 +173,7 @@ Un secret Calibre-Web est généré automatiquement et stocké dans Secret Manag
 
 Remarque : le secret injecté n'est pas appliqué automatiquement comme identifiant de connexion Calibre-Web — voir la section §3 pour les identifiants réels de première connexion. Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 `service_type` a pour valeur par défaut **`LoadBalancer`**, de sorte que le site dispose d'une adresse publique dès le premier déploiement. `enable_custom_domain = true` provisionne également une ressource Kubernetes Gateway API ; celle-ci ne route rien tant que vous n'avez pas défini `application_domains` sur un nom d'hôte réel. Définissez `service_type = "ClusterIP"` pour un site accessible uniquement par le cluster.
 
@@ -188,7 +188,7 @@ Conservez `preserve_client_ip = true` (valeur par défaut de ce module) tant que
 
 Consultez [App_GKE](App_GKE.md) pour les détails concernant les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring. Les tests de disponibilité (uptime checks) sont désactivés par défaut (`uptime_check_config.enabled = false`).
 
@@ -201,7 +201,7 @@ Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriq
 
 ---
 
-## 3. Calibre-Web Application Behaviour {#3-calibre-web-application-behaviour}
+## 3. Comportement de l'application Calibre-Web {#3-calibre-web-application-behaviour}
 
 - **Aucun job d'initialisation par défaut.** `initialization_jobs` a pour valeur par défaut `[]` ; Calibre-Web gère son propre stockage SQLite et ne nécessite aucun amorçage de base de données (il n'y a pas de job `db-init` car `database_type = "NONE"`). Seuls les jobs fournis par l'utilisateur sont exécutés.
 - **Image de type wrapper léger, sans point d'entrée personnalisé.** Le Dockerfile est `FROM lscr.io/linuxserver/calibre-web:${CALIBREWEB_VERSION}` sans aucun script de point d'entrée supplémentaire — le processus d'initialisation s6 de LinuxServer s'exécute sans modification. `image_source = "custom"` est défini uniquement pour que le socle construise et mette en miroir l'image dans Artifact Registry.
@@ -220,11 +220,11 @@ Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriq
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Calibre-Web sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -233,7 +233,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `application_display_name` | `Calibre-Web` | Nom convivial à des fins d'affichage. |
 | `description` | `Calibre-Web — a web app for browsing, reading and downloading ebooks from a Calibre library.` | Remplit la description de la charge de travail GKE. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -244,7 +244,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `enable_cloudsql_volume` | `false` | Correctement désactivé — Calibre-Web n'utilise pas Cloud SQL. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image dans Artifact Registry pour éviter les limitations de taux (rate limits) de Docker Hub. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -253,7 +253,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `preserve_client_ip` | `true` | Transmet à Calibre-Web l'adresse réelle du visiteur ; la connexion en dépend derrière l'équilibreur de charge simple. |
 | `session_affinity` | `None` | Pas de routage persistant (sticky) par défaut (un réplica unique rend cette option sans objet à l'échelle par défaut). |
 
-### Group 7 — StatefulSet Configuration {#group-7--statefulset-configuration}
+### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -270,40 +270,40 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `enable_pod_disruption_budget` | `true` | Activé par défaut (contrairement à la plupart des modules). |
 | `pdb_min_available` | `1` | Avec `max_instance_count = 1`, un PDB de `1` bloque effectivement l'éviction volontaire de l'unique pod jusqu'à ce qu'il puisse être replanifié. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` / `liveness_probe` (from `CalibreWeb_Common`) | HTTP `/` | `/` redirige vers la page de connexion, ce que Kubernetes accepte. L'équilibreur de charge sollicite `/login`, car il n'accepte qu'un code `200`. |
 | `uptime_check_config.enabled` | `false` | Les tests de disponibilité sont désactivés par défaut. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Le protocole NFS n'est **pas** utilisé par Calibre-Web — la persistance est assurée par le PVC du StatefulSet (ou GCS FUSE en mode de déploiement) à la place. |
 | `network_tags` | `["nfsserver"]` | Inclut par défaut le tag `nfsserver` même si le NFS est désactivé par défaut ; sans effet de bord mais uniquement pertinent si vous activez NFS séparément. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine lui-même les tags de ses machines. |
 
-### Group 14 — Cloud Storage {#group-14--cloud-storage}
+### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Provisionne toujours le bucket avec le suffixe `storage`, mais voir le §2.C — il n'est pas monté tant que `stateful_pvc_enabled = true` (valeur par défaut). |
 
-### Group 15 — Redis {#group-15--redis}
+### Groupe 15 — Redis {#group-15--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_redis` | `true` (déclaré) | **Inerte** — `main.tf` force en dur `enable_redis = false` lors de l'appel au socle, quelle que soit la valeur de cette variable. Calibre-Web n'utilise pas Redis. |
 | `redis_host` / `redis_port` | `""` / `6379` | Déclarées pour la mise en miroir des variables du socle mais **non transmises** à App_GKE. |
 
-### Group 16 — Database {#group-16--database}
+### Groupe 16 — Base de données {#group-16--database}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `NONE` | Défini par `CalibreWeb_Common` ; aucune instance Cloud SQL, base de données ou utilisateur n'est créé. Toutes les autres variables `database_*`/`sql_*` de ce groupe sont explicitement indiquées comme "Non référencées" (Not referenced). |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -315,7 +315,7 @@ Toutes les autres entrées suivent le comportement standard [App_GKE](App_GKE.md
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -345,7 +345,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -376,7 +376,7 @@ est décrite dans **[CalibreWeb_Common](CalibreWeb_Common.md)**.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Calibre-Web sur GKE Autopilot](../labs/CalibreWeb_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [Calibre-Web sur Google Cloud Run](CalibreWeb_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.
