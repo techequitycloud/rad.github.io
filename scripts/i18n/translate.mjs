@@ -11,6 +11,8 @@
 //   --max-calls N    stop cleanly after N model calls (default 150). Pages not
 //                    started are listed in the summary; a page cut off half-way
 //                    keeps its previous French. 0 = no limit.
+//   --max-usd N      stop cleanly once the tokens used cost N dollars (list price
+//                    in PRICES; Vertex only; calls under way still finish).
 //   --model ID       override TRANSLATE_MODEL.
 //   --force          translate an explicitly named page even when its French is
 //                    already up to date (default: skip it, it would cost a call
@@ -22,12 +24,12 @@
 //              (default global), TRANSLATE_MODEL (default gemini-3.5-flash-lite;
 //              a larger model, e.g. gemini-3.8-flash, is opt-in with --model).
 //              Auth: GOOGLE_ACCESS_TOKEN if set, else `gcloud auth print-access-token`
-//              (refreshed every 45 minutes) -- in CI, gcloud is signed in through
+//              (asked for again every 5 minutes) -- in CI, gcloud is signed in through
 //              Workload Identity Federation, so no key is stored anywhere.
 //              Every request carries labels {caller: "docs-translate"}, so the
 //              billing export attributes the spend.
 //   anthropic  Claude. Env: ANTHROPIC_API_KEY, TRANSLATE_MODEL (default claude-sonnet-5).
-// TRANSLATE_CONCURRENCY (default 4).
+// TRANSLATE_CONCURRENCY (default 10).
 //
 // Only what changed is sent. A STALE page (stale.mjs: the English moved on since
 // the French was stamped) is split at its H2/H3 headings; every section whose
@@ -49,7 +51,7 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import {ROOT, frenchFor, readText, readMarker, sha12, markerLine, writeMarker, headCommit, analyse, englishIds, INLINE_CODE} from './lib.mjs';
+import {ROOT, frenchFor, readText, readMarker, sha12, markerLine, writeMarker, headCommit, analyse, englishIds, INLINE_CODE, multisetDiff, leftInEnglish} from './lib.mjs';
 import {checkFile} from './check.mjs';
 
 const args = process.argv.slice(2);
@@ -60,25 +62,33 @@ const flagValue = (name) => {
 const PROVIDER = process.env.TRANSLATE_PROVIDER || 'vertex';
 const MODEL = flagValue('--model') || process.env.TRANSLATE_MODEL || (PROVIDER === 'vertex' ? 'gemini-3.5-flash-lite' : 'claude-sonnet-5');
 const MAX_CALLS = Number(flagValue('--max-calls') ?? 150);
+const MAX_USD = Number(flagValue('--max-usd') ?? 0);
 const DRY_RUN = args.includes('--dry-run');
 const FORCE = args.includes('--force');
 /** Share of a page's words that may change before it is cheaper and safer to translate it whole. */
 const INCREMENTAL_MAX_CHANGED = 0.6;
-/** USD per 1M tokens (input, output), list price, for the --dry-run estimate only. */
+/** USD per 1M tokens (input, output), list price: for --dry-run, --max-usd and the cost in the summary. */
 const PRICES = {
   'gemini-2.5-flash-lite': [0.1, 0.4],
   'gemini-2.5-flash': [0.3, 2.5],
   'gemini-2.5-pro': [1.25, 10],
   'claude-sonnet-5': [3, 15],
+  // From third-party price lists; not confirmed on Google's own page (2026-12-31).
+  'gemini-3.5-flash-lite': [0.3, 2.5],
 };
-const CONCURRENCY = Number(process.env.TRANSLATE_CONCURRENCY || 4);
+const CONCURRENCY = Number(process.env.TRANSLATE_CONCURRENCY || 10);
 const KEY = process.env.ANTHROPIC_API_KEY;
 const VERTEX_PROJECT = process.env.VERTEX_PROJECT;
 // Gemini 3.x is served only on the `global` location (NOT_FOUND in us-central1),
 // and `global` has no regional host prefix: https://aiplatform.googleapis.com.
 const VERTEX_LOCATION = process.env.VERTEX_LOCATION || 'global';
 const VERTEX_HOST = VERTEX_LOCATION === 'global' ? 'aiplatform.googleapis.com' : `${VERTEX_LOCATION}-aiplatform.googleapis.com`;
-const CHUNK_WORDS = 4500;
+// Small on purpose. With 4,500 words and splits only at H2, one lab part reached
+// 10,000 words, and the lite model then left whole paragraphs in English: 82 of
+// 111 pages failed for it in the run of 2026-12-31.
+const CHUNK_WORDS = 1200;
+/** Times one part is sent before the page gives up on it. */
+const PIECE_TRIES = 3;
 const RULES = readFileSync(path.join(ROOT, 'scripts/i18n/prompt.md'), 'utf8');
 
 const SYSTEM = `${RULES}
@@ -86,16 +96,24 @@ const SYSTEM = `${RULES}
 ## Output contract
 Return ONLY the translated markdown of the part you are given: no preamble, no
 commentary, and do not wrap it in a code fence. Do not write the provenance
-marker; the tooling adds it.`;
+marker; the tooling adds it. Translate every heading, paragraph, list item and
+table cell: no English sentence may be left.`;
 
 /** One model call: the provider's streamed text for this prompt. */
 const callModel = (user) => (PROVIDER === 'vertex' ? callGemini(user) : callClaude(user));
 
+/** Tokens the provider reported for this run (Vertex only). */
+const spent = {input: 0, output: 0};
+const spentUSD = () => (PRICES[MODEL] ? (spent.input * PRICES[MODEL][0] + spent.output * PRICES[MODEL][1]) / 1e6 : null);
+
 let token = null;
 let tokenAt = 0;
+// gcloud hands out its cached token until that expires, so a token asked for at
+// minute 45 can end at minute 60. Asking often costs nothing; keeping a token for
+// 45 minutes failed 194 pages with 401 in the run of 2026-12-31.
 function googleToken() {
   if (process.env.GOOGLE_ACCESS_TOKEN) return process.env.GOOGLE_ACCESS_TOKEN;
-  if (!token || Date.now() - tokenAt > 45 * 60 * 1000) {
+  if (!token || Date.now() - tokenAt > 5 * 60 * 1000) {
     token = execFileSync('gcloud', ['auth', 'print-access-token'], {stdio: ['ignore', 'pipe', 'pipe']}).toString().trim();
     tokenAt = Date.now();
   }
@@ -139,14 +157,23 @@ async function callGemini(user) {
       await new Promise((r) => setTimeout(r, 2 ** attempt * 2000));
       continue;
     }
+    if (res.status === 401 && attempt < 4) {
+      token = null;
+      await new Promise((r) => setTimeout(r, attempt * 5000));
+      continue;
+    }
     if (!res.ok) throw new Error(`Vertex ${res.status}: ${(await res.text()).slice(0, 300)}`);
     let text = '';
     let finish = null;
+    let usage = null;
     await readSse(res, (msg) => {
+      usage = msg.usageMetadata ?? usage;
       const cand = msg.candidates?.[0];
       for (const p of cand?.content?.parts ?? []) if (p.text) text += p.text;
       if (cand?.finishReason) finish = cand.finishReason;
     });
+    spent.input += usage?.promptTokenCount ?? 0;
+    spent.output += (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0);
     if (finish && finish !== 'STOP') throw new Error(`Gemini stopped early: ${finish}`);
     return text.replace(/^\s*```(?:markdown|md)?\n([\s\S]*?)\n```\s*$/, '$1');
   }
@@ -202,7 +229,7 @@ function chunk(text) {
     if (inFrontmatter && idx > 0 && line === '---') inFrontmatter = false;
     const f = line.match(/^\s*(`{3,}|~{3,})/);
     if (f) fence = fence ? (line.trim().startsWith(fence) ? null : fence) : f[1];
-    if (!fence && !inFrontmatter && /^## /.test(line) && words(cur.join('\n')) >= CHUNK_WORDS) {
+    if (!fence && !inFrontmatter && /^#{2,3} /.test(line) && words(cur.join('\n')) >= CHUNK_WORDS) {
       parts.push(cur.join('\n'));
       cur = [];
     }
@@ -398,7 +425,7 @@ function userPrompt(piece, {enRel, label, feedback}) {
     masked.masked,
     '</english>',
   ].filter(Boolean).join('\n\n');
-  return {text, saved: masked.saved, maskedChars: masked.masked.length};
+  return {text, masked: masked.masked, saved: masked.saved, maskedChars: masked.masked.length};
 }
 
 const pieceLabel = (plan, k, n) =>
@@ -449,6 +476,55 @@ function stampIds(text, ids) {
   return lines.join('\n');
 }
 
+/** A key the model added to the frontmatter (it likes sidebar_label) is dropped. */
+function dropExtraKeys(en, fr) {
+  const head = /^---\n([\s\S]*?)\n---\n/;
+  const e = en.match(head);
+  const f = fr.match(head);
+  if (!e || !f) return fr;
+  const keys = new Set([...e[1].matchAll(/^([\w-]+):/gm)].map((m) => m[1]));
+  const kept = f[1].split('\n').filter((l) => !/^[\w-]+:/.test(l) || keys.has(l.match(/^[\w-]+/)[0]));
+  return `---\n${kept.join('\n')}\n---\n` + fr.slice(f[0].length);
+}
+
+/**
+ * What is wrong with one translated part, compared with its English; empty when
+ * it is good. Lost or repeated code is reported by its token (sent and answer
+ * are the masked texts), because the model never sees the code itself.
+ */
+function pieceProblems(en, fr, sent, answer) {
+  let a, b;
+  try {
+    a = analyse(en);
+    b = analyse(fr);
+  } catch (e) {
+    return [`unparseable: ${e.message}`];
+  }
+  const out = [];
+  const list = (xs) => xs.slice(0, 5).map((x) => JSON.stringify(x).slice(0, 120)).join(', ');
+  const keys = (x) => Object.keys(x.frontmatter).sort().join(', ');
+  if (keys(a) !== keys(b)) out.push(`the frontmatter between the two --- lines must be kept, with exactly these keys: ${keys(a) || 'none'}`);
+  if (a.headings.length !== b.headings.length) out.push(`it has ${b.headings.length} headings, the English has ${a.headings.length}`);
+  if (a.blocks.join('\n') !== b.blocks.join('\n')) out.push('a code block token is missing, repeated or moved');
+  if (a.tableRows !== b.tableRows) out.push(`it has ${b.tableRows} table rows, the English has ${a.tableRows}`);
+  const tokens = (s) => s.match(/⟦[CI]\d+⟧/g) ?? [];
+  const t = multisetDiff(tokens(sent), tokens(answer));
+  if (t.missing.length) out.push(`these tokens are missing: ${t.missing.slice(0, 20).join(' ')}`);
+  if (t.extra.length) out.push(`these tokens are there too often: ${t.extra.slice(0, 20).join(' ')}`);
+  for (const [name, x, y] of [['inline code', a.inlineCode, b.inlineCode], ['link targets', a.links, b.links]]) {
+    const d = multisetDiff(x, y);
+    if (d.missing.length || d.extra.length) out.push(`${name} changed: missing ${list(d.missing)}; extra ${list(d.extra)}`);
+  }
+  const left = leftInEnglish(fr);
+  if (left.english >= 15) out.push(`these parts are still English, translate them: ${list(left.units)}`);
+  return out;
+}
+
+/** Good parts of this run by their English, so that a page's second attempt pays only for the others. */
+const goodParts = new Map();
+/** Parts that used up their tries: a page's second attempt sends each of them once more, not three times. */
+const hopeless = new Set();
+
 async function translatePlan(enRel, plan, feedback, tally) {
   const toSend = plan.pieces.filter((p) => p.en !== undefined);
   const out = [];
@@ -457,11 +533,27 @@ async function translatePlan(enRel, plan, feedback, tally) {
       out.push(piece.keep);
       continue;
     }
-    if (MAX_CALLS > 0 && budget.used >= MAX_CALLS) throw new BudgetExhausted('max-calls reached');
-    const u = userPrompt(piece, {enRel, label: pieceLabel(plan, toSend.indexOf(piece), toSend.length), feedback});
-    budget.used++;
-    tally.calls++;
-    const fr = stampIds(unmaskCode((await callModel(u.text)).replace(/\s+$/, ''), u.saved), piece.ids);
+    const key = piece.ids.join(' ') + '\n' + piece.en;
+    let fr = goodParts.get(key);
+    let problems = null;
+    const first = hopeless.has(key) ? PIECE_TRIES : 1;
+    for (let n = first; fr === undefined; n++) {
+      if (n > first && !reserve(1)) throw new BudgetExhausted('max-calls reached');
+      if (n > first) tally.reserved++;
+      if (MAX_USD > 0 && spentUSD() >= MAX_USD) throw new BudgetExhausted('max-usd reached');
+      if (MAX_CALLS > 0 && budget.used >= MAX_CALLS) throw new BudgetExhausted('max-calls reached');
+      const u = userPrompt(piece, {enRel, label: pieceLabel(plan, toSend.indexOf(piece), toSend.length), feedback: problems?.join('\n') ?? feedback});
+      budget.used++;
+      tally.calls++;
+      const answer = (await callModel(u.text)).replace(/\s+$/, '');
+      const got = dropExtraKeys(piece.en, stampIds(unmaskCode(answer, u.saved), piece.ids));
+      problems = pieceProblems(piece.en, got, u.masked, answer);
+      if (!problems.length) goodParts.set(key, (fr = got));
+      else if (n >= PIECE_TRIES) {
+        hopeless.add(key);
+        fr = got; // the page check decides
+      }
+    }
     // Keep the English piece's trailing blank lines, so the next section starts where it did.
     out.push(fr + piece.en.match(/\s*$/)[0]);
   }
@@ -483,7 +575,8 @@ async function run(enRel, commit) {
     mode ??= plan.mode;
     const need = callsIn(plan);
     if (!reserve(need)) return restore(enRel, frAbs, previous, 'max-calls reached', {budget: true});
-    const tally = {calls: 0};
+    if (MAX_USD > 0 && spentUSD() >= MAX_USD) return restore(enRel, frAbs, previous, 'max-usd reached', {budget: true});
+    const tally = {calls: 0, reserved: need};
     try {
       const fr = stamp(await translatePlan(enRel, plan, feedback, tally));
       mkdirSync(path.dirname(frAbs), {recursive: true});
@@ -497,7 +590,7 @@ async function run(enRel, commit) {
       if (attempt === 2) return restore(enRel, frAbs, previous, String(e.message || e));
     } finally {
       // Hand back what this attempt reserved but did not use (it threw part-way).
-      budget.reserved -= need - tally.calls;
+      budget.reserved -= tally.reserved - tally.calls;
     }
   }
   return restore(enRel, frAbs, previous, feedback);
@@ -518,7 +611,7 @@ function upToDate(enRel) {
 }
 
 // ---- arguments ----
-const WITH_VALUE = new Set(['--max', '--max-calls', '--model']);
+const WITH_VALUE = new Set(['--max', '--max-calls', '--max-usd', '--model']);
 let pages = [];
 for (let i = 0; i < args.length; i++) {
   if (WITH_VALUE.has(args[i])) i++;
@@ -530,6 +623,10 @@ for (const f of ['--max', '--max-calls']) {
     console.error(`${f} needs a whole number`);
     process.exit(2);
   }
+}
+if (!(MAX_USD >= 0) || (MAX_USD > 0 && !(PROVIDER === 'vertex' && PRICES[MODEL]))) {
+  console.error(`--max-usd needs a number, and works only for a Vertex model with a price in PRICES (${MODEL})`);
+  process.exit(2);
 }
 let skippedUpToDate = [];
 if (args.includes('--from-stale')) {
@@ -607,7 +704,7 @@ if (PROVIDER === 'vertex' && !VERTEX_PROJECT) {
 const commit = headCommit();
 const results = [];
 let next = 0;
-let stopped = false;
+let stopped = null;
 await Promise.all(
   Array.from({length: Math.min(CONCURRENCY, pages.length)}, async () => {
     while (!stopped && next < pages.length) {
@@ -615,8 +712,8 @@ await Promise.all(
       const r = await run(page, commit);
       results.push(r);
       if (r.budget) {
-        stopped = true;
-        console.error(`stop ${page} -- --max-calls ${MAX_CALLS} reached`);
+        stopped = r.error.split(' ')[0];
+        console.error(`stop ${page} -- ${r.error}`);
       } else console.error(`${r.ok ? 'ok  ' : 'FAIL'} ${page}${r.ok ? ` (${r.mode})` : ` -- ${String(r.error).split('\n')[0]}`}`);
     }
   }),
@@ -634,7 +731,11 @@ console.log(
       incremental: results.filter((r) => r.ok && r.mode === 'incremental').length,
       calls: budget.used,
       maxCalls: MAX_CALLS || null,
-      stoppedBy: stopped ? 'max-calls' : null,
+      stoppedBy: stopped,
+      inputTokens: spent.input,
+      outputTokens: spent.output,
+      costUSD: spentUSD() === null ? null : Number(spentUSD().toFixed(2)),
+      maxUSD: MAX_USD || null,
       notTranslated,
       failed: results.filter((r) => !r.ok && !r.budget),
     },
@@ -642,5 +743,5 @@ console.log(
     2,
   ),
 );
-if (stopped) console.error(`Stopped at --max-calls ${MAX_CALLS}: ${notTranslated.length} page(s) not translated; run again to continue.`);
+if (stopped) console.error(`Stopped at --${stopped}: ${notTranslated.length} page(s) not translated; run again to continue.`);
 process.exit(results.some((r) => !r.ok && !r.budget) ? 1 : 0);

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import matter from 'gray-matter';
+import grayMatter from 'gray-matter';
 import GithubSlugger from 'github-slugger';
 
 export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
@@ -33,6 +33,19 @@ export const sha12 = (text) => createHash('sha256').update(text).digest('hex').s
 export const headCommit = () => execFileSync('git', ['rev-parse', '--short', 'HEAD'], {cwd: ROOT}).toString().trim();
 
 const MARKER = /<!--\s*translated-from:\s*(\S+)\s*@\s*([0-9a-f]+)(?:\s+sha256:([0-9a-f]+))?\s*-->|\{\/\*\s*translated-from:\s*(\S+)\s*@\s*([0-9a-f]+)(?:\s+sha256:([0-9a-f]+))?\s*\*\/\}/;
+
+/**
+ * gray-matter runs the code of a page that begins with "---js" (its JavaScript
+ * engine calls eval). These scripts parse text written by a model, on a runner
+ * that is signed in to Google Cloud, so only plain "---" YAML is accepted.
+ */
+const noCode = () => {
+  throw new Error('only YAML frontmatter is allowed');
+};
+export function frontMatter(text) {
+  if (/^\uFEFF?---[ \t]*[^\s-]/.test(text)) noCode();
+  return grayMatter(text, {language: 'yaml', engines: {javascript: noCode, js: noCode, coffee: noCode, json: noCode}});
+}
 
 /** {source, commit, sha} from a French file's provenance marker, or null. */
 export function readMarker(text) {
@@ -120,7 +133,7 @@ export function inlineCodeSpans(prose) {
 
 /** Everything the validator compares, extracted from one markdown file. */
 export function analyse(text) {
-  const parsed = matter(text);
+  const parsed = frontMatter(text);
   const {prose, blocks} = splitFences(parsed.content);
   const clean = stripHtmlComments(prose);
   const headings = [];
@@ -157,7 +170,7 @@ const FR_WORDS = new Set("le la les des du et est sont pour avec que cette ce da
  * structure. Returns the words in such units, all words, and the units.
  */
 export function leftInEnglish(text) {
-  const {prose} = splitFences(matter(text).content);
+  const {prose} = splitFences(frontMatter(text).content);
   const clean = stripHtmlComments(prose)
     .replace(/^(?:import|export)\s[\s\S]*?(?=\n\s*\n|$(?![\s\S]))/gm, ' ') // MDX: code, not prose
     .replace(INLINE_CODE, ' ')
