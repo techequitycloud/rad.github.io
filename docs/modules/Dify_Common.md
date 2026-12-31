@@ -93,7 +93,7 @@ entrypoint applies several fixups before handing off to supervisord:
    `DB_EXTRAS`, so pgvector and SQLAlchemy reach the database over TCP with TLS rather than a
    socket.
 2. **`$(VAR)` placeholders re-resolved.** `DB_USERNAME`, `DB_DATABASE`, `REDIS_HOST`,
-   `CELERY_BROKER_URL`/`CELERY_BACKEND`, `EVENT_BUS_REDIS_URL`, and `PGVECTOR_PASSWORD` are all
+   `CELERY_BROKER_URL`/`CELERY_BACKEND`, `EVENT_BUS_REDIS_URL`, and the `PGVECTOR_*` connection values are all
    re-exported explicitly from the now-fully-resolved container environment (see §5) instead of
    relying on their literal `$(...)` values.
 3. **Web URL override.** If `DIFY_WEB_URL` is present (injected by the CloudRun/GKE variant when
@@ -143,7 +143,8 @@ correctly on first boot:
   pgvector connection variables set from platform-injected placeholders. `PGVECTOR_PASSWORD`
   is likewise re-exported by `entrypoint.sh` from the resolved `DB_PASSWORD` secret, since the
   static `$(DB_PASSWORD)` placeholder is declared before the secret env block and is never
-  substituted by Cloud Run.
+  substituted by Cloud Run. The host, the user and the database are filled in the same way when
+  they still hold a literal `$(...)`; a vector database set by hand is left alone, its password included.
 - **Service URLs** — `CONSOLE_API_URL`, `CONSOLE_WEB_URL`, `SERVICE_API_URL`, `APP_API_URL`,
   `APP_WEB_URL`, and `FILES_URL` all default to `var.service_url` (the URL passed in from the
   wrapper module). `entrypoint.sh` overrides `CONSOLE_WEB_URL`/`APP_WEB_URL` to `DIFY_WEB_URL`
