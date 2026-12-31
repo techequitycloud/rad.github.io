@@ -1,15 +1,15 @@
 ---
-title: "Gitea Common — Configuration applicative partagée"
-description: "Référence de configuration partagée du module Gitea — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "Gitea Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Gitea — paramètres de la couche application utilisés à la fois par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Gitea_Common.md @ 3055034 sha256:6ee453174e43 -->
+<!-- translated-from: docs/modules/Gitea_Common.md @ 2ea88681 sha256:325e6ad6030b -->
 
-# Gitea Common — Configuration applicative partagée {#gitea-common--shared-application-configuration}
+# Gitea Common — Configuration d'application partagée {#gitea-common--shared-application-configuration}
 
-`Gitea_Common` est la **couche applicative partagée** de Gitea. Elle n'est pas déployée seule ; elle fournit la configuration propre à Gitea sur laquelle reposent les variantes GKE et [Gitea_CloudRun](Gitea_CloudRun.md), de sorte que les deux variantes de plateforme se comportent de manière identique là où cela compte. Les utilisateurs finaux ne configurent jamais directement cette couche — elle n'a pas d'entrées propres dans l'interface de déploiement — mais comprendre ce qu'elle fournit explique les valeurs par défaut que vous voyez dans la documentation des plateformes.
+`Gitea_Common` est la **couche d'application partagée** pour Gitea. Elle n'est pas déployée seule ; elle fournit à la place la configuration spécifique à Gitea sur laquelle s'appuient les variantes GKE et [Gitea_CloudRun](Gitea_CloudRun.md), garantissant ainsi que les deux variantes de plate-forme se comportent de manière identique là où cela compte. Les utilisateurs finaux ne configurent jamais cette couche directement — elle ne possède aucune entrée d'UI de déploiement propre —, mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut visibles dans la documentation de la plate-forme.
 
-Pour l'infrastructure qui provisionne et exécute réellement Gitea, consultez le guide de la plateforme ([Gitea_CloudRun](Gitea_CloudRun.md)) et les guides du socle ([App_CloudRun](App_CloudRun.md), [App_GKE](App_GKE.md), [App_Common](App_Common.md)).
+Pour l'infrastructure qui provisionne et exécute réellement Gitea, consultez le guide de la plate-forme ([Gitea_CloudRun](Gitea_CloudRun.md)) et les guides du socle ([App_CloudRun](App_CloudRun.md), [App_GKE](App_GKE.md), [App_Common](App_Common.md)).
 
 ---
 
@@ -17,26 +17,26 @@ Pour l'infrastructure qui provisionne et exécute réellement Gitea, consultez l
 
 | Domaine | Fourni par Gitea_Common | Où cela apparaît |
 |---|---|---|
-| Image de conteneur | Build personnalisé léger au-dessus de l'image officielle `gitea/gitea:<version>` (Cloud Build) avec un point d'entrée de plateforme | Sortie `container_image` du déploiement de la plateforme |
-| Point d'entrée de plateforme | Compose `GITEA__database__{HOST,NAME,USER,SSL_MODE}` à partir des variables d'environnement `DB_*` injectées par le socle au démarrage du conteneur, puis exécute le point d'entrée standard de Gitea | Comportement de l'application dans le guide de la plateforme |
-| Moteur de base de données | Fixe **PostgreSQL** (`GITEA__database__DB_TYPE = "postgres"`) | §Base de données dans le guide de la plateforme |
-| Amorçage de la base de données | Définit le job `db-init` (`postgres:15-alpine`) qui crée de façon idempotente le rôle et la base préfixés par le tenant | Sortie `initialization_jobs` |
+| Image conteneur | Build personnalisé léger basé sur l'image officielle `gitea/gitea:<version>` (Cloud Build) avec un point d'entrée de plate-forme | Sortie `container_image` du déploiement de la plate-forme |
+| Point d'entrée de la plate-forme | Compose `GITEA__database__{HOST,NAME,USER,SSL_MODE}` à partir des variables d'environnement injectées par le socle `DB_*` au démarrage du conteneur, puis exécute le point d'entrée standard de Gitea | Comportement de l'application dans le guide de la plate-forme |
+| Moteur de base de données | Fixe **PostgreSQL** (`GITEA__database__DB_TYPE = "postgres"`) | §Database dans le guide de la plate-forme |
+| Amorçage de la base de données | Définit le job `db-init` (`postgres:15-alpine`) qui crée de manière idempotente le rôle et la base de données préfixés par le tenant | Sortie `initialization_jobs` |
 | Secrets de l'application | Génère `SECRET_KEY` et `INTERNAL_TOKEN` dans Secret Manager ; réutilise le mot de passe de base de données du socle comme `GITEA__database__PASSWD` | Sortie `secret_ids` |
-| Valeurs d'environnement de base | `INSTALL_LOCK=true`, `DISABLE_REGISTRATION=false`, domaine/URL racine/port du serveur, `APP_DATA_PATH` sur NFS | Environnement d'exécution du service |
-| Contrôles de santé | Sondes par défaut de démarrage (`/api/healthz`, délai de 30 s) et de vivacité (`/api/healthz`, délai de 15 s) | §Observabilité dans le guide de la plateforme |
+| Valeurs d'environnement par défaut du noyau | `INSTALL_LOCK=true`, inscription depuis `registration`, domaine du serveur/URL racine/port, `APP_DATA_PATH` sur NFS | Environnement d'exécution du service |
+| Contrôles de santé | Sondes de démarrage (`/api/healthz`, délai de 30 s) et de vivacité (`/api/healthz`, délai de 15 s) par défaut | §Observability dans le guide de la plate-forme |
 
 ---
 
 ## 2. Secrets dans Secret Manager {#2-secrets-in-secret-manager}
 
-Deux secrets propres à Gitea sont générés une seule fois (valeurs aléatoires de 64 caractères) et stockés dans Secret Manager, car tous deux doivent rester stables entre les redémarrages :
+Deux secrets spécifiques à Gitea sont générés une seule fois (valeurs aléatoires de 64 caractères) et stockés dans Secret Manager, car ils doivent impérativement rester stables entre les redémarrages :
 
-- `secret-<prefix>-gitea-secret-key` — la `SECRET_KEY` de Gitea, utilisée pour chiffrer les données sensibles stockées (secrets 2FA, jetons OAuth2). La faire tourner invalide ces données chiffrées.
-- `secret-<prefix>-gitea-internal-token` — l'`INTERNAL_TOKEN` de Gitea, qui authentifie les appels internes à l'API de Gitea.
+- `secret-<prefix>-gitea-secret-key` — Clé secrète `SECRET_KEY` de Gitea, utilisée pour chiffrer les données sensibles stockées (secrets 2FA, jetons OAuth2). La faire pivoter invalide ces données chiffrées.
+- `secret-<prefix>-gitea-internal-token` — Jeton `INTERNAL_TOKEN` de Gitea, authentifiant les propres appels d'API internes de Gitea.
 
-Le mot de passe de la base de données n'est **pas** créé ici — il s'agit du secret `DB_PASSWORD` géré par le socle, repris dans la variable d'environnement `GITEA__database__PASSWD` par la variante de plateforme. Une attente de propagation de 30 secondes s'exécute après la création des secrets, avant que les ressources dépendantes ne les lisent.
+Le mot de passe de la base de données n'est **pas** créé ici — il s'agit du secret `DB_PASSWORD` géré par le socle, associé par alias à la variable d'environnement `GITEA__database__PASSWD` par la variante de la plate-forme. Une attente de propagation de 30 secondes s'exécute après la création des secrets avant que les ressources dépendantes ne les lisent.
 
-Sur Cloud Run, les secrets sont injectés directement sous leurs noms d'environnement `GITEA__security__*`. Sur GKE, la CRD SecretSync interdit les tirets bas consécutifs dans les clés des secrets synchronisés : ils sont donc matérialisés sous des clés simples (`SECRET_KEY`, `INTERNAL_TOKEN`) et lus depuis des fichiers montés par CSI via la convention native `GITEA__section__KEY__FILE` de Gitea.
+Sur Cloud Run, les secrets sont injectés directement sous leurs noms de variables d'environnement `GITEA__security__*`. Sur GKE, le CRD SecretSync interdit les underscores consécutifs dans les clés de secrets synchronisées, ils sont donc matérialisés sous des clés simples (`SECRET_KEY`, `INTERNAL_TOKEN`) et lus à partir de fichiers montés via CSI en utilisant la convention native `GITEA__section__KEY__FILE` de Gitea.
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~gitea"
@@ -45,15 +45,15 @@ gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT
 
 ---
 
-## 3. Image de conteneur et point d'entrée de plateforme {#3-container-image-and-platform-entrypoint}
+## 3. Image conteneur et point d'entrée de la plate-forme {#3-container-image-and-platform-entrypoint}
 
-L'image est un **build quasi standard** : `FROM gitea/gitea:<application_version>` plus un script copié (`/platform-entrypoint.sh`), construit par Cloud Build et poussé dans Artifact Registry. Le socle injecte `APP_VERSION` comme argument de build qui sélectionne le tag amont.
+L'image est un **build quasi standard** : `FROM gitea/gitea:<application_version>` plus un script copié (`/platform-entrypoint.sh`), construit par Cloud Build et poussé vers Artifact Registry. Le socle injecte `APP_VERSION` en tant qu'argument de build (build arg) qui sélectionne le tag amont.
 
-Le point d'entrée existe parce que Cloud Run n'interpole **pas** les références d'environnement `$(VAR)` comme le fait Kubernetes. À chaque démarrage du conteneur, il :
+Le point d'entrée existe parce que Cloud Run ne réalise **pas** l'interpolation des références de variables d'environnement `$(VAR)` de la même manière que Kubernetes. À chaque démarrage de conteneur, il :
 
-1. Résout l'hôte de la base de données à partir de `DB_HOST` (avec repli sur `DB_IP`, puis sur le loopback).
-2. Choisit le mode SSL Postgres pour chaque saut de connexion — socket Unix du Cloud SQL Auth Proxy ou loopback du proxy → `disable` ; TCP direct vers l'IP privée → `require` (Cloud SQL refuse le TCP non chiffré).
-3. Exporte `GITEA__database__HOST`, `GITEA__database__NAME`, `GITEA__database__USER` et `GITEA__database__SSL_MODE` à partir des valeurs `DB_*` injectées (préfixées par le tenant), en journalisant une ligne `Gitea DB wired: …`.
+1. Résout l'hôte de la base de données à partir de `DB_HOST` (avec un repli sur `DB_IP`, puis loopback).
+2. Sélectionne le mode SSL Postgres par saut de connexion — socket Unix Cloud SQL Auth Proxy ou proxy loopback → `disable` ; TCP IP privée directe → `require` (Cloud SQL rejette le TCP non chiffré).
+3. Exporte `GITEA__database__HOST`, `GITEA__database__NAME`, `GITEA__database__USER` et `GITEA__database__SSL_MODE` à partir des valeurs injectées (préfixées par le tenant) `DB_*`, en consignant une ligne `Gitea DB wired: …`.
 4. Exécute le `/usr/bin/entrypoint` standard de Gitea, qui écrit toutes les variables d'environnement `GITEA__*` dans `app.ini` et lance le serveur sous s6.
 
 ```bash
@@ -65,13 +65,13 @@ gcloud run services logs read <service-name> --project "$PROJECT" --region "$REG
 
 ## 4. Initialisation de la base de données {#4-database-initialization}
 
-Le job `db-init` par défaut (image `postgres:15-alpine`, `execute_on_apply = true`, jusqu'à 3 nouvelles tentatives) s'exécute à chaque apply et est idempotent :
+Le job `db-init` par défaut (image `postgres:15-alpine`, `execute_on_apply = true`, jusqu'à 3 essais) s'exécute à chaque apply et est idempotent :
 
-1. Il attend que l'instance Cloud SQL accepte les connexions.
-2. Il crée le rôle applicatif préfixé par le tenant s'il est absent (ou réinitialise son mot de passe), lui accorde `CREATEDB` et l'accorde à `postgres`.
-3. Il crée la base Gitea dont ce rôle est propriétaire si elle est absente (ou corrige la propriété), puis accorde tous les privilèges.
+1. Attend que l'instance Cloud SQL accepte les connexions.
+2. Crée le rôle d'application préfixé par le tenant s'il est absent (ou réinitialise son mot de passe), lui octroie `CREATEDB` et l'accorde à `postgres`.
+3. Crée la base de données Gitea possédée par ce rôle si elle est absente (ou corrige la propriété), puis accorde tous les privilèges.
 
-Gitea exécute lui-même ses migrations de schéma automatiquement au démarrage, de sorte que les mises à niveau de version ne nécessitent aucune étape de migration manuelle.
+Gitea exécute lui-même ses migrations de schéma automatiquement au démarrage, de sorte que les montées de version ne nécessitent aucune étape de migration manuelle.
 
 ```bash
 gcloud run jobs executions list --job=<service-name>-db-init --project "$PROJECT" --region "$REGION"
@@ -79,22 +79,22 @@ gcloud run jobs executions list --job=<service-name>-db-init --project "$PROJECT
 
 ---
 
-## 5. Valeurs par défaut de l'environnement de base {#5-core-environment-defaults}
+## 5. Valeurs d'environnement par défaut du noyau {#5-core-environment-defaults}
 
 - `GITEA__database__DB_TYPE = "postgres"` — le seul moteur pris en charge par cette couche.
-- `GITEA__server__DOMAIN` / `GITEA__server__ROOT_URL` — issus de `public_domain` / `public_url` (ils déterminent les URL de clonage ; indiquez l'hôte réel en production).
-- `GITEA__server__HTTP_PORT = 3000`, `GITEA__server__PROTOCOL = "http"` — TLS se termine à la périphérie de la plateforme.
-- `GITEA__security__INSTALL_LOCK = "true"` — l'installateur web du premier lancement est ignoré ; la configuration est entièrement pilotée par l'environnement. Le premier utilisateur inscrit devient administrateur.
-- `GITEA__service__DISABLE_REGISTRATION = "false"` — inscription en libre-service activée par défaut ; passez-la à `true` après avoir créé le compte administrateur sur les forges privées.
-- `GITEA__server__APP_DATA_PATH = <nfs_mount_path>` — les dépôts, objets LFS et pièces jointes persistent sur le volume NFS partagé.
+- `GITEA__server__DOMAIN` / `GITEA__server__ROOT_URL` — issus de `public_domain` / `public_url` (définissent les URL de clonage ; configurés sur l'hôte réel en production).
+- `GITEA__server__HTTP_PORT = 3000`, `GITEA__server__PROTOCOL = "http"` — la terminaison TLS s'effectue en périphérie de la plate-forme.
+- `GITEA__security__INSTALL_LOCK = "true"` — l'assistant d'installation web du premier lancement est ignoré ; la configuration est entièrement pilotée par l'environnement.
+- `scripts/first-admin.sh` crée le premier administrateur sur un site sans aucun compte, avant que le serveur web ne démarre, et ferme l'inscription pour un nouveau site. L'entrée `registration` (`auto`, `open`, `closed`) tranche pour les sites existants.
+- `GITEA__server__APP_DATA_PATH = <nfs_mount_path>` — les référentiels (repositories), les objets LFS et les pièces jointes persistent sur le volume NFS partagé.
 
-Les `environment_variables` fournies par l'utilisateur sont fusionnées par-dessus ces valeurs par défaut, de sorte que toute clé `GITEA__<section>__<KEY>` peut être surchargée par déploiement.
+Les éléments `environment_variables` fournis par l'utilisateur fusionnent par-dessus ces valeurs par défaut, de sorte que n'importe quel élément `GITEA__<section>__<KEY>` peut être surchargé par déploiement.
 
 ---
 
-## 6. Stockage d'objets {#6-object-storage}
+## 6. Stockage objet {#6-object-storage}
 
-`Gitea_Common` ne déclare aucun bucket propre (l'output `storage_buckets` est vide) — les données durables de la forge résident sur le volume NFS via `APP_DATA_PATH`. Le socle de la variante de plateforme provisionne néanmoins un bucket GCS `data` à usage général et le bucket des sauvegardes automatisées :
+`Gitea_Common` ne déclare aucun compartiment (bucket) propre (la sortie `storage_buckets` est vide) — les données durables de la forge résident sur le volume NFS via `APP_DATA_PATH`. Le socle de la variante de la plate-forme provisionne tout de même un compartiment GCS `data` polyvalent et le compartiment de sauvegarde automatisée :
 
 ```bash
 gcloud storage buckets list --project "$PROJECT" --filter="name~gitea"
@@ -104,16 +104,16 @@ gcloud storage buckets list --project "$PROJECT" --filter="name~gitea"
 
 ## 7. Comportement des sondes de santé {#7-health-probe-behaviour}
 
-Les deux sondes ciblent le point de terminaison de santé non authentifié de Gitea, `/api/healthz`, qui renvoie HTTP 200 dès que le serveur est opérationnel :
+Les deux sondes ciblent l'URL de santé non authentifiée de Gitea `/api/healthz`, qui renvoie un code HTTP 200 une fois que le serveur est opérationnel :
 
-- **Sonde de démarrage** — HTTP `/api/healthz`, délai initial de 30 s (la variante de plateforme applique une période de 20 s et un seuil d'échec de 10).
-- **Sonde de vivacité** — HTTP `/api/healthz`, délai initial de 15 s, période de 30 s, seuil d'échec de 3.
+- **Sonde de démarrage (startup probe)** — HTTP `/api/healthz`, délai initial de 30 s (la variante de la plate-forme applique une période de 20 s, seuil d'échec de 10).
+- **Sonde de vivacité (liveness probe)** — HTTP `/api/healthz`, délai initial de 15 s, période de 30 s, seuil d'échec de 3.
 
-Gitea démarre rapidement (binaire Go unique), mais le premier démarrage exécute aussi les migrations de schéma sur une base fraîchement créée — le délai initial de 30 secondes en tient compte.
+Gitea démarre rapidement (binaire Go unique), mais le premier démarrage exécute également des migrations de schéma sur une base de données fraîchement créée — le délai initial de 30 secondes prend cela en compte.
 
 ---
 
-Pour la configuration de Gitea visible par l'utilisateur (variables par groupe, outputs et manière d'explorer chaque service depuis la console et la CLI), consultez le guide de la plateforme :
+Pour la configuration spécifique à Gitea et destinée à l'utilisateur (variables par groupe, sorties, et méthode pour explorer chaque service depuis la console et la CLI), consultez le guide de la plate-forme :
 **[Gitea_CloudRun](Gitea_CloudRun.md)**.
 
 <!-- related-guides -->

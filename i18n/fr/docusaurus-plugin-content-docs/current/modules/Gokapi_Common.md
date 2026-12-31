@@ -1,25 +1,15 @@
 ---
-title: "Gokapi Common — Configuration applicative partagée"
-description: "Référence de la configuration partagée du module Gokapi — paramètres de la couche applicative utilisés à la fois par les déploiements Cloud Run et GKE Autopilot."
+title: "Gokapi Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Gokapi — paramètres de la couche application consommés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Gokapi_Common.md @ 3055034 sha256:3107eb3e71da -->
+<!-- translated-from: docs/modules/Gokapi_Common.md @ 2ea88681 sha256:841d0308fc1f -->
 
-# Gokapi Common — Configuration applicative partagée {#gokapi-common--shared-application-configuration}
+# Gokapi Common — Configuration d'application partagée {#gokapi-common--shared-application-configuration}
 
-`Gokapi_Common` est la **couche applicative partagée** de Gokapi. Elle n'est pas
-déployée seule ; elle fournit la configuration propre à Gokapi sur laquelle
-reposent à la fois [Gokapi_GKE](Gokapi_GKE.md) et [Gokapi_CloudRun](Gokapi_CloudRun.md),
-afin que les deux variantes de plateforme se comportent de manière identique là
-où cela compte. Les utilisateurs finaux ne configurent jamais cette couche
-directement — elle n'a aucune entrée propre dans l'interface de déploiement —
-mais comprendre ce qu'elle fournit explique les valeurs par défaut que vous voyez
-dans la documentation des plateformes.
+`Gokapi_Common` est la **couche application partagée** pour Gokapi. Elle n'est pas déployée seule ; elle fournit plutôt la configuration spécifique à Gokapi sur laquelle s'appuient à la fois [Gokapi_GKE](Gokapi_GKE.md) et [Gokapi_CloudRun](Gokapi_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où cela compte. Les utilisateurs finaux ne configurent jamais directement cette couche — elle n'a pas ses propres entrées d'UI de déploiement —, mais comprendre ce qu'elle fournit explique les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute réellement Gokapi, consultez les
-guides de plateforme ([Gokapi_GKE](Gokapi_GKE.md), [Gokapi_CloudRun](Gokapi_CloudRun.md))
-et les guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
-[App_Common](App_Common.md)).
+Pour l'infrastructure qui provisionne et exécute réellement Gokapi, consultez les guides de plateforme ([Gokapi_GKE](Gokapi_GKE.md), [Gokapi_CloudRun](Gokapi_CloudRun.md)) et les guides de socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 
 ---
 
@@ -27,199 +17,109 @@ et les guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 | Domaine | Fourni par Gokapi_Common | Où cela apparaît |
 |---|---|---|
-| Secrets cryptographiques | Ne génère **aucun secret par défaut**. Ce n'est que lorsque `enable_api_key = true` qu'il crée un jeton API aléatoire de 32 caractères et le stocke dans **Secret Manager** | Injecté en tant que `GOKAPI_API_KEY`, récupérable via Secret Manager (voir ci-dessous) |
-| Image de conteneur | Encapsule l'image officielle `f0rc3/gokapi` dans un Dockerfile de build personnalisé d'une ligne (sans script de point d'entrée personnalisé) ; build via Cloud Build/Kaniko | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Impose `database_type = "NONE"` — Gokapi n'a aucune base de données externe | §Base de données dans les guides de plateforme |
-| Amorçage de la base de données | Aucun. Aucun job `db-init` n'est injecté ; seules les `initialization_jobs` fournies par l'utilisateur sont acceptées | Sortie `initialization_jobs` (vide sauf si fournie par l'utilisateur) |
-| Stockage d'objets | Déclare le bucket de données **Cloud Storage** suffixé `storage`, et le monte éventuellement en tant que volume GCS Fuse sur `/data` | Sortie `storage_buckets` |
-| Paramètres de base | Définit l'environnement Gokapi de référence : chemins des répertoires de configuration/données et port d'écoute fixe | Comportement de l'application dans les guides de plateforme |
-| Contrôles de santé | Fournit la sonde de démarrage/vivacité par défaut ciblant `/` | §Observabilité dans les guides de plateforme |
+| Secrets cryptographiques | Génère le mot de passe du premier administrateur (`admin`) et, uniquement lorsque `enable_api_key = true`, un jeton API aléatoire de 32 caractères ; les deux sont stockés dans **Secret Manager** | Injecté en tant que `RAD_ADMIN_PASSWORD` et `GOKAPI_API_KEY`, récupérables via Secret Manager (voir ci-dessous) |
+| Image de conteneur | Enveloppe l'image officielle `f0rc3/gokapi` avec un Dockerfile de build personnalisé léger et un point d'entrée (entrypoint) qui crée le premier administrateur ; build via Cloud Build / Kaniko | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | Fixe `database_type = "NONE"` — Gokapi n'a aucune base de données externe | §Base de données dans les guides de plateforme |
+| Bootstrap de base de données | Aucun. Aucun job `db-init` n'est injecté ; seuls les éléments `initialization_jobs` fournis par l'utilisateur sont acceptés | Sortie `initialization_jobs` (vide sauf si fournie par l'utilisateur) |
+| Stockage objet | Déclare le compartiment (bucket) de données **Cloud Storage** suffixé par `storage` et le monte éventuellement en tant que volume GCS Fuse sur `/data` | Sortie `storage_buckets` |
+| Paramètres principaux | Définit l'environnement Gokapi de base : chemins des répertoires de configuration/données et port d'écoute fixe | Comportement de l'application dans les guides de plateforme |
+| Contrôles de santé | Fournit la sonde de démarrage / de vivacité par défaut ciblant `/` | §Observabilité dans les guides de plateforme |
 
 ---
 
 ## 2. Secrets cryptographiques dans Secret Manager {#2-cryptographic-secrets-in-secret-manager}
 
-Gokapi n'a **aucun secret généré obligatoire**. Ce module ne crée ni clé de
-chiffrement, ni secret JWT, ni mot de passe administrateur — le compte
-administrateur de Gokapi est au contraire revendiqué de manière interactive via
-son propre assistant de premier lancement, la première fois que quelqu'un ouvre
-le service.
+Il n'y a pas de clé de chiffrement ni de secret JWT. Cette couche crée :
 
-Le seul secret que cette couche peut créer est facultatif :
+- **`RAD_ADMIN_PASSWORD`** (toujours) — le mot de passe généré du premier administrateur, `admin`, stocké en tant que `secret-<wrapper_prefix>-gokapi-admin-password`. Le point d'entrée le lit uniquement tant que le site n'a pas d'administrateur (voir [Section 4](#4-container-image-and-entrypoint)).
+- **`GOKAPI_API_KEY`** (uniquement lorsque `var.enable_api_key = true`, par défaut `false`) — un jeton alphanumérique aléatoire de 32 caractères (`random_password`, `special = false`), stocké dans Secret Manager sous le nom `secret-<wrapper_prefix>-gokapi-api-key` et injecté en tant que variable d'environnement `GOKAPI_API_KEY`. Il s'agit d'un **jeton de commodité pour l'opérateur uniquement** — les véritables clés API de téléchargement/versement de Gokapi sont normalement générées depuis l'interface d'administration. Il n'y a pas de risque de rotation au sens habituel (rien n'en dépend cryptographiquement), mais sa rotation modifie la valeur qui a pu être communiquée à un appelant externe en tant que `GOKAPI_API_KEY`.
 
-- **`GOKAPI_API_KEY`** (uniquement lorsque `var.enable_api_key = true`, par défaut
-  `false`) — un jeton alphanumérique aléatoire de 32 caractères
-  (`random_password`, `special = false`), stocké dans Secret Manager sous le nom
-  `secret-<wrapper_prefix>-gokapi-api-key` et injecté en tant que variable
-  d'environnement `GOKAPI_API_KEY`. Il s'agit **uniquement d'un jeton de commodité
-  pour l'opérateur** — les véritables clés API de téléversement/téléchargement
-  propres à Gokapi sont normalement créées depuis l'interface d'administration une
-  fois l'assistant de premier lancement terminé. Il n'y a pas de risque de
-  rotation au sens habituel (rien n'en dépend cryptographiquement), mais sa
-  rotation modifie la valeur qui a pu être communiquée à un appelant externe en
-  tant que `GOKAPI_API_KEY`.
-
-Récupérez-le après le déploiement (présent uniquement lorsque
-`enable_api_key = true`) :
+Récupérez-les après le déploiement :
 
 ```bash
-# List the secret (name includes the resource prefix):
-gcloud secrets list --project "$PROJECT" --filter="name~api-key"
+# List the secrets (names include the resource prefix):
+gcloud secrets list --project "$PROJECT" --filter="name~gokapi"
 
-# Read the secret version:
-gcloud secrets versions access latest --secret=<api-key-secret-name> --project "$PROJECT"
+# Read a secret version:
+gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
-Notez que l'ID de ce secret n'est **pas** exposé de manière générique via le nom
-de clé de la table de sortie `secret_ids` de ce module — il apparaît comme
-l'entrée `GOKAPI_API_KEY` de `secret_ids` (Cloud Run) ou comme la sortie
-`gokapi_api_key_secret_id` (GKE, injecté sous forme de Secret Kubernetes natif
-plutôt que via SecretSync). Consultez [App_Common](App_Common.md) pour le modèle
-partagé de secrets et de Workload Identity sur lequel reposent les deux variantes
-de plateforme.
+L'ID du secret de l'administrateur est la sortie `admin_password_secret` des deux variantes de plateforme. Notez que l'ID du secret du jeton API n'est **pas** exposé de manière générique via le nom de clé de la carte de sortie `secret_ids` de ce module — il apparaît comme l'entrée `GOKAPI_API_KEY` de `secret_ids` (Cloud Run) ou comme la sortie `gokapi_api_key_secret_id` (GKE, injecté sous forme de Secret Kubernetes natif plutôt que via SecretSync). Consultez [App_Common](App_Common.md) pour le modèle de secret partagé et de Workload Identity sur lequel s'appuient les deux variantes de plateforme.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
-**Aucun (SQLite sur un stockage monté).** `Gokapi_Common` code en dur
-`database_type = "NONE"` dans la sortie `config` qu'il renvoie au socle.
-Il n'y a ni instance Cloud SQL, ni job `db-init`, ni utilisateur/mot de passe
-de base de données d'aucune sorte. Gokapi gère entièrement son état lui-même :
-il écrit une base de données SQLite interne sous `GOKAPI_CONFIG_DIR` et stocke
-les fichiers téléversés sous `GOKAPI_DATA_DIR`, que ce module fait tous deux
-pointer vers des sous-répertoires d'un unique volume monté (voir la
-[section 7](#7-object-storage)).
+**Aucun (SQLite sur stockage monté).** `Gokapi_Common` code en dur `database_type = "NONE"` dans la sortie `config` qu'il renvoie au socle. Il n'y a pas d'instance Cloud SQL, pas de job `db-init` et aucun utilisateur/mot de passe de base de données d'aucune sorte. Gokapi gère son état entièrement par lui-même : il écrit une base de données SQLite interne sous `GOKAPI_CONFIG_DIR` et stocke les fichiers téléchargés sous `GOKAPI_DATA_DIR`, ces deux éléments étant pointés par ce module vers des sous-dossiers d'un volume unique monté (voir [Section 7](#7-object-storage)).
 
-La sortie `initialization_jobs` est vide par défaut — le `main.tf` de
-`Gokapi_Common` ne transmet des jobs que lorsque l'appelant fournit
-explicitement `var.initialization_jobs` ; aucun job d'amorçage de base de
-données par défaut n'est injecté, puisqu'il n'y a aucune base à amorcer. Les
-champs `db_name` et `db_user` de la sortie `config` du module sont codés en dur
-avec des chaînes vides, et `enable_cloudsql_volume = false` / `enable_postgres_extensions =
-false` sont également figés — tous présents uniquement pour satisfaire le schéma
-générique du socle, et non parce que Gokapi les utilise.
+La sortie `initialization_jobs` est vide par défaut — `Gokapi_Common` via `main.tf` ne transmet les jobs que lorsque l'appelant fournit explicitement `var.initialization_jobs` ; aucun job de bootstrap de base de données par défaut n'est injecté car il n'y a pas de base de données à initialiser. Les champs `db_name` et `db_user` de la sortie `config` du module sont codés en dur à des chaînes vides, et `enable_cloudsql_volume = false` / `enable_postgres_extensions =
+false` sont également fixes — tout cela est présent uniquement pour satisfaire le schéma générique du socle, et non parce que Gokapi les utilise.
 
 ---
 
 ## 4. Image de conteneur et point d'entrée {#4-container-image-and-entrypoint}
 
-L'image est un **wrapper léger d'une ligne**, et non un build doté d'un point
-d'entrée personnalisé :
+L'image est un **wrapper léger** doté d'un point d'entrée concis :
 
 ```dockerfile
-ARG GOKAPI_VERSION=v1.9.6
+ARG GOKAPI_VERSION=v2.2.4
 FROM f0rc3/gokapi:${GOKAPI_VERSION}
+RUN rm -rf /app/data && ln -s /data/data /app/data
+# ... copies admin-first.sh and entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/cloud-entrypoint.sh"]
+CMD ["/app/run.sh"]
 ```
 
-Ce module ne contient pas d'`entrypoint.sh` — `scripts/` ne contient que le
-`Dockerfile` et un `cloudbuild.yaml` (plus un `.gitkeep`). Le seul objectif du
-wrapper est de permettre au socle de construire et de mettre en miroir
-l'image amont `f0rc3/gokapi` dans Artifact Registry sous `container_build_config`
-(`dockerfile_path = "Dockerfile"`, `context_path = "."`), plutôt que de la
-récupérer directement depuis Docker Hub au moment du déploiement.
+Le wrapper permet au socle de builder l'image en amont `f0rc3/gokapi` dans Artifact Registry sous `container_build_config` (`dockerfile_path = "Dockerfile"`, `context_path = "."`), plutôt que de la récupérer directement depuis Docker Hub au moment du déploiement.
 
-Le build utilise un **argument de build propre à l'application**,
-`GOKAPI_VERSION`, au lieu de l'argument générique `APP_VERSION` que le socle
-injecte dans chaque build personnalisé (qui forcerait sinon le tag de l'image à
-`"latest"` — un tag que `f0rc3/gokapi` ne publie pas de façon fiable sous une
-forme stable). `Gokapi_Common` le résout ainsi :
+Le build utilise un **argument de build spécifique à l'application**, `GOKAPI_VERSION`, au lieu du paramètre générique `APP_VERSION` que le socle injecte dans chaque build personnalisé (ce qui forcerait autrement le tag de l'image à `"latest"` — un tag que `f0rc3/gokapi` ne publie pas de manière fiable sous une forme stable). `Gokapi_Common` le résout ainsi :
 
 ```hcl
-GOKAPI_VERSION = var.application_version == "latest" ? "v1.9.6" : var.application_version
+GOKAPI_VERSION = var.application_version == "latest" ? "v2.2.4" : var.application_version
 ```
 
-Ainsi, la valeur par défaut `application_version = "latest"`, commune à toute la
-plateforme, s'épingle tout de même sur un tag connu et testé (`v1.9.6`) au lieu
-de casser le build. Le `cloudbuild.yaml` de `scripts/` reproduit en mode intégré (inline) ce
-contenu exact du Dockerfile sous forme d'étape de build Kaniko, en se
-réparant de lui-même face à un fichier vide ou absent avant le build.
+Ainsi, la valeur par défaut `application_version = "latest"` à l'échelle de la campagne de la plateforme continue de pointer vers un tag testé et connu pour être bon (`v2.2.4`) plutôt que de casser le build. Le fichier `cloudbuild.yaml` dans `scripts/` met en miroir ce contenu exact de Dockerfile de manière intégrée (inline) en tant qu'étape de build Kaniko, s'auto-réparant face à un fichier vide ou manquant avant le build.
 
-Comme il n'y a pas de script de point d'entrée, l'`ENTRYPOINT` propre au
-conteneur de Gokapi (tel qu'intégré à `f0rc3/gokapi`) s'exécute sans
-modification — toute la configuration d'exécution passe uniquement par des
-variables d'environnement (voir ci-dessous) et par le volume monté.
+Sur un site sans administrateur, le point d'entrée (`entrypoint.sh`, avec `admin-first.sh`) exécute la configuration propre de Gokapi en mode privé, sur un port aléatoire et dans un dossier temporaire — stockage local, pas de chiffrement, un seul administrateur `admin` — puis lance Gokapi normalement. Un site déjà configuré est laissé tel quel. Si la vérification ne donne pas de réponse claire, le conteneur s'arrête et redémarre. Toute autre configuration d'exécution s'effectue purement par le biais de variables d'environnement (voir ci-dessous) et du volume monté.
 
 ---
 
-## 5. Paramètres principaux de l'application {#5-core-application-settings}
+## 5. Paramètres principales de l'application {#5-core-application-settings}
 
-`Gokapi_Common` établit l'environnement Gokapi de référence afin que
-l'application démarre correctement dès le premier lancement. Contrairement à la
-plupart des modules Common d'application, il y a très peu de choses à définir,
-car Gokapi est un petit binaire Go autonome :
+`Gokapi_Common` établit l'environnement Gokapi de base afin que l'application démarre correctement lors du premier lancement. Contrairement à la plupart des modules Common d'application, il y a très peu de paramètres à définir car Gokapi est un petit binaire Go autonome :
 
-- **Répertoires de configuration et de données** — `GOKAPI_CONFIG_DIR = "/data/config"`
-  (configuration de l'application et base de métadonnées SQLite) et `GOKAPI_DATA_DIR =
-  "/data/data"` (fichiers téléversés). Tous deux sont des sous-répertoires de
-  l'unique montage persistant sur `/data`, ce qui laisse le binaire de
-  l'application dans `/app` hors d'atteinte du montage.
-- **Port d'écoute** — `GOKAPI_PORT = "53842"` est **codé en dur** dans les
-  `environment_variables` de ce module, en correspondance avec le
-  `container_port =
-  53842` fixe du module. Cette valeur est définie quelle que soit la plateforme et
-  n'est dérivée d'aucune variable.
-- **Aucun autre paramètre de référence.** Il n'y a ni mode file d'attente, ni
-  flag de télémétrie, ni paramètre de mode d'exécution, ni commutateur
-  d'inscription — Gokapi complète le reste de sa configuration via son propre
-  assistant de premier lancement servi sur `/setup`, et non via des variables
-  d'environnement.
+- **Répertoires de configuration et de données** — `GOKAPI_CONFIG_DIR = "/data/config"` (configuration de l'app plus la base de données de métadonnées SQLite) et `GOKAPI_DATA_DIR =
+  "/data/data"` (fichiers téléchargés). Tous deux sont des sous-dossiers du point de montage persistant unique situé à `/data`, ce qui laisse le binaire de l'application à `/app` intact par rapport au montage.
+- **Port d'écoute** — `GOKAPI_PORT = "53842"` est **codé en dur** dans la sortie `environment_variables` de ce module, correspondant au port fixe `container_port =
+  53842` du module. Cette valeur est définie quelle que soit la plateforme et ne découle d'aucun variable.
+- **Aucun autre paramètre de base.** Il n'y a pas de mode file d'attente, pas d'indicateur de télémétrie, pas de paramètre de mode d'exécution et pas de bascule d'inscription — le point d'entrée complète le reste de la configuration (voir [Section 4](#4-container-image-and-entrypoint)).
 
-Les ajustements propres à chaque plateforme sont minimes et se situent presque
-entièrement en dehors de cette couche Common :
+Les ajustements spécifiques à la plateforme sont minimes et résident presque entièrement en dehors de cette couche Common :
 
-- **Cloud Run** transmet `container_port = var.container_port` via la fusion de
-  `gokapi.tf` dans la configuration propre à l'application qui atteint le
-  socle ; la valeur est donc techniquement active — mais la remplacer par une
-  autre valeur que `53842` acheminerait le trafic vers un port sur lequel le
-  conteneur (fixé ici à `GOKAPI_PORT = "53842"`) n'écoute pas réellement.
-  Conservez la valeur par défaut.
-- **GKE** déclare la variable équivalente `container_port` mais ne la transmet
-  jamais au socle — elle y est sans effet. La décision de persistance de
-  GKE (PVC en mode bloc ou GCS Fuse) est également pilotée depuis la variante GKE,
-  et non directement depuis cette couche Common, même si le mécanisme
-  (`enable_gcs_storage_volume`) est implémenté ici — voir la
-  [section 7](#7-object-storage).
+- **Cloud Run** transmet `container_port = var.container_port` via la fusion de `gokapi.tf` dans la configuration par application qui atteint le socle, de sorte que la valeur est techniquement active — mais la modifier pour qu'elle ne soit plus `53842` acheminerait du trafic vers un port sur lequel le conteneur (fixé à `GOKAPI_PORT = "53842"` ici) n'écoute pas réellement. Laissez la valeur par défaut.
+- **GKE** déclare la variable équivalente `container_port` mais ne la transmet jamais au socle — elle y est inerte. La décision de persistance de GKE (PVC en mode bloc vs. GCS Fuse) est également pilotée par la variante GKE, et non directement par cette couche Common, bien que le mécanisme (`enable_gcs_storage_volume`) y soit implémenté — voir [Section 7](#7-object-storage).
 
 ---
 
 ## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
-Les sondes par défaut ciblent toutes deux `/` — la racine publique de Gokapi (son
-interface, ou avant la configuration de premier lancement l'avis de maintenance) —
-qui n'est pas authentifiée et renvoie 200 dès que le binaire est à l'écoute, sans
-dépendre d'aucune base de données externe (puisqu'il n'y en a pas) :
+Les sondes par défaut ciblent toutes deux `/` — la racine publique de Gokapi (son interface utilisateur) —, qui ne nécessite pas d'authentification et renvoie 200 dès que le binaire est à l'écoute, sans dépendance envers une base de données externe (puisqu'il n'y en a pas) :
 
-- **Sonde de démarrage** — HTTP GET `/`, `initial_delay_seconds = 15`,
-  `timeout_seconds = 5`, `period_seconds = 10`, `failure_threshold = 10`
-  (environ 100 secondes de marge de nouvelles tentatives après le délai initial).
-- **Sonde de vivacité** — HTTP GET `/`, `initial_delay_seconds = 30`,
-  `timeout_seconds = 5`, `period_seconds = 30`, `failure_threshold = 3`.
+- **Sonde de démarrage (startup)** — HTTP GET `/`, `initial_delay_seconds = 15`, `timeout_seconds = 5`, `period_seconds = 10`, `failure_threshold = 55` (environ 100 secondes de budget de nouvelle tentative après le délai initial).
+- **Sonde de vivacité (liveness)** — HTTP GET `/`, `initial_delay_seconds = 30`, `timeout_seconds = 5`, `period_seconds = 30`, `failure_threshold = 3`.
 
-Ces deux valeurs par défaut sont définies une seule fois dans le `variables.tf`
-de ce module (`startup_probe` / `liveness_probe`) et sont identiques sur Cloud
-Run et GKE — aucune variante de plateforme ne les remplace. Comme Gokapi n'a
-aucune base de données à attendre, la fenêtre de démarrage est comparativement
-courte par rapport aux modules d'application adossés à une base de données.
+Ces deux valeurs par défaut sont définies une seule fois dans la section `variables.tf` de ce module (`startup_probe` / `liveness_probe`) et sont identiques sur Cloud Run et GKE — aucune variante de plateforme ne les surcharge. Comme Gokapi n'a pas de base de données à attendre, la fenêtre de démarrage est comparativement courte par rapport aux modules d'application adossés à une base de données.
 
 ---
 
-## 7. Stockage d'objets {#7-object-storage}
+## 7. Stockage objet {#7-object-storage}
 
-C'est dans cette couche que se décide réellement la stratégie de persistance de
-Gokapi, et elle diffère sensiblement entre les deux variantes de plateforme, même
-si la déclaration sous-jacente est la même.
+C'est la couche où se décide réellement la stratégie de persistance de Gokapi, et elle diffère significativement entre les deux variantes de plateforme, même si la déclaration sous-jacente est la même.
 
-`Gokapi_Common` déclare toujours un bucket Cloud Storage via sa sortie
-`storage_buckets` (`name_suffix = "storage"`, classe `STANDARD`,
-`force_destroy = true`, sans gestion des versions, `public_access_prevention =
-"enforced"`, et un `location` vide afin que le socle le résolve en la région
-de déploiement découverte automatiquement). Ce bucket est provisionné dès que
-`create_cloud_storage = true` (la valeur par défaut de la plateforme), quelle que
-soit la manière dont il est finalement utilisé.
+`Gokapi_Common` déclare toujours un compartiment (bucket) Cloud Storage via sa sortie `storage_buckets` (`name_suffix = "storage"`, classe `STANDARD`, `force_destroy = true`, sans versioning, `public_access_prevention =
+"enforced"` et un champ `location` vide pour que le socle résolve la région de déploiement découverte automatiquement). Ce compartiment est provisionné chaque fois que `create_cloud_storage = true` (valeur par défaut de la plateforme), indépendamment de la manière dont il finit par être utilisé.
 
-Le fait que ce bucket soit réellement **monté** est contrôlé par
-`var.enable_gcs_storage_volume` (par défaut `true` dans ce module) :
+Le fait que ce compartiment soit réellement **monté** est contrôlé par `var.enable_gcs_storage_volume` (valeur par défaut `true` dans ce module) :
 
 ```hcl
 _gokapi_extra_storage_volumes = var.enable_gcs_storage_volume ? [
@@ -227,32 +127,13 @@ _gokapi_extra_storage_volumes = var.enable_gcs_storage_volume ? [
 ] : []
 ```
 
-- **Sur Cloud Run**, il n'existe aucune notion de PVC/stockage en mode bloc ;
-  `Gokapi_CloudRun` laisse donc `enable_gcs_storage_volume` à sa valeur par défaut
-  `true` et n'expose aucune variable pour le désactiver — le montage GCS Fuse sur
-  `/data` est le **seul** chemin de persistance dont dispose Gokapi sur cette
-  plateforme. La base de données SQLite (`GOKAPI_CONFIG_DIR`) comme chaque fichier
-  téléversé (`GOKAPI_DATA_DIR`) résident sur ce montage. GCS Fuse ne fournit pas
-  de véritable verrouillage de fichiers POSIX, ce qui constitue un risque réel
-  pour une application adossée à SQLite — voir les sections sur les pièges de
-  [Gokapi_CloudRun](Gokapi_CloudRun.md#6-configuration-pitfalls--sensible-defaults).
-- **Sur GKE**, `Gokapi_GKE` utilise par défaut un véritable PVC en mode bloc
-  (`stateful_pvc_enabled = true`, ce qui résout aussi automatiquement
-  `workload_type` en `StatefulSet`), monté sur le même chemin `/data`. Pour
-  éviter un conflit de double montage sur ce chemin, le wrapper GKE définit
-  `enable_gcs_storage_volume = false` dès que le PVC de StatefulSet est actif —
-  le bucket `storage` est donc toujours créé (à condition que `create_cloud_storage =
-  true`) mais reste **inutilisé**, sauf si un opérateur désactive explicitement
-  `stateful_pvc_enabled`, auquel cas le volume GCS Fuse de ce module se réactive
-  sur le même chemin de montage.
+- **Sur Cloud Run**, il n'y a aucun concept de PVC ou de stockage par blocs, de sorte que `Gokapi_CloudRun` laisse `enable_gcs_storage_volume` à sa valeur par défaut `true` et n'expose aucune variable pour le désactiver — le montage GCS Fuse à `/data` est le **seul** chemin de persistance dont dispose Gokapi sur cette plateforme. La base de données SQLite (`GOKAPI_CONFIG_DIR`) et chaque fichier téléchargé (`GOKAPI_DATA_DIR`) résident sur ce montage. GCS Fuse ne fournit pas de verrouillage de fichiers POSIX réel, ce qui représente un risque réel pour une application adossée à SQLite — consultez les sections sur les pièges dans [Gokapi_CloudRun](Gokapi_CloudRun.md#6-configuration-pitfalls--sensible-defaults).
+- **Sur GKE**, `Gokapi_GKE` utilise par défaut un véritable PVC par blocs (`stateful_pvc_enabled = true`, qui résout également automatiquement `workload_type` en `StatefulSet`), monté sur le même chemin `/data`. Pour éviter un conflit de double montage sur ce chemin, le wrapper GKE définit `enable_gcs_storage_volume = false` chaque fois que le PVC du StatefulSet est actif — le compartiment `storage` est donc toujours créé (en supposant `create_cloud_storage =
+  true`) mais reste **inutilisé** à moins qu'un opérateur ne désactive explicitement `stateful_pvc_enabled`, auquel cas le volume GCS Fuse de ce module se réactive au même chemin de montage.
 
-Les volumes supplémentaires fournis par l'appelant (`var.gcs_volumes`) sont
-concaténés avant le montage `storage` propre à ce module dans la liste
-`gcs_volumes` transmise au socle, si bien qu'un montage personnalisé ne
-remplace jamais le montage du bucket `storage`.
+Des volumes supplémentaires fournis par l'appelant (`var.gcs_volumes`) sont concaténés en amont du propre montage `storage` de ce module dans la liste `gcs_volumes` transmise au socle, de sorte qu'un montage personnalisé ne déplace jamais le montage du compartiment `storage`.
 
-Listez le bucket (présent sur les deux plateformes, monté uniquement selon la
-logique ci-dessus) :
+Liste du compartiment (présent sur les deux plateformes, monté uniquement selon la logique ci-dessus) :
 
 ```bash
 gcloud storage buckets list --project "$PROJECT" --filter="name~storage"
@@ -260,10 +141,7 @@ gcloud storage buckets list --project "$PROJECT" --filter="name~storage"
 
 ---
 
-Pour la configuration propre à Gokapi et destinée aux utilisateurs (variables par
-groupe, sorties, et comment explorer chaque service depuis la console et la CLI),
-consultez les guides de plateforme : **[Gokapi_GKE](Gokapi_GKE.md)** et
-**[Gokapi_CloudRun](Gokapi_CloudRun.md)**.
+Pour la configuration spécifique à Gokapi et destinée à l'utilisateur (variables par groupe, sorties et méthodes pour explorer chaque service depuis la console et la CLI), consultez les guides de plateforme : **[Gokapi_GKE](Gokapi_GKE.md)** et **[Gokapi_CloudRun](Gokapi_CloudRun.md)**.
 
 <!-- related-guides -->
 

@@ -1,382 +1,410 @@
 ---
-title: "Jellystat sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Jellystat sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Jellystat on GKE Autopilot"
+description: "Configuration reference for deploying Jellystat on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Jellystat_GKE.md @ d8297b62 sha256:26719d83b406 -->
+<!-- translated-from: docs/modules/Jellystat_GKE.md @ 2ea88681 sha256:805cc09a8e25 -->
 
-# Jellystat sur GKE Autopilot {#jellystat-on-gke-autopilot}
+# Jellystat on GKE Autopilot {#jellystat-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Jellystat_GKE.png" alt="Jellystat sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Jellystat_GKE.png" alt="Jellystat on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-[Jellystat](https://github.com/CyferShepard/Jellystat) est un tableau de bord
-open source de statistiques et d'analyse pour les serveurs multimédias
-[Jellyfin](https://jellyfin.org/), qui suit l'historique de lecture, les
-sessions actives, l'activité des utilisateurs, la croissance de la
-bibliothèque et les tendances de visionnage. Ce module déploie Jellystat sur
-**GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui
-provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+[Jellystat](https://github.com/CyferShepard/Jellystat) is an open-source
+statistics and analytics dashboard for [Jellyfin](https://jellyfin.org/) media
+servers, tracking playback history, active sessions, user activity, library
+growth, and viewing trends. This module deploys Jellystat on **GKE Autopilot**
+on top of the [App_GKE](App_GKE.md) foundation, which provisions and manages
+the shared Google Cloud and Kubernetes infrastructure.
 
-Ce guide se concentre sur les services cloud utilisés par Jellystat et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à chaque application GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — reportez-vous au [guide de la fondation App_GKE](App_GKE.md)
-plutôt que de les répéter ici.
+This guide focuses on the cloud services Jellystat uses and how to explore and
+operate them from the Google Cloud Console and the command line. For the
+mechanics common to every GKE application — Workload Identity, ingress,
+autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
+Controls, backups, and the deployment lifecycle — refer to the
+[App_GKE foundation guide](App_GKE.md) rather than repeating them here.
 
 ---
 
-## Ce que coûte Jellystat sur RAD, et comment cela se compare {#what-jellystat-costs-on-rad-and-how-that-compares}
+## What Jellystat costs on RAD, and how that compares {#what-jellystat-costs-on-rad-and-how-that-compares}
 
-**Jellystat sur le module GKE de RAD coûte environ 93 $ US par mois dans votre propre projet, plus des frais de module de 40 crédits (4 $ US) une fois par déploiement.** Si vous n'en avez besoin que lorsque vous réglez activement votre serveur multimédia, consultez la section "Mettez-le en pause gratuitement" ci-dessous pour arrêter de payer sans perdre cet historique. Jellystat est également livré sous forme de module Cloud Run, qui est l'option la moins chère ici (environ 68 $ US/mois) — consultez le guide Cloud Run, sauf si vous utilisez déjà GKE Autopilot pour d'autres applications.
+**Jellystat on RAD's GKE module costs about US$93 a month in your own project, plus a 40-credit (US$4) module fee once per deployment.** If you only need it while actively tuning your media server, see "Pause it for free" below to stop paying without losing that history. Jellystat also ships as a Cloud Run module, which is the lower-cost option here (about US$68/month) — see the Cloud Run guide unless you already run GKE Autopilot for other apps.
 
-### Ce que vous payez sur RAD {#what-you-pay-on-rad}
+### What you pay on RAD {#what-you-pay-on-rad}
 
-| | Dans un projet Google Cloud que vous possédez | Dans un projet géré par RAD pour vous |
+| | In a Google Cloud project you own | In a project RAD manages for you |
 |---|---|---|
-| Frais de module, une fois par déploiement | 40 crédits (4,00 $ US) | 36 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **93,10 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **121 crédits par jour**, environ 3 630 par mois (environ 363 $ US au prix de la recharge ; estimé à partir des prix catalogue de Google, et incluant les frais de cluster) |
-| Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde d'achat minimum est conservé en réserve |
+| Module fee, once per deployment | 40 credits (US$4.00) | 36 credits (10% lower) |
+| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
+| Google Cloud running cost | Billed by Google to your own billing account, about **US$93.10 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **121 credits a day**, about 3,630 a month (about US$363 at the top-up price; estimated from Google list prices, and including the cluster fee) |
+| Who owns what | You own the project and its billing; RAD deploys and updates it | RAD owns the project, with guardrails, quotas and budget alerts; you get console access, and a minimum purchased balance is held in reserve |
 
-**Pourquoi les deux colonnes diffèrent.** Le chiffre géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ US par mois) et la fondation partagée du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que le chiffre du propre projet suppose. Il est estimé à partir des prix catalogue de Google, car il n'y a pas encore suffisamment d'historique GKE géré par RAD pour le mesurer, de sorte que la confirmation de déploiement ne le cite pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
+**Why the two columns differ.** The RAD-managed figure includes the GKE cluster's management fee (about US$73 a month) and the project's shared foundation. In your own project, Google's free tier covers the management fee of one cluster per billing account, which the own-project figure assumes. It is estimated from Google's list prices, because there is not yet enough RAD-managed GKE history to measure it, so the deploy confirmation does not quote it. A second GKE application in the same RAD-managed project shares the cluster and adds only its own pods.
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant des frais : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+Your first successful deployment on RAD is free of the module fee, whatever the fee: once per account, for a module you deploy and pay for yourself (in a solution, one application's fee: the first to succeed; never a lab session or a client project).
 
-10 crédits coûtent 1 $ US pour une recharge ponctuelle, moins sur un plan. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par toutes les applications du projet, de sorte qu'une deuxième application n'ajoute pas de deuxième base de données.
+10 credits cost US$1 on a one-off top-up, less on a plan. In a project RAD manages, the
+database, file server and network are shared by every application in the project, so a second
+application does not add a second database.
 
-**Coût d'exécution par défaut dans votre propre projet** (us-central1, prix catalogue Google) :
+**Default running cost in your own project** (us-central1, Google list prices):
 
-| Ressource (module par défaut) | Par mois |
+| Resource (module default) | Per month |
 |---|---|
-| Pod GKE Autopilot, 1x vCPU / 1 Gio | 36,08 $ US |
-| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51,02 $ US |
-| Cloud NAT et réseau | 5,00 $ US |
-| Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $ US |
-| Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ si c'est votre seul cluster, sinon ~73 $ |
-| **Total** | **environ 93,10 $ US** |
+| GKE Autopilot pod, 1x vCPU / 1 GiB | US$36.08 |
+| Cloud SQL for PostgreSQL, 1 vCPU / 3.75 GB, zonal, 10 GB SSD | US$51.02 |
+| Cloud NAT and networking | US$5.00 |
+| Cloud Storage (add-ons, backups) | US$1.00 |
+| GKE cluster management fee | shared across every GKE app in the project; $0 if this is your only cluster, else ~73 |
+| **Total** | **about US$93.10** |
 
-### Comment cela se compare {#how-it-compares}
+### How it compares {#how-it-compares}
 
-- Jellystat est un tableau de bord d'analyse complémentaire pour un serveur Jellyfin que vous exécutez déjà, pas un produit avec son propre plan hébergé, il n'y a donc rien à comparer directement.
-- Son empreinte est légère (1 vCPU, 0,5-1 Gio), donc un droplet Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go (environ 24 $/mois) est plus que suffisant à lui seul — la majeure partie du coût de ce module est en fait la base de données PostgreSQL dont il a besoin pour conserver l'historique de lecture, qu'un VPS nu vous obligerait également à exécuter et à sauvegarder vous-même.
-- Parce que Jellystat est généralement déployé aux côtés de Jellyfin dans le même projet, la base de données ici peut être le seul coût véritablement nouveau de son ajout — il vaut la peine de vérifier si votre déploiement Jellyfin a déjà une base de données vers laquelle vous pourriez pointer celle-ci au lieu d'en provisionner une seconde.
+- Jellystat is a companion analytics dashboard for a Jellyfin server you already run, not a product
+  with its own hosted plan, so there is nothing to compare it against directly.
+- Its own footprint is light (1 vCPU, 0,5–1 GiB), so a Hetzner CPX22 or DigitalOcean 2 vCPU/4 GB
+  droplet (about $24/month) is more than enough on its own — most of this module's cost is actually
+  the PostgreSQL database it needs to retain playback history, which a bare VPS would also need you to
+  run and back up yourself.
+- Because Jellystat is usually deployed alongside Jellyfin in the same project, the database here may
+  be the one genuinely new cost of adding it — worth checking whether your Jellyfin deployment already
+  has a database you could point this at instead of provisioning a second one.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Jellystat fonctionne dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir — une pause entre les cours, un creux saisonnier, ou simplement ne sachant pas encore si vous en aurez besoin le mois prochain — c'est la meilleure option, et cela ne coûte presque rien.
+If Jellystat runs in a project RAD manages for you and you expect to come back to it — a break
+between courses, a seasonal lull, or simply not knowing yet whether you'll need it next
+month — this is the better option, and it costs almost nothing.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **A restore is not guaranteed — keep your own backups.** Google Cloud's terms do not guarantee that a restored project, or the resources in it, will be usable after it is restored, so restoring cannot be relied on as a way to recover a deleted project. Before you delete, make sure you have taken appropriate backups of the application's data and configuration and stored them outside the project. If a restore fails, or the restored project does not work, the fall-back is to redeploy the application (see the next section) and restore its configuration and data from those backups.
 
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet : la suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression de Jellystat en tant que module unique, cela ne supprime pas le service Cloud Run/GKE, la base de données Cloud SQL et le réseau un par un — l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+Deleting a RAD-managed project unlinks its billing first, then asks Google to delete the
+project outright: Google's own 30-day recoverable soft delete. Unlike deleting Jellystat as a
+single module, this does not tear down the Cloud Run/GKE service, Cloud SQL database and networking one by one — the whole project
+simply stops, and nothing is charged while it waits, because billing is already unlinked.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de restaurer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
+Restoring, within 30 days and only by the project's owner, asks Google to undelete the
+project and reattaches its billing account, then asks you to run Update on each deployment
+to confirm everything came back. Because nothing was individually destroyed, that Update
+finds the same resources already there — it is a check, not a rebuild, and an Update never
+charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 
-Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart utilisent conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+What this needs: you must own the project (not one RAD only manages billing for), you must
+restore it yourself within 30 days — after that Google deletes it for good — and restoring is
+admitted like creating a new project, so your purchased credit balance must still clear the
+tier's floor (100 credits for the sandbox tier most use fits). Google says most services are
+fully working again within 36 hours of a restore.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours. L'exportation nocturne de sa base de données par Jellystat est conservée dans ce bucket ; pour une installation par défaut, c'est la seule copie de vos données d'historique de visionnage qui vaille la peine d'être conservée.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you
+delete the project, even though the project itself is recoverable for 30 days. Jellystat's own nightly export of its database is kept in that bucket; for a default install this is the only copy of your viewing-history data worth keeping.
 
-### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-Dans votre propre projet, ou une fois que la fenêtre de 30 jours ci-dessus est passée, la solution de repli consiste à supprimer Jellystat purement et simplement et à le redéployer plus tard.
+In your own project, or once the 30-day window above has passed, the fallback is to delete
+Jellystat outright and redeploy it later.
 
-- **Ce que coûte un redéploiement :** les frais de module à nouveau (les builds sont inclus) — les frais de module indiqués ci-dessus.
-- **Quand cela en vaut la peine :** la suppression permet d'économiser de l'argent seulement si Jellystat resterait inutilisé pendant environ 2 jours ou plus dans votre propre projet (moins d'une journée dans un projet géré par RAD). La base de données PostgreSQL et les frais de gestion du cluster GKE représentent la majeure partie du coût d'exécution ici, donc la suppression de Jellystat seul n'économise que sa propre part si la base de données ou le cluster est partagé avec d'autres applications.
-- **Conservez d'abord les données.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement, et ce bucket est supprimé avec lui — copiez la dernière sauvegarde (vers Google Drive, ou un bucket que vous conservez) avant de supprimer si vous voulez la conserver.
+- **What a redeploy costs:** the module fee again (builds are included) — the module fee shown above.
+- **When it's worth it:** deleting saves money only once Jellystat would otherwise sit unused
+  for about 2 days or more in your own project (under a day in a RAD-managed one). The PostgreSQL database and the GKE cluster management fee are most of the running cost here, so deleting Jellystat alone saves only its own share if the database or cluster is shared with other apps.
+- **Keep data first.** Nightly backups are written to a bucket inside the deployment, and
+  that bucket is deleted with it — copy the latest backup out (to Google Drive, or a bucket
+  you keep) before deleting if you want to keep it.
 
-### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
+### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
 
-- **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés retournent au formateur.
-- **Environnements gérés, pour les sociétés de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire transfère le projet et les déploiements deviennent la propriété du client.
-- Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
+- **Lab sessions, for training.** A trainer runs a session for a class. Each participant gets
+  the app in their own Google Cloud project for 15 minutes to 24 hours, within an allowance
+  the trainer sets. Alternatively, the trainer builds one shared environment for the whole class, and everyone uses the same application and its data. Either the trainer funds every place, or each participant pays for their
+  own. Everything is deleted when the session ends and unused credits go back to the trainer.
+- **Managed Environments, for consultancies.** A partner runs the app for a client from a
+  ring-fenced wallet it funds, and settles with the client directly. If the wallet runs low,
+  billing pauses and the data is kept, so nobody receives an unexpected charge. At the end the
+  partner hands the project over and the deployments become the client's own.
+- Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, KES and ZAR,
+  by card, bank transfer or mobile money.
 
-**Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Google Cloud : supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+**Sources (8 October 2026):** Google Cloud list prices from the Cloud Billing Catalog API; RAD fees and the daily-credit estimate from [radmodules.dev/pricing](https://radmodules.dev/pricing); [Google Cloud: delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects) for the pause/restore mechanism. Prices change; check each source before relying on a figure.
 
 ---
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Jellystat s'exécute comme un seul déploiement Node.js/Express (avec un frontend
-React intégré), précédé d'un service Kubernetes. Le déploiement relie un
-ensemble ciblé de services Google Cloud :
+Jellystat runs as a single Node.js/Express Deployment (with a bundled React
+frontend), fronted by a Kubernetes Service. The deployment wires together a
+focused set of Google Cloud services:
 
-| Capacité | Service Google Cloud | Notes |
+| Capability | Google Cloud service | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pod Node.js, 1 vCPU / 1 Gio par défaut, autoscalé horizontalement |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — noms de variables d'environnement non standard `POSTGRES_*` |
-| Stockage d'objets | Cloud Storage | Un petit bucket optionnel `backups` pour les archives d'exportation de base de données |
-| Secrets | Secret Manager | `JWT_SECRET` auto-généré ; mot de passe de la base de données |
-| Ingress | Cloud Load Balancing | LoadBalancer externe par défaut, domaine personnalisé optionnel |
+| Compute | GKE Autopilot | Node.js pod, 1 vCPU / 1 GiB by default, horizontally autoscaled |
+| Database | Cloud SQL for PostgreSQL 15 | Required — non-standard `POSTGRES_*` env var names |
+| Object storage | Cloud Storage | A small optional `backups` bucket for database export archives |
+| Secrets | Secret Manager | Auto-generated `JWT_SECRET` and setup password; database password |
+| Ingress | Cloud Load Balancing | External LoadBalancer by default, optional custom domain |
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Sensible defaults worth knowing up front:**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par
-  la couche d'application partagée.
-- **Noms de variables d'environnement de base de données non standard.**
-  Jellystat lit `POSTGRES_IP`, `POSTGRES_PORT`, `POSTGRES_USER`,
-  `POSTGRES_PASSWORD` et `POSTGRES_DATABASE` — pas les noms génériques de la
-  plateforme `DB_*`, et spécifiquement pas `POSTGRES_DB`. Les
-  deux ensembles sont injectés côte à côte. Sur GKE, les noms standard sont
-  résolus via la boucle de rappel `127.0.0.1` du sidecar
-  cloud-sql-proxy (`enable_cloudsql_volume = true`).
-- **`container_port = 3000` est fixe.** Le serveur de Jellystat code en dur ce
-  port ; il n'est pas configurable via une variable d'environnement.
-- **`service_type = "LoadBalancer"` par défaut.** Jellystat est un tableau de bord
-  accessible par navigateur.
-- **`reserve_static_ip = false` par défaut.** Jellystat n'a pas d'URL auto-référente
-  intégrée à sa propre configuration de démarrage, donc une IP réservée est
-  inutile — cela conserve également le quota limité d'IP statiques du projet.
-- **`JWT_SECRET` est généré automatiquement** et stocké dans Secret Manager.
-- **Pas de support Redis.** Jellystat n'a pas d'intégration Redis native.
-- **Aucune variable d'environnement ne couple Jellystat avec un serveur
-  Jellyfin.** La connexion Jellyfin (URL du serveur + clé API) est entièrement
-  saisie via l'interface utilisateur web de Jellystat après le premier
-  démarrage — voir §3 ci-dessous.
+- **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared
+  application layer.
+- **Non-standard database env var names.** Jellystat reads `POSTGRES_IP`,
+  `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and
+  `POSTGRES_DATABASE` — not the platform's generic `DB_*` names, and
+  specifically not `POSTGRES_DB`. Both sets are injected side by side.
+  On GKE, the standard names resolve through the cloud-sql-proxy sidecar's
+  `127.0.0.1` loopback (`enable_cloudsql_volume = true`).
+- **`container_port = 3000` is fixed.** Jellystat's server hardcodes this
+  port; it is not configurable via environment variable.
+- **`service_type = "LoadBalancer"` by default.** Jellystat is a browser-facing
+  dashboard.
+- **`reserve_static_ip = false` by default.** Jellystat has no self-referencing
+  URL baked into its own boot-time config, so a reserved IP is unnecessary —
+  this also conserves the project's limited static-IP quota.
+- **`JWT_SECRET` is generated automatically** and stored in Secret Manager.
+- **A password protects the setup page.** Until Jellystat has an account and a
+  connected media server, the browser asks for the user name `setup` and a
+  generated password (output `setup_password_secret`). A site that is already
+  set up does not ask.
+- **No Redis support.** Jellystat has no native Redis integration.
+- **No environment variable pairs Jellystat with a Jellyfin server.** The
+  Jellyfin connection (server URL + API key) is entered entirely through
+  Jellystat's own web UI after first boot — see §3 below.
 
 ---
 
-## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
+## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
 
-Toutes les commandes supposent que vous avez exécuté
+All commands assume you have run
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
-et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
-identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
+and that `PROJECT`, `REGION`, and `NAMESPACE` are set. The namespace and other
+identifiers are reported in the deployment [Outputs](#5-outputs).
 
-### A. GKE Autopilot — la charge de travail Jellystat {#a-gke-autopilot--the-jellystat-workload}
+### A. GKE Autopilot — the Jellystat workload {#a-gke-autopilot--the-jellystat-workload}
 
-Le pod de Jellystat est planifié sur Autopilot, qui facture le CPU/la mémoire
-que le pod demande réellement.
+Jellystat's pod is scheduled on Autopilot, which bills for the CPU/memory the
+pod actually requests.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge
-  de travail Jellystat pour les pods, les révisions et les événements.
-  Kubernetes Engine → Services et Ingress affiche l'IP externe.
-- **CLI :**
+- **Console:** Kubernetes Engine → Workloads → select the Jellystat workload
+  for pods, revisions, and events. Kubernetes Engine → Services & Ingress
+  shows the external IP.
+- **CLI:**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
   ```
 
-Voir [App_GKE](App_GKE.md) pour la mise à l'échelle d'Autopilot et le cycle de
-vie de la charge de travail.
+See [App_GKE](App_GKE.md) for Autopilot scaling and the workload lifecycle.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Jellystat stocke toutes les données de lecture/analyse dans une instance Cloud
-SQL pour PostgreSQL 15 gérée, accessible via le sidecar cloud-sql-proxy sur
-`127.0.0.1`. Lors du premier déploiement, un job d'initialisation crée la
-base de données et l'utilisateur de l'application ; Jellystat applique ensuite
-ses propres migrations de schéma au démarrage.
+Jellystat stores all playback/analytics data in a managed Cloud SQL for
+PostgreSQL 15 instance, reached via the cloud-sql-proxy sidecar on
+`127.0.0.1`. On first deploy an initialization Job creates the application
+database and user; Jellystat then applies its own schema migrations on
+startup.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs, les métriques.
-- **CLI :**
+- **Console:** SQL → select the instance for connections, backups, flags,
+  metrics.
+- **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 ### C. Cloud Storage {#c-cloud-storage}
 
-Un petit bucket **Cloud Storage** optionnel (`backups`) est provisionné
-pour la fonction d'exportation/archivage de sauvegarde de base de données de
-Jellystat.
+An optional, small **Cloud Storage** bucket (`backups`) is provisioned for
+Jellystat's own database export/backup archive feature.
 
-- **CLI :**
+- **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
   ```
 
 ### D. Secret Manager {#d-secret-manager}
 
-Un secret cryptographique est généré automatiquement : `JWT_SECRET`, utilisé
-pour signer les jetons de session/authentification Jellystat. Le mot de passe
-de la base de données est géré séparément par la fondation.
+Two secrets are generated automatically: `JWT_SECRET`, used to sign Jellystat
+session/auth tokens, and the setup password (output `setup_password_secret`).
+The database password is managed separately by the foundation.
 
-- **CLI :**
+- **CLI:**
   ```bash
   gcloud secrets list --project "$PROJECT"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-### E. Réseau et ingress {#e-networking--ingress}
+### E. Networking & ingress {#e-networking--ingress}
 
-Le service Kubernetes utilise par défaut `LoadBalancer`, donnant
-directement à Jellystat une IP externe. Un domaine personnalisé via Gateway
-HTTPRoute, Cloud Armor et Cloud CDN peut être ajouté.
+The Kubernetes Service defaults to `LoadBalancer`, giving Jellystat an
+external IP directly. A custom domain via Gateway HTTPRoute, Cloud Armor, and
+Cloud CDN can be layered on.
 
-- **CLI :**
+- **CLI:**
   ```bash
   kubectl get svc -n "$NAMESPACE" -o wide
   ```
 
-### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
 
-Les journaux des conteneurs sont envoyés à Cloud Logging ; les métriques GKE et
-Cloud SQL sont envoyées à Cloud Monitoring, avec des tests de disponibilité et
-des stratégies d'alerte optionnels.
+Container logs flow to Cloud Logging; GKE and Cloud SQL metrics flow to Cloud
+Monitoring, with optional uptime checks and alert policies.
 
-- **CLI :**
+- **CLI:**
   ```bash
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100 -f
   ```
 
 ---
 
-## 3. Comportement de l'application Jellystat {#3-jellystat-application-behaviour}
+## 3. Jellystat Application Behaviour {#3-jellystat-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job
-  d'initialisation exécute `db-init.sh` en utilisant `postgres:15-alpine`,
-  créant le rôle et la base de données de l'application. Le job peut être
-  réexécuté en toute sécurité.
-- **Migrations de base de données au démarrage.** Jellystat applique ses
-  propres migrations de schéma automatiquement à chaque démarrage.
-- **`JWT_SECRET` est généré une fois et stocké dans Secret Manager.** Sa
-  rotation invalide toutes les sessions actives mais n'entraîne aucune perte de
-  données.
-- **Chemin de santé.** Les sondes de démarrage, de vivacité et de disponibilité
-  ciblent `GET /auth/isConfigured` — un point de terminaison public et non
-  authentifié.
-- **Le couplage manuel de Jellyfin est requis après le premier démarrage — cela
-  ne peut pas être automatisé par Terraform.** Jellystat n'a pas de variable
-  d'environnement pour l'URL ou la clé API du serveur Jellyfin compagnon ; le
-  couplage est entièrement piloté par l'interface utilisateur :
-  1. Ouvrez l'URL Jellystat déployée (l'IP externe du service, ou votre
-     domaine personnalisé) et créez le premier compte administrateur.
-  2. Dans le tableau de bord de votre serveur Jellyfin → Clés API, générez une
-     nouvelle clé API pour Jellystat.
-  3. Dans les paramètres de Jellystat, entrez l'URL de votre serveur Jellyfin
-     et collez cette clé API.
-  Si vous n'avez pas encore de serveur Jellyfin déployé, déployez-en un
-  d'abord avec le module frère **Jellyfin_GKE** (ou
-  **Jellyfin_CloudRun**).
-- **Inspecter l'exécution du job :**
+- **First-deploy database setup.** An initialization Job runs `db-init.sh`
+  using `postgres:15-alpine`, creating the application role and database. The
+  job is safe to re-run.
+- **Database migrations on start.** Jellystat applies its own schema
+  migrations automatically on every startup.
+- **`JWT_SECRET` is generated once and stored in Secret Manager.** Rotating it
+  invalidates all active sessions but causes no data loss.
+- **Health path.** Startup, liveness, and uptime probes target
+  `GET /auth/isConfigured` — a public, unauthenticated endpoint.
+- **Manual Jellyfin pairing is required after first boot — this cannot be
+  automated by Terraform.** Jellystat has no environment variable for the
+  companion Jellyfin server's URL or API key; the pairing is entirely
+  UI-driven:
+  1. Open the deployed Jellystat URL (the Service's external IP, or your
+     custom domain). The browser asks for a user name and a password: enter
+     `setup` and the password from the secret named by the output
+     `setup_password_secret`. Then create the first admin account.
+  2. In your Jellyfin server's own Dashboard → API Keys, generate a new API
+     key for Jellystat.
+  3. In Jellystat's settings, enter your Jellyfin server's URL and paste in
+     that API key. From now on the setup password is no longer asked, and
+     Jellystat's own sign-in protects the site.
+  If you don't already have a Jellyfin server deployed, deploy one first with
+  the sibling **Jellyfin_GKE** module (or **Jellyfin_CloudRun**).
+- **Inspect job execution:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" job/db-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-db-init
   ```
 
 ---
 
-## 4. Variables de configuration {#4-configuration-variables}
+## 4. Configuration Variables {#4-configuration-variables}
 
-Les variables sont regroupées exactement comme elles apparaissent sur la
-plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour
-Jellystat sont listés ; toutes les autres entrées sont héritées de
-[App_GKE](App_GKE.md) avec son comportement standard.
+Variables are grouped exactly as they appear on the deployment platform. Only
+settings specific to or notable for Jellystat are listed; every other input is
+inherited from [App_GKE](App_GKE.md) with its standard behaviour.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `jellystat` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag de version de l'image du conteneur. |
+| `application_name` | `jellystat` | Base name for resources. Do not change after first deploy. |
+| `application_version` | `latest` | Container image version tag. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | Déploie directement l'image officielle `cyfershepard/jellystat`. |
-| `container_port` | `3000` | Fixe — correspond au port interne codé en dur de Jellystat. |
-| `cpu_limit` / `memory_limit` | `1000m` / `1Gi` | Ressources du conteneur. |
-| `min_instance_count` / `max_instance_count` | `0` / `1` | Limites d'autoscaling des réplicas. |
-| `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy (connexion en boucle). |
+| `container_image_source` | `prebuilt` | Deploys the official `cyfershepard/jellystat` image directly. |
+| `container_port` | `3000` | Fixed — matches Jellystat's hardcoded internal port. |
+| `cpu_limit` / `memory_limit` | `1000m` / `1Gi` | Container resources. |
+| `min_instance_count` / `max_instance_count` | `0` / `1` | Replica autoscaling bounds. |
+| `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar (loopback connection). |
 
-### Groupe 6 — Réseau et service Kubernetes {#group-6--networking--kubernetes-service}
+### Group 6 — Networking & Kubernetes Service {#group-6--networking--kubernetes-service}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Jellystat a une interface utilisateur — accessible de l'extérieur par défaut. |
-| `service_port` | `80` | Port du service Kubernetes auquel les clients se connectent. |
+| `service_type` | `LoadBalancer` | Jellystat has a UI — externally reachable by default. |
+| `service_port` | `80` | Kubernetes Service port clients connect to. |
 
-### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
+### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_nfs` | `false` | Désactivé — Jellystat n'a pas besoin de stockage de fichiers partagés. |
+| `enable_nfs` | `false` | Off — Jellystat has no shared-file storage need. |
 
-### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
+### Group 14 — Cloud Storage {#group-14--cloud-storage}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `create_cloud_storage` | `true` | Crée le petit bucket `backups`. |
+| `create_cloud_storage` | `true` | Creates the small `backups` bucket. |
 
-### Groupe 16 — Backend de base de données {#group-16--database-backend}
+### Group 16 — Database Backend {#group-16--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `POSTGRES` (résolu en `POSTGRES_15` par `Jellystat_Common`) | Moteur fixe. |
-| `application_database_name` | `jellystat_db` | Injecté à la fois comme `DB_NAME` et `POSTGRES_DATABASE`. Immuable après le premier déploiement. |
-| `application_database_user` | `jellystat_user` | Injecté à la fois comme `DB_USER` et `POSTGRES_USER`. |
+| `database_type` | `POSTGRES` (resolved to `POSTGRES_15` by `Jellystat_Common`) | Fixed engine. |
+| `application_database_name` | `jellystat_db` | Injected as both `DB_NAME` and `POSTGRES_DATABASE`. Immutable after first deploy. |
+| `application_database_user` | `jellystat_user` | Injected as both `DB_USER` and `POSTGRES_USER`. |
 
-### Groupe 15 — Redis (non consommé) {#group-15--redis-not-consumed}
+### Group 15 — Redis (not consumed) {#group-15--redis-not-consumed}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_redis` / `redis_host` / `redis_port` / `redis_auth` | désactivé / vide | **Non consommé.** Jellystat n'a pas d'intégration Redis native. |
+| `enable_redis` / `redis_host` / `redis_port` / `redis_auth` | off / empty | **Not consumed.** Jellystat has no native Redis integration. |
 
-### Groupe 19 — Domaine personnalisé et IP statique {#group-19--custom-domain--static-ip}
+### Group 19 — Custom Domain & Static IP {#group-19--custom-domain--static-ip}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `reserve_static_ip` | `false` | Jellystat n'a pas d'URL auto-référente — conserve le quota d'IP statiques du projet. |
+| `reserve_static_ip` | `false` | Jellystat has no self-referencing URL — conserves the project's static-IP quota. |
 
-Toutes les autres entrées sont héritées de [App_GKE.md](App_GKE.md) avec un
-comportement standard.
+All other inputs are inherited from [App_GKE.md](App_GKE.md) with standard
+behaviour.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
-| `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms Kubernetes. |
-| `service_cluster_ip` | ClusterIP du service Kubernetes. |
-| `service_external_ip` | IP du LoadBalancer externe. |
-| `service_url` | URL du service. |
-| `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` | Hôte de la base de données (`127.0.0.1` via le sidecar Cloud SQL Auth Proxy). |
-| `storage_buckets` | Buckets de stockage créés (`backups`). |
-| `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `initialization_jobs` | Noms des jobs de configuration (`db-init`). |
-| `kubernetes_ready` | Indique si la connexion du fournisseur Kubernetes a réussi. |
-| `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `service_name` | Kubernetes Service name. |
+| `namespace` | Kubernetes namespace. |
+| `service_cluster_ip` | ClusterIP of the Kubernetes Service. |
+| `service_external_ip` | External LoadBalancer IP. |
+| `service_url` | Service URL. |
+| `database_instance_name` | Cloud SQL instance name. |
+| `database_name` / `database_user` | Application database name / user. |
+| `database_password_secret` | Secret Manager secret holding the DB password. |
+| `database_host` | Database host (`127.0.0.1` via the Cloud SQL Auth Proxy sidecar). |
+| `storage_buckets` | Created storage buckets (`backups`). |
+| `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
+| `initialization_jobs` | Names of the setup jobs (`db-init`). |
+| `kubernetes_ready` | Whether the Kubernetes provider connection succeeded. |
+| `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
+| `setup_password_secret` | Secret Manager secret with the setup password. The browser asks for it (user name `setup`) until Jellystat is set up. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risk: **Critique** (data loss / outage / security) — **Élevé** (service
+> degraded) — **Moyen** (cost or partial degradation) — **Faible** (minor).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `JWT_SECRET` (auto-généré) | Ne faire pivoter que délibérément | Moyen | Sa rotation invalide toutes les sessions actives mais n'entraîne aucune perte de données. |
-| `container_port` | `3000` (informatif) | Faible | Le serveur de Jellystat code en dur le port 3000 quelle que soit la valeur de cette variable. |
-| Couplage URL/clé API Jellyfin | Manuel, post-déploiement | Élevé | Il n'y a pas de variable d'environnement pour cela — ignorer l'étape manuelle de l'interface utilisateur fait que Jellystat n'affiche aucune donnée même si le déploiement est sain. |
-| `service_type` | `LoadBalancer` | Moyen | Le remplacement par `ClusterIP` rend l'interface utilisateur du navigateur inaccessible sans un chemin d'entrée séparé. |
-| Chemin `startup_probe_config`/`health_check_config` | `/auth/isConfigured` | Élevé | Pointer les sondes vers un point de terminaison authentifié provoque des 401/403 et le pod ne devient jamais prêt. |
-| `enable_redis` | laisser `false` | Faible | Jellystat n'a pas d'intégration Redis ; la définition de `true` n'a aucun effet. |
+| `application_database_name` / `application_database_user` | Set once | Critique | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `JWT_SECRET` (auto-generated) | Only rotate deliberately | Moyen | Rotating it invalidates all active sessions but causes no data loss. |
+| `container_port` | `3000` (informational) | Faible | Jellystat's server hardcodes port 3000 regardless of this variable's value. |
+| Jellyfin URL/API key pairing | Manual, post-deploy | Élevé | There is no environment variable for this — skipping the manual UI step leaves Jellystat showing no data even though the deployment is healthy. |
+| `NODE_OPTIONS` in `environment_variables` | Leave unset, or add your own options | Faible | The module adds its setup password check through `NODE_OPTIONS`; your options are kept and added to it. |
+| `service_type` | `LoadBalancer` | Moyen | Overriding to `ClusterIP` makes the browser UI unreachable without a separate ingress path. |
+| `startup_probe_config`/`health_check_config` path | `/auth/isConfigured` | Élevé | Pointing probes at an authenticated endpoint causes 401/403 and the pod never becomes Ready. |
+| `enable_redis` | leave `false` | Faible | Jellystat has no Redis integration; setting `true` has no effect. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — Workload
-Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**.
-La configuration d'application spécifique à Jellystat partagée avec la
-variante Cloud Run est décrite dans **[Jellystat_Common](Jellystat_Common.md)**.
+For the foundation behaviour referenced throughout — Workload Identity,
+ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC,
+backups, and image mirroring — see **[App_GKE](App_GKE.md)**.
+Jellystat-specific application configuration shared with the Cloud Run variant
+is described in **[Jellystat_Common](Jellystat_Common.md)**.
 
-<!-- related-guides -->
+## Related guides {#related-guides}
 
-## Guides associés {#related-guides}
-
-- [Lab pratique : Jellystat sur GKE Autopilot](../labs/Jellystat_GKE.md) — déployez-le étape par étape, avec les écrans de console et les commandes à chaque étape.
-- [Jellystat sur Google Cloud Run](Jellystat_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.
-- [Jellystat Common — Configuration d'application partagée](Jellystat_Common.md) — la configuration partagée par les deux cibles de déploiement.
-- Déployé aux côtés de [Jellyfin sur GKE Autopilot](Jellyfin_GKE.md), [Prowlarr sur GKE Autopilot](Prowlarr_GKE.md), [Seerr sur GKE Autopilot](Seerr_GKE.md), [Homepage sur GKE Autopilot](Homepage_GKE.md) dans la solution **Media Server**.
+- [Hands-on lab: Jellystat on GKE Autopilot](../labs/Jellystat_GKE.md) — deploy it step by step, with the console screens and commands at each stage.
+- [Jellystat on Google Cloud Run](Jellystat_CloudRun.md) — the same application on Cloud Run, for when you need the other deployment target.
+- [Jellystat Common — Shared Application Configuration](Jellystat_Common.md) — the configuration shared by both deployment targets.
+- Deployed alongside [Jellyfin on GKE Autopilot](Jellyfin_GKE.md), [Prowlarr on GKE Autopilot](Prowlarr_GKE.md), [Seerr on GKE Autopilot](Seerr_GKE.md), [Homepage on GKE Autopilot](Homepage_GKE.md) in the **Media Server** solution.

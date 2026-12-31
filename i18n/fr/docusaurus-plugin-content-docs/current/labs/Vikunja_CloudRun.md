@@ -1,9 +1,8 @@
 ---
 title: "Vikunja sur Cloud Run — Guide de lab"
-description: "Lab pratique : déployez Vikunja sur Cloud Run dans votre propre projet Google Cloud — mise en place guidée, vérification, exploitation, observabilité et suppression."
+description: "Lab pratique : déployez Vikunja sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
-
-<!-- translated-from: docs/labs/Vikunja_CloudRun.md @ d8297b62 sha256:e7922f1e9c10 -->
+<!-- translated-from: docs/labs/Vikunja_CloudRun.md @ 2ea88681 sha256:0eee6cf90678 -->
 
 # Vikunja sur Cloud Run — Guide de lab {#vikunja-on-cloud-run--lab-guide}
 
@@ -11,46 +10,34 @@ description: "Lab pratique : déployez Vikunja sur Cloud Run dans votre propre p
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Temps estimé :** 45 à 90 minutes
 
-Vikunja est une application open source et auto-hébergée de listes de tâches et de gestion de projets, avec
-des listes, des tableaux kanban, des diagrammes de Gantt, des rappels et le partage en équipe, via une API REST et une
-interface web. Ce lab vous fait parcourir le cycle de vie opérationnel complet du module **Vikunja on
-Cloud Run** sur Google Cloud : le déployer, y accéder et le vérifier, l'exploiter
-au quotidien, l'observer, diagnostiquer les problèmes courants et le supprimer.
+Vikunja est une application open-source d'auto-hébergement de gestion de projets et de tâches (to-do) avec listes, tableaux kanban, diagrammes de Gantt, rappels et partage en équipe via une API REST et une interface web. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **Vikunja on Cloud Run** sur Google Cloud : déploiement, accès et vérification, exploitation au jour le jour, observation, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module Cloud Run et de la plateforme Google
-Cloud**, et non sur les fonctionnalités du produit Vikunja. Pour la liste complète des services
-provisionnés et de chaque paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/Vikunja_CloudRun) —
-ce lab ne reprend volontairement pas ce détail afin de rester exact dans la durée.
+Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Vikunja. Pour obtenir la liste complète des services provisionnés et l'ensemble des paramètres de configuration (organisés par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Vikunja_CloudRun) — ce lab ne duplique délibérément pas ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
 - Accéder au service en cours d'exécution et le vérifier.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l'échelle, mettre à jour, et gérer les secrets et les sauvegardes.
+- Effectuer des opérations de jour 2 (day-2) — inspecter, mettre à l'échelle, mettre à jour et gérer les secrets et les sauvegardes.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes
-  de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer
-  vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà
-  dans le projet cible et, sinon, le provisionne avant ce module (voir la tâche
-  1).
+- **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous n'exige ni l'un ni l'autre.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tout autre paramètre du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifie ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
-- Un **accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
+- **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
+- Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification** [Get verification code], exécuter les commandes affichées en tant que Propriétaire du projet, puis **Vérifier** [Verify]) et d'accorder le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches de jour 2 — se modifient ensuite via **Mettre à jour** (Update) sur la page du déploiement après avoir coché **Activer le mode avancé** (Enable advanced mode), qui est ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables de shell une seule fois ; toutes les tâches ci-dessous les réutilisent :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -61,19 +48,11 @@ export REGION="us-central1"          # the region you deploy into
 
 ## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
 
-1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Vikunja (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et passez en revue
-   les paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Vikunja_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
+1. Dans la plateforme RAD, ouvrez **Solutions → Catalogue de solutions → Modules RAD** (Solutions → Solution Catalog → RAD modules), puis ouvrez **Vikunja (Cloud Run)** dans la liste des **Modules de plateforme** (Platform Modules), choisissez **Formulaire de configuration** (Configuration Form) sous *Comment souhaitez-vous configurer ce déploiement ?* (*How would you like to configure this deployment?*, le formulaire s'ouvre sur l'**Assistant conversationnel** [Conversational Assistant] si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), configurez `project_id`, et examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Vikunja_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Déployer le module** (Deploy Module), examinez le coût estimé dans la boîte de dialogue de **Confirmation du déploiement** (Deployment Confirmation) lorsqu'elle apparaît et cliquez sur **Soumettre** (Submit) (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirmer** [Confirm]), ce qui ouvre la page d'état du déploiement avec des logs en temps réel.
 
-2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL (PostgreSQL 15)
-   avec ses secrets Secret Manager (`VIKUNJA_SERVICE_JWTSECRET` et le
-   mot de passe de la base de données), construit l'image de conteneur personnalisée (en greffant un busybox statique
-   sur l'image amont `scratch`) et exécute un job ponctuel d'initialisation de la base de données.
-   Les premiers déploiements prennent environ **20 à 35 minutes** (la création de Cloud SQL en représente l'essentiel).
+2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL (PostgreSQL 15) avec ses secrets Secret Manager (`VIKUNJA_SERVICE_JWTSECRET` et le mot de passe de la base de données), builde l'image de conteneur personnalisée (en greffant un busybox statique sur l'image amont `scratch`) et exécute un job d'initialisation de base de données unique. Les premiers déploiements prennent environ **20 à 35 minutes** (la création de Cloud SQL domine).
 
-3. Une fois l'opération terminée, repérez les ressources avec des filtres indépendants des noms (afin que les
-   commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources à l'aide de filtres agnostiques par rapport au nom (afin que les commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -88,42 +67,35 @@ export REGION="us-central1"          # the region you deploy into
 
 ## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
 
-1. Confirmez que le service est sain. Vikunja expose un point de terminaison de santé public qui
-   renvoie 200 dès que le serveur écoute sur son port et s'est connecté à PostgreSQL :
+1. Confirmez que le service est sain. Vikunja expose un point de terminaison de santé public qui renvoie 200 une fois que le serveur a lié son port et s'est connecté à PostgreSQL :
 
    ```bash
    curl -s "$SERVICE_URL/health"   # expect a JSON object such as {"database":true,...}
    ```
 
-2. Ouvrez `$SERVICE_URL` dans un navigateur. À la première visite, Vikunja affiche la page de connexion —
-   cliquez sur **Register** et créez le premier compte. Le **premier compte enregistré
-   devient le propriétaire de l'instance** ; il n'existe aucun identifiant administrateur prédéfini dans Secret
-   Manager. Une fois le compte propriétaire créé, désactivez l'inscription ouverte en définissant
-   `VIKUNJA_SERVICE_ENABLEREGISTRATION = "false"` dans `environment_variables` et
-   en l'appliquant via **Update**.
+2. **Connectez-vous** en tant que `siteadmin` avec le mot de passe généré, puis modifiez-le :
+
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~vikunja.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Les personnes extérieures ne peuvent pas créer de compte. Pour ajouter des personnes, configurez `registration = "open"` jusqu'à ce qu'elles se soient inscrites, puis `closed`.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (Jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
-   immuable ; le trafic bascule vers la plus récente révision saine) :
+1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et la plus saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Mettez à l'échelle / ajustez la facturation du CPU** en modifiant les paramètres de nombre d'instances ou
-   `cpu_always_allocated` et en cliquant sur **Update** sur la page de détails du déploiement —
-   le module gère la spécification du service, il s'agit donc d'une modification de configuration, et non d'une modification manuelle
-   via `gcloud` (une modification manuelle serait annulée lors du prochain apply). Notez que
-   Vikunja utilise par défaut une seule instance avec un CPU toujours alloué, car il exécute un
-   planificateur de rappels interne au processus.
+2. **Mettez à l'échelle / ajustez la facturation du processeur** en modifiant les paramètres du nombre d'instances ou de `cpu_always_allocated` et en cliquant sur **Mettre à jour** (Update) sur la page des détails du déploiement — le module possède la spécification du service, il s'agit donc d'une modification de configuration et non d'une modification manuelle `gcloud` (une modification manuelle serait annulée lors du apply suivant). Notez que Vikunja utilise par défaut une seule instance avec un processeur toujours alloué, car il exécute un planificateur de rappels en processus.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version dans la plateforme RAD
-   et en l'appliquant via **Update** ; une nouvelle image est construite et une nouvelle révision est déployée.
-   Vikunja exécute les éventuelles nouvelles migrations de schéma au démarrage.
+3. **Mettez à jour la version de l'application** en modifiant le paramètre de version dans la plateforme RAD et en l'appliquant via **Mettre à jour** (Update) ; une nouvelle image est buildée et une nouvelle révision est déployée. Vikunja exécute toutes les nouvelles migrations de schéma au démarrage.
 
 4. **Gérez les secrets et les sauvegardes :**
 
@@ -132,86 +104,75 @@ export REGION="us-central1"          # the region you deploy into
    gcloud run jobs list --project="$PROJECT" --region="$REGION"   # init + scheduled backup jobs
    ```
 
-5. **Ouvrez une session de base de données** pour une inspection ou une maintenance :
+5. **Ouvrez une session de base de données** pour inspection ou maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. vikunjademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^vikunja" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Journaux et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
-1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
+1. **Journaux (Logs)** — depuis la CLI ou l'Explorateur de journaux (Logs Explorer) :
 
    ```bash
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'Explorateur de journaux :
    `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
 
-2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez le nombre de
-   requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances et l'utilisation du CPU et de la
-   mémoire. Le module provisionne également un **test de disponibilité** ; vérifiez qu'il est au vert
-   sous Monitoring → Uptime checks, et examinez Alerting → Policies.
+2. **Surveillance (Monitoring)** — ouvrez le tableau de bord Cloud Run du service et examinez le nombre de requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances et l'utilisation du processeur et de la mémoire. Le module provisionne également un **test de disponibilité** (uptime check) ; confirmez qu'il est au vert sous Surveillance → Tests de disponibilité (Monitoring → Uptime checks), et examinez Alertes → Politiques (Alerting → Policies).
 
 ---
 
 ## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus probablement. Il s'agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de Vikunja.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Vikunja.
 
-- **Révision non saine / le service ne répond pas :** inspectez la dernière révision et ses
-  journaux à la recherche d'erreurs de démarrage, et vérifiez que les variables d'environnement et les secrets ont bien été résolus. La sonde
-  de démarrage cible `/health` ; au démarrage, le point d'entrée journalise l'hôte, le nom et l'utilisateur de la base de données résolus, ainsi que
-  l'URL publique.
+- **Révision non saine / le service ne dessert pas le trafic :** inspectez la dernière révision et ses logs pour détecter les erreurs de démarrage, et confirmez que les variables d'environnement et les secrets ont bien été résolus. La sonde de vivacité cible `/health` ; le point d'entrée consigne dans les logs l'hôte de base de données résolu, le nom, l'utilisateur et l'URL publique au démarrage.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Erreurs de connexion à la base de données (`invalid port after host`, `pg_hba` / SSL) :** Vikunja
-  se connecte via l'**IP privée** de Cloud SQL avec `sslmode=require`, et non via le socket.
-  Vérifiez que l'instance Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de données existe et que
-  le job d'initialisation s'est terminé. Une erreur « SSL is not enabled » signifie que le point d'entrée a résolu
-  l'adresse de bouclage (loopback) au lieu de l'IP privée.
-- **Échec du job d'initialisation :** listez les exécutions et lisez les journaux de celle qui a échoué :
+- **Erreurs de connexion à la base de données (`invalid port after host`, `pg_hba` / SSL) :** Vikunja se connecte via l'**IP privée** de Cloud SQL avec `sslmode=require`, et non par le socket. Confirmez que l'instance Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de données existe et que le job d'initialisation s'est terminé. Une erreur "SSL is not enabled" signifie que le point d'entrée a résolu la boucle locale (loopback) au lieu de l'IP privée.
+- **Échec du job d'initialisation :** lisez la liste des exécutions et consultez les logs de celle qui a échoué :
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   ```
-- **Échec du build de l'image / le conteneur ne peut pas s'exécuter :** consultez l'historique Cloud Build. Si le
-  conteneur s'arrête immédiatement, vérifiez que le build personnalisé (greffe de busybox) a bien été exécuté —
-  `prebuilt` déploie l'image `scratch` sans shell, qui ne peut pas exécuter le point d'entrée.
+- **Échec du build de l'image / le conteneur ne peut pas s'exécuter (exec) :** examinez l'historique de Cloud Build. Si le conteneur s'arrête immédiatement, confirmez que le build personnalisé (greffe busybox) s'est bien exécuté — `prebuilt` déploie l'image sans shell `scratch` et ne peut pas exécuter le point d'entrée.
 - **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres
-à chaque paramètre (notamment la règle selon laquelle il ne faut jamais renouveler `VIKUNJA_SERVICE_JWTSECRET` après le premier
-démarrage).
+Consultez la section *Pièges de configuration* (Configuration Pitfalls) du Guide de configuration pour connaître les spécificités de certains paramètres (notamment la règle de ne jamais faire pivoter `VIKUNJA_SERVICE_JWTSECRET` après le premier démarrage).
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automatisé] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action retire le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie le déploiement). Cela supprime tout ce que le module a créé — le service Cloud Run,
-la base de données Cloud SQL, les secrets Secret Manager et les images Artifact Registry. Les ressources
-appartenant à **Services_GCP** (le VPC, le Cloud SQL partagé, le registre) sont gérées
-séparément et ne sont pas supprimées ici.
+Sur la page **Déploiements** (Deployments), ouvrez le déploiement et cliquez sur l'icône de **Corbeille** (Trash) (**Supprimer** [Delete]). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purger** (Purge) (depuis la même boîte de dialogue **Supprimer** [Delete]) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, la base de données Cloud SQL, les secrets Secret Manager et les images Artifact Registry. Les ressources possédées par **Services_GCP** (le VPC, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, Cloud SQL (PostgreSQL 15) et les secrets, construit l'image et exécute l'initialisation de la base de données |
-| 2 — Accéder et vérifier | Manuel | La vérification de santé réussit ; enregistrer le premier compte (propriétaire) dans l'interface |
-| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à l'échelle, mettre à jour la version, gérer les secrets/sauvegardes, accéder à la base de données |
+| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, Cloud SQL (PostgreSQL 15), les secrets, builde l'image et exécute l'initialisation de la base de données |
+| 2 — Accéder et vérifier | Manuel | Le test de santé réussit ; connexion |
+| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à l'échelle, mettre à jour la version, gérer les secrets/sau sauvegardes, accès à la base de données |
 | 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
 | 5 — Dépanner | Manuel | Diagnostiquer les problèmes de révision, de base de données, de job d'initialisation, de build et d'IAM |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 6 — Supprimer | Automatisé | La suppression (Corbeille) retire toutes les ressources du module |

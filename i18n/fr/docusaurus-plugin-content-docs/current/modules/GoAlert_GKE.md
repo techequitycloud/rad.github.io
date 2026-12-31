@@ -1,247 +1,249 @@
 ---
-title: "GoAlert sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de GoAlert sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "GoAlert on GKE Autopilot"
+description: "Configuration reference for deploying GoAlert on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/GoAlert_GKE.md @ d8297b62 sha256:9ffcc12b911f -->
+<!-- translated-from: docs/modules/GoAlert_GKE.md @ 2ea88681 sha256:f4c28450b69c -->
 
-# GoAlert sur GKE Autopilot {#goalert-on-gke-autopilot}
+# GoAlert on GKE Autopilot {#goalert-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoAlert_GKE.png" alt="GoAlert sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GoAlert_GKE.png" alt="GoAlert on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-GoAlert est une plateforme open source, sous licence Apache 2.0, de planification
-d'astreintes et d'escalade d'alertes d'incidents, initialement conçue par Target
-et exécutée en production à grande échelle. Elle permet aux équipes de définir
-des politiques d'escalade, des rotations et des plannings d'astreinte, et
-d'envoyer des notifications sortantes par e-mail, webhook ou (optionnellement)
-SMS/voix Twilio. Ce module déploie GoAlert sur **GKE Autopilot** au-dessus de la
-fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure
-partagée de Google Cloud et Kubernetes.
+GoAlert est une plateforme open-source d'astreinte, de planification et d'escalade d'alertes d'incidents sous licence Apache 2.0, initialement conçue par Target et exploitée en production à grande échelle. Elle permet aux équipes de définir des politiques d'escalade, des rotations d'astreinte et des plannings, et d'envoyer des notifications sortantes par e-mail, webhook ou (en option) par SMS/voix via Twilio. Ce module déploie GoAlert sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par GoAlert et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à toutes les applications GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement
-—, reportez-vous au [guide de la fondation App_GKE](App_GKE.md) plutôt que de
-les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par GoAlert ainsi que sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du module socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
-## Ce que coûte GoAlert sur RAD, et comparaison {#what-goalert-costs-on-rad-and-how-that-compares}
+## What GoAlert costs on RAD, and how that compares {#what-goalert-costs-on-rad-and-how-that-compares}
 
-**L'exécution de GoAlert dans votre propre projet Google Cloud coûte environ 91,31 $ US/mois en frais Google Cloud, en plus d'un frais de module RAD unique de 110 crédits** (99 crédits — 10 % de moins — dans un projet géré par RAD). GoAlert est une plateforme open source de planification d'astreintes et d'escalade d'alertes, conçue par Target et exécutée en production à grande échelle. Si vous déployez dans un projet géré par RAD, vous pouvez tout mettre en pause gratuitement et reprendre plus tard — voir "Mettre en pause gratuitement" ci-dessous.
+**Running GoAlert in your own Google Cloud project costs about US$91.31/month in Google Cloud charges, on top of a one-time 110-credit RAD module fee** (99 credits — 10% lower — in a RAD-managed project). GoAlert is an open-source on-call scheduling and alert escalation platform, built by Target and running in production at scale. If you deploy into a RAD-managed project, you can pause the whole thing for free and pick it back up later — see "Pause it for free" below.
 
-*GoAlert est également disponible sur Cloud Run — voir le [guide Cloud Run](GoAlert_CloudRun.md) pour l'option moins chère ; ce guide couvre la variante GKE.*
+*GoAlert is also available on Cloud Run — see the [Cloud Run guide](GoAlert_CloudRun.md) for the lower-cost option; this guide covers the GKE variant.*
 
-### Ce que vous payez sur RAD {#what-you-pay-on-rad}
+### What you pay on RAD {#what-you-pay-on-rad}
 
-| | Votre propre projet | Projet géré par RAD |
+| | Own project | RAD-managed project |
 |---|---|---|
-| Frais de module | **110 crédits** (une fois) | **99 crédits** (une fois, 10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | ~91,31 $ US/mois, facturé à votre propre compte de facturation Google au prix catalogue | ~121 crédits/jour (~12,10 $ US/jour), mesuré à l'heure au prix catalogue plus la marge de RAD |
+| Module fee | **110 credits** (one-time) | **99 credits** (one-time, 10% lower) |
+| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
+| Google Cloud running cost | ~US$91.31/month, billed to your own Google billing account at list price | ~121 credits/day (~US$12.10/day), metered hourly at list price plus RAD's margin |
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+Your first successful deployment on RAD is free of the module fee, whatever the fee: once per account, for a module you deploy and pay for yourself (in a solution, one application's fee: the first to succeed; never a lab session or a client project).
 
-**Coût d'exécution par défaut dans votre propre projet**
+**Default running cost in your own project**
 
-| Ressource | US$/mois (prix catalogue Google, us-central1) |
+| Resource | US$/month (Google list price, us-central1) |
 |---|---|
-| Pod GKE Autopilot, 1x vCPU / 0,5 Gio | 34,29 $ US |
-| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51,02 $ US |
-| Cloud NAT et réseau | 5 $ US |
-| Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
-| Frais de gestion de cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ si c'est votre seul cluster, sinon ~73 |
-| **Total** | **91,31 $ US** |
+| GKE Autopilot pod, 1x vCPU / 0.5 GiB | US$34.29 |
+| Cloud SQL for PostgreSQL, 1 vCPU / 3.75 GB, zonal, 10 GB SSD | US$51.02 |
+| Cloud NAT and networking | US$5 |
+| Cloud Storage (add-ons, backups) | US$1 |
+| GKE cluster management fee | shared across every GKE app in the project; $0 if this is your only cluster, else ~73 |
+| **Total** | **US$91.31** |
 
-### Comparaison {#how-it-compares}
+### How it compares {#how-it-compares}
 
-- Il n'existe pas de version officiellement hébergée/cloud de GoAlert à comparer, donc la comparaison honnête se fait avec une infrastructure autogérée, et non avec un SaaS concurrent.
-- Un VPS nu dimensionné à environ 1 vCPU / 0,5 Gio — un Hetzner CPX22 (2 vCPU/4 Go, ~24 $ US/mois), un DigitalOcean 2 vCPU/4 Go Droplet (24 $ US/mois), ou le propre Compute Engine e2-standard-2 de GCP (2 vCPU/8 Go, ~49 $ US/mois) — est généralement moins cher que le prix affiché de RAD ; un VPS d'une ou deux tailles inférieures le serait encore plus.
-- Ce prix inférieur n'inclut pas le temps de l'administrateur : patcher le système d'exploitation, faire tourner les sauvegardes de base de données, renouveler les certificats TLS et surveiller les temps d'arrêt. Cloud SQL, Secret Manager et la surveillance gérés par RAD le font pour vous, ce qui est le véritable échange, et non le prix affiché.
-- RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
+- There is no officially hosted/cloud version of GoAlert to compare against, so the honest comparison is against self-managed infrastructure, not a competing SaaS.
+- A bare VPS sized to roughly 1 vCPU / 0.5 GiB — a Hetzner CPX22 (2 vCPU/4GB, ~US$24/mo), a DigitalOcean 2 vCPU/4GB Droplet (US$24/mo), or GCP's own Compute Engine e2-standard-2 (2 vCPU/8GB, ~US$49/mo) — usually undercuts RAD's sticker price; a VPS a size or two smaller would undercut it further.
+- What that lower price does not include is the admin's own time: patching the OS, rotating database backups, renewing TLS certificates and watching for downtime. RAD's managed Cloud SQL, Secret Manager and monitoring do that for you, which is the actual trade being made, not the sticker price.
+- RAD is not claiming to be cheaper than a bare VPS in cash terms — it usually is not. The case for RAD is what's managed for you.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si GoAlert est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le payer entièrement sans le détruire. La suppression de ce projet délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — la propre suppression logicielle récupérable de Google de 30 jours. Contrairement à la suppression du module GoAlert seul, cela ne détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+If GoAlert is running in a **RAD-managed project**, you can stop paying for it entirely without destroying
+it. Deleting that project first unlinks its billing, then asks Google to delete the project outright —
+Google's own 30-day recoverable soft delete. Unlike deleting the GoAlert module on its own, this does not
+tear down Cloud SQL, any VM or the compute resource one by one: the whole project simply stops, and nothing is
+charged while it waits, because billing is already unlinked.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **A restore is not guaranteed — keep your own backups.** Google Cloud's terms do not guarantee that a restored project, or the resources in it, will be usable after it is restored, so restoring cannot be relied on as a way to recover a deleted project. Before you delete, make sure you have taken appropriate backups of the application's data and configuration and stored them outside the project. If a restore fails, or the restored project does not work, the fall-back is to redeploy the application (see the next section) and restore its configuration and data from those backups.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Les frais de module de 99 crédits ne sont pas facturés à nouveau.
+Restoring, within 30 days and only by the project's owner, asks Google to undelete the project and reattaches
+its billing account, then asks you to run Update on each deployment to confirm everything came back. Because
+nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a
+rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits. The 99-credit module
+fee is not charged again.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself
+within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new
+project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier
+most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé GoAlert et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps
+deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
+on it once you delete the project — even though the project itself is recoverable for 30 days. If
+you have customised GoAlert and want to keep that work, copy a backup out (to Google Drive, or a
+bucket outside the project) before deleting. For a default install with nothing irreplaceable in it,
+this does not matter.
 
-### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-Si GoAlert se trouve dans votre propre projet (ou si plus de 30 jours se sont écoulés sur un projet géré par RAD), la façon d'arrêter de payer est de supprimer le déploiement et de le redéployer plus tard lorsque vous en aurez à nouveau besoin.
+If GoAlert is in your own project (or more than 30 days have passed on a RAD-managed one), the way to stop
+paying is to delete the deployment and redeploy later when you need it again.
 
-Un redéploiement coûte à nouveau les frais de module (les builds sont inclus) : 110 crédits (11,00 $ US) dans votre propre projet, ou **99 crédits** sur un projet géré par RAD.
+A redeploy costs the module fee again (builds are included): 110 credits (US$11.00)
+in your own project, or **99 credits** on a RAD-managed one.
 
-La suppression ne permet d'économiser de l'argent que si GoAlert reste inutilisé suffisamment longtemps pour compenser ce coût de redéploiement par rapport à son propre coût d'exécution : environ **4 jours ou plus** d'inactivité dans votre propre projet (par rapport à sa facture Google Cloud d'environ 91,31 $ US/mois), ou **environ 2 jours ou plus** d'inactivité dans un projet géré par RAD (par rapport à ses ~121 crédits/jour).
+Deleting only saves money once GoAlert would otherwise sit unused long enough to clear that redeploy cost
+against its own running cost: roughly **about 4 days or more** idle in your own project (against its
+~US$91.31/month Google Cloud bill), or **about 2 days or more** idle in a RAD-managed project
+(against its ~121 credits/day).
 
-La majeure partie du coût d'exécution de GoAlert est la base de données et la VM de fichier/cache partagée. Elles ne s'arrêtent que si rien d'autre dans le projet ne les utilise, donc la suppression de cette application alors que quelque chose d'autre partage le projet n'économise que la part de calcul de cette application du total ci-dessus.
+Most of GoAlert's running cost is the database and the shared file/cache VM. They stop only when nothing else in the project uses them, so deleting this app while something else shares the project saves only this app's own compute share of the total above.
 
-Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
+Keep data first: nightly backups go to a bucket inside the deployment and are deleted with it, so copy the
+latest backup out before deleting if you want to keep it.
 
-### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
+### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
 
-- **Sessions de lab, pour la formation :** un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite définie par le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
-- **Environnements gérés, pour les sociétés de conseil :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible, la facturation est suspendue et les données sont conservées, afin que personne ne reçoive de frais inattendus. À la fin, le partenaire transfère le projet et les déploiements deviennent la propriété du client.
-- Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
+- **Lab sessions, for training:** a trainer runs a session for a class. Each participant gets the app in their
+  own Google Cloud project for 15 minutes to 24 hours, within an allowance the trainer sets. Alternatively, the trainer builds one shared environment for the whole class, and everyone uses the same application and its data. Either the trainer
+  funds every place, or each participant pays for their own. Everything is deleted when the session ends and
+  unused credits go back to the trainer.
+- **Managed Environments, for consultancies:** a partner runs the app for a client from a ring-fenced wallet it
+  funds, and settles with the client directly. If the wallet runs low, billing pauses and the data is kept, so
+  nobody receives an unexpected charge. At the end the partner hands the project over and the deployments
+  become the client's own.
+- Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, KES and ZAR, by card, bank
+  transfer or mobile money.
 
-**Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration.
+**Sources (8 October 2026):** Google Cloud Billing Catalog API list prices; radmodules.dev/pricing for RAD's own fees and daily-credit estimates; [Google's project delete/restore docs](https://cloud.google.com/resource-manager/docs/delete-restore-projects) for the pause/restore mechanics.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-GoAlert s'exécute sous la forme d'un seul pod binaire Go sur GKE Autopilot. Le
-déploiement relie un ensemble ciblé de services Google Cloud :
+GoAlert runs as a single Go binary pod on GKE Autopilot. The deployment wires
+together a focused set of Google Cloud services:
 
-| Capacité | Service Google Cloud | Notes |
+| Capability | Google Cloud service | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pod binaire Go, 1 vCPU / 512 Mio par défaut, `min_instance_count = 1`, `max_instance_count = 1` |
-| Base de données | Cloud SQL pour PostgreSQL (`POSTGRES_17`) | Requis — GoAlert ne prend pas en charge MySQL ou d'autres moteurs ; extension `pgcrypto` installée automatiquement |
-| Secrets | Secret Manager | Mot de passe administrateur auto-généré et clé de chiffrement des données ; mot de passe de la base de données géré par la fondation |
-| Ingress | Cloud Load Balancing | Service LoadBalancer externe par défaut, domaine personnalisé optionnel + certificat géré |
+| Compute | GKE Autopilot | Go binary pod, 1 vCPU / 512 MiB by default, `min_instance_count = 1`, `max_instance_count = 1` |
+| Database | Cloud SQL for PostgreSQL (`POSTGRES_17`) | Required — GoAlert does not support MySQL or other engines; `pgcrypto` extension installed automatically |
+| Secrets | Secret Manager | Auto-generated admin password and a data-encryption key; database password managed by the foundation |
+| Ingress | Cloud Load Balancing | External LoadBalancer Service by default, optional custom domain + managed certificate |
 
-Il n'y a **pas de ligne de stockage d'objets** dans ce tableau — la sortie
-`storage_buckets` de `GoAlert_Common` est toujours `[]`. GoAlert n'a pas de
-fonctionnalité de téléchargement/pièce jointe de fichiers ; chaque élément de
-l'état de l'application (politiques d'escalade, plannings, alertes, historique
-des notifications, utilisateurs) réside dans PostgreSQL.
+There is **no object storage row** in this table — `GoAlert_Common`'s
+`storage_buckets` output is always `[]`. GoAlert has no file-upload/attachment
+feature; every piece of application state (escalation policies, schedules, alerts,
+notification history, users) lives in PostgreSQL.
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Sensible defaults worth knowing up front:**
 
-- **PostgreSQL est obligatoire.** `database_type = "POSTGRES_17"` est fixé par
-  `GoAlert_Common` ; la sélection de tout autre moteur interrompt le démarrage.
-- **`application_database_name` / `application_database_user` par défaut à
-  `"admin"`, pas `"goalert"`.** Cette variante connecte
-  `db_name`/`db_user` dans `GoAlert_Common` à partir des variables
-  génériques `application_database_name` / `application_database_user` au niveau App_GKE, dont les
-  valeurs par défaut au niveau du module sont `"admin"` — incohérent avec les
-  variables `db_name`/`db_user` de la variante Cloud Run (valeur par défaut
-  `"goalert"`). Cosmétique, mais bon à savoir avant de chercher dans Cloud SQL
-  une base de données nommée `goalert`.
-- **Un seul pod, toujours chaud.** `min_instance_count = 1`, `max_instance_count = 1` — GoAlert
-  exécute une boucle "moteur" continue en cours de processus qui évalue le
-  timing des politiques d'escalade, l'état de rotation et l'envoi des
-  notifications sortantes ; il n'y a pas de concept de mise à l'échelle à zéro
-  sur GKE dans ce module, et une seule instance correspond à la propre
-  recommandation de GoAlert de ne pas exécuter plusieurs instances de moteur en
-  mode par défaut sans une topologie `--api-only` que ce module ne connecte pas.
-- **Pas de Redis, pas de stockage d'objets.** L'état de GoAlert réside
-  entièrement dans PostgreSQL ; il n'a pas besoin de cache externe, de file
-  d'attente ou de stockage de fichiers.
-- **`GOALERT_DB_URL` est assemblé au démarrage du conteneur, pas au moment de la
-  planification.** GoAlert n'accepte qu'une seule variable d'environnement de
-  chaîne de connexion Postgres, et le `DB_PASSWORD` provenant de Secret Manager
-  au moment de l'exécution ne peut pas être encodé en URL tant que le conteneur
-  ne démarre pas réellement — `entrypoint.sh` (et chaque script de job d'initialisation)
-  le construit à partir des valeurs discrètes `DB_*` que la Fondation injecte,
-  en se basant sur le fait que l'hôte résolu est le bouclage du proxy
-  cloud-sql (`127.0.0.1`, pas de TLS) ou un socket/IP réel.
-- **`public_url` est résolu au démarrage lorsqu'il est laissé vide.** Ce module
-  transmet `public_url = var.public_url` directement sans aucun repli côté Terraform ;
-  lorsqu'il est vide, le point d'entrée définit `GOALERT_PUBLIC_URL` à partir du
-  `GKE_SERVICE_URL` injecté par la plateforme. Cette valeur pilote la validation
-  OIDC/CSRF-referer et les URL de clé d'intégration que GoAlert transmet à vos
-  systèmes de surveillance, donc définissez `public_url` explicitement uniquement
-  lorsque les utilisateurs atteignent GoAlert à une adresse différente (par
-  exemple un domaine personnalisé).
+- **PostgreSQL is mandatory.** `database_type = "POSTGRES_17"` is fixed by
+  `GoAlert_Common`; selecting any other engine breaks startup.
+- **`application_database_name` / `application_database_user` default to
+  `"admin"`, not `"goalert"`.** This variant wires `db_name`/`db_user` in
+  `GoAlert_Common` from the generic App_GKE-level `application_database_name` /
+  `application_database_user` variables, whose module-level defaults are
+  `"admin"` — inconsistent with the Cloud Run variant's `db_name`/`db_user`
+  variables (default `"goalert"`). Cosmetic, but worth knowing before you go
+  looking in Cloud SQL for a database named `goalert`.
+- **A single, always-warm pod.** `min_instance_count = 1`, `max_instance_count = 1`
+  — GoAlert runs a continuous in-process "engine" loop that evaluates
+  escalation-policy timing, rotation state, and outbound notification dispatch;
+  there is no scale-to-zero concept on GKE in this module, and a single instance
+  matches GoAlert's own recommendation against running multiple default-mode
+  engine instances without a `--api-only` topology this module doesn't wire.
+- **No Redis, no object storage.** GoAlert's state lives entirely in PostgreSQL; it
+  needs no external cache, queue, or file storage.
+- **`GOALERT_DB_URL` is assembled at container start, not at plan time.** GoAlert
+  accepts only a single Postgres connection-string env var, and the runtime
+  Secret-Manager-sourced `DB_PASSWORD` can't be URL-encoded until the container
+  actually starts — `entrypoint.sh` (and each init-job script) builds it from the
+  discrete `DB_*` values the Foundation injects, branching on whether the resolved
+  host is the cloud-sql-proxy loopback (`127.0.0.1`, no TLS) or a real socket/IP.
+- **`public_url` is resolved at boot when left empty.** This module passes
+  `public_url = var.public_url` straight through with no Terraform-side fallback;
+  when it is empty, the entrypoint sets `GOALERT_PUBLIC_URL` from the
+  platform-injected `GKE_SERVICE_URL`. That value drives OIDC/CSRF-referer
+  validation and the integration-key URLs GoAlert hands your monitoring systems,
+  so set `public_url` explicitly only when users reach GoAlert at a different
+  address (for example a custom domain).
 
 ---
 
-## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
+## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
 
-Toutes les commandes supposent que vous avez exécuté
+All commands assume you have run
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
-et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les
-autres identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
+and that `PROJECT`, `REGION`, and `NAMESPACE` are set. The namespace and other
+identifiers are reported in the deployment [Outputs](#5-outputs).
 
-### A. GKE Autopilot — la charge de travail GoAlert {#a-gke-autopilot--the-goalert-workload}
+### A. GKE Autopilot — the GoAlert workload {#a-gke-autopilot--the-goalert-workload}
 
-GoAlert s'exécute sous la forme d'un seul pod toujours actif sur Autopilot
-(`min = max = 1`), qui facture le CPU/la mémoire que le pod demande réellement.
+GoAlert runs as a single always-on pod on Autopilot (`min = max = 1`), which bills
+for the CPU/memory the pod actually requests.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge
-  de travail GoAlert pour voir les pods, les révisions et les événements.
-  Kubernetes Engine → Services et Ingress affiche l'adresse IP externe.
-- **CLI :**
+- **Console:** Kubernetes Engine → Workloads → select the GoAlert workload to see
+  pods, revisions, and events. Kubernetes Engine → Services & Ingress shows the
+  external IP.
+- **CLI:**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot et du type de charge de
-travail (Deployment vs StatefulSet).
+See [App_GKE](App_GKE.md) for how Autopilot and the workload type (Deployment vs
+StatefulSet) are managed.
 
-### B. Cloud SQL pour PostgreSQL {#b-cloud-sql-for-postgresql}
+### B. Cloud SQL for PostgreSQL {#b-cloud-sql-for-postgresql}
 
-GoAlert stocke toutes les données de l'application — politiques d'escalade,
-plannings, rotations, alertes, historique des notifications et utilisateurs —
-dans une instance PostgreSQL Cloud SQL gérée. Les pods y accèdent en privé via
-le sidecar **Cloud SQL Auth Proxy** sur une connexion TCP en boucle locale
-(`127.0.0.1`) ; `entrypoint.sh` détecte cela et ignore la branche de socket Unix
-utilisée sur Cloud Run.
+GoAlert stores all application data — escalation policies, schedules, rotations,
+alerts, notification history, and users — in a managed Cloud SQL PostgreSQL
+instance. Pods reach it privately through the **Cloud SQL Auth Proxy** sidecar over
+a loopback TCP connection (`127.0.0.1`); `entrypoint.sh` detects this and skips the
+Unix-socket branch used on Cloud Run.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs et les métriques.
-- **CLI :**
+- **Console:** SQL → select the instance for connections, backups, flags, and
+  metrics.
+- **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
-Secret Manager contenant le mot de passe sont tous affichés dans les
-[Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour le modèle de connexion,
-les sauvegardes automatisées et la rotation des mots de passe.
+The instance name, database name, user, and the Secret Manager secret holding the
+password are all surfaced in the [Outputs](#5-outputs). See [App_GKE](App_GKE.md)
+for the connection model, automated backups, and password rotation.
 
 ### C. Secret Manager {#c-secret-manager}
 
-Deux secrets sont générés automatiquement par `GoAlert_Common` et stockés dans Secret
-Manager : le **mot de passe administrateur** (consommé par le job d'initialisation
-`admin-bootstrap`) et une **clé de chiffrement des données** (recommandée par la
-documentation GoAlert en amont). Le mot de passe de la base de données est géré
-séparément par la fondation.
+Two secrets are generated automatically by `GoAlert_Common` and stored in Secret
+Manager: the **admin password** (consumed by the `admin-bootstrap` init job) and a
+**data-encryption key** (recommended by upstream GoAlert docs). The database
+password is managed separately by the foundation.
 
-- **Console :** Sécurité → Secret Manager.
-- **CLI :**
+- **Console:** Security → Secret Manager.
+- **CLI:**
   ```bash
   gcloud secrets list --project "$PROJECT" --filter="name~goalert"
   gcloud secrets versions access latest --secret=<admin-password-secret-id> --project "$PROJECT"
   ```
 
-### D. Réseau et ingress {#d-networking--ingress}
+### D. Networking & ingress {#d-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une adresse IP externe Cloud
-Load Balancing (`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré
-par Google peut être activé, et une adresse IP statique peut être réservée afin
-que l'adresse survive aux redéploiements.
+By default the workload is exposed through an external Cloud Load Balancing IP
+(`service_type = LoadBalancer`). A custom domain with a Google-managed certificate
+can be enabled, and a static IP can be reserved so the address survives redeploys.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses
-  IP.
-- **CLI :**
+- **Console:** Network services → Load balancing; VPC network → IP addresses.
+- **CLI:**
   ```bash
   kubectl get svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les détails sur les domaines personnalisés, Cloud
-CDN et les adresses IP statiques.
+See [App_GKE](App_GKE.md) for custom domains, Cloud CDN, and static IP details.
 
-### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
 
-Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les
-métriques GKE et Cloud SQL sont acheminées vers Cloud Monitoring, avec des tests
-de disponibilité et des politiques d'alerte optionnels.
+Pod stdout/stderr flow to Cloud Logging; GKE and Cloud SQL metrics flow to Cloud
+Monitoring, with optional uptime checks and alert policies.
 
-- **Console :** Logging → Explorateur de journaux ; Monitoring → Tableaux de
-  bord / Alertes.
-- **CLI :**
+- **Console:** Logging → Logs Explorer; Monitoring → Dashboards / Alerting.
+- **CLI:**
   ```bash
   gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace_name="'"$NAMESPACE"'"' \
     --project "$PROJECT" --limit 50
@@ -249,49 +251,45 @@ de disponibilité et des politiques d'alerte optionnels.
 
 ---
 
-## 3. Comportement de l'application GoAlert {#3-goalert-application-behaviour}
+## 3. GoAlert Application Behaviour {#3-goalert-application-behaviour}
 
-- **La chaîne de jobs d'initialisation en 3 étapes est essentielle.**
-  `GoAlert_Common` définit trois Jobs Kubernetes ordonnés, chacun dépendant du
-  précédent, tous avec `execute_on_apply = true` :
-  1. **`db-init`** (`postgres:15-alpine`) — crée le rôle et la base de données
-     PostgreSQL.
-  2. **`db-migrate`** (`goalert/goalert:<version>`, `depends_on_jobs = ["db-init"]`) — exécute
-     `goalert migrate --db-url=...`, appliquant le propre schéma de GoAlert. Cela **doit**
-     s'exécuter avant `admin-bootstrap` : `goalert add-user` n'a pas de logique de
-     migration propre, et sur une base de données vierge, il échoue avec
+- **The 3-stage initialization job chain is load-bearing.** `GoAlert_Common` defines
+  three ordered Kubernetes Jobs, each depending on the one before it, all with
+  `execute_on_apply = true`:
+  1. **`db-init`** (`postgres:15-alpine`) — creates the PostgreSQL role and
+     database.
+  2. **`db-migrate`** (`goalert/goalert:<version>`, `depends_on_jobs = ["db-init"]`)
+     — runs `goalert migrate --db-url=...`, applying GoAlert's own schema. This
+     **must** run before `admin-bootstrap`: `goalert add-user` has no migration
+     logic of its own, and on a fresh database it fails with
      `relation "auth_basic_users" does not exist`.
   3. **`admin-bootstrap`** (`goalert/goalert:<version>`, `depends_on_jobs =
-     ["db-migrate"]`) — exécute
-     `goalert add-user --admin` directement sur Postgres pour créer la première connexion
-     administrateur.
+     ["db-migrate"]`) — runs `goalert add-user --admin` directly against Postgres to
+     create the first admin login.
 
-  Sur GKE, `execute_on_apply = false` empêche seulement Terraform d'**attendre** qu'un job se
-  termine — le Job/pod Kubernetes sous-jacent est toujours créé et planifié
-  immédiatement dans tous les cas. La correction ici repose sur
-  `depends_on_jobs` (le système de dépendance de jobs à 3 niveaux d'App_GKE), et non
-  sur le séquencement au moment de l'apply. Les trois scripts réessayent
-  également en interne (jusqu'à 10 tentatives, espacées de 5s) pour absorber la
-  latence de Cloud SQL/planification.
+  On GKE, `execute_on_apply = false` only stops Terraform from **waiting** for a
+  job to finish — the underlying Kubernetes Job/pod is still created and scheduled
+  immediately either way. Correctness here relies on `depends_on_jobs`
+  (App_GKE's 3-tier job dependency system), not on apply-time sequencing. All three
+  scripts also retry internally (up to 10 attempts, 5s apart) to absorb Cloud
+  SQL/scheduling latency.
 
-- **Pas d'assistant de configuration à la première visite.** GoAlert n'a pas de
-  flux d'administration initial basé sur le web — le job `admin-bootstrap` est le seul
-  moyen de créer un compte administrateur. Récupérez le mot de passe généré :
+- **No first-visit setup wizard.** GoAlert has no web-based initial-admin flow —
+  the `admin-bootstrap` job is the only way an admin account gets created. Retrieve
+  the generated password:
   ```bash
   gcloud secrets versions access latest --secret=<admin_password_secret_id output>
   ```
 
-- **Point de terminaison de santé.** `/health` est le point de terminaison
-  public, non authentifié et documenté de GoAlert (200 une fois que le cycle de
-  vie de l'application quitte l'état "Starting"). Les sondes de démarrage et de
-  vivacité de ce module utilisent par défaut une vérification de port **TCP**
-  plutôt qu'une vérification de chemin HTTP — Kubernetes prend en charge
-  `tcpSocket` pour les deux types de sondes (contrairement à Cloud Run, qui
-  interdit une sonde de vivacité TCP) — et les deux se sont avérées correctes
-  lors de la vérification en direct (HTTP 200 sur `/health` avec de vraies
-  lignes de journal "listening and serving HTTP").
+- **Health endpoint.** `/health` is GoAlert's documented public, unauthenticated
+  endpoint (200 once the app lifecycle leaves the "Starting" state). This module's
+  startup and liveness probes default to a **TCP** port check rather than an HTTP
+  path check — Kubernetes supports `tcpSocket` for both probe types (unlike Cloud
+  Run, which forbids a TCP liveness probe) — and both proved correct on live
+  verification (HTTP 200 on `/health` with real "listening and serving HTTP" log
+  lines).
 
-- **Inspecter l'exécution du job :**
+- **Inspect job execution:**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" job/<job-name>
@@ -299,162 +297,168 @@ de disponibilité et des politiques d'alerte optionnels.
 
 ---
 
-## 4. Variables de configuration {#4-configuration-variables}
+## 4. Configuration Variables {#4-configuration-variables}
 
-Les variables sont regroupées exactement telles qu'elles apparaissent sur la
-plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour
-GoAlert sont listés ; toutes les autres entrées sont héritées de
-[App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standard.
+Variables are grouped exactly as they appear on the deployment platform. Only
+settings specific to or notable for GoAlert are listed; every other input is
+inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
-### Groupe 1 — Projet et identité {#group-1--project--identity}
+### Group 1 — Project & Identity {#group-1--project--identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `project_id` | _(requis)_ | Projet Google Cloud cible. |
-| `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
+| `project_id` | _(required)_ | Target Google Cloud project. |
+| `region` | `us-central1` | Region for the workload and regional resources. |
 
-### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
+### Group 2 — Deployment Environment {#group-2--deployment-environment}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `tenant_id` | `demo` | Suffixe court qui rend les noms de ressources uniques par environnement. Utilisez une valeur distincte (par exemple `gke`) de tout `GoAlert_CloudRun` (`cr`) co-déployé pour éviter une collision de noms. |
-| `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
-| `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
+| `tenant_id` | `demo` | Short suffix that makes resource names unique per environment. Use a distinct value (e.g. `gke`) from any co-deployed `GoAlert_CloudRun` (`cr`) to avoid a naming collision. |
+| `support_users` | `[]` | Emails granted project access and monitoring alerts. |
+| `resource_labels` | `{}` | Labels applied to all resources. |
 
-### Groupe 3 — Identité de l'application et de la base de données {#group-3--application--database-identity}
+### Group 3 — Application & Database Identity {#group-3--application--database-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `goalert` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `GoAlert` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag d'image. `"latest"` correspond à un argument de build Dockerfile épinglé (`GOALERT_VERSION = v0.34.1`). |
-| `admin_username` | `admin` | Nom d'utilisateur créé par le job d'initialisation `admin-bootstrap`. |
-| `admin_email` | `admin@techequity.cloud` | E-mail pour le compte administrateur initial. |
-| `public_url` | `""` | Laissé vide, résolu au démarrage à partir de `GKE_SERVICE_URL` injecté par la plateforme. Définir explicitement uniquement si les utilisateurs atteignent GoAlert à une autre adresse (par exemple un domaine personnalisé). |
+| `application_name` | `goalert` | Base name for resources. Do not change after first deploy. |
+| `application_display_name` | `GoAlert` | Human-readable name shown in the Console. |
+| `application_version` | `latest` | Image tag. `"latest"` maps to a pinned Dockerfile build arg (`GOALERT_VERSION = v0.35.0`). |
+| `admin_username` | `admin` | Username created by the `admin-bootstrap` init job. |
+| `admin_email` | `admin@example.com` | Email for the initial admin account. |
+| `public_url` | `""` | Left empty, resolved at boot from the platform-injected `GKE_SERVICE_URL`. Set explicitly only if users reach GoAlert at another address (e.g. a custom domain). |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
-| Variable | Valeur par défaut | Description |
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+
+| Variable | Default | Description |
 |---|---|---|
-| `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure. |
-| `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | Requêtes et limites CPU/mémoire. |
-| `container_port` | `8081` | Port HTTP natif de GoAlert. |
-| `min_instance_count` | `1` | Nombre minimal de réplicas de pods. |
-| `max_instance_count` | `1` | Instance de moteur unique en mode par défaut ; plusieurs instances nécessitent une topologie `--api-only` que ce module ne connecte pas. |
-| `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy. |
-| `enable_image_mirroring` | `true` | Met en miroir l'image de base GoAlert dans Artifact Registry. |
+| `deploy_application` | `true` | Set `false` to provision infrastructure only. |
+| `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | CPU/memory requests and limits. |
+| `container_port` | `8081` | GoAlert's native HTTP port. |
+| `min_instance_count` | `1` | Minimum pod replicas. |
+| `max_instance_count` | `1` | Single default-mode engine instance; multi-instance needs a `--api-only` topology this module doesn't wire. |
+| `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar. |
+| `enable_image_mirroring` | `true` | Mirrors the GoAlert base image into Artifact Registry. |
 
-### Groupe 9 — Configuration du backend GKE {#group-9--gke-backend-configuration}
+### Group 9 — GKE Backend Configuration {#group-9--gke-backend-configuration}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Comment le service Kubernetes est exposé. |
-| `workload_type` | `null` (résout en `Deployment`) | `"Deployment"` ou `"StatefulSet"`. |
-| `session_affinity` | `ClientIP` | Affinité de session pour le service Kubernetes. |
-| `namespace_name` | `""` (auto-généré) | Espace de noms Kubernetes. |
+| `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
+| `workload_type` | `null` (resolves to `Deployment`) | `"Deployment"` or `"StatefulSet"`. |
+| `session_affinity` | `ClientIP` | Session affinity for the Kubernetes Service. |
+| `namespace_name` | `""` (auto-generated) | Kubernetes namespace. |
 
-### Groupe 16/17 — Configuration de la base de données {#group-1617--database-configuration}
+### Group 16/17 — Database Configuration {#group-1617--database-configuration}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_17` | Moteur Cloud SQL. GoAlert nécessite PostgreSQL. |
-| `application_database_name` | `admin` | Nom de la base de données PostgreSQL — voir la note d'incohérence de nommage dans la Vue d'ensemble. |
-| `application_database_user` | `admin` | Utilisateur de l'application PostgreSQL. |
-| `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
+| `database_type` | `POSTGRES_17` | Cloud SQL engine. GoAlert requires PostgreSQL. |
+| `application_database_name` | `admin` | PostgreSQL database name — see the naming-inconsistency note in Overview. |
+| `application_database_user` | `admin` | PostgreSQL application user. |
+| `database_password_length` | `32` | Generated password length (16–64). |
 
-### Groupe 11/12 — Automatisation de la charge de travail {#group-1112--workload-automation}
+### Group 11/12 — Workload Automation {#group-1112--workload-automation}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour la chaîne de 3 jobs par défaut de `GoAlert_Common` (`db-init` → `db-migrate` → `admin-bootstrap`). |
-| `cron_jobs` | `[]` | GoAlert n'a pas de tâches récurrentes planifiées par la plateforme par défaut. |
+| `initialization_jobs` | `[]` | Leave empty for `GoAlert_Common`'s default 3-job chain (`db-init` → `db-migrate` → `admin-bootstrap`). |
+| `cron_jobs` | `[]` | GoAlert has no platform-scheduled recurring tasks by default. |
 
-### Groupe 22 — Observabilité et santé {#group-22--observability--health}
+### Group 22 — Observability & Health {#group-22--observability--health}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `startup_probe_config` | TCP, délai de 30s, 30 tentatives | S'adapte à la latence de migration au premier démarrage (`db-migrate`). |
-| `health_check_config` | TCP, délai de 30s, 3 tentatives | Sonde de vivacité Kubernetes. |
-| `uptime_check_config` | `{ enabled=false, path="/health" }` | Test de disponibilité Cloud Monitoring. |
+| `startup_probe_config` | TCP, 30s delay, 30 retries | Accommodates first-boot migration latency (`db-migrate`). |
+| `health_check_config` | TCP, 30s delay, 3 retries | Kubernetes liveness probe. |
+| `uptime_check_config` | `{ enabled=false, path="/health" }` | Cloud Monitoring uptime check. |
 
-### Groupe 15 — Redis {#group-15--redis}
+### Group 15 — Redis {#group-15--redis}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Non requis par GoAlert ; présent pour la compatibilité de la plateforme. |
+| `enable_redis` | `false` | Not required by GoAlert; present for platform compatibility. |
 
-### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
+### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provisionner Ingress pour les noms d'hôtes personnalisés. |
-| `reserve_static_ip` | `true` | Réserver une IP statique globale stable pour l'équilibreur de charge — recommandé pour que `public_url` n'ait pas besoin de changer après chaque redéploiement. |
+| `enable_custom_domain` | `true` | Provision Ingress for custom hostnames. |
+| `reserve_static_ip` | `true` | Reserve a stable global static IP for the load balancer — recommended so `public_url` doesn't need to change after every redeploy. |
 
-Toutes les autres entrées (Métadonnées du module, Variables d'environnement et
-Secrets, CI/CD et Intégration GitHub, SQL personnalisé, Stockage et Système de
-fichiers, IAP et Cloud Armor, Configuration StatefulSet, Contrôles de service
-VPC, Politiques de fiabilité) sont héritées de `App_GKE` avec son comportement
-standard — voir [App_GKE](App_GKE.md) pour la liste complète, organisée par
-groupe.
+Every other input (Module Metadata, Environment Variables & Secrets, CI/CD &
+GitHub Integration, Custom SQL, Storage & Filesystem, IAP & Cloud Armor,
+StatefulSet Configuration, VPC Service Controls, Reliability Policies) is
+inherited from `App_GKE` with its standard behaviour — see
+[App_GKE](App_GKE.md) for the full, group-organized list.
+
+**Keys after a restore.** Part of what this application keeps is stored under a key that this module generates and keeps in a secret of the site (the output `data_key_secrets` names it) — `GOALERT_DATA_ENCRYPTION_KEY`: the keys and sensitive settings GoAlert keeps encrypted in its database (signing keys, credentials of its integrations). It is not in a backup. Each backup notes a fingerprint of it, and a restore into a site with another key stops before it changes anything and says how to go on. Keep the value where you keep copies of your backups (`gcloud secrets versions access latest --secret=NAME`) and give it to the site you restore into at its first deployment: `restore_data_keys = { GOALERT_DATA_ENCRYPTION_KEY = "..." }`. A key is taken only when the site's secret is made; on a site that exists the setting changes nothing. Details: the App_GKE guide, "Keys after a restore".
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et
-d'explorer les ressources en cours d'exécution.
+Returned on a successful deployment — the quickest way to locate and explore the
+running resources.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
-| `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` / `service_external_ip` | ClusterIP intra-cluster / IP externe du LoadBalancer. |
-| `service_url` | URL pour atteindre GoAlert. |
-| `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
-| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (`127.0.0.1` via le sidecar Auth Proxy) / port. |
-| `storage_buckets` | Toujours `[]` — GoAlert ne provisionne aucun bucket de stockage. |
-| `container_image` | Image déployée. |
-| `initialization_jobs` | Noms des jobs d'initialisation créés (`db-init`, `db-migrate`, `admin-bootstrap`). |
-| `kubernetes_ready` | Indique si le point de terminaison du cluster est disponible et si toutes les ressources de la charge de travail sont déployées. `false` lors du premier apply d'un nouveau cluster inline — une nouvelle exécution complète le déploiement. |
-| `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
+| `service_name` | Kubernetes Service name. |
+| `namespace` | Namespace the workload runs in. |
+| `service_cluster_ip` / `service_external_ip` | In-cluster ClusterIP / external LoadBalancer IP. |
+| `service_url` | URL to reach GoAlert. |
+| `database_instance_name` | Cloud SQL instance name. |
+| `database_name` / `database_user` | Application database name / user. |
+| `database_password_secret` | Secret Manager secret holding the DB password. |
+| `database_host` / `database_port` | DB endpoint (`127.0.0.1` via the Auth Proxy sidecar) / port. |
+| `storage_buckets` | Always `[]` — GoAlert provisions no storage buckets. |
+| `container_image` | Deployed image. |
+| `initialization_jobs` | Names of the created init jobs (`db-init`, `db-migrate`, `admin-bootstrap`). |
+| `kubernetes_ready` | Whether the cluster endpoint is available and all workload resources are deployed. `false` on the first apply of a new inline cluster — a re-run completes the deployment. |
+| `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
+| `project_id` / `project_number` | Project identifiers. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (user name: admin_username, default admin). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risk: **Critical** (data loss / outage / security) — **High** (service degraded) —
+> **Medium** (cost or partial degradation) — **Low** (minor).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de la fondation [App_GKE](App_GKE.md), qui valide les valeurs et les combinaisons au moment de la planification. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource.
+> **Inherited plan-time validation.** This module passes its configuration through
+> the [App_GKE](App_GKE.md) foundation engine, which validates values and
+> combinations at plan time. Invalid configuration fails the **plan** with a clear,
+> named error before any resource is created.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `database_type` | `POSTGRES_17` | Critique | Tout autre moteur rompt entièrement le schéma et le démarrage de GoAlert — `pgcrypto` et tout le flux `goalert migrate` sont spécifiques à Postgres. |
-| Ordre `initialization_jobs` (`db-init` → `db-migrate` → `admin-bootstrap`) | Laisser `[]` sauf si vous comprenez parfaitement la chaîne de dépendances | Critique | L'exécution de `admin-bootstrap` avant `db-migrate` échoue avec `relation "auth_basic_users" does not exist` sur une base de données vierge — `goalert add-user` n'a pas de logique de migration propre. Sur GKE, `execute_on_apply=false` NE retarde PAS la planification des pods, seulement l'attente de Terraform — la garantie d'ordre provient entièrement de `depends_on_jobs`. |
-| `public_url` | Laisser `""` (résolu au démarrage à partir de `GKE_SERVICE_URL`) ou définir la véritable URL externe | Élevé | Un `GOALERT_PUBLIC_URL` erroné rompt les rappels d'authentification OIDC, chaque lien dans les notifications sortantes et les URL de clé d'intégration vers lesquelles vos systèmes de surveillance publient des alertes. |
-| `min_instance_count` | `1` | Élevé | Le moteur de synchronisation d'escalade de GoAlert est une boucle continue en cours de processus — à zéro réplica, les escalades pour les alertes réelles sont entièrement manquées en silence. |
-| `application_database_name` / `application_database_user` | Confirmer les valeurs réelles (`admin`/`admin` par défaut, pas `goalert`) | Moyen | La recherche d'une base de données littéralement nommée `goalert` dans Cloud SQL ne la trouvera pas avec les valeurs par défaut de cette variante. |
-| `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy est requis pour la connectivité PostgreSQL sur GKE. |
-| `reserve_static_ip` | `true` | Moyen | Sans IP statique réservée, l'adresse externe du LoadBalancer peut changer lors des redéploiements, rompant tout `public_url` que vous avez configuré. |
-| `admin_username` / `admin_email` | Définir une fois, récupérer le mot de passe de Secret Manager | Moyen | GoAlert n'a pas de flux de réinitialisation de mot de passe en libre-service visible depuis Terraform ; perdre la trace des identifiants administrateur amorcés signifie utiliser la CLI `goalert` directement sur la base de données pour en créer un nouveau. |
-| `max_instance_count` | `1` sauf si vous connectez une topologie `--api-only` | Moyen | GoAlert prend en charge plusieurs instances de moteur en toute sécurité (pas un bug de double déclenchement selon la documentation en amont), mais ce module n'a pas de mécanisme intégré pour désigner les réplicas `--api-only`. |
+| `database_type` | `POSTGRES_17` | Critical | Any other engine breaks GoAlert's schema and startup entirely — `pgcrypto` and the whole `goalert migrate` flow are Postgres-specific. |
+| `initialization_jobs` order (`db-init` → `db-migrate` → `admin-bootstrap`) | Leave `[]` unless you fully understand the dependency chain | Critical | Running `admin-bootstrap` before `db-migrate` fails with `relation "auth_basic_users" does not exist` on a fresh database — `goalert add-user` has no migration logic of its own. On GKE, `execute_on_apply=false` does NOT delay pod scheduling, only Terraform's wait — the ordering guarantee comes entirely from `depends_on_jobs`. |
+| `public_url` | Leave `""` (resolved at boot from `GKE_SERVICE_URL`) or set the real external URL | High | A wrong `GOALERT_PUBLIC_URL` breaks OIDC auth callbacks, every link in outgoing notifications, and the integration-key URLs your monitoring systems post alerts to. |
+| `min_instance_count` | `1` | High | GoAlert's escalation-timing engine is a continuous in-process loop — at zero replicas, escalations for real alerts are silently missed entirely. |
+| `application_database_name` / `application_database_user` | Confirm actual values (`admin`/`admin` by default, not `goalert`) | Medium | Looking for a database literally named `goalert` in Cloud SQL will not find it under this variant's defaults. |
+| `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar is required for PostgreSQL connectivity on GKE. |
+| `reserve_static_ip` | `true` | Medium | Without a reserved static IP, the external LoadBalancer address can change across redeploys, breaking any `public_url` you've configured. |
+| `admin_username` / `admin_email` | Set once, retrieve password from Secret Manager | Medium | GoAlert has no self-service password reset flow visible from Terraform; losing track of the bootstrapped admin credential means using the `goalert` CLI directly against the database to create a new one. |
+| `max_instance_count` | `1` unless you wire a `--api-only` topology | Medium | GoAlert supports multiple engine instances safely (not a double-fire bug per upstream docs), but this module has no built-in mechanism to designate `--api-only` replicas. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à GoAlert
-partagée avec la variante Cloud Run est décrite dans
-**[GoAlert_Common](GoAlert_Common.md)**.
+For the foundation behaviour referenced throughout — Workload Identity,
+autoscaling, ingress and certificates, CI/CD, Cloud Armor, IAP, Binary
+Authorization, VPC-SC, backups, and image mirroring — see
+**[App_GKE](App_GKE.md)**. GoAlert-specific application configuration shared with
+the Cloud Run variant is described in **[GoAlert_Common](GoAlert_Common.md)**.
 
 <!-- related-guides -->
 
-## Guides associés {#related-guides}
+## Related guides {#related-guides}
 
-- [Lab pratique : GoAlert sur GKE Autopilot](../labs/GoAlert_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
-- [GoAlert sur Google Cloud Run](GoAlert_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.
-- [GoAlert Common — Configuration d'application partagée](GoAlert_Common.md) — la configuration partagée par les deux cibles de déploiement.
+- [Hands-on lab: GoAlert on GKE Autopilot](../labs/GoAlert_GKE.md) — deploy it step by step, with the console screens and commands at each stage.
+- [GoAlert on Google Cloud Run](GoAlert_CloudRun.md) — the same application on Cloud Run, for when you need the other deployment target.
+- [GoAlert Common — Shared Application Configuration](GoAlert_Common.md) — the configuration shared by both deployment targets.

@@ -1,23 +1,23 @@
 ---
-title: "Homepage Common — Configuration applicative partagée"
-description: "Référence de la configuration partagée du module Homepage — paramètres de la couche applicative utilisés à la fois par les déploiements Cloud Run et GKE Autopilot."
+title: "Homepage Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Homepage — paramètres de la couche application utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Homepage_Common.md @ 3055034 sha256:134afb9a4186 -->
+<!-- translated-from: docs/modules/Homepage_Common.md @ 2ea88681 sha256:6e59a0ffcd2d -->
 
-# Homepage Common — Configuration applicative partagée {#homepage-common--shared-application-configuration}
+# Homepage Common — Configuration d'application partagée {#homepage-common--shared-application-configuration}
 
-`Homepage_Common` est la **couche applicative partagée** de Homepage. Elle n'est
-pas déployée seule ; elle fournit la configuration propre à Homepage sur laquelle
-reposent [Homepage_CloudRun](Homepage_CloudRun.md) (et, une fois déployé,
-`Homepage_GKE`), afin que les deux variantes de plateforme se comportent de
-manière identique là où cela compte. Les utilisateurs finaux ne configurent
-jamais cette couche directement — elle n'a aucune entrée propre dans l'interface
-de déploiement — mais comprendre ce qu'elle fournit explique les valeurs par
-défaut que vous voyez dans la documentation des plateformes.
+`Homepage_Common` est la **couche application partagée** pour Homepage. Elle n'est
+pas déployée seule ; elle fournit plutôt la configuration spécifique
+à Homepage sur laquelle s'appuient [Homepage_CloudRun](Homepage_CloudRun.md) (et, une
+fois déployé, `Homepage_GKE`), afin que les deux variantes de plateforme
+se comportent de manière identique là où c'est important. Les utilisateurs finaux ne
+configurent jamais cette couche directement — elle n'a pas ses propres entrées
+d'UI de déploiement — mais comprendre ce qu'elle fournit explique les valeurs
+par défaut que vous voyez dans la documentation de la plateforme.
 
 Pour l'infrastructure qui provisionne et exécute réellement Homepage, consultez le
-guide de plateforme ([Homepage_CloudRun](Homepage_CloudRun.md)) et les guides du
+guide de la plateforme ([Homepage_CloudRun](Homepage_CloudRun.md)) et les guides du
 socle ([App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 
 ---
@@ -26,69 +26,70 @@ socle ([App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 
 | Domaine | Fourni par Homepage_Common | Où cela apparaît |
 |---|---|---|
-| Authentification / secrets | **Aucun.** Homepage n'a pas de connexion propre et n'a besoin d'aucun identifiant généré | n/a — `secret_ids` et `secret_values` sont tous deux vides |
-| Image de conteneur | Référence directement l'image réellement préconstruite `ghcr.io/gethomepage/homepage` — pas de Dockerfile, pas d'étape Cloud Build | Sortie `container_image` |
-| Moteur de base de données | **Aucun** — toute la configuration et l'état de Homepage sont un ensemble de fichiers YAML sur disque (`database_type = "NONE"`) | §Base de données dans le guide de plateforme |
-| Amorçage de la base de données | **Aucun** — pas de job `db-init` ; rien ne doit exister avant le premier démarrage de Homepage | n/a |
-| Stockage objet | Déclare le bucket **Cloud Storage** `storage` qui soutient `/app/config` | Sortie `storage_buckets` |
-| Paramètres de base | Fixe le port du conteneur à `3000` ; définit `PUID=1000`/`PGID=1000` ; définit `HOMEPAGE_ALLOWED_HOSTS` | Comportement de l'application dans le guide de plateforme |
-| Contrôles de santé | Fournit des sondes de démarrage/vivacité par défaut ciblant `GET /api/healthcheck` — une valeur par défaut exacte, et non un paramètre fictif | §Observabilité dans le guide de plateforme |
+| Authentification / secrets | **Aucun.** Homepage n'a pas de connexion propre et ne nécessite aucun identifiant généré | n/a — `secret_ids` et `secret_values` sont tous deux vides |
+| Image de conteneur | Référence directement l'image véritablement pré-construite `ghcr.io/gethomepage/homepage` — pas de Dockerfile, pas d'étape Cloud Build | Sortie `container_image` |
+| Moteur de base de données | **Aucun** — toute la configuration et l'état de Homepage consistent en un ensemble de fichiers YAML sur disque (`database_type = "NONE"`) | §Database dans le guide de la plateforme |
+| Amorçage de la base de données | **Aucun** — aucun job `db-init` ; rien n'a besoin d'exister avant le premier démarrage de Homepage | n/a |
+| Stockage objet | Déclare le compartiment **Cloud Storage** `storage` qui prend en charge `/app/config` | Sortie `storage_buckets` |
+| Paramètres principaux | Fixe le port du conteneur à `3000` ; définit `PUID=1000`/`PGID=1000` ; définit `HOMEPAGE_ALLOWED_HOSTS` | Comportement de l'application dans le guide de la plateforme |
+| Contrôles de santé | Fournit des sondes de démarrage et de vivacité par défaut ciblant `GET /robots.txt` | §Observability dans le guide de la plateforme |
 
 ---
 
 ## 2. Secrets {#2-secrets}
 
-Homepage n'a **aucun secret**. Les sorties `secret_ids` et `secret_values` de ce
-module sont toutes deux codées en dur sous forme de maps vides. Il n'y a ni
-identifiant de base de données, ni clé de chiffrement, ni mot de passe
-administrateur, ni jeton d'API — Homepage n'a pas de système d'authentification
-propre. Si vous devez restreindre qui peut accéder au tableau de bord, cela doit
-se faire au niveau de la plateforme (IAP, un VPN ou un reverse proxy devant le
-service Cloud Run), et non dans ce module.
+Homepage n'a **aucun secret**. Les sorties `secret_ids` et
+`secret_values` de ce module sont toutes deux codées en dur sous forme de tables
+vides. Il n'y a pas d'identifiant de base de données, pas de clé de chiffrement,
+pas de mot de passe administrateur et pas de jeton API — Homepage n'a pas de
+système d'authentification propre. Si vous devez restreindre l'accès au tableau de bord,
+cela doit se faire au niveau de la plateforme (IAP, un VPN ou un reverse proxy
+devant le service Cloud Run), et non à l'intérieur de ce module.
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~homepage"
 # expect: no results
 ```
 
-Consultez [App_Common](App_Common.md) pour le modèle partagé de secrets et de
-Workload Identity utilisé par les applications qui, elles, *ont* des secrets.
+Consultez [App_Common](App_Common.md) pour le modèle partagé de secrets et de Workload Identity
+utilisé par les applications qui *ont* des secrets.
 
 ---
 
 ## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
 
-Homepage n'utilise aucune base de données, ni externe ni intégrée. Toute sa
-configuration et son comportement proviennent d'une poignée de fichiers YAML
-(`settings.yaml`, `services.yaml`, `bookmarks.yaml`, `widgets.yaml`,
-`docker.yaml`) lus en direct sur le disque à chaque requête ; il n'y a aucun
-schéma à migrer ni aucun cache dans le processus à invalider.
+Homepage n'utilise aucune base de données, qu'elle soit externe ou intégrée.
+Toute sa configuration et son comportement proviennent d'une poignée de fichiers
+YAML (`settings.yaml`, `services.yaml`, `bookmarks.yaml`, `widgets.yaml`,
+`docker.yaml`) lus à la volée sur le disque à chaque requête ; il n'y a
+aucun schéma à migrer et aucun cache en mémoire à invalider.
 
-- `database_type = "NONE"` — aucune instance Cloud SQL, base de données ni
-  utilisateur n'est créé.
-- Aucun job `db-init`, et aucun amorçage au premier démarrage hormis le point
-  d'entrée de l'image amont, qui amorce lui-même à chaque démarrage tout fichier
-  de configuration par défaut *manquant* à partir des valeurs par défaut fournies
-  — cela exige que `/app/config` soit réellement accessible en écriture (voir §6).
-- Pas de Redis. Le `main.tf` de `Homepage_CloudRun` code en dur
-  `enable_redis = false`, remplaçant la valeur par défaut `true` d'`App_CloudRun`.
+- `database_type = "NONE"` — aucune instance Cloud SQL, base de données ou utilisateur
+  n'est créé.
+- Aucun job `db-init`, et aucun amorçage au premier démarrage au-delà du propre
+  point d'entrée de l'image amont, qui auto-génère tout fichier de configuration par
+  défaut *manquant* à partir de ses valeurs par défaut intégrées à chaque démarrage —
+  cela nécessite que `/app/config` soit véritablement inscriptible
+  (voir la section 6).
+- Pas de Redis. Le paramètre `main.tf` de `Homepage_CloudRun`
+  code en dur `enable_redis = false`, remplaçant la propre valeur par défaut de
+  `App_CloudRun` qui est `true`.
 
 ---
 
 ## 4. Image de conteneur {#4-container-image}
 
-Contrairement à la plupart des modules Common de ce catalogue, `Homepage_Common`
-référence directement l'image amont plutôt que d'en construire une
-personnalisée :
+Contrairement à la plupart des modules Socle (Common) de ce catalogue, `Homepage_Common` référence
+directement l'image amont au lieu d'en construire une personnalisée :
 
 - **`image_source = "prebuilt"`**, `container_build_config.enabled = false`
   — pas de Dockerfile, pas d'étape Cloud Build pour l'image de l'application.
-- **`enable_image_mirroring = true`** par défaut copie tout de même l'image tirée
-  dans Artifact Registry (pour éviter les limites de débit de GHCR) — un miroir,
+- **`enable_image_mirroring = true`** par défaut copie toujours l'image
+  récupérée dans Artifact Registry (évite les limites de taux GHCR) — un miroir,
   pas un build.
-- `ghcr.io/gethomepage/homepage` publie un véritable tag `latest` fonctionnel
-  ainsi que de véritables tags semver, si bien que `application_version` est
-  transmis tel quel, sans aucune logique d'épinglage.
+- `ghcr.io/gethomepage/homepage` fournit un vrai tag `latest` fonctionnel ainsi
+  que de vrais tags semver, de sorte que `application_version` passe directement
+  sans logique de fixation (pinning) requise.
 
 ---
 
@@ -97,84 +98,80 @@ personnalisée :
 `Homepage_Common` établit l'environnement minimal dont Homepage a besoin au
 premier démarrage :
 
-- **`PUID=1000` / `PGID=1000`** — l'image de Homepage s'exécute en tant que root
-  par défaut, mais prend en charge les variables `PUID`/`PGID` de style
-  LinuxServer pour abandonner ses privilèges ; le `docker-entrypoint.sh` amont
-  applique un chown à `/app/config`, `/app/config/logs` et `/app/.next` en
-  conséquence. Ces valeurs sont reprises dans les `mount_options` du montage GCS
-  FUSE (voir §7).
-- **`HOMEPAGE_ALLOWED_HOSTS = "*"`** par défaut — conditionne uniquement
-  l'en-tête `Host` sur les appels `/api/*` de données des widgets de Homepage.
-  `"*"` est l'échappatoire documentée par l'amont lui-même, utilisée ici parce
-  qu'il n'est pas fiable de prédire, au moment du plan, le nom d'hôte exact
-  attribué par la plateforme.
-- **Rien d'autre à configurer au démarrage** — pas d'indicateur de télémétrie,
-  pas de mode file d'attente, pas de paramètre de mode d'exécution, et aucun
-  compte administrateur à amorcer.
+- **`PUID=1000` / `PGID=1000`** — L'image de Homepage s'exécute en tant
+  que root par défaut, mais prend en charge les variables de style LinuxServer
+  `PUID`/`PGID` pour abandonner les privilèges ;
+  l'élément amont `docker-entrypoint.sh` applique un chown sur `/app/config`,
+  `/app/config/logs` et `/app/.next` pour y correspondre. Ces valeurs sont
+  remaniées dans les options du montage GCS FUSE `mount_options` (voir la section 7).
+- **`HOMEPAGE_ALLOWED_HOSTS = "*"`** par défaut — limite l'en-tête `Host`
+  aux seuls appels de données de widget `/api/*` de Homepage.
+  `"*"` est la propre échappatoire documentée de l'amont, utilisée
+  ici car il est peu fiable de prédire le nom d'hôte exact assigné par la
+  plateforme au moment du plan.
+- **Rien d'autre à configurer au démarrage** — aucun indicateur de télémétrie,
+  aucun mode de file d'attente, aucun paramètre de mode d'exécution et aucun
+  compte administrateur à initialiser.
 
-Montage de `/app/config` propre à chaque plateforme :
+Montage spécifique à la plateforme de `/app/config` :
 
-- **Cloud Run** monte le bucket `storage` sur `/app/config` via GCS FUSE
-  (`enable_gcs_storage_volume = true`).
-- **GKE**, une fois déployé, utilisera un PVC de StatefulSet sur le même chemin
-  lorsque `stateful_pvc_enabled = true`, en définissant
-  `enable_gcs_storage_volume = false` pour éviter un double montage.
+- **Cloud Run** monte le compartiment `storage` sur
+  `/app/config` via GCS FUSE (`enable_gcs_storage_volume = true`).
+- **GKE**, une fois déployé, utilisera un PVC StatefulSet au même chemin lorsque
+  `stateful_pvc_enabled = true`, en définissant `enable_gcs_storage_volume = false`
+  pour éviter un double montage.
 
 ---
 
 ## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
-`Homepage_Common` déclare des variables `startup_probe`/`liveness_probe` ciblant
-**`GET /api/healthcheck`** — il s'agit d'une valeur par défaut réellement exacte
-(correspondant à la directive `HEALTHCHECK` intégrée à l'image elle-même),
-contrairement à plusieurs autres modules Common de ce catalogue dont les sondes
-par défaut fictives sont remplacées en aval. `Homepage_CloudRun` les transmet sans
-modification :
+`Homepage_Common` déclare les variables `startup_probe`/`liveness_probe`
+ciblant **`GET /robots.txt`**, le seul chemin qui répond 200 quoi que
+dise `homepage_allowed_hosts`. `Homepage_CloudRun` les transmet sans modification :
 
-- **Sonde de démarrage** — `initial_delay = 10s`, `timeout = 5s`,
-  `period = 10s`, `failure_threshold = 10`.
-- **Sonde de vivacité** — `initial_delay = 30s`, `timeout = 5s`,
-  `period = 30s`, `failure_threshold = 3`.
+- **Sonde de démarrage (startup)** — `initial_delay = 10s`, `timeout = 5s`, `period = 10s`,
+  `failure_threshold = 10`.
+- **Sonde de vivacité (liveness)** — `initial_delay = 30s`, `timeout = 5s`, `period = 30s`,
+  `failure_threshold = 3`.
 
-Confirmé en conditions réelles : `GET /api/healthcheck` renvoie un `200 "up"` non
-authentifié.
+`GET /api/healthcheck` répond également 200, mais uniquement tant que tous les hôtes sont autorisés.
 
 ---
 
-## 7. Stockage d'objets {#7-object-storage}
+## 7. Stockage objet {#7-object-storage}
 
-Un unique bucket **Cloud Storage** est déclaré ici et provisionné par le
-socle, qui accorde également l'accès au compte de service de la charge de
-travail :
+Un seul compartiment **Cloud Storage** est déclaré ici et provisionné par le
+socle, qui accorde également l'accès au compte de service de la charge de travail :
 
 ```bash
 gcloud storage buckets list --project "$PROJECT" --filter="name~homepage"
 ```
 
 **Remarque sur l'UID/GID du montage.** `Homepage_Common` demande
-`uid=1000,gid=1000` (correspondant à `PUID`/`PGID`) ainsi que `file-mode=0664`/
-`dir-mode=0775` dans les `mount_options` du volume GCS. Sur un déploiement Cloud
-Run réel, ce n'est **pas** ce qui est effectivement monté — l'intégration gcsfuse
-intégrée de Cloud Run substitue silencieusement ses propres `uid=2000,gid=2000`,
-quelles que soient les `mount_options` configurées (confirmé par la ligne de
-journal GCSFuse « CLI Flags » au moment du déploiement). Cela n'a eu aucun impact
-fonctionnel en production — le montage est resté cohérent et accessible en
-écriture — mais cela signifie que l'UID/GID des `mount_options` configurées n'est
-pas respecté à la lettre sur Cloud Run. Ceci est propre à l'intégration gcsfuse
-de Cloud Run ; le pilote CSI GCS FUSE distinct de GKE n'effectue pas de
-remplacement équivalent et exige réellement que l'UID/GID configuré corresponde à
-l'utilisateur du conteneur (voir le constat « GKE gcsfuse UID/GID permission
-denied » mentionné ailleurs dans ce dépôt).
+`uid=1000,gid=1000` (correspondant à `PUID`/`PGID`) plus
+`file-mode=0664`/`dir-mode=0775` dans le paramètre `mount_options` du volume
+GCS. Sur un déploiement Cloud Run en direct, ce n'est **pas** ce qui est réellement
+monté — l'intégration gcsfuse intégrée de Cloud Run remplace silencieusement sa
+propre valeur `uid=2000,gid=2000` indépendamment du paramètre `mount_options`
+configuré (confirmé par la ligne de journal "CLI Flags" de GCSFuse au moment du
+déploiement). Cela n'a eu aucun impact fonctionnel en production — le montage est
+resté cohérent avec lui-même et inscriptible — mais cela signifie que les valeurs
+UID/GID `mount_options` configurées ne sont pas littéralement respectées
+sur Cloud Run. C'est spécifique à l'intégration gcsfuse de Cloud Run ; le pilote CSI
+GCS FUSE séparé de GKE n'a pas d'équivalent de substitution et exige
+véritablement que l'UID/GID configuré corresponde à l'utilisateur du conteneur
+(voir la constatation "GKE gcsfuse UID/GID permission denied" référencée ailleurs
+dans ce dépôt).
 
 ---
 
-Pour la configuration propre à Homepage destinée aux utilisateurs (variables par
-groupe, sorties, et comment explorer chaque service depuis la console et la CLI),
-consultez le guide de plateforme : **[Homepage_CloudRun](Homepage_CloudRun.md)**.
+Pour la configuration spécifique à Homepage et destinée à l'utilisateur (variables par groupe,
+sorties et comment explorer chaque service depuis la Console et la CLI), consultez le
+guide de la plateforme : **[Homepage_CloudRun](Homepage_CloudRun.md)**.
 
 <!-- related-guides -->
 
 ## Guides associés {#related-guides}
 
-- [Homepage sur Google Cloud Run](Homepage_CloudRun.md) — cette configuration déployée sur Cloud Run.
-- [Homepage sur GKE Autopilot](Homepage_GKE.md) — cette configuration déployée sur GKE.
+- [Homepage on Google Cloud Run](Homepage_CloudRun.md) — cette configuration déployée sur Cloud Run.
+- [Homepage on GKE Autopilot](Homepage_GKE.md) — cette configuration déployée sur GKE.

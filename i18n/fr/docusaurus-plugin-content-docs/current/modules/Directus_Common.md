@@ -1,39 +1,31 @@
 ---
-title: "Directus Common — Configuration applicative partagée"
-description: "Référence de la configuration partagée du module Directus — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "Directus Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Directus — paramètres de la couche application utilisés à la fois par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Directus_Common.md @ 3055034 sha256:64a55e481fc2 -->
+<!-- translated-from: docs/modules/Directus_Common.md @ 2ea88681 sha256:20eb110786cb -->
 
-# Directus Common — Configuration applicative partagée {#directus-common--shared-application-configuration}
+# Directus Common — Configuration d'application partagée {#directus-common--shared-application-configuration}
 
-`Directus_Common` est la **couche applicative partagée** de Directus. Elle n'est pas déployée
-seule ; elle fournit la configuration propre à Directus sur laquelle s'appuient
-[Directus_GKE](Directus_GKE.md) et [Directus_CloudRun](Directus_CloudRun.md), afin que les deux
-variantes de plateforme se comportent de manière identique là où cela compte. Les utilisateurs
-finaux ne configurent jamais cette couche directement — elle ne possède aucune entrée propre dans
-l'interface de déploiement — mais comprendre ce qu'elle fournit explique les valeurs par défaut
-que vous voyez dans la documentation des plateformes.
+`Directus_Common` est la **couche application partagée** pour Directus. Elle n'est pas déployée seule ; elle fournit plutôt la configuration spécifique à Directus sur laquelle s'appuient à la fois [Directus_GKE](Directus_GKE.md) et [Directus_CloudRun](Directus_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où c'est nécessaire. Les utilisateurs finaux ne configurent jamais cette couche directement — elle ne possède pas ses propres entrées d'UI de déploiement —, mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute réellement Directus, consultez les guides des
-plateformes ([Directus_GKE](Directus_GKE.md), [Directus_CloudRun](Directus_CloudRun.md)) et les
-guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md)).
+Pour l'infrastructure qui provisionne et exécute réellement Directus, consultez les guides de plateforme ([Directus_GKE](Directus_GKE.md), [Directus_CloudRun](Directus_CloudRun.md)) et les guides de socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md)).
 
 ---
 
 ## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
 
-| Domaine | Fourni par Directus_Common | Où cela apparaît |
+| Zone | Fourni par Directus_Common | Où cela apparaît |
 |---|---|---|
-| Secrets de chiffrement | Génère automatiquement et stocke `KEY` (chiffrement des données) et `SECRET` (signature des JWT) dans **Secret Manager** | Injectés sous forme de variables d'environnement `KEY` et `SECRET` dans la charge de travail |
-| Identifiant administrateur | Génère le mot de passe administrateur de Directus et le stocke dans **Secret Manager** | À récupérer via Secret Manager (voir ci-dessous) |
-| Secret Redis | Construit l'URL de connexion Redis et la stocke dans **Secret Manager** (lorsque Redis est activé) | Injecté sous forme de variable d'environnement `REDIS` |
-| Image de conteneur | Fixe la version de l'image officielle de Directus et le Cloud Build qui l'étend | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Impose **Cloud SQL for PostgreSQL 15** comme seul moteur pris en charge et définit `DB_CLIENT = "pg"` | §Base de données dans les guides des plateformes |
-| Amorçage de la base de données | Définit le job du premier déploiement qui crée la base de données, l'utilisateur, les extensions et les autorisations | Sortie `initialization_jobs` |
-| Stockage d'objets | Définit `STORAGE_LOCATIONS = "gcs"` et `STORAGE_GCS_DRIVER = "gcs"` afin que tous les téléversements aboutissent dans le bucket GCS | Nom du bucket dans la sortie `storage_buckets` |
-| Indicateurs d'exécution | Injecte `BOOTSTRAP = "true"` et `AUTO_MIGRATE = "true"` afin que les migrations et l'initialisation au premier démarrage s'exécutent automatiquement | Comportement de l'application dans les guides des plateformes |
-| Contrôles de santé | Fournit la configuration par défaut des sondes de démarrage et de vivacité ciblant `/server/ping` | §Observabilité dans les guides des plateformes |
+| Secrets de chiffrement | Génère et stocke automatiquement `KEY` (chiffrement des données) et `SECRET` (signature JWT) dans **Secret Manager** | Injecté en tant que variables d'environnement `KEY` et `SECRET` dans la charge de travail |
+| Identifiant administrateur | Génère le mot de passe administrateur Directus et le stocke dans **Secret Manager** | Récupération via Secret Manager (voir ci-dessous) |
+| Secret Redis | Construit l'URL de connexion Redis et la stocke dans **Secret Manager** (quand Redis est activé) | Injecté en tant que variable d'environnement `REDIS` |
+| Image de conteneur | Éingle la version officielle de l'image Directus et le Cloud Build qui l'étend | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | Fixe **Cloud SQL for PostgreSQL 15** comme le seul moteur pris en charge et définit `DB_CLIENT = "pg"` | § Database dans les guides de plateforme |
+| Bootstrap de la base de données | Définit le job de premier déploiement qui crée la base de données, l'utilisateur, les extensions et les privilèges | Sortie `initialization_jobs` |
+| Stockage objet | Définit `STORAGE_LOCATIONS = "gcs"` et `STORAGE_GCS_DRIVER = "gcs"` afin que tous les imports soient envoyés vers le bucket GCS | Nom du bucket dans la sortie `storage_buckets` |
+| Indicateurs d'exécution | Injecte `BOOTSTRAP = "true"` et `AUTO_MIGRATE = "true"` afin que les migrations et le remplissage initial (seeding) s'exécutent automatiquement | Comportement de l'application dans les guides de plateforme |
+| Tests de santé | Fournit la configuration par défaut des sondes de démarrage et de vivacité ciblant `/server/ping` | § Observabilité dans les guides de plateforme |
 
 ---
 
@@ -41,14 +33,14 @@ guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md)).
 
 Quatre secrets sont générés automatiquement et stockés dans Secret Manager — aucun n'est jamais écrit en clair :
 
-| Secret (suffixe de l'ID) | Contenu | Injecté sous le nom |
+| Secret (suffixe d'ID) | Contenu | Injecté en tant que |
 |---|---|---|
 | `<prefix>-key` | Chaîne alphanumérique aléatoire de 32 caractères | `KEY` — utilisé pour le chiffrement des données Directus |
-| `<prefix>-secret` | Chaîne alphanumérique aléatoire de 32 caractères | `SECRET` — utilisé pour la signature des JWT |
+| `<prefix>-secret` | Chaîne alphanumérique aléatoire de 32 caractères | `SECRET` — utilisé pour la signature JWT |
 | `<prefix>-admin-password` | Mot de passe aléatoire de 16 caractères (avec caractères spéciaux) | `ADMIN_PASSWORD` — compte administrateur initial |
-| `<prefix>-redis` | URL de connexion Redis complète | `REDIS` — backend de cache et de limitation de débit (lorsque Redis est activé) |
+| `<prefix>-redis` | URL de connexion Redis complète | `REDIS` — backend de cache et de limitation de débit (quand Redis est activé) |
 
-Récupérez n'importe lequel d'entre eux après le déploiement :
+Récupérez l'un d'eux après le déploiement :
 
 ```bash
 # List all secrets for the deployment:
@@ -61,47 +53,48 @@ gcloud secrets versions access latest --secret=<prefix>-admin-password --project
 gcloud secrets versions access latest --secret=<database_password_secret> --project "$PROJECT"
 ```
 
-**Avertissement sur la rotation de KEY et SECRET.** La rotation de `KEY` rend immédiatement inexploitables toutes les données chiffrées stockées avec l'ancienne clé. La rotation de `SECRET` invalide tous les JWT émis et les sessions actives. N'effectuez l'une ou l'autre que pendant une fenêtre de maintenance planifiée.
+**Avertissement concernant la rotation des clés et des secrets.** Faire tourner `KEY` invalide immédiatement toutes les données chiffrées stockées avec l'ancienne clé. Faire tourner `SECRET` invalide tous les JWT émis et les sessions actives. Effectuez toute rotation uniquement pendant une fenêtre de maintenance planifiée.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
-Directus nécessite **PostgreSQL 15** ; le moteur est imposé et MySQL n'est pas pris en charge. `DB_CLIENT = "pg"` est injecté automatiquement — ne le définissez pas via `environment_variables`.
+Directus nécessite **PostgreSQL 15** ; le moteur est figé et MySQL n'est pas pris en charge. `DB_CLIENT = "pg"` est injecté automatiquement — ne le définissez pas via `environment_variables`.
 
-Lors du premier déploiement, un job ponctuel `db-init` s'exécute sur Cloud SQL via l'Auth Proxy et, de manière idempotente :
+Lors du premier déploiement, un job unique `db-init` s'exécute sur Cloud SQL via le proxy d'authentification et de manière idempotente :
 
 1. crée l'utilisateur de base de données `directus` avec le mot de passe généré,
 2. crée la base de données `directus`,
-3. installe l'extension `uuid-ossp` (requise pour les identifiants internes de Directus),
-4. tente d'installer l'extension `postgis` pour la prise en charge géospatiale (sans erreur bloquante si elle n'est pas disponible),
+3. installe l'extension `uuid-ossp` (requise pour les ID internes de Directus),
+4. tente d'installer l'extension `postgis` pour la prise en charge géospatiale (non bloquant si indisponible),
 5. accorde tous les privilèges à l'utilisateur de l'application.
 
-Le job s'exécute à chaque apply (`execute_on_apply = true`) et peut être relancé sans risque. Inspectez directement la base de données avec :
+Le job s'exécute à chaque apply (`execute_on_apply = true`) et peut être relancé en toute sécurité. Inspectez directement la base de données avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=directus --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
-Les noms de l'instance, de la base de données et de l'utilisateur figurent dans les sorties du déploiement de la plateforme.
+L'instance, la base de données et les noms d'utilisateurs se trouvent dans les sorties du déploiement de la plateforme.
 
 ---
 
-## 4. Paramètres principaux de l'application {#4-core-application-settings}
+## 4. Paramètres d'application principaux {#4-core-application-settings}
 
-`Directus_Common` définit l'environnement de base de Directus afin que l'application démarre correctement dès le premier lancement :
+`Directus_Common` établit l'environnement Directus de base afin que l'application démarre correctement au premier lancement :
 
-- **Amorçage au premier démarrage** — `BOOTSTRAP = "true"` crée l'utilisateur administrateur initial et les collections système de Directus. L'adresse e-mail de l'administrateur vaut par défaut `admin@example.com`. **Remplacez-la via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` avant le premier déploiement.**
-- **Migrations à chaque démarrage** — `AUTO_MIGRATE = "true"` fait exécuter `database migrate:latest` par Directus à chaque démarrage du conteneur, de sorte que la mise à niveau de `application_version` applique automatiquement les changements de schéma.
-- **Stockage des fichiers dans GCS** — `STORAGE_LOCATIONS = "gcs"` et `STORAGE_GCS_DRIVER = "gcs"` sont injectés automatiquement. Le nom du bucket GCS est dérivé du préfixe de ressources du déploiement et défini dans `STORAGE_GCS_BUCKET`. Tous les téléversements de ressources aboutissent dans ce bucket.
-- **Connexion Redis** — lorsque Redis est activé, l'URL Redis est construite à partir de `redis_host`, `redis_port` et `redis_auth`, puis stockée en tant que secret `REDIS`. Lorsqu'aucun hôte explicite n'est configuré et que NFS est activé, l'adresse IP de l'hôte NFS (résolue à l'exécution à partir de la variable d'environnement `NFS_SERVER_IP`) est utilisée comme hôte Redis. Redis est donc, par défaut, co-localisé sur le même nœud que le montage NFS.
-- **Client de base de données** — `DB_CLIENT = "pg"` est injecté ; `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USER` et `DB_PASSWORD` sont tous fournis par la couche du socle. Le script `docker-entrypoint.sh` associe le `DB_NAME` du socle à `DB_DATABASE` afin que Directus reçoive le bon nom de variable.
+- **Bootstrap au premier démarrage** — `BOOTSTRAP = "true"` initialise l'utilisateur administrateur initial et les collections système Directus. L'e-mail de l'administrateur prend par défaut la valeur `admin@example.com`. **Remplacez ceci via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` avant le premier déploiement.**
+- **Migrations à chaque démarrage** — `AUTO_MIGRATE = "true"` fait en sorte que Directus exécute `database migrate:latest` à chaque démarrage de conteneur, de sorte que la mise à niveau de `application_version` applique automatiquement les modifications de schéma.
+- **Stockage de fichiers GCS** — `STORAGE_LOCATIONS = "gcs"` et `STORAGE_GCS_DRIVER = "gcs"` sont injectés automatiquement. Le nom du bucket GCS est dérivé du préfixe de ressource du déploiement et défini dans `STORAGE_GCS_BUCKET`. Tous les imports d'assets vont dans ce bucket.
+- **Connexion Redis** — lorsque Redis est activé, l'URL Redis est construite à partir de `redis_host`, `redis_port` et `redis_auth` et stockée en tant que secret `REDIS`. Lorsqu'aucun hôte explicite n'est configuré et que NFS est activé, l'IP de l'hôte NFS (résolue à l'exécution à partir de la variable d'environnement `NFS_SERVER_IP`) est substituée en tant qu'hôte Redis. Cela signifie que Redis est co-localisé sur le même nœud que le montage NFS par défaut.
+- **Client de base de données** — `DB_CLIENT = "pg"` est injecté ; `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USER` et `DB_PASSWORD` sont tous fournis par la couche socle. Le `docker-entrypoint.sh` fait correspondre le `DB_NAME` du socle à `DB_DATABASE` afin que Directus reçoive le nom de variable correct.
 
 ---
 
 ## 5. Comportement des sondes de santé {#5-health-probe-behaviour}
 
-Les sondes par défaut ciblent le point de terminaison `/server/ping` de Directus (un contrôle de vivacité léger et non authentifié qui renvoie `pong`/200 — contrairement à `/server/health`, qui exige une session administrateur authentifiée et renvoie une erreur 403 à une sonde non authentifiée) :
+Les sondes par défaut ciblent l'endpoint `/server/ping` de Directus (un test de vivacité léger et non authentifié qui renvoie `pong`/200 — contrairement à `/server/health`, qui nécessite une session administrateur authentifiée et renvoie un 403 sur une sonde non authentifiée) :
 
 | Sonde | Type | Chemin | Délai initial | Période | Seuil d'échec |
 |---|---|---|---|---|---|
@@ -110,15 +103,15 @@ Les sondes par défaut ciblent le point de terminaison `/server/ping` de Directu
 | Vivacité (Cloud Run) | HTTP | `/server/ping` | 15 s | 30 s | 3 |
 | Vivacité (GKE) | HTTP | `/server/ping` | 60 s | 30 s | 3 |
 
-La sonde de démarrage accorde jusqu'à environ 230 secondes sur Cloud Run (30 s de délai initial + 20 s × 10 tentatives) et 300 secondes sur GKE (30 s × 10 tentatives, sans délai initial) pour laisser le temps à la configuration de la base de données et à l'installation des extensions au premier démarrage, qui peuvent être lentes sur une instance Cloud SQL vierge.
+La sonde de démarrage alloue jusqu'à environ 230 secondes sur Cloud Run (30 s de délai initial + 20 s × 10 essais) et 300 secondes sur GKE (30 s × 10 essais, sans délai initial) pour accommoder la configuration de la base de données au premier démarrage et l'installation d'extensions, ce qui peut être lent sur une instance Cloud SQL fraîche.
 
-Contrairement à Mautic, Directus répond directement avec un HTTP 200 — sans redirection — de sorte que la même sonde HTTP fonctionne sur Cloud Run comme sur GKE sans modification.
+Contrairement à Mautic, Directus répond directement avec HTTP 200 — sans redirection — de sorte que la même sonde HTTP fonctionne à la fois sur Cloud Run et GKE sans modification.
 
 ---
 
-## 6. Stockage d'objets {#6-object-storage}
+## 6. Stockage objet {#6-object-storage}
 
-Un bucket **Cloud Storage** dédié aux téléversements est déclaré ici et provisionné par le socle, qui accorde également au compte de service de la charge de travail l'accès au stockage. Associé au volume Filestore (NFS) partagé, il offre à Directus un stockage de fichiers durable et multi-réplicas. Directus est configuré pour utiliser GCS comme pilote de stockage principal, de sorte que les médias téléversés sont écrits dans le bucket plutôt que dans le système de fichiers du conteneur.
+Un bucket d'imports **Cloud Storage** dédié est déclaré ici et provisionné par le socle, qui accorde également à la charge de travail l'accès au stockage pour son compte de service. Combiné au volume Filestore (NFS) partagé, cela offre à Directus un stockage de fichiers durable et multi-réplica. Directus est configuré pour utiliser GCS comme pilote de stockage principal, de sorte que les médias importés sont écrits dans le bucket plutôt que dans le système de fichiers du conteneur.
 
 Listez et inspectez le bucket avec :
 
@@ -127,13 +120,11 @@ gcloud storage buckets list --project "$PROJECT"
 gcloud storage ls gs://<uploads-bucket>/
 ```
 
-Le nom du bucket figure dans la sortie `storage_buckets` du déploiement de la plateforme.
+Le nom du bucket se trouve dans la sortie `storage_buckets` du déploiement de la plateforme.
 
 ---
 
-Pour la configuration propre à Directus destinée aux utilisateurs (variables par groupe, sorties
-et manière d'explorer chaque service depuis la console et la CLI), consultez les guides des
-plateformes : **[Directus_GKE](Directus_GKE.md)** et **[Directus_CloudRun](Directus_CloudRun.md)**.
+Pour la configuration spécifique à Directus et orientée utilisateur (variables par groupe, sorties et méthode pour explorer chaque service depuis la console et la CLI), consultez les guides de plateforme : **[Directus_GKE](Directus_GKE.md)** et **[Directus_CloudRun](Directus_CloudRun.md)**.
 
 <!-- related-guides -->
 

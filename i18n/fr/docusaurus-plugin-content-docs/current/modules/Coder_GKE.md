@@ -1,168 +1,119 @@
 ---
 title: "Coder sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Coder sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Coder sur GKE Autopilot avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Coder_GKE.md @ d8297b62 sha256:d776ffcda35f -->
+<!-- translated-from: docs/modules/Coder_GKE.md @ 2ea88681 sha256:d66cd48326dc -->
 
 # Coder sur GKE Autopilot {#coder-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Coder_GKE.png" alt="Coder sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Coder est une plateforme open source auto-hébergée pour le provisionnement
-d'environnements de développement distants ("espaces de travail") définis
-sous forme de code avec Terraform. Elle est livrée sous la forme d'un
-unique binaire Go (`coder server`) qui sert l'interface utilisateur/API du
-plan de contrôle et proxyfie les connexions WebSocket pour les IDE de
-navigateur et les sessions de terminal vers les espaces de travail en cours
-d'exécution. Ce module déploie le **plan de contrôle** Coder sur **GKE
-Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui
-provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes. Le
-provisionnement des espaces de travail réels nécessite en outre un
-provisionneur configuré et une cible de calcul (par exemple un cluster
-Kubernetes ou un modèle de VM cloud) configurés après le déploiement — ce
-module ne met en place que le plan de contrôle.
+Coder est une plateforme open-source auto-hébergée permettant de provisionner des environnements de développement à distance (« workspaces ») définis comme du code avec Terraform. Elle se présente sous la forme d'un unique binaire Go (`coder server`) qui dessert l'interface web/API du plan de contrôle et relaie les connexions WebSocket pour les IDE de navigateur et les sessions de terminal vers les workspaces en cours d'exécution. Ce module déploie le **plan de contrôle** Coder sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes. Le provisionnement de workspaces réels nécessite en outre un provisionneur configuré et une cible de calcul (par exemple, un cluster Kubernetes ou un modèle de VM cloud) configurés après le déploiement — ce module met uniquement en place le plan de contrôle.
 
-Ce guide se concentre sur les services cloud que Coder utilise et sur la
-façon de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à chaque application GKE
-— Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — reportez-vous au [guide de la fondation
-App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Coder et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, Ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du module socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
-## Ce que coûte Coder sur RAD, et comment cela se compare {#what-coder-costs-on-rad-and-how-that-compares}
+## Ce que coûte Coder sur RAD et comment cela se compare {#what-coder-costs-on-rad-and-how-that-compares}
 
-**Le module GKE Autopilot de Coder sur RAD coûte environ 136,37 $ US par mois dans un projet Google Cloud que vous possédez, plus des frais de module uniques de 175 crédits (17,50 $ US).** Coder est le plan de contrôle open source pour le provisionnement d'espaces de travail de développement distants définis par Terraform. Pour le coût le plus bas, le [guide Cloud Run](Coder_CloudRun.md) exécute le même Coder pour environ 167,44 $ US par mois ; choisissez GKE ici uniquement si Coder doit rester actif en continu, s'adapter à travers les pods ou s'exécuter à côté d'autres charges de travail Kubernetes.
+**Coder sur le module GKE Autopilot de RAD coûte environ 136,37 $ par mois dans un projet Google Cloud qui vous appartient, plus des frais de module uniques de 175 crédits (17,50 $).** Coder est le plan de contrôle open-source permettant de provisionner des environnements de développement à distance définis par Terraform. Pour un coût minimal, le [guide Cloud Run](Coder_CloudRun.md) fait tourner le même Coder pour environ 167,44 $ par mois ; ne choisissez GKE ici que si Coder doit rester actif en continu, passer à l'échelle sur plusieurs pods ou s'exécuter aux côtés d'autres charges de travail Kubernetes.
 
-Si Coder n'est nécessaire qu'occasionnellement — une démo, un essai, une charge de travail saisonnière ou d'étude — un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que 136,37 $ US deviennent quelques dollars par mois. Voir **Mettez-le en pause gratuitement**, ci-dessous.
+Si Coder n'est nécessaire que de temps en temps — pour une démo, un essai, une charge de travail saisonnière ou d'étude —, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, ramenant ainsi les 136,37 $ à quelques dollars par mois. Voir **Mettre en pause gratuitement**, ci-dessous.
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
-| | Dans un projet Google Cloud que vous possédez | Dans un projet géré par RAD pour vous |
+| | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD pour vous |
 |---|---|---|
-| Frais de module, une fois par déploiement | 175 crédits (17,50 $ US au prix de la recharge) | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **136,37 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **135 crédits par jour**, environ 4 050 par mois (environ 405 $ US au prix de la recharge ; estimé à partir des prix catalogue Google, et incluant les frais de cluster) |
-| Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum acheté est conservé en réserve |
+| Frais de module, une seule fois par déploiement | 175 crédits (17,50 $ au tarif de recharge) | 157,5 crédits (10 % de réduction) |
+| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **136,37 $ par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **135 crédits par jour**, soit environ 4 050 par mois (environ 405 $ au tarif de recharge ; estimé à partir des prix publics de Google et incluant les frais de cluster) |
+| Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes de budget ; vous obtenez l'accès à la console, et un solde minimum acheté est conservé en réserve |
 
-10 crédits coûtent 1 $ US pour une recharge ponctuelle, moins sur un plan. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par chaque application du projet, de sorte qu'une deuxième application n'ajoute pas une deuxième base de données.
+10 crédits coûtent 1 $ lors d'une recharge ponctuelle, moins avec un abonnement. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par toutes les applications du projet, de sorte qu'une deuxième application n'ajoute pas de deuxième base de données.
 
-**Coût d'exécution par défaut dans votre propre projet** (us-central1, prix catalogue Google) :
+**Coût d'exécution par défaut dans votre propre projet** (us-central1, prix publics de Google) :
 
-| Ressource (valeur par défaut du module) | Par mois |
+| Ressource (par défaut dans le module) | Par mois |
 |---|---|
-| Pod GKE Autopilot, 2x vCPU / 4 Gio | 79,35 $ US |
-| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51 $ US |
-| Cloud NAT et réseau | 5 $ US |
-| Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
-| Frais de gestion de cluster GKE | partagés entre chaque application GKE du projet ; 0 $ si c'est votre seul cluster, sinon ~73 |
-| **Total** | **environ 136,37 $ US** |
+| Pod GKE Autopilot, 2 vCPU / 4 Gio | 79,35 $ |
+| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51,00 $ |
+| Cloud NAT et mise en réseau | 5,00 $ |
+| Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $ |
+| Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre seul cluster, sinon ~73 $ |
+| **Total** | **environ 136,37 $** |
 
 ### Comment cela se compare {#how-it-compares}
 
-- Si vous l'exécutez vous-même, un VPS exécutant le plan de contrôle Coder et PostgreSQL vous coûtera moins cher en espèces : dimensionné à environ 2 vCPU/4 Gio, un VPS comparable (Hetzner ou DigitalOcean) coûte environ 24 à 48 $ par mois, ou une VM GCP de classe `e2-standard-2` environ 49 $ — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL géré, Secret Manager et la surveillance de RAD couvrent pour vous.
-- RAD ne prétend jamais être moins cher que l'infrastructure nue en termes d'argent — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, plus la possibilité de mettre Coder en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
-- La majeure partie du coût d'exécution ci-dessus est la base de données PostgreSQL gérée (et, le cas échéant, le serveur de fichiers partagé) — la partie qu'une comparaison avec un VPS nu doit exécuter et sauvegarder à la main.
+- Hébergez-le vous-même : un VPS exécutant le plan de contrôle Coder et PostgreSQL vous-même coûte moins cher en espèces. Dimensionné à environ 2 vCPU / 4 Gio, un VPS comparable (Hetzner ou DigitalOcean) coûte environ 24 à 48 $ par mois, ou une machine virtuelle GCP de classe `e2-standard-2` environ 49 $ — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que les services gérés Cloud SQL, Secret Manager et la surveillance de RAD prennent en charge pour vous.
+- RAD ne prétend jamais être moins cher que l'infrastructure nue en termes financiers — ce n'est généralement pas le cas. La différence réside dans ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de mettre Coder en pause gratuitement au lieu de payer pour de la capacité inactive (voir ci-dessous).
+- La majeure partie du coût d'exécution ci-dessus correspond à la base de données PostgreSQL gérée (et, le cas échéant, au serveur de fichiers partagé) — la partie qu'une comparaison avec un VPS nu oblige à exécuter et à sauvegarder manuellement.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Coder s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à Coder dont vous n'avez besoin qu'occasionnellement que de le faire fonctionner en continu.
+Si Coder s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour presque rien.** Cette option convient bien mieux à un Coder dont vous n'avez besoin qu'occasionnellement qu'à une exécution en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne supprime pas les ressources Cloud SQL ou GKE Autopilot une par une — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 405 $ US par mois pour le maintenir en fonctionnement.** Déployez Coder, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et les heures pendant lesquelles il a été réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Coder et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est facturé pendant cette attente. Contrairement à la suppression d'un seul module, cela ne détruit pas les ressources Cloud SQL ou GKE Autopilot une par une — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
+- **La restauration est une vérification, pas un rebuild.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et de rattacher son compte de facturation, puis vous demande d'exécuter un **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné que rien n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification, pas d'un rebuild, et un Update ne facture jamais les frais de module une seconde fois. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 405 $ par mois nécessaires pour le maintenir en fonctionnement.** Déployez Coder, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que pour les frais de module une seule fois et pour les heures où il a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins dont RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil plancher du palier (100 crédits pour le palier sandbox utilisé par la plupart des études et démos). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Coder et que vous souhaitez conserver ce travail, copiez une sauvegarde (sur Google Drive ou dans un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-GKE Autopilot maintient au moins un pod en cours d'exécution, il ne se met donc jamais à l'échelle à zéro de lui-même. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la fenêtre de 30 jours passée, la façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous en avez besoin.**
+GKE Autopilot maintient au moins un pod en cours d'exécution, de sorte qu'il ne descend jamais à zéro de lui-même. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous en avez besoin.**
 
-- **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont inclus) : 175 crédits (17,50 $ US) dans votre propre projet. La suppression ne permet d'économiser de l'argent que si Coder restait inutilisé pendant environ 4 jours ou plus dans votre propre projet (4,55 $ US par jour), ou environ 2 jours ou plus dans un projet géré par RAD (135 crédits par jour).
-- **La majeure partie du coût d'exécution est généralement la base de données.** Elle ne s'arrête que si rien d'autre dans le projet ne l'utilise, donc la suppression de Coder alors que quelque chose d'autre partage le projet n'économise que la partie calcul de cette application.
-- **Conservez vos données en premier.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement et sont supprimées avec celui-ci, alors copiez la dernière sauvegarde avant de la supprimer si vous voulez la conserver.
-- **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous entrez les paramètres à nouveau lorsque vous déployez.
+- **Ce que coûte un redéploiement.** À nouveau les frais de module (les builds sont inclus) : 175 crédits (17,50 $) dans votre propre projet. La suppression ne fait réaliser des économies que si Coder devait autrement rester inutilisé pendant environ 4 jours ou plus dans votre propre projet (4,55 $ par jour), ou environ 2 jours ou plus dans un projet géré par RAD (135 crédits par jour).
+- **La majeure partie du coût d'exécution provient généralement de la base de données.** Elle ne s'arrête que lorsque rien d'autre dans le projet ne l'utilise. Par conséquent, supprimer Coder alors qu'une autre application partage le projet ne permet d'économiser que la partie de calcul propre à cette application.
+- **Conservez d'abord vos données.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, pensez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
+- **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
-- **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant reçoit l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
-- **Environnements gérés, pour les sociétés de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire transfère le projet et les déploiements deviennent la propriété du client.
+- **Sessions de lab, pour la formation.** Un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
+- **Environnements gérés, pour les sociétés de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement ses comptes avec le client. Si le solde du portefeuille faibli, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
 
-Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
+Les crédits peuvent être achetés dans plus de 20 devises, notamment leXAF, le XOF, le NGN, le GHS, le ZAR et le KES, par carte, virement bancaire ou mobile money.
 
-**Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'il dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+**Sources (8 octobre 2026) :** Prix publics Google Cloud provenant de l'API Cloud Billing Catalog ; tarifs propres de RAD et estimations des crédits journaliers provenant de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle indique sur les objets Cloud Storage sans suppression logique (soft delete). Les prix changent ; consultez chaque source avant de vous fier à un chiffre.
 
 ## 1. Vue d'ensemble {#1-overview}
 
-Le plan de contrôle de Coder est sans état — tout l'état, y compris ses clés
-de signature auto-générées, réside dans PostgreSQL — le déploiement relie
-donc un petit ensemble ciblé de services Google Cloud :
+Le plan de contrôle de Coder est sans état — tout l'état, y compris ses clés de signature générées automatiquement, réside dans PostgreSQL —, de sorte que le déploiement assemble un ensemble restreint et ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Capacité | Service Google Cloud | Remarques |
 |---|---|---|
 | Calcul | GKE Autopilot | Binaire Go sur le port 3000, 2 vCPU / 4 Gio par défaut, un réplica (`max_instance_count = 1`) |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — MySQL est rejeté au moment de la planification |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — MySQL est rejeté au moment du plan |
 | Stockage d'objets | Cloud Storage | Un bucket `storage` provisionné automatiquement par `Coder_Common` |
-| Secrets | Secret Manager | Uniquement le mot de passe de la base de données géré par la Fondation — Coder n'a pas de secret d'application propre |
-| Ingress | Cloud Load Balancing | Ingress Kubernetes avec une IP statique globale réservée ; domaine personnalisé facultatif |
+| Secrets | Secret Manager | Mot de passe de la base de données et mot de passe généré du premier propriétaire |
+| Ingress | Cloud Load Balancing | Ingress Kubernetes avec une IP statique globale réservée ; domaine personnalisé optionnel |
 | Build de conteneur | Cloud Build + Artifact Registry | Enveloppe l'image amont `ghcr.io/coder/coder` avec un point d'entrée cloud |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est requis.** `database_type` utilise par défaut `POSTGRES_15` ; une
-  validation au moment de la planification dans `validation.tf` rejette tout ce qui n'est pas
-  `POSTGRES_13`/`14`/`15`/`NONE` — MySQL n'est pas pris en charge.
-- **`container_image_source = "custom"` est requis, pas facultatif.** L'image
-  amont `ghcr.io/coder/coder` ne peut pas analyser le câblage de la base de données de la Fondation
-  seule ; Cloud Build l'enveloppe avec un point d'entrée cloud qui assemble
-  `CODER_PG_CONNECTION_URL` et `CODER_ACCESS_URL` au démarrage du conteneur.
-- **Cloud SQL est atteint via le sidecar Auth Proxy sur la boucle locale.** GKE
-  injecte `DB_HOST = 127.0.0.1` ; le point d'entrée construit un DSN `postgres://`
-  avec `sslmode=disable` (le proxy termine déjà la connexion TLS)
-  et encode l'URL du mot de passe.
-- **Pas de NFS, pas de Redis, et pas de secret d'application.** Tout l'état de Coder —
-  espaces de travail, modèles, utilisateurs, sessions, file d'attente de build et
-  clés de signature auto-générées — réside dans PostgreSQL. `enable_nfs` et `enable_redis`
-  sont tous deux par défaut `false` et ne sont pas nécessaires pour un fonctionnement normal.
-- **Pas de job de migration séparé.** Coder exécute ses propres migrations de schéma au
-  démarrage ; le seul job d'initialisation est `db-init`, qui crée la base de données
-  et le rôle vides.
-- **Un réplica par défaut.** `min_instance_count = 1`,
-  `max_instance_count = 1`. Le mode multi-réplica de Coder est sa fonctionnalité de haute
-  disponibilité, qui nécessite une licence premium : sans elle, les réplicas supplémentaires
-  servent l'API et l'interface utilisateur mais ne rejoignent jamais le maillage de relais de Coder,
-  de sorte que les sessions de terminal et SSH de l'espace de travail dépendraient du réplica
-  choisi par l'équilibreur de charge.
-- **`session_affinity = ClientIP`** maintient le trafic de terminal/IDE d'un navigateur,
-  riche en WebSocket, épinglé au même pod pendant toute la session.
-- **Ingress et une IP statique sont provisionnés prêts à l'emploi**
-  (`enable_custom_domain = true`, `reserve_static_ip = true`).
+- **PostgreSQL 15 est requis.** `database_type` utilise par défaut `POSTGRES_15` ; une validation au moment du plan dans `validation.tf` rejette tout ce qui n'est pas `POSTGRES_13`/`14`/`15`/`NONE` — MySQL n'est pas pris en charge.
+- **`container_image_source = "custom"` est requis et non optionnel.** L'image amont `ghcr.io/coder/coder` ne peut pas analyser seule la configuration de la base de données du socle ; Cloud Build l'enveloppe avec un point d'entrée cloud qui assemble `CODER_PG_CONNECTION_URL` et `CODER_ACCESS_URL` au démarrage du conteneur.
+- **Cloud SQL est atteint via le sidecar Auth Proxy sur la boucle locale (loopback).** GKE injecte `DB_HOST = 127.0.0.1` ; le point d'entrée construit un DSN `postgres://` avec `sslmode=disable` (le proxy termine déjà le TLS pour la connexion) et encode le mot de passe dans l'URL.
+- **Pas de NFS, pas de Redis et aucune clé à gérer.** Tout l'état de Coder — workspaces, modèles, utilisateurs, sessions, file d'attente de builds et clés de signature générées automatiquement — réside dans PostgreSQL. `enable_nfs` et `enable_redis` ont tous deux `false` par défaut et ne sont pas nécessaires pour un fonctionnement normal.
+- **Pas de job de migration séparé.** Coder exécute ses propres migrations de schéma au démarrage ; le seul job d'initialisation est `db-init`, qui crée la base de données vide et le rôle.
+- **Un réplica par défaut.** `min_instance_count = 1`, `max_instance_count = 1`. Le mode multi-réplica de Coder est sa fonctionnalité de haute disponibilité, qui nécessite une licence premium : sans elle, les réplicas supplémentaires desservent l'API et l'interface utilisateur mais ne rejoignent jamais le maillage de relais de Coder, de sorte que le terminal du workspace et les sessions SSH dépendraient du réplica choisi par l'équilibreur de charge (load balancer).
+- **`session_affinity = ClientIP`** permet de maintenir le trafic intensif en WebSockets du terminal/de l'IDE d'un navigateur épinglé au même pod pendant toute la durée de la session.
+- **Un Ingress et une IP statique sont provisionnés dès le départ** (`enable_custom_domain = true`, `reserve_static_ip = true`).
 
 ---
 
-## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud & comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
-Toutes les commandes supposent que vous avez exécuté
-`gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
-et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et
-les autres identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
+Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
 ### A. GKE Autopilot — la charge de travail du plan de contrôle Coder {#a-gke-autopilot--the-coder-control-plane-workload}
 
-Les pods Coder s'exécutent sur Autopilot, facturés pour le CPU/la mémoire que les pods
-demandent réellement. Comme le plan de contrôle est sans état, la charge de travail s'exécute
-comme un `Deployment` standard avec une stratégie `RollingUpdate` (pas de
-contrainte `Recreate` basée sur NFS). L'exécution de plus d'un réplica nécessite
-le mode haute disponibilité sous licence de Coder (voir ci-dessus).
+Les pods Coder s'exécutent sur Autopilot, facturés pour le processeur et la mémoire réellement demandés par les pods. Le plan de contrôle étant sans état, la charge de travail s'exécute sous la forme d'un `Deployment` standard avec une stratégie `RollingUpdate` (aucune contrainte de type `Recreate` adossée à NFS). L'exécution de plusieurs réplicas nécessite le mode haute disponibilité sous licence de Coder (voir ci-dessus).
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail Coder pour
-  les pods, les révisions et les événements. Kubernetes Engine → Services et Ingress affiche
-  l'IP externe.
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail Coder pour les pods, les révisions et les événements. Kubernetes Engine → Services & Ingress affiche l'IP externe.
 - **CLI :**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
@@ -170,34 +121,26 @@ le mode haute disponibilité sous licence de Coder (voir ci-dessus).
   kubectl get hpa -n "$NAMESPACE"
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle HPA et du type de charge de travail (Deployment vs StatefulSet).
+Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle HPA et le type de charge de travail (Deployment vs StatefulSet) sont gérés.
 
 ### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Coder stocke tout — espaces de travail, modèles, utilisateurs, journaux d'audit, sessions et
-ses propres clés de signature — dans une instance Cloud SQL pour PostgreSQL 15 gérée.
-Les pods l'atteignent via le sidecar **Cloud SQL Auth Proxy** sur
-`127.0.0.1:5432` ; aucune IP publique n'est exposée. Lors du premier déploiement, le job `db-init`
-crée la base de données et le rôle de l'application ; le propre moteur de migration de Coder
-crée ensuite le schéma au démarrage du serveur.
+Coder stocke tout — workspaces, modèles, utilisateurs, journaux d'audit, sessions et ses propres clés de signature — dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent via le sidecar **Cloud SQL Auth Proxy** sur `127.0.0.1:5432` ; aucune IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée la base de données et le rôle de l'application ; le moteur de migration propre à Coder crée ensuite le schéma au démarrage du serveur.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs,
-  les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags) et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe se trouvent tous dans les [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe se trouvent tous dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
-Un bucket **Cloud Storage** dédié (suffixe `storage`) est provisionné
-automatiquement par `Coder_Common` et le compte de service de la charge de travail se voit accorder
-l'accès. Il n'est pas actuellement monté dans le conteneur Coder par défaut —
-Coder ne nécessite pas de système de fichiers partagé, car l'état réside dans PostgreSQL.
+Un bucket **Cloud Storage** dédié (suffixe `storage`) est provisionné automatiquement par `Coder_Common` et le compte de service de la charge de travail se voit accorder l'accès. Il n'est actuellement pas monté par défaut dans le conteneur Coder — Coder ne nécessite pas de système de fichiers partagé, puisque l'état réside dans PostgreSQL.
 
 - **Console :** Cloud Storage → Buckets.
 - **CLI :**
@@ -205,50 +148,39 @@ Coder ne nécessite pas de système de fichiers partagé, car l'état réside da
   gcloud storage buckets list --project "$PROJECT" --filter="name~storage"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les options CMEK et les montages GCS Fuse (`gcs_volumes`)
-si vous avez besoin d'en attacher un pour un workflow personnalisé.
+Consultez [App_GKE](App_GKE.md) pour les options CMEK et les montages GCS Fuse (`gcs_volumes`) si vous devez en attacher un pour un flux de travail personnalisé.
 
 ### D. Secret Manager {#d-secret-manager}
 
-Coder est inhabituel parmi les applications avec état en ce qu'il ne crée **aucun
-secret d'application propre** — il auto-génère ses clés de signature et
-les persiste dans la base de données PostgreSQL `coder` au premier démarrage. La seule
-crédentiel que Secret Manager détient est le mot de passe de la base de données géré par la Fondation.
-Sur GKE, les secrets sont projetés dans les pods via le pilote CSI Secret Store.
+Secret Manager contient deux identifiants : le mot de passe généré du premier propriétaire (sortie `admin_password_secret`) et le mot de passe de la base de données géré par le socle. Coder génère lui-même ses clés de signature et les conserve dans la base de données PostgreSQL `coder`. Sur GKE, les secrets sont projetés dans les pods via le pilote CSI Secret Store.
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security (Sécurité) → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT" --filter="name~coder"
   gcloud secrets versions access latest --secret=<db-password-secret-name> --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store CSI.
+Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation du pilote CSI Secret Store.
 
-### E. Réseau et ingress {#e-networking--ingress}
+### E. Réseau & Ingress {#e-networking--ingress}
 
-Par défaut, la charge de travail est exposée via un Ingress Kubernetes adossé à une
-IP statique globale (`reserve_static_ip = true` afin que l'adresse survive aux
-redéploiements). Un domaine personnalisé avec un certificat géré par Google peut être activé
-via `application_domains`. Comme Coder proxyfie les connexions WebSocket de longue durée
-pour le terminal web et le trafic d'application de l'espace de travail, conservez
-`session_affinity = ClientIP` afin que les requêtes d'un client atterrissent sur le même pod pendant
-la durée d'une session.
+Par défaut, la charge de travail est exposée via un Ingress Kubernetes adossé à une IP statique globale (`reserve_static_ip = true` afin que l'adresse survive aux redéploiements). Un domaine personnalisé avec un certificat géré par Google peut être activé via `application_domains`. Étant donné que Coder relaie des connexions WebSocket de longue durée pour le terminal web et le trafic des applications de workspaces, conservez `session_affinity = ClientIP` pour que les requêtes d'un client aboutissent sur le même pod pendant toute la durée de la session.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services (Services réseau) → Load balancing (Équilibrage de charge) ; VPC network (Réseau VPC) → IP addresses (Adresses IP).
 - **CLI :**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
 
-Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les métriques GKE et Cloud SQL sont acheminées vers Cloud Monitoring. Des tests de disponibilité et des règles d'alerte facultatifs sont disponibles (`uptime_check_config` est désactivé par défaut).
+La sortie standard et la sortie d'erreur standard (stdout/stderr) des pods affluent vers Cloud Logging ; les métriques GKE et Cloud SQL affluent vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels sont disponibles (`uptime_check_config` est désactivé par défaut).
 
-- **Console :** Logging → Explorateur de journaux ; Monitoring → Tableaux de bord / Alertes.
+- **Console :** Logging → Logs Explorer (Explorateur de journaux) ; Monitoring → Dashboards / Alerting (Tableaux de bord / Alertes).
 - **CLI :**
   ```bash
   gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace_name="'"$NAMESPACE"'"' \
@@ -259,43 +191,13 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 ## 3. Comportement de l'application Coder {#3-coder-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement, pas de job de migration séparé.** Le job `db-init`
-  exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il attend le sidecar Cloud
-  SQL Auth Proxy, crée de manière idempotente le rôle `coder` et
-  la base de données, accorde les privilèges et réaffecte le propriétaire du schéma `public`, puis
-  signale au sidecar proxy de s'arrêter (`--quitquitquit`) afin que le pod du Job
-  se termine. Coder exécute ensuite ses propres migrations de schéma au démarrage du serveur — il
-  n'y a pas de job de migration dédié, contrairement aux applications avec une étape `db-migrate` séparée.
-- **Aucun compte administrateur n'est pré-provisionné.** Le premier utilisateur à atteindre l'interface web
-  après un démarrage réussi complète la configuration interactive de première exécution de Coder
-  (création du compte administrateur initial). Il n'y a pas de secret de mot de passe administrateur
-  auto-généré à récupérer.
-- **Assemblage du DSN au démarrage du conteneur, non intégré à l'image.**
-  `entrypoint.sh` (dans `Coder_Common/scripts/`) construit
-  `CODER_PG_CONNECTION_URL` à partir des valeurs `DB_*` injectées par la Fondation,
-  car le pilote Go de Coder attend une URL `postgres://` et ne peut pas analyser la
-  forme de mot-clé libpq. Sur GKE, `DB_HOST=127.0.0.1` (le sidecar Auth Proxy)
-  se résout en `sslmode=disable` ; le mot de passe est encodé en pourcentage RFC-3986 afin que
-  les caractères spéciaux ne cassent pas l'URL. `CODER_ACCESS_URL` utilise par défaut
-  `GKE_SERVICE_URL` injecté par la Fondation.
-- **Le trafic riche en WebSocket nécessite un routage persistant.** Le terminal web,
-  le proxying d'applications d'espace de travail et le `coder ssh`/port-forward de la CLI
-  utilisent tous des connexions WebSocket de longue durée via le plan de contrôle. Conservez
-  `session_affinity = ClientIP` (la valeur par défaut) afin que la connexion d'un client
-  persiste sur un seul pod ; `max_instance_count` reste à 1
-  sauf si vous détenez une licence Coder avec haute disponibilité.
-- **Chemins des sondes de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux **HTTP
-  `GET /health`** avec un délai initial de 60 secondes ; la sonde de démarrage autorise jusqu'à
-  30 échecs à une période de 15 secondes pour absorber la migration de schéma au premier démarrage de Coder.
-  La sonde de disponibilité fournie par Common (utilisée par le câblage `additional_services`/readiness de la Fondation)
-  cible `GET /healthz` séparément.
-- **La télémétrie est désactivée par défaut** (`CODER_TELEMETRY_ENABLE = "false"`),
-  et `CODER_VERBOSE = "false"`.
-- **Plan de contrôle uniquement — les espaces de travail nécessitent un provisionneur + une cible.** Ce
-  module déploie `coder server` ; l'exécution d'espaces de travail réels nécessite en outre
-  la configuration d'un provisionneur et d'une cible de calcul (par exemple
-  un autre cluster/espace de noms Kubernetes, ou des modèles de VM cloud) via
-  le système de modèles de Coder après la première connexion.
+- **Configuration de la base de données au premier déploiement, pas de job de migration séparé.** Le job `db-init` exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il attend le sidecar Cloud SQL Auth Proxy, crée de manière idempotente le rôle et la base de données `coder`, accorde les privilèges et réassigne le propriétaire du schéma `public`, puis signale au sidecar du proxy de s'arrêter (`--quitquitquit`) afin que le pod du Job se termine. Coder exécute ensuite ses propres migrations de schéma au démarrage du serveur — il n'y a pas de job de migration dédié, contrairement aux applications dotées d'une étape `db-migrate` séparée.
+- **L'administrateur existe avant que le site ne soit accessible.** Sur un nouveau site, le conteneur démarre d'abord Coder sur `127.0.0.1` uniquement, crée le compte propriétaire `admin_email` avec un mot de passe généré, puis le démarre pour tout le monde. La sortie `admin_password_secret` nomme le secret contenant ce mot de passe. Si un compte existe déjà, rien n'est modifié. La vérification s'exécute à chaque démarrage et le rend un peu plus long ; sans réponse claire de Coder, le conteneur redémarre au lieu d'ouvrir un site non revendiqué.
+- **Assemblage du DSN au démarrage du conteneur, non intégré (baked) dans l'image.** `entrypoint.sh` (dans `Coder_Common/scripts/`) construit `CODER_PG_CONNECTION_URL` à partir des valeurs injectées par le socle `DB_*`, car le pilote Go de Coder attend une URL `postgres://` et ne peut pas analyser la forme de mot-clé libpq. Sur GKE, `DB_HOST=127.0.0.1` (le sidecar Auth Proxy) se résout en `sslmode=disable` ; le mot de passe est encodé en pourcentage selon la RFC-3986 afin que les caractères spéciaux ne rompent pas l'URL. `CODER_ACCESS_URL` utilise par défaut `GKE_SERVICE_URL` injecté par le socle.
+- **Le trafic intensif en WebSockets nécessite un routage persistant (sticky).** Le terminal web, le proxy des applications de workspaces et la commande `coder ssh`/port-forward de la CLI empruntent tous des connexions WebSocket de longue durée à travers le plan de contrôle. Conservez `session_affinity = ClientIP` (la valeur par défaut) pour que la connexion d'un client persiste sur un seul pod ; `max_instance_count` reste à 1 à moins que vous ne possédiez une licence Coder avec haute disponibilité.
+- **Chemins des sondes de santé.** Les sondes de démarrage (startup) et de vivacité (liveness) ciblent toutes deux **HTTP `GET /health`** avec un délai initial de 60 secondes ; la sonde de démarrage autorise jusqu'à 30 échecs avec une période de 15 secondes pour absorber la migration de schéma au premier démarrage de Coder. La sonde de disponibilité fournie par Common (utilisée par la configuration de disponibilité/readiness `additional_services` du socle) cible `GET /healthz` séparément.
+- **La télémétrie est désactivée par défaut** (`CODER_TELEMETRY_ENABLE = "false"`), tout comme `CODER_VERBOSE = "false"`.
+- **Plan de contrôle uniquement — les workspaces nécessitent un provisionneur + une cible.** Ce module déploie `coder server` ; l'exécution de workspaces réels nécessite en outre de configurer un provisionneur et une cible de calcul (par exemple un autre cluster/espace de noms Kubernetes, ou des modèles de VM cloud) via le système de modèles de Coder après la première connexion.
 - **Vérifier le déploiement :**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
@@ -308,153 +210,131 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
-Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement.
-Seuls les paramètres spécifiques ou notables pour Coder sont listés ; toute autre entrée
-est héritée de [App_GKE](App_GKE.md) avec son comportement standard et
-ses valeurs par défaut.
+Les variables sont regroupées exactement de la même manière qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Coder sont listés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standards.
 
 ### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `coder` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag de version de Coder ; `latest` correspond à un tag épinglé (`v2.24.1`) via l'ARG de build `CODER_VERSION` spécifique à l'application afin qu'il ne se résolve jamais contre un `ghcr.io/coder/coder:latest` inexistant. |
+| `application_name` | `coder` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
+| `application_version` | `latest` | Tag de version de Coder ; `latest` correspond à un tag épinglé (`v2.24.1`) via l'ARG de build spécifique à l'application `CODER_VERSION` afin qu'il ne se résolve jamais sur un `ghcr.io/coder/coder:latest` inexistant. |
+| `admin_email` | `admin@example.com` | E-mail de connexion du premier administrateur, créé avant qu'un nouveau site ne soit public. Aucun effet sur un site qui possède déjà des utilisateurs. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Groupe 4 — Exécution & mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `container_image_source` | `custom` | Requis — l'image amont ne peut pas être déployée pré-construite ; Cloud Build l'enveloppe avec le point d'entrée d'assemblage du DSN. |
-| `container_port` | `3000` | Port de liaison `CODER_HTTP_ADDRESS` de Coder. |
+| `container_image_source` | `custom` | Requis — l'image amont ne peut pas être déployée pré-construite ; Cloud Build l'enveloppe avec le point d'entrée assemblant le DSN. |
+| `container_port` | `3000` | Port d'écoute `CODER_HTTP_ADDRESS` de Coder. |
 | `container_resources` | `cpu_limit=2000m`, `memory_limit=4Gi` | 2 vCPU / 4 Gio par défaut pour le plan de contrôle. |
 | `min_instance_count` / `max_instance_count` | `1` / `1` | Limites des réplicas. Plus d'un réplica nécessite le mode haute disponibilité sous licence de Coder. |
-| `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy (boucle locale) — requis sur GKE ; une garde au moment de la planification le rejette lorsque `database_type = "NONE"`. |
-| `enable_image_mirroring` | `true` | Toujours activé pour Coder — l'image de base provenant de GHCR est mise en miroir dans Artifact Registry. |
+| `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy (boucle locale) — requis sur GKE ; une règle de validation au moment du plan le rejette lorsque `database_type = "NONE"`. |
+| `enable_image_mirroring` | `true` | Toujours actif pour Coder — l'image de base provenant de GHCR est mise en miroir dans Artifact Registry. |
 
-### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE & Cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | IP externe pour l'interface utilisateur/API de Coder. |
+| `service_type` | `LoadBalancer` | IP externe pour l'interface utilisateur/l'API Coder. |
 | `workload_type` | `null` → `Deployment` | Déploiement (sans état, `RollingUpdate` standard). |
-| `session_affinity` | `ClientIP` | Routage persistant pour qu'une session WebSocket client atteigne le même pod. |
+| `session_affinity` | `ClientIP` | Routage persistant (sticky) pour que la session WebSocket d'un client atteigne le même pod. |
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_nfs` | `false` | Non requis — tout l'état est dans PostgreSQL. Si activé, `nfs_mount_path` doit être un répertoire réel, jamais un sous-chemin de `/opt/coder` (le binaire `coder`, un fichier). |
+| `enable_nfs` | `false` | Non requis — tout l'état réside dans PostgreSQL. Si activé, `nfs_mount_path` doit être un vrai répertoire, jamais un sous-chemin de `/opt/coder` (le binaire `coder`, qui est un fichier). |
 | `nfs_mount_path` | `/home/coder/data` | Utilisé uniquement lorsque `enable_nfs = true`. |
 
 ### Groupe 15 — Redis {#group-15--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `false` | Non requis — les sessions et la file d'attente de build résident dans PostgreSQL, contrairement aux applications qui nécessitent un cache/une file d'attente externe. |
-| `redis_host` | `""` | Pertinent uniquement si `enable_redis = true` ; une garde au moment de la planification exige soit `redis_host` soit `enable_nfs = true`. |
+| `enable_redis` | `false` | Non requis — les sessions et la file d'attente de builds résident dans PostgreSQL, contrairement aux applications qui nécessitent un cache/une file d'attente externe. |
+| `redis_host` | `""` | Uniquement pertinent si `enable_redis = true` ; une règle de validation au moment du plan exige soit `redis_host`, soit `enable_nfs = true`. |
 
 ### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Coder nécessite PostgreSQL 13+ ; MySQL est rejeté au moment de la planification (`validation.tf`). |
-| `application_database_name` | `coder` | Nom de la base de données. Immuable après le premier déploiement — le renommage recrée la base de données et orpheline tout l'état de Coder. |
-| `application_database_user` | `coder` | Utilisateur de la base de données de l'application ; mot de passe auto-généré dans Secret Manager. |
+| `database_type` | `POSTGRES_15` | Coder nécessite PostgreSQL 13+ ; MySQL est rejeté au moment du plan (`validation.tf`). |
+| `application_database_name` | `coder` | Nom de la base de données. Immuable après le premier déploiement — le renommage recrée la base de données et isole (orphelin) tout l'état de Coder. |
+| `application_database_user` | `coder` | Utilisateur de la base de données de l'application ; mot de passe généré automatiquement dans Secret Manager. |
 
-### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, IP statique & Réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Un Ingress Kubernetes est provisionné prêt à l'emploi. |
-| `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
+| `enable_custom_domain` | `true` | Un Ingress Kubernetes est provisiondé par défaut. |
+| `reserve_static_ip` | `true` | IP externe stable d'un redéploiement à l'autre. |
 | `application_domains` | `[]` | Noms d'hôtes personnalisés + certificat géré. |
 
-Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md). Note :
-`elasticsearch_url`, `elasticsearch_username` et
-`elasticsearch_password_secret` sont déclarés dans `variables.tf` pour la parité du catalogue
-mais ne sont **pas transmis** à l'appel de la Fondation dans `main.tf` — Coder
-n'a pas d'intégration Elasticsearch dans ce module, donc les définir n'a aucun
-effet.
+Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md). Remarque : `elasticsearch_url`, `elasticsearch_username` et `elasticsearch_password_secret` sont déclarés dans `variables.tf` pour assurer la parité du catalogue mais ne sont **pas transmis** à l'appel du socle dans `main.tf` — Coder ne dispose d'aucune intégration Elasticsearch dans ce module, par conséquent les configurer n'a aucun effet.
 
 ---
 
 ## 5. Sorties {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide
-de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
-| `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Carte des ClusterIP pour les services spécifiques à l'étape. |
-| `service_external_ip` | IP externe de l'équilibreur de charge (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Coder. |
+| `service_name` | Nom du Service Kubernetes. |
+| `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
+| `service_cluster_ip` | ClusterIP interne au cluster. |
+| `stage_service_cluster_ips` | Mappe des ClusterIPs pour les services spécifiques à un stage. |
+| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
+| `service_url` | URL pour accéder à Coder. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (`admin_email`). |
+| `database_host` / `database_port` | Point de terminaison (endpoint) de la base de données (127.0.0.1 via l'Auth Proxy) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration (`db-init`) et d'importation (facultatif). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut de la surveillance et canaux. |
+| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration (`db-init`) et (optionnel) d'importation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
+| `cicd_enabled` / `cicd_configuration` | Statut de la CI/CD et détails (dépôt, déclencheur [trigger], registre). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration & Valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
-> dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration
-> via le moteur de fondation [App_GKE](App_GKE.md), qui valide
-> les valeurs *et les combinaisons* au moment de la planification — un nombre d'instances
-> hors plage, IAP activé sans identifiants OAuth, `quota_memory_*` donné comme
-> des entiers bruts. Coder_GKE ajoute en outre ses propres protections dans `validation.tf`
-> (PostgreSQL uniquement `database_type`, la précondition hôte Redis/NFS, le
-> volume Cloud SQL vs le conflit `database_type = "NONE"`). Une configuration invalide
-> échoue la **planification** avec une erreur claire et nommée avant que toute
-> ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt
-> qu'à l'application ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration par l'intermédiaire du moteur du socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment du plan — un nombre d'instances hors limites, IAP activé sans identifiants OAuth, `quota_memory_*` fourni sous forme d'entiers bruts. Coder_GKE superpose en outre ses propres règles de validation dans `validation.tf` (`database_type` réservé à PostgreSQL, condition préalable sur l'hôte Redis / NFS, conflit entre le volume Cloud SQL et `database_type = "NONE"`). Une configuration non valide provoque l'échec du **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` (ou 13/14) | Critique | Tout moteur non-PostgreSQL est rejeté au moment de la planification ; en forcer un en contournant la protection rompt toutes les requêtes émises par Coder. |
-| `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les espaces de travail, modèles, utilisateurs et clés de signature auto-générées. |
-| `container_image_source` | `custom` | Critique | Le passage à `prebuilt` pointe GKE vers l'image brute `ghcr.io/coder/coder`, qui ne peut pas assembler `CODER_PG_CONNECTION_URL` à partir des variables de base de données de la Fondation et échoue au démarrage. |
-| `enable_cloudsql_volume` | `true` | Critique | Requis pour la connectivité de la base de données sur GKE ; une protection au moment de la planification le bloque également lorsque `database_type = "NONE"` pour éviter un sidecar proxy sans rien à connecter. |
-| `nfs_mount_path` (si `enable_nfs=true`) | Un répertoire réel, par ex. `/home/coder/data` | Critique | Le montage sur `/opt/coder` — le binaire `coder` lui-même — masque l'exécutable et le conteneur ne démarre pas. |
-| `session_affinity` | `ClientIP` | Élevé | Sans persistance, une session de terminal/IDE WebSocket en cours peut être acheminée vers un pod différent en cours de session et se déconnecter. |
-| `enable_redis` | `false` | Moyen | Non nécessaire — l'activer sans `redis_host` défini ou `enable_nfs=true` échoue à la validation au moment de la planification ; même correctement configuré, cela ajoute une dépendance inutilisée puisque Coder conserve tout l'état dans PostgreSQL. |
-| `max_instance_count` | `1` | Élevé | Coder multi-réplicas est une haute disponibilité, une fonctionnalité de licence premium ; les réplicas supplémentaires sans licence ne rejoignent jamais le maillage de relais, de sorte que les connexions d'espace de travail se rompent en fonction du réplica qui les sert. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `reserve_static_ip` | `true` | Moyen | Sans cela, l'IP externe peut changer lors des redéploiements, rompant le DNS, `CODER_ACCESS_URL` et toute redirection OAuth/OIDC enregistrée. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité de l'historique des espaces de travail/modèles. |
-| `elasticsearch_url` / `elasticsearch_username` / `elasticsearch_password_secret` | Laisser non défini | Faible | Inerte dans ce module (non transmis à l'appel de la Fondation) — les définir n'a aucun effet et n'active pas l'intégration de la recherche. |
+| `database_type` | `POSTGRES_15` (ou 13/14) | Critique | Tout moteur autre que PostgreSQL est rejeté au moment du plan ; en contourner la garde-fou perturbe toutes les requêtes émises par Coder. |
+| `application_database_name` / `application_database_user` | Défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les workspaces, modèles, utilisateurs et clés de signature générées automatiquement. |
+| `container_image_source` | `custom` | Critique | Le passage à `prebuilt` pointe GKE sur l'image brute `ghcr.io/coder/coder`, qui ne peut pas assembler `CODER_PG_CONNECTION_URL` à partir des variables de base de données du socle et ne parvient pas à démarrer. |
+| `enable_cloudsql_volume` | `true` | Critique | Requis pour la connectivité à la base de données sur GKE ; une règle de validation au moment du plan le bloque également lorsque `database_type = "NONE"` pour éviter d'avoir un sidecar proxy sans rien auquel se connecter. |
+| `nfs_mount_path` (si `enable_nfs=true`) | Un vrai répertoire, ex. `/home/coder/data` | Critique | Monter par-dessus `/opt/coder` — le binaire `coder` lui-même — masque l'exécutable et le conteneur ne parvient pas à démarrer. |
+| `session_affinity` | `ClientIP` | Élevé | Sans affinité de routage (stickiness), une session active de terminal/IDE WebSocket peut être routée vers un autre pod en milieu de session et s'interrompre. |
+| `enable_redis` | `false` | Moyen | Inutile — l'activer sans définir `redis_host` ou `enable_nfs=true` échoue à la validation au moment du plan ; même correctement configuré, cela ajoute une dépendance non utilisée puisque Coder conserve tout son état dans PostgreSQL. |
+| `max_instance_count` | `1` | Élevé | Un Coder multi-réplica relève de la haute disponibilité, une fonctionnalité sous licence premium ; des réplicas supplémentaires sans licence ne rejoignent jamais le maillage de relais, de sorte que les connexions aux workspaces sont rompues selon le réplica qui les dessert. |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pods dans l'espace de noms. |
+| `reserve_static_ip` | `true` | Moyen | Sans cela, l'IP externe peut changer d'un redéploiement à l'autre, ce qui perturbe le DNS, `CODER_ACCESS_URL` et toute redirection OAuth/OIDC enregistrée. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conservation réglementaire de l'historique des workspaces/modèles. |
+| `elasticsearch_url` / `elasticsearch_username` / `elasticsearch_password_secret` | Laisser non défini | Faible | Inerte dans ce module (non transmis à l'appel du socle) — les configurer n'a aucun effet et n'active pas l'intégration de la recherche. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload
-Identity, autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP,
-Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Coder partagée
-avec la variante Cloud Run est décrite dans
-**[Coder_Common](Coder_Common.md)**.
+Pour le comportement du socle référencé tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, Ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Coder partagée avec la variante Cloud Run est décrite dans **[Coder_Common](Coder_Common.md)**.
 
 <!-- related-guides -->
 
-## Guides connexes {#related-guides}
+## Related guides {#related-guides}
 
-- [Lab pratique : Coder sur GKE Autopilot](../labs/Coder_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
-- [Coder sur Google Cloud Run](Coder_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.
+- [Lab pratique : Coder sur GKE Autopilot](../labs/Coder_GKE.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.
+- [Coder sur Google Cloud Run](Coder_CloudRun.md) — la même application sur Cloud Run, pour lorsque vous avez besoin de l'autre cible de déploiement.
 - [Coder Common — Configuration d'application partagée](Coder_Common.md) — la configuration partagée par les deux cibles de déploiement.
