@@ -1,26 +1,23 @@
 ---
-title: "Synapse Common — Configuration applicative partagée"
-description: "Référence de configuration partagée pour le module Synapse — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "Synapse Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Synapse — paramètres au niveau de l'application consommés à la fois par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Synapse_Common.md @ 3055034 sha256:dc13f2a88cab -->
+<!-- translated-from: docs/modules/Synapse_Common.md @ 2ea88681 sha256:0ba5cadf4334 -->
 
-# Synapse Common — Configuration applicative partagée {#synapse-common--shared-application-configuration}
+# Synapse Common — Configuration d'application partagée {#synapse-common--shared-application-configuration}
 
 `Synapse_Common` est la **couche applicative partagée** de Synapse, le homeserver
-[Matrix](https://matrix.org/) de référence. Elle n'est pas déployée seule ; elle
-fournit la configuration propre à Synapse sur laquelle s'appuient à la fois
-[Synapse_GKE](Synapse_GKE.md) et [Synapse_CloudRun](Synapse_CloudRun.md), de sorte
-que les deux variantes de plateforme se comportent de manière identique là où cela
-compte. Les utilisateurs finaux ne configurent jamais cette couche directement — elle
-n'a aucune entrée propre dans l'interface de déploiement — mais comprendre ce qu'elle
-fournit explique les valeurs par défaut que vous voyez dans la documentation des
-plateformes.
+[Matrix](https://matrix.org/) de référence. Elle n'est pas déployée de manière isolée ; elle
+fournit à la place la configuration spécifique à Synapse sur laquelle s'appuient
+à la fois [Synapse_GKE](Synapse_GKE.md) et [Synapse_CloudRun](Synapse_CloudRun.md),
+afin que les deux variantes de plateforme se comportent de manière identique là où cela compte. Les utilisateurs finaux ne
+configurent jamais directement cette couche — elle n'a pas d'entrées d'UI de déploiement propres — mais
+comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute réellement Synapse, consultez les
-guides des plateformes ([Synapse_GKE](Synapse_GKE.md),
-[Synapse_CloudRun](Synapse_CloudRun.md)) et les guides du socle
-([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
+Pour l'infrastructure qui provisionne et exécute réellement Synapse, consultez les guides de plateforme
+([Synapse_GKE](Synapse_GKE.md), [Synapse_CloudRun](Synapse_CloudRun.md)) et
+les guides de socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 [App_Common](App_Common.md)).
 
 ---
@@ -29,199 +26,161 @@ guides des plateformes ([Synapse_GKE](Synapse_GKE.md),
 
 | Domaine | Fourni par Synapse_Common | Où cela apparaît |
 |---|---|---|
-| Secrets cryptographiques | Génère un `registration_shared_secret` stable (injecté sous le nom `REGISTRATION_SHARED_SECRET` via l'output `secret_ids`) et un mot de passe de superutilisateur, tous deux stockés dans **Secret Manager** | Injectés automatiquement ; à récupérer via Secret Manager (voir ci-dessous) |
-| Image de conteneur | Enveloppe l'image officielle `matrixdotorg/synapse` avec un point d'entrée cloud qui génère `homeserver.yaml` et une clé de signature persistante, et raccorde le PostgreSQL de la plateforme ; build via Cloud Build | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Fixe **Cloud SQL for PostgreSQL 15** comme seul moteur pris en charge | §Base de données dans les guides des plateformes |
-| Amorçage de la base de données | Définit les jobs du premier déploiement : `db-init` (crée la base de données avec la **collation `C` obligatoire** et le rôle de l'application) et `create-admin` (enregistre le superutilisateur initial) | Sortie `initialization_jobs` |
-| Stockage objet | Déclare le bucket de données **Cloud Storage** | Sortie `storage_buckets` |
-| Paramètres de base | Définit l'environnement de référence de Synapse : `server_name`, port de l'écouteur HTTP (`8008`), répertoire de données, envoi de statistiques, enregistrement | Comportement de l'application dans les guides des plateformes |
-| Contrôles de santé | Fournit les sondes de démarrage, de vivacité et de disponibilité par défaut ciblant `/health` | §Observabilité dans les guides des plateformes |
+| Secrets cryptographiques | Génère un `registration_shared_secret` stable (injecté sous forme de `REGISTRATION_SHARED_SECRET` via la sortie `secret_ids`) et un mot de passe superutilisateur, tous deux stockés dans **Secret Manager** | Injecté automatiquement ; récupérable via Secret Manager (voir ci-dessous) |
+| Image de conteneur | Enrobe l'image officielle `matrixdotorg/synapse` avec un script de démarrage qui génère `homeserver.yaml` + une clé de signature persistante et connecte le PostgreSQL de la plateforme ; build via Cloud Build | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | Fixe **Cloud SQL for PostgreSQL 15** comme le seul moteur pris en charge | §Database dans les guides de plateforme |
+| Bootstrap de la base de données | Définit le job du premier déploiement : `db-init` (crée la base de données avec le **collationnement obligatoire `C`** et le rôle applicatif) | Sortie `initialization_jobs` |
+| Stockage objet | Déclare le compartiment de données **Cloud Storage** | Sortie `storage_buckets` |
+| Paramètres de base | Définit l'environnement Synapse de référence : `server_name`, port d'écoute HTTP (`8008`), répertoire de données, rapports de statistiques, inscription | Comportement de l'application dans les guides de plateforme |
+| Contrôles de santé | Fournit les sondes de démarrage/vivacité/disponibilité (readiness) par défaut ciblant `/health` | §Observability dans les guides de plateforme |
 
 ---
 
 ## 2. Secrets cryptographiques et clé de signature {#2-cryptographic-secrets-and-the-signing-key}
 
-Deux secrets sont générés automatiquement et stockés dans Secret Manager — ils ne sont
-jamais définis en clair :
+Deux secrets sont générés automatiquement et stockés dans Secret Manager — ils ne sont jamais
+définis en clair :
 
 - **`registration_shared_secret`** — une chaîne aléatoire stable injectée comme
-  variable d'environnement secrète `REGISTRATION_SHARED_SECRET` (la seule clé de
-  l'output `secret_ids`, que `Synapse_CloudRun` et `Synapse_GKE` transmettent tous
-  deux) et écrite dans un fragment `conf.d` au démarrage. Elle autorise la création
-  hors bande d'administrateurs et d'utilisateurs avec l'outil
-  `register_new_matrix_user` (l'enregistrement libre en libre-service est
-  **désactivé** par défaut). La faire tourner après le premier démarrage invalide tout
-  script d'enregistrement qui code en dur l'ancienne valeur.
-- **Mot de passe du superutilisateur** — un secret est généré et stocké dans Secret
-  Manager (`secret-<prefix>-synapse-superuser-password`) et utilisé par le job
-  d'initialisation `create-admin`, qui exécute `register_new_matrix_user` (fourni dans
-  l'image Synapse) avec le `registration_shared_secret` pour enregistrer le compte
-  administrateur (nom d'utilisateur `admin`). Le job interroge d'abord `/health` et
-  tolère une réexécution (« User ID already taken » n'est pas un échec). Il
-  **s'ignore lui-même (code de sortie 0) lorsque `internal_service_url` est vide** —
-  seul `Synapse_GKE` renseigne cette valeur ; sur Cloud Run, aucun administrateur n'est
-  donc enregistré et vous devez créer le premier compte hors bande avec
-  `register_new_matrix_user` (en utilisant le `registration_shared_secret` ci-dessus)
-  ou en activant temporairement l'enregistrement libre.
+  variable d'environnement secrète `REGISTRATION_SHARED_SECRET` (la seule clé de la
+  sortie `secret_ids` que transmettent à la fois `Synapse_CloudRun` et `Synapse_GKE`) et écrite dans un
+  extrait `conf.d` au démarrage. Elle autorise la création d'administrateurs/utilisateurs hors bande avec
+  l'outil `register_new_matrix_user` (l'inscription libre en libre-service est **désactivée** par
+  défaut). La faire pivoter après le premier démarrage invalide tout script d'inscription qui
+  code en dur l'ancienne valeur.
+- **Mot de passe superutilisateur** — stocké dans Secret Manager (`secret-<prefix>-synapse-superuser-password`). Sur un
+  site sans aucun compte, le script de démarrage crée l'administrateur `admin` avec celui-ci, avant que
+  le site ne soit joignable, sur les deux plateformes.
 
-Le mot de passe de la base de données est généré et géré séparément par le socle ; le
-nom de son secret figure dans les outputs du déploiement de la plateforme
-(`database_password_secret`).
+**La clé de signature n'est pas un secret Secret Manager — c'est un fichier** sur le disque
+partagé (`/data/<server_name>.signing.key`).
 
-**La clé de signature n'est pas un secret Secret Manager — c'est un fichier.** Au
-premier démarrage, le point d'entrée cloud génère une clé de signature dans le
-répertoire de données (`SYNAPSE_DATA_DIR = /data`). Cette clé constitue l'identité
-cryptographique du homeserver :
+**Le script de démarrage écrit `homeserver.yaml` et la clé de signature une seule fois**, sur le disque partagé `/data`.
+Il ne génère jamais de nouvelle clé pour un site possédant des comptes : si la clé est manquante ou si un site connu a une
+base de données vide, Synapse ne démarre pas, rien n'est modifié et les logs indiquent quoi restaurer. Pour
+poursuivre intentionnellement avec une nouvelle clé, définissez `SYNAPSE_NEW_SIGNING_KEY = "true"` dans `environment_variables`.
 
-> La clé de signature **doit persister indéfiniment**. La régénérer casse la fédération
-> avec tous les autres homeservers et invalide tout l'état des appareils et des
-> sessions. Adossez le répertoire de données à un stockage persistant (le module active
-> NFS par défaut) afin que la clé survive aux redémarrages et aux redéploiements. Le
-> point d'entrée ne génère une clé que lorsqu'il n'en existe pas déjà une.
-
-Récupérez les secrets Secret Manager après le déploiement :
+Le mot de passe de la base de données est généré et géré séparément par le socle ; le nom de son secret se trouve dans les
+sorties de déploiement de la plateforme (`database_password_secret`).
 
 ```bash
 # List secrets for this deployment (names include the resource prefix):
 gcloud secrets list --project "$PROJECT" --filter="name~synapse"
-
 # Read a secret version:
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
-Consultez [App_Common](App_Common.md) pour le modèle partagé de secrets et de Workload
-Identity.
+Consultez [App_Common](App_Common.md) pour le modèle de secret partagé et de Workload Identity.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
-Synapse nécessite **PostgreSQL 15** ; le moteur est fixe et MySQL ou d'autres moteurs
-ne sont pas pris en charge. Synapse exige en outre impérativement que sa base de
-données soit créée avec **`LC_COLLATE='C'` et `LC_CTYPE='C'`** — il refuse de démarrer
-avec toute autre collation (`Database has incorrect values for … collation`). Le job
-générique `db-create` du socle ne définit pas cela ; `Synapse_Common` fournit donc un
-job `db-init` dédié qui exécute `postgres:15-alpine` et, de façon idempotente :
+Synapse nécessite **PostgreSQL 15** ; le moteur est figé et MySQL ou d'autres moteurs ne sont
+pas pris en charge. Synapse impose en outre l'exigence stricte que sa base de données soit créée
+avec **`LC_COLLATE='C'` et `LC_CTYPE='C'`** — elle refuse de démarrer avec tout autre
+collationnement (`Database has incorrect values for … collation`). Le socle générique
+`db-create` ne configure pas cela, c'est pourquoi `Synapse_Common` intègre un job dédié `db-init` qui
+exécute `postgres:15-alpine` et de manière idempotente :
 
-1. Attend que PostgreSQL soit joignable via le Cloud SQL Auth Proxy,
-2. Crée le rôle de l'application (ou met à jour son mot de passe),
-3. Crée la base de données de l'application avec `ENCODING 'UTF8' LC_COLLATE='C' LC_CTYPE='C'
-   TEMPLATE template0`, appartenant au rôle de l'application — en recréant une base
-   vide à la mauvaise collation si le socle en a créé une auparavant (aucune perte de
-   données sur une base vide),
-4. Accorde tous les privilèges sur la base de données au rôle de l'application,
-5. Signale au Cloud SQL Auth Proxy de s'arrêter proprement pour que le Job se termine.
+1. Attend que PostgreSQL soit joignable via le proxy d'authentification Cloud SQL,
+2. Crée (ou met à jour le mot de passe du) rôle applicatif,
+3. Crée la base de données applicative avec `ENCODING 'UTF8' LC_COLLATE='C' LC_CTYPE='C'
+   TEMPLATE template0`, détenue par le rôle applicatif — recréant une base de données vide
+   avec un mauvais collationnement si le socle en a créé une en premier (pas de perte de données sur une
+   BD vide),
+4. Accorde tous les privilèges sur la base de données au rôle applicatif,
+5. Signale au proxy d'authentification Cloud SQL de s'arrêter proprement afin que le job se termine.
 
-**Il n'y a pas de job de migration.** Contrairement aux applications de type Django,
-Synapse crée et met à niveau son propre schéma automatiquement à chaque démarrage —
-`db-init` se contente de préparer la base de données en collation C et le rôle.
-Inspectez directement la base de données avec :
+**Il n'y a pas de job de migration.** Contrairement aux applications de style Django, Synapse crée et met à niveau son
+propre schéma automatiquement à chaque démarrage — `db-init` prépare uniquement
+la base de données et le rôle en collationnement C. Inspectez la base de données directement avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 # Verify the collation:
 #   SELECT datname, datcollate, datctype FROM pg_database WHERE datname = '<db-name>';
 ```
 
-Les noms de l'instance, de la base de données et de l'utilisateur figurent dans les
-outputs du déploiement de la plateforme.
+L'instance, la base de données et les noms d'utilisateurs se trouvent dans les sorties de déploiement de la plateforme.
 
 ---
 
 ## 4. Image de conteneur et point d'entrée {#4-container-image-and-entrypoint}
 
-L'image personnalisée enveloppe `matrixdotorg/synapse:<version>` avec un point d'entrée
-shell léger (`entrypoint.sh`) qui s'exécute avant le démarrage de Synapse. Synapse est
-configuré par un fichier YAML et une clé de signature — **et non** par des variables
-d'environnement — si bien qu'au premier démarrage, le point d'entrée :
+L'image personnalisée ajoute un script de démarrage (`synapse_start.py`) à `matrixdotorg/synapse:<version>`. Synapse est
+configuré par un fichier YAML et une clé de signature — et **non** par des variables d'environnement. À chaque démarrage, le script :
 
-- **Génère une seule fois la configuration de base et la clé de signature** — exécute
-  `python3 -m synapse.app.homeserver --generate-config` dans `SYNAPSE_DATA_DIR`, en se
-  fondant sur le fichier de clé de signature pour qu'il ne soit jamais régénéré lors
-  des démarrages suivants.
-- **Remplace la section base de données** — la configuration générée par Synapse
-  utilise SQLite par défaut ; le point d'entrée écrit un fragment
-  `conf.d/00-cloud.yaml` qui pointe `psycopg2` vers le PostgreSQL de la plateforme, en
-  résolvant l'hôte selon la règle socket ou TCP de Cloud SQL (répertoire de socket Unix
-  sur Cloud Run avec `sslmode=disable` ; `127.0.0.1` via le sidecar Auth Proxy sur
-  GKE ; le TCP via IP privée se rabat sur `sslmode=require`).
-- **Configure l'écouteur HTTP** — se lie à `0.0.0.0:8008` avec les ressources
-  `client` et `federation`, définit `public_baseurl` à partir de l'URL du service
-  injectée et écrit le fragment `registration_shared_secret`.
-- **Lance Synapse** — `python3 -m synapse.app.homeserver -c homeserver.yaml -c conf.d`,
-  en fusionnant la configuration générée avec les surcharges cloud (la dernière
-  l'emporte).
+- **Compte les comptes dans la base de données.** L'absence de réponse ne signifie pas "aucun compte" : dans ce cas, rien n'est modifié et
+  Synapse ne démarre pas.
+- **Vérifie les fichiers de `/data` par rapport à la base de données** et écrit la configuration et la clé de signature
+  sur un nouveau site.
+- **Écrit `conf.d/00-cloud.yaml`** : PostgreSQL (socket Unix sur Cloud Run, Auth Proxy sur GKE), le
+  port d'écoute `0.0.0.0:8008`, `public_baseurl`, et les journaux vers les logs du conteneur. Vos propres fichiers dans
+  `/data/conf.d` portant un nom ultérieur l'emportent.
+- **Crée l'administrateur** sur un site sans aucun compte, sur un port que seul le conteneur peut atteindre.
+- **Démarre Synapse** de sorte qu'il utilise l'adresse du visiteur enregistrée par Google dans `X-Forwarded-For`, et non
+  une entrée écrite par le visiteur (`RAD_PROXY_HOPS`, définie par le module).
 
-L'image est construite avec un ARG de build propre à l'application, `SYNAPSE_VERSION`
-(qui prend par défaut la version fixée `v1.119.0` lorsque
-`application_version = "latest"`), de sorte que l'`APP_VERSION` générique injecté par
-le socle ne puisse pas imposer un tag d'image de base `latest` invalide.
+L'image est construite avec un ARG de build spécifique à l'application `SYNAPSE_VERSION` (utilisant par défaut une
+version épinglée `v1.167.1` lorsque `application_version = "latest"`) afin que le `APP_VERSION` générique
+injecté par le socle ne puisse pas forcer un tag d'image de base `latest` invalide.
 
 ---
 
-## 5. Paramètres principaux de l'application {#5-core-application-settings}
+## 5. Paramètres d'application de base {#5-core-application-settings}
 
-`Synapse_Common` établit l'environnement de référence de Synapse afin que le
-homeserver démarre correctement dès le premier démarrage :
+`Synapse_Common` établit l'environnement Synapse de référence afin que le homeserver démarre
+correctement au premier lancement :
 
-- **`SYNAPSE_SERVER_NAME`** — le `server_name` Matrix, le domaine intégré à chaque
-  identifiant utilisateur (`@user:server_name`) et à la fédération. Il prend par défaut
-  une valeur provisoire (`matrix.local`). Il est **IMMUABLE après le premier
-  démarrage** — le modifier invalide tous les identifiants utilisateur, les sessions
-  des appareils et la fédération. Remplacez-le par votre vrai domaine **avant** de
-  passer en production.
-- **`SYNAPSE_PORT = "8008"`** — le port de l'écouteur HTTP. C'est une simple variable
-  d'environnement (Synapse écoute sur un port défini dans le fichier de configuration,
-  pas sur `$PORT`) ; il n'y a donc pas de conflit avec le port réservé de Cloud Run.
-- **`SYNAPSE_DATA_DIR = "/data"`** — l'emplacement de `homeserver.yaml`, des
-  surcharges `conf.d` et de la clé de signature. Doit se trouver sur un stockage
-  persistant (voir §2).
-- **`SYNAPSE_REPORT_STATS = "no"`** — désactive l'envoi de statistiques d'utilisation
-  anonymes.
-- **Enregistrement** — l'enregistrement libre en libre-service est désactivé par
-  défaut ; les utilisateurs sont créés hors bande avec `register_new_matrix_user` à
-  l'aide du secret partagé.
+- **`SYNAPSE_SERVER_NAME`** — le `server_name` Matrix, le domaine intégré dans chaque ID
+  utilisateur (`@user:server_name`) et dans la fédération. Par défaut, un espace réservé
+  (`matrix.local`). Définissez l'entrée `server_name`
+  sur votre domaine **avant** le premier déploiement ; un site avec des comptes conserve son nom.
+- **`SYNAPSE_PORT = "8008"`** — le port d'écoute HTTP. C'est une simple variable d'environnement (Synapse
+  écoute sur un port défini dans le fichier de configuration, et non sur `$PORT`), il n'y a donc pas de conflit
+  avec le port réservé de Cloud Run.
+- **`SYNAPSE_DATA_DIR = "/data"`** — l'emplacement où résident `homeserver.yaml`, les surcharges `conf.d` et
+  la clé de signature. Doit se trouver sur un stockage persistant (voir §2).
+- **`SYNAPSE_REPORT_STATS = "no"`** — désactive les statistiques d'utilisation anonymes.
+- **Inscription** — l'inscription libre en libre-service est désactivée par défaut ; le script de
+  démarrage crée le premier administrateur.
 
-Redis n'est volontairement **pas** utilisé — Synapse s'exécute comme un seul processus
-principal ; aucun `REDIS_URL` n'est donc injecté.
+Redis est intentionnellement **non** utilisé — Synapse s'exécute comme un processus principal unique, aucun
+`REDIS_URL` n'est donc injecté.
 
 ---
 
 ## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
-Les sondes de démarrage, de vivacité et de disponibilité par défaut ciblent
-**`/health`** — un point de terminaison sans authentification qui renvoie un simple
-`200 OK` dès que Synapse écoute. Comme Synapse exécute ses propres migrations de schéma
-au démarrage, le premier démarrage peut prendre un peu plus de temps qu'un redémarrage
-en régime établi ; la sonde de démarrage laisse donc une fenêtre généreuse.
+Les sondes de démarrage, de vivacité et de disponibilité (readiness) par défaut ciblent **`/health`** — un
+point de terminaison non authentifié qui renvoie un simple `200 OK` dès que Synapse est à l'écoute.
+Étant donné que Synapse exécute ses propres migrations de schéma au démarrage, le premier lancement peut prendre un peu
+plus de temps qu'un redémarrage en régime permanent, de sorte que la sonde de démarrage dispose d'une marge généreuse.
 
-- **Cloud Run / GKE** utilisent des sondes HTTP sur `/health` au port `8008`. Le
-  chemin de la sonde doit rester sur ce point de terminaison public et sans
-  authentification — le pointer vers un chemin d'API Matrix authentifié renverrait
-  401/403, et la révision ou le pod ne deviendrait jamais Ready, même si le homeserver
-  a démarré correctement.
-- La sonde de version de l'API client Matrix **`GET /_matrix/client/versions`** (qui
-  renvoie au format JSON les versions de la spécification prises en charge) constitue
-  un bon contrôle de disponibilité après déploiement, qui confirme que l'API client
-  complète — et pas seulement l'écouteur de santé — répond.
+- **Cloud Run / GKE** utilisent des sondes HTTP ciblant `/health` sur le port `8008`. Le chemin de la sonde
+  doit rester sur ce point de terminaison public et non authentifié — le pointer vers un chemin d'API Matrix
+  authentifié renverrait 401/403 et la révision/le pod ne deviendraient jamais Ready
+  alors même que le homeserver a démarré correctement.
+- La sonde de version de l'API client Matrix **`GET /_matrix/client/versions`** (qui renvoie
+  les versions de spécification prises en charge au format JSON) constitue un bon test de disponibilité post-déploiement vérifiant que
+  l'API client complète — et pas seulement l'écouteur de santé — répond.
 
-Les valeurs par défaut des variables `startup_probe`/`liveness_probe` de
-`Synapse_Common` lui-même ciblent `/health` (la sonde de disponibilité, codée en dur
-dans `Synapse_Common`, le fait toujours). `Synapse_CloudRun` et `Synapse_GKE`
-surchargent actuellement tous deux le chemin des sondes de démarrage et de vivacité
-par un simple `/` dans leur propre `variables.tf` — vérifiez le chemin de sonde
-réellement appliqué à la révision déployée (`gcloud run revisions describe` /
-`kubectl get pod -o yaml`) avant de supposer que `/health` est celui qui est actif.
+Les valeurs par défaut des variables `startup_probe`/`liveness_probe` de `Synapse_Common` ciblent
+`/health` (la sonde de disponibilité, codée en dur dans `Synapse_Common`, le fait toujours). Les deux,
+`Synapse_CloudRun` et `Synapse_GKE`, remplacent actuellement le chemin de la sonde de démarrage et de vivacité
+par un simple `/` dans leur propre `variables.tf` — vérifiez le chemin de sonde réel de la révision
+déployée (`gcloud run revisions describe` / `kubectl get pod -o yaml`)
+avant de supposer que `/health` est ce qui est en service.
 
 ---
 
-## 7. Stockage d'objets {#7-object-storage}
+## 7. Stockage objet {#7-object-storage}
 
-Un bucket de données **Cloud Storage** dédié est déclaré ici et provisionné par le
-socle, qui accorde également l'accès au compte de service de la charge de travail. Le
-dépôt de médias de Synapse (fichiers téléversés, avatars, miniatures) est stocké dans
-le répertoire de données persistant ; le bucket est disponible pour les sauvegardes et
-le stockage auxiliaire. Listez-le avec :
+Un compartiment de données **Cloud Storage** dédié est déclaré ici et provisionné par le
+socle, qui accorde également l'accès au compte de service de la charge de travail. Le dépôt de médias de Synapse (fichiers téléchargés, avatars, miniatures) est stocké sur le répertoire de données
+persistant ; le compartiment est disponible pour les sauvegardes et le stockage auxiliaire. Listez-le avec :
 
 ```bash
 gcloud storage buckets list --project "$PROJECT"
@@ -229,10 +188,9 @@ gcloud storage buckets list --project "$PROJECT"
 
 ---
 
-Pour la configuration propre à Synapse exposée aux utilisateurs (variables par groupe,
-outputs, et comment explorer chaque service depuis la console et la CLI), consultez
-les guides des plateformes : **[Synapse_GKE](Synapse_GKE.md)** et
-**[Synapse_CloudRun](Synapse_CloudRun.md)**.
+Pour la configuration spécifique à Synapse et orientée utilisateur (variables par groupe, sorties et
+la manière d'explorer chaque service depuis la console et la CLI), consultez les guides de plateforme :
+**[Synapse_GKE](Synapse_GKE.md)** et **[Synapse_CloudRun](Synapse_CloudRun.md)**.
 
 <!-- related-guides -->
 

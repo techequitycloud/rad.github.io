@@ -1,246 +1,234 @@
 ---
-title: "Tolgee sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Tolgee sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Tolgee on GKE Autopilot"
+description: "Configuration reference for deploying Tolgee on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Tolgee_GKE.md @ d8297b62 sha256:db9fae43f6fd -->
+<!-- translated-from: docs/modules/Tolgee_GKE.md @ 2ea88681 sha256:bc4d22f78b25 -->
 
-# Tolgee sur GKE Autopilot {#tolgee-on-gke-autopilot}
+# Tolgee on GKE Autopilot {#tolgee-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tolgee_GKE.png" alt="Tolgee sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Tolgee_GKE.png" alt="Tolgee on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Tolgee est une plateforme open source de **gestion de la localisation (i18n) et de la
-traduction** conviviale pour les développeurs, basée sur Spring Boot. Ce module déploie
-Tolgee sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui
-provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
+Tolgee is an open-source, developer-friendly **localization (i18n) and translation
+management** platform built on Spring Boot. This module deploys Tolgee on **GKE
+Autopilot** on top of the [App_GKE](App_GKE.md) foundation, which provisions and manages
+the shared Google Cloud and Kubernetes infrastructure.
 
-Ce guide se concentre sur les services cloud utilisés par Tolgee et sur la manière de les
-explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour
-les mécanismes communs à toutes les applications GKE — Workload Identity, ingress,
-autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au [guide de la fondation
-App_GKE](App_GKE.md) plutôt que de les répéter ici.
+This guide focuses on the cloud services Tolgee uses and how to explore and operate them
+from the Google Cloud Console and the command line. For the mechanics that are common to
+every GKE application — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP,
+Binary Authorization, VPC Service Controls, backups, and the deployment lifecycle — refer
+to the [App_GKE foundation guide](App_GKE.md) rather than repeating them here.
 
 ---
 
-## Ce que coûte Tolgee sur RAD, et comment cela se compare {#what-tolgee-costs-on-rad-and-how-that-compares}
+## What Tolgee costs on RAD, and how that compares {#what-tolgee-costs-on-rad-and-how-that-compares}
 
-**Le module Tolgee sur GKE Autopilot de RAD coûte environ 149,81 $ US par mois dans un projet Google Cloud que vous possédez, avec des frais de module uniques de 175 crédits (17,50 $ US, ou 157,5 crédits dans un projet géré par RAD, soit 10 % de moins).** C'est le moins cher des deux moyens d'exécuter Tolgee sur RAD — le [module Cloud Run](Tolgee_CloudRun.md) exécute la même plateforme pour environ 180,87 $ US par mois, maintenu toujours actif, pour les mêmes frais de module. Les pods GKE Autopilot gèrent la disponibilité continue à moindre coût qu'une instance Cloud Run toujours active. Si vous n'avez besoin de Tolgee qu'occasionnellement — une poussée de traduction avant une publication, une évaluation avant de l'adopter — un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires au lieu de payer pour qu'il reste inactif. Voir **Mettez-le en pause gratuitement**, ci-dessous. Les chiffres sont à jour au 8 octobre 2026 ; les sources sont énumérées à la fin de cette section.
+**Tolgee on RAD's GKE Autopilot module costs about US$149.81 a month in a Google Cloud project you own, with a one-time 175-credit module fee (US$17.50, or 157.5 credits in a RAD-managed project, 10% lower).** This is the lower-cost of the two ways to run Tolgee on RAD — the [Cloud Run module](Tolgee_CloudRun.md) runs the same platform for about US$180.87 a month, kept always-on, for the same module fee. GKE Autopilot pods handle continuous availability more cheaply than an always-on Cloud Run instance. If you only need Tolgee occasionally — a translation push ahead of a release, an evaluation before adopting it — a RAD-managed project can be deleted and restored within 30 days at no extra charge instead of paying for it to sit idle. See **Pause it for free**, below. Figures are as at 8 October 2026; sources are listed at the end of this section.
 
-### Ce que vous payez sur RAD {#what-you-pay-on-rad}
+### What you pay on RAD {#what-you-pay-on-rad}
 
-| | Dans un projet Google Cloud que vous possédez | Dans un projet géré par RAD pour vous |
+| | In a Google Cloud project you own | In a project RAD manages for you |
 |---|---|---|
-| Frais de module, une fois par déploiement | 175 crédits (17,50 $ US au prix de la recharge) | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés au temps de build à la minute | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **149,81 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **141 crédits par jour**, environ 4 230 par mois (environ 423 $ US au prix de la recharge ; estimé à partir des prix catalogue Google, et incluant les frais de cluster) |
-| Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum acheté est conservé en réserve |
+| Module fee, once per deployment | 175 credits (US$17.50 at the top-up price) | 157.5 credits (10% lower) |
+| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
+| Google Cloud running cost | Billed by Google to your own billing account, about **US$149.81 a month** for the default configuration (table below) | Metered hourly in credits; RAD publishes **141 credits a day**, about 4,230 a month (about US$423 at the top-up price; estimated from Google list prices, and including the cluster fee) |
+| Who owns what | You own the project and its billing; RAD deploys and updates it | RAD owns the project, with guardrails, quotas and budget alerts; you get console access, and a minimum purchased balance is held in reserve |
 
-10 crédits coûtent 1 $ US pour une recharge unique, et moins pour un plan mensuel. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par toutes les applications du projet, de sorte qu'une deuxième application n'ajoute pas un deuxième ensemble de ces éléments.
+10 credits cost US$1 on a one-off top-up, and less on a monthly plan. In a project RAD manages, the database, file server and network are shared by every application in the project, so a second application does not add a second set of them.
 
-**Coût d'exécution par défaut dans votre propre projet** (us-central1, prix catalogue Google) :
+**Default running cost in your own project** (us-central1, Google list prices):
 
-| Ressource (module par défaut) | Par mois |
+| Resource (module default) | Per month |
 |---|---|
-| Pod GKE Autopilot, 2x vCPU / 4 GiB | 79,35 $ US |
-| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51,02 $ US |
-| Serveur de fichiers NFS/cache (petite VM) | 13,43 $ US |
-| Cloud NAT et réseau | 5,00 $ US |
-| Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $ US |
-| Frais de gestion de cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ si c'est votre seul cluster, sinon ~73 $ |
-| **Total** | **149,81 $ US** |
+| GKE Autopilot pod, 2x vCPU / 4 GiB | US$79.35 |
+| Cloud SQL for PostgreSQL, 1 vCPU / 3.75 GB, zonal, 10 GB SSD | US$51.02 |
+| NFS/cache file server (small VM) | US$13.43 |
+| Cloud NAT and networking | US$5.00 |
+| Cloud Storage (add-ons, backups) | US$1.00 |
+| GKE cluster management fee | shared across every GKE app in the project; $0 if this is your only cluster, else ~73 |
+| **Total** | **US$149.81** |
 
-### Comment cela se compare {#how-it-compares}
+### How it compares {#how-it-compares}
 
-- Le plan hébergé de Tolgee, **Tolgee Cloud**, commence par un niveau gratuit (30 000 mots, 3 sièges), puis **Translate** à **58 €/mois** (environ 63 $ US), **Optimise** à **133 €/mois** (environ 144 $ US), et **Manage** à **373 €/mois** (environ 403 $ US), tous facturés annuellement (source : [tolgee.io/pricing](https://tolgee.io/pricing)). Le chiffre du projet propre à RAD se situe entre les niveaux Translate et Optimise de Tolgee Cloud, mais il achète une instance dédiée avec sa propre base de données et son propre serveur de fichiers plutôt qu'une instance partagée et limitée en sièges.
-- Une comparaison autogérée : Hetzner CPX22 (2 vCPU/4 Go) coûte environ 24 $/mois, un Droplet DigitalOcean 2 vCPU/4 Go coûte le même prix de 24 $/mois, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois — tous moins chers en termes de coûts, mais l'exécution d'une plateforme i18n toujours accessible avec sa propre base de données, son propre serveur de fichiers et les frais généraux de cluster partagés signifie des correctifs, des sauvegardes et du TLS à la main.
-- La disponibilité continue par défaut de Tolgee est ce qui rend le coût d'exécution de ce guide plus élevé que de nombreux autres modules sur RAD — les flux de travail de traduction sont généralement vérifiés tout au long de la journée de travail plutôt que ouverts occasionnellement, il est donc configuré pour ne pas réduire l'échelle.
+- Tolgee's own hosted plan, **Tolgee Cloud**, starts with a free tier (30,000 words, 3 seats), then **Translate** at **€58/month** (about US$63), **Optimise** at **€133/month** (about US$144), and **Manage** at **€373/month** (about US$403), all billed annually (source: [tolgee.io/pricing](https://tolgee.io/pricing)). RAD's own-project figure sits between Tolgee Cloud's Translate and Optimise tiers, but it buys a dedicated instance with its own database and file server rather than a shared, seat-limited one.
+- A self-managed comparison: Hetzner CPX22 (2 vCPU/4GB) runs about $24/month, a DigitalOcean 2 vCPU/4GB Droplet is the same $24/month, and a GCP Compute Engine e2-standard-2 (2 vCPU/8GB) is about $49/month — all cheaper in cash terms, but running an always-reachable i18n platform with its own database, file server and shared cluster overhead yourself means patching, backups and TLS by hand.
+- Tolgee's continuous-availability default is what makes this guide's running cost higher than many other modules on RAD — translation workflows are typically checked throughout the working day rather than opened occasionally, so it is configured not to scale down.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Tolgee s'exécute dans un projet géré par RAD pour vous, la suppression de l'ensemble du projet désactive d'abord sa facturation, puis demande à Google de supprimer le projet purement et simplement — la suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression d'un module, cela ne détruit pas Cloud SQL, la VM NFS ou la ressource de calcul un par un : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà désactivée.
+If Tolgee runs in a project RAD manages for you, deleting the whole project unlinks its billing first, then asks Google to delete the project outright — Google's own 30-day recoverable soft delete. Unlike deleting one module, this does not tear down Cloud SQL, the NFS VM or the compute resource one by one: the whole project simply stops, and nothing is charged while it waits, because billing is already unlinked.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de secours consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **A restore is not guaranteed — keep your own backups.** Google Cloud's terms do not guarantee that a restored project, or the resources in it, will be usable after it is restored, so restoring cannot be relied on as a way to recover a deleted project. Before you delete, make sure you have taken appropriate backups of the application's data and configuration and stored them outside the project. If a restore fails, or the restored project does not work, the fall-back is to redeploy the application (see the next section) and restore its configuration and data from those backups.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter Update sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
+Restoring, within 30 days and only by the project's owner, asks Google to undelete the project and reattaches its billing account, then asks you to run Update on each deployment to confirm everything came back. Because nothing was individually destroyed, that Update finds the same resources already there — it is a check, not a rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
 
-Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+What this needs: you must own the project (not one RAD only manages billing for), you must restore it yourself within 30 days — after that Google deletes it for good — and restoring is admitted like creating a new project, so your purchased credit balance must still clear the tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most services are fully working again within 36 hours of a restore.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez des clés de traduction et un historique que vous souhaitez conserver, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+One real gap: nightly backups are written to a bucket inside the project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count on it once you delete the project — even though the project itself is recoverable for 30 days. If you have translation keys and history you want to keep, copy a backup out (to Google Drive, or a bucket outside the project) before deleting. For a default install with nothing irreplaceable in it, this does not matter.
 
-### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-Dans votre propre projet, ou une fois la fenêtre de restauration de 30 jours passée, l'alternative est de supprimer Tolgee purement et simplement et de le redéployer plus tard. Un redéploiement coûte à nouveau les frais de module (les builds sont inclus) — 175 crédits (17,50 $ US) dans votre propre projet, ou 157,5 crédits dans un projet géré par RAD.
+In your own project, or once the 30-day restore window has passed, the alternative is to delete Tolgee outright and redeploy it later. A redeploy costs the module fee again (builds are included) — 175 credits (US$17.50) in your own project, or 157.5 credits in a RAD-managed one.
 
-La suppression permet d'économiser de l'argent seulement si Tolgee resterait inutilisé assez longtemps pour compenser ce coût de redéploiement par rapport à son propre coût d'exécution quotidien — par rapport au total du projet propre ci-dessus (environ 4,99 $ US par jour), cela représente environ 4 jours ou plus, ou environ 2 jours ou plus dans un projet géré par RAD (141 crédits par jour). La majeure partie du coût d'exécution ici est le pod GKE, la base de données et le serveur de fichiers NFS ; ils ne s'arrêtent que lorsque rien d'autre dans le projet ne les utilise, donc la suppression de Tolgee pendant que quelque chose d'autre partage le projet n'économise que la partie calcul de cette application.
+Deleting saves money only once Tolgee would otherwise sit unused long enough to clear that redeploy cost against its own daily running cost — against the own-project total above (about US$4.99 a day), that works out to about 4 days or more, or about 2 days or more in a RAD-managed one (141 credits a day). Most of the running cost here is the GKE pod, the database and the NFS file server; they stop only when nothing else in the project uses them, so deleting Tolgee while something else shares the project saves only this app's own compute part.
 
-Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
+Keep data first: nightly backups go to a bucket inside the deployment and are deleted with it, so copy the latest backup out before deleting if you want to keep it.
 
-### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
+### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
 
-- **Sessions de lab, pour la formation :** un formateur anime une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
-- **Environnements gérés, pour les sociétés de conseil :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire transfère le projet et les déploiements deviennent la propriété du client.
-- Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
+- **Lab sessions, for training:** a trainer runs a session for a class. Each participant gets the app in their own Google Cloud project for 15 minutes to 24 hours, within an allowance the trainer sets. Alternatively, the trainer builds one shared environment for the whole class, and everyone uses the same application and its data. Either the trainer funds every place, or each participant pays for their own. Everything is deleted when the session ends and unused credits go back to the trainer.
+- **Managed Environments, for consultancies:** a partner runs the app for a client from a ring-fenced wallet it funds, and settles with the client directly. If the wallet runs low, billing pauses and the data is kept, so nobody receives an unexpected charge. At the end the partner hands the project over and the deployments become the client's own.
+- Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, KES and ZAR, by card, bank transfer or mobile money.
 
-**Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les frais propres à RAD et les estimations de crédits quotidiens ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [tolgee.io/pricing](https://tolgee.io/pricing) pour les plans hébergés de Tolgee Cloud.
+**Sources (8 October 2026):** Google Cloud Billing Catalog API list prices; [radmodules.dev/pricing](https://radmodules.dev/pricing) for RAD's own fees and daily-credit estimates; [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects) for the pause/restore mechanics; [tolgee.io/pricing](https://tolgee.io/pricing) for Tolgee Cloud's hosted plans.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Tolgee s'exécute comme une charge de travail web Java / Spring Boot. Le déploiement
-assemble un ensemble ciblé de services Google Cloud :
+Tolgee runs as a Java / Spring Boot web workload. The deployment wires together a focused
+set of Google Cloud services:
 
-| Capacité | Service Google Cloud | Notes |
+| Capability | Google Cloud service | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods Spring Boot, 2 vCPU / 4 GiB par défaut, autoscalés horizontalement |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Tolgee ne prend pas en charge MySQL ou d'autres moteurs |
-| Stockage d'objets | Cloud Storage | Un bucket pour le stockage de fichiers optionnel (captures d'écran/importations) |
-| Secrets | Secret Manager | Mot de passe administrateur initial et secret de signature JWT auto-générés ; mot de passe de la base de données |
-| Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé optionnel + certificat géré |
+| Compute | GKE Autopilot | Spring Boot pods, 2 vCPU / 4 GiB by default, one pod by default |
+| Database | Cloud SQL for PostgreSQL 15 | Required — Tolgee does not support MySQL or other engines |
+| Object storage | Cloud Storage | A bucket for optional file storage (screenshots/imports) |
+| Secrets | Secret Manager | Auto-generated initial admin password and JWT signing secret; database password |
+| Ingress | Cloud Load Balancing | External LoadBalancer, optional custom domain + managed certificate |
 
-**Valeurs par défaut judicieuses à connaître dès le départ :**
+**Sensible defaults worth knowing up front:**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche
-  d'application partagée ; la sélection de tout autre moteur interrompt le démarrage.
-- **Tolgee se connecte à Cloud SQL via TCP via le bouclage du proxy d'authentification.**
-  Son pilote JDBC PostgreSQL intégré ne peut pas utiliser un socket Unix, donc sur GKE,
-  le point d'entrée se connecte au sidecar Cloud SQL Auth Proxy sur `127.0.0.1` (TCP simple,
-  pas de SSL — le proxy termine TLS). `enable_cloudsql_volume` est donc par défaut **`true`**.
-- **Le secret JWT est généré automatiquement** et stocké dans Secret Manager. Il ne doit
-  jamais être renouvelé après le premier démarrage sans fenêtre de maintenance — le
-  renouveler invalide immédiatement toutes les sessions utilisateur actives.
-- **`SERVER_PORT`, pas `PORT`.** Tolgee lit `SERVER_PORT = 8080` ; le module le définit
-  explicitement sur le conteneur.
-- **L'affinité de session est `ClientIP` par défaut** afin que les sessions d'interface
-  utilisateur du même client reviennent au même pod.
-- **Pas de Redis.** Tolgee stocke tout l'état de traduction dans PostgreSQL ; `enable_redis`
-  est par défaut `false`.
-- **Un minimum de 1 réplica est maintenu** (GKE ne prend pas en charge la mise à l'échelle
-  à zéro) ; `max_instance_count` est par défaut `5`, mais maintenez-le à `1` pour un
-  déploiement à un seul rédacteur avec état, sauf si vous avez validé la sécurité des
-  rédacteurs concurrents.
-- **Le schéma est créé par Liquibase au premier démarrage** — pas de job de migration
-  séparé.
+- **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared application
+  layer; selecting any other engine breaks startup.
+- **Tolgee connects to Cloud SQL over TCP via the Auth Proxy loopback.** Its bundled
+  PostgreSQL JDBC driver cannot use a Unix socket, so on GKE the entrypoint connects to
+  the Cloud SQL Auth Proxy sidecar on `127.0.0.1` (plain TCP, no SSL — the proxy
+  terminates TLS). `enable_cloudsql_volume` therefore defaults to **`true`**.
+- **The JWT secret is generated automatically** and stored in Secret Manager. It must
+  never be rotated after first boot without a maintenance window — rotating it
+  immediately invalidates all active user sessions.
+- **`SERVER_PORT`, not `PORT`.** Tolgee reads `SERVER_PORT = 8080`; the module sets it
+  explicitly on the container.
+- **Session affinity is `ClientIP` by default** so UI sessions from the same client
+  return to the same pod.
+- **No Redis.** Tolgee stores all translation state in PostgreSQL; `enable_redis`
+  defaults to `false`.
+- **Minimum 1 replica is maintained** (GKE does not support scale-to-zero); `max_instance_count`
+  defaults to `1`. Without a shared Redis each pod keeps its own batch-job state, so with
+  more than one a batch job can stall or run twice. Raise it only if you accept that.
+- **Schema is created by Liquibase on first boot** — no separate migration job.
 
 ---
 
-## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
+## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
 
-Toutes les commandes supposent que vous avez exécuté
+All commands assume you have run
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
-et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les
-autres identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
+and that `PROJECT`, `REGION`, and `NAMESPACE` are set. The namespace and other
+identifiers are reported in the deployment [Outputs](#5-outputs).
 
-### A. GKE Autopilot — la charge de travail Tolgee {#a-gke-autopilot--the-tolgee-workload}
+### A. GKE Autopilot — the Tolgee workload {#a-gke-autopilot--the-tolgee-workload}
 
-Les pods Tolgee sont planifiés sur Autopilot, qui facture le CPU/la mémoire que les pods
-demandent réellement. L'autoscaling horizontal des pods dimensionne le déploiement entre
-les nombres minimum et maximum de réplicas.
+Tolgee pods are scheduled on Autopilot, which bills for the CPU/memory the pods actually
+request. The Horizontal Pod Autoscaler keeps the deployment between the minimum and maximum
+replica counts, which are both 1 by default.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail
-  Tolgee pour voir les pods, les révisions et les événements. Kubernetes Engine → Services
-  et Ingress affiche l'adresse IP externe.
-- **CLI :**
+- **Console:** Kubernetes Engine → Workloads → select the Tolgee workload to see pods,
+  revisions, and events. Kubernetes Engine → Services & Ingress shows the external IP.
+- **CLI:**
   ```bash
   kubectl get pods,svc,hpa -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
   kubectl describe hpa -n "$NAMESPACE"          # current vs target utilisation
   ```
 
-Voir [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type
-de charge de travail (Deployment vs StatefulSet) sont gérés.
+See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type (Deployment
+vs StatefulSet) are managed.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Tolgee stocke toutes les données d'application (projets, langues, clés, traductions,
-utilisateurs) dans une instance gérée de Cloud SQL pour PostgreSQL 15. Les pods y
-accèdent via le sidecar **Cloud SQL Auth Proxy** sur `127.0.0.1` via TCP (le pilote JDBC
-de Tolgee ne peut pas utiliser un socket Unix) ; aucune IP publique n'est exposée. Lors
-du premier déploiement, l'étape `create-db-and-user.sh` de la fondation crée la base de données et le
-rôle, et Tolgee exécute ses propres migrations Liquibase au démarrage.
+Tolgee stores all application data (projects, languages, keys, translations, users) in a
+managed Cloud SQL for PostgreSQL 15 instance. Pods reach it through the **Cloud SQL Auth
+Proxy** sidecar on `127.0.0.1` over TCP (Tolgee's JDBC driver cannot use a Unix socket);
+no public IP is exposed. On first deploy the foundation's `create-db-and-user.sh` step
+creates the database and role, and Tolgee runs its own Liquibase migrations on boot.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les
-  indicateurs et les métriques.
-- **CLI :**
+- **Console:** SQL → select the instance for connections, backups, flags, and metrics.
+- **CLI:**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret
-Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour
-le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe,
-voir [App_GKE](App_GKE.md).
+The instance name, database name, user, and the Secret Manager secret holding the
+password are all surfaced in the [Outputs](#5-outputs). For the connection model,
+automated backups, and password rotation, see [App_GKE](App_GKE.md).
 
 ### C. Cloud Storage {#c-cloud-storage}
 
-Un bucket **Cloud Storage** (`name_suffix = "storage"`) est provisionné pour le stockage de fichiers
-optionnel — Tolgee conserve les traductions dans PostgreSQL, donc ce bucket ne contient
-que les captures d'écran téléchargées ou les artefacts d'importation si vous le montez via
-`gcs_volumes` ou configurez le stockage de fichiers compatible S3 de Tolgee. Le compte de
-service de la charge de travail est autorisé à y accéder.
+A **Cloud Storage** bucket (`name_suffix = "storage"`) is provisioned for optional file
+storage — Tolgee keeps translations in PostgreSQL, so this bucket holds only uploaded
+screenshots or import artifacts if you mount it via `gcs_volumes` or configure Tolgee's
+S3-compatible file storage. The workload service account is granted access.
 
-- **Console :** Cloud Storage → Buckets.
-- **CLI :**
+- **Console:** Cloud Storage → Buckets.
+- **CLI:**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<bucket>/            # bucket name is in the Outputs
   ```
 
-Voir [App_GKE](App_GKE.md) pour les options CMEK et les montages GCS Fuse.
+See [App_GKE](App_GKE.md) for CMEK options and GCS Fuse mounts.
 
 ### D. Secret Manager {#d-secret-manager}
 
-Deux secrets sont générés automatiquement et stockés dans Secret Manager : le **mot de
-passe administrateur initial** (`TOLGEE_AUTHENTICATION_INITIAL_PASSWORD`) utilisé pour se connecter pour la
-première fois, et le **secret de signature JWT** (`TOLGEE_AUTHENTICATION_JWT_SECRET`) utilisé pour signer
-tous les jetons de session utilisateur. Le mot de passe de la base de données est géré
-séparément par la fondation. Sur GKE, la couche commune expose également les valeurs de
-secret brutes afin que la charge de travail puisse contourner la cohérence de lecture
-après écriture de Secret Manager (le modèle Keycloak/Directus).
+Two secrets are generated automatically and stored in Secret Manager: the **initial admin
+password** (`TOLGEE_AUTHENTICATION_INITIAL_PASSWORD`) used to log in for the first time,
+and the **JWT signing secret** (`TOLGEE_AUTHENTICATION_JWT_SECRET`) used to sign all user
+session tokens. The database password is managed separately by the foundation. On GKE the
+Common layer also exposes the raw secret values so the workload can bypass Secret
+Manager read-after-write consistency (the Keycloak/Directus pattern).
 
-- **Console :** Sécurité → Secret Manager.
-- **CLI :**
+- **Console:** Security → Secret Manager.
+- **CLI:**
   ```bash
   gcloud secrets list --project "$PROJECT" --filter="name~admin-password OR name~jwt-secret"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
+See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
-### E. Réseau et ingress {#e-networking--ingress}
+### E. Networking & ingress {#e-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load
-Balancing (`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré par Google
-peut être activé, et `reserve_static_ip` est par défaut **`true`** — il s'agit d'une
-valeur par défaut requise, et non d'une simple commodité : `App_GKE` calcule le
-`GKE_SERVICE_URL` injecté dans le conteneur à partir de l'adresse IP statique *réservée*,
-mais revient à l'adresse IP interne au cluster inaccessible `*.svc.cluster.local` lorsque
-aucune adresse IP statique n'est réservée et que l'adresse IP éphémère du LoadBalancer
-n'est pas encore connue au moment où Terraform rend les variables d'environnement du
-déploiement. Tolgee est l'un des modules corrigés par cette valeur par défaut lors de la
-campagne de vérification GKE à l'échelle de la flotte (voir [Variables de configuration →
-Groupe 19](#group-19--custom-domain-static-ip--networking)).
+By default the workload is exposed through an external Cloud Load Balancing IP
+(`service_type = LoadBalancer`). A custom domain with a Google-managed certificate can be
+enabled, and `reserve_static_ip` defaults to **`true`** — this is a required default, not
+an optional nicety: `App_GKE` computes the `GKE_SERVICE_URL` injected into the container
+from the *reserved* static IP, but falls back to the unreachable cluster-internal
+`*.svc.cluster.local` hostname when no static IP is reserved and the ephemeral
+LoadBalancer IP isn't yet known at the moment Terraform renders the Deployment's env
+vars. Tolgee is one of the modules fixed by this default during the fleet-wide GKE
+verification campaign (see [Configuration Variables → Group 19](#group-19--custom-domain-static-ip--networking)).
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
-- **CLI :**
+- **Console:** Network services → Load balancing; VPC network → IP addresses.
+- **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de
-l'adresse IP statique.
+See [App_GKE](App_GKE.md) for custom domains, Cloud CDN, and static IP details.
 
-### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
 
-Les flux stdout/stderr des pods vers Cloud Logging ; les métriques GKE et Cloud SQL
-vers Cloud Monitoring. Des tests de disponibilité optionnels (contre `/actuator/health`) et des
-politiques d'alerte sont disponibles.
+Pod stdout/stderr flow to Cloud Logging; GKE and Cloud SQL metrics flow to Cloud
+Monitoring. Optional uptime checks (against `/actuator/health`) and alert policies are
+available.
 
-- **Console :** Logging → Explorateur de journaux ; Monitoring → Tableaux de bord / Alertes.
-- **CLI :**
+- **Console:** Logging → Logs Explorer; Monitoring → Dashboards / Alerting.
+- **CLI:**
   ```bash
   gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace_name="'"$NAMESPACE"'"' \
     --project "$PROJECT" --limit 50
@@ -248,189 +236,177 @@ politiques d'alerte sont disponibles.
 
 ---
 
-## 3. Comportement de l'application Tolgee {#3-tolgee-application-behaviour}
+## 3. Tolgee Application Behaviour {#3-tolgee-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Aucun job d'initialisation
-  dédié n'est exécuté — l'étape `create-db-and-user.sh` de la fondation App_GKE crée le rôle et la
-  base de données PostgreSQL et accorde la propriété du schéma. Tolgee crée et migre
-  ensuite l'intégralité de son schéma avec **Liquibase** automatiquement au premier
-  démarrage.
-- **Migrations au démarrage.** Tolgee applique ses changements Liquibase à chaque démarrage,
-  de sorte que la mise à niveau de `application_version` applique les changements de schéma sans
-  étape séparée.
-- **Le secret JWT est immuable après le premier démarrage.** Il est généré une fois et
-  écrit dans Secret Manager et maintenu stable à travers les redémarrages et les réplicas.
-  La rotation de `TOLGEE_AUTHENTICATION_JWT_SECRET` invalide immédiatement toutes les sessions utilisateur
-  actives — ne la faites pivoter que pendant une fenêtre de maintenance planifiée.
-- **Connexion au premier démarrage.** Après le déploiement, connectez-vous en tant que
-  propriétaire initial : `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (par défaut `admin@techequity.cloud`) avec le mot de passe
-  généré par Secret Manager. Changez le mot de passe et configurez des fournisseurs
-  d'authentification supplémentaires (Google/OAuth2/SSO) depuis l'interface utilisateur de
-  Tolgee avant de passer en production.
-- **Chemin de santé.** Les sondes de disponibilité/démarrage/vivacité ciblent
-  **`/actuator/health`**, qui renvoie un `200` non authentifié uniquement après la
-  fin des migrations Liquibase. Prévoyez plusieurs minutes au premier démarrage (délai
-  initial de 60 secondes plus une large fenêtre d'échec) — Spring Boot + les migrations
-  au premier démarrage sont plus lentes qu'une application Node typique.
-- **Conçu pour un seul rédacteur.** Tolgee n'a pas de couche de file d'attente/coordination
-  ; la mise à l'échelle au-delà d'un pod exécute des rédacteurs concurrents sur la même
-  base de données et le même volume de montage NFS. Conservez un seul réplica, sauf si
-  vous avez validé la sécurité des rédacteurs concurrents pour votre charge de travail.
-- **Inspectez le câblage de la base de données injecté dans le pod en cours d'exécution :**
+- **First-deploy database setup.** No dedicated init job runs — the App_GKE foundation's
+  `create-db-and-user.sh` step creates the PostgreSQL role and database and grants schema
+  ownership. Tolgee then creates and migrates its entire schema with **Liquibase**
+  automatically on first boot.
+- **Migrations on start.** Tolgee applies its Liquibase changesets on every startup, so
+  upgrading the `application_version` applies schema changes without a separate step.
+- **The JWT secret is immutable after first boot.** It is generated once and written to
+  Secret Manager and kept stable across restarts and replicas. Rotating
+  `TOLGEE_AUTHENTICATION_JWT_SECRET` immediately invalidates all active user sessions —
+  only rotate during a planned maintenance window.
+- **First-run login.** After deploy, sign in as the initial owner:
+  `TOLGEE_AUTHENTICATION_INITIAL_USERNAME` (default `admin@example.com`) with the
+  generated password from Secret Manager. Change the password and configure additional
+  auth providers (Google/OAuth2/SSO) from the Tolgee UI before going live.
+- **Health path.** The readiness/startup/liveness probes target **`/actuator/health`**,
+  which returns an unauthenticated `200` only after Liquibase migrations complete. Allow
+  several minutes on first boot (60-second initial delay plus a wide failure window) —
+  Spring Boot + first-run migrations start more slowly than a typical Node app.
+- **Single-writer by design.** Tolgee has no queue/coordination layer; scaling beyond one
+  pod runs concurrent writers against the same database and NFS attachment volume. Keep a
+  single replica unless you have validated concurrent-writer safety for your workload.
+- **Inspect the DB wiring injected into the running pod:**
   ```bash
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- env | grep -E 'SPRING_DATASOURCE|SERVER_PORT'
   ```
 
----
-
-## 4. Variables de configuration {#4-configuration-variables}
-
-Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de
-déploiement. Seuls les paramètres spécifiques ou notables pour Tolgee sont listés ;
-chaque autre entrée est héritée de [App_GKE](App_GKE.md) avec son comportement et ses
-valeurs par défaut standard.
-
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `application_name` | `tolgee` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag d'image Tolgee utilisé comme `FROM tolgee/tolgee:<tag>` pour le build du wrapper personnalisé léger. Épinglez à une version (par exemple `v3.130.4`) en production. |
-
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
-| `container_resources` | `cpu_limit=2000m`, `memory_limit=4Gi` | Tolgee nécessite **au moins 2 GiB** de mémoire pour un fonctionnement fiable. |
-| `min_instance_count` | `1` | Nombre minimum de réplicas ; GKE nécessite ≥ 1 (pas de mise à l'échelle à zéro). |
-| `max_instance_count` | `5` | Nombre maximum de réplicas. Gardez à `1` sauf si la sécurité des rédacteurs concurrents est validée. |
-| `container_port` | `8080` | `SERVER_PORT` de Spring Boot de Tolgee. |
-| `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy — requis ; Tolgee se connecte au proxy sur `127.0.0.1` via TCP. |
-
-### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `service_type` | `LoadBalancer` | Comment le service Kubernetes est exposé. |
-| `session_affinity` | `ClientIP` | Routage persistant pour que les sessions d'interface utilisateur reviennent au même pod. |
-
-### Groupe 7 — StatefulSet {#group-7--statefulset}
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `stateful_pvc_enabled` | `null` (Deployment) | Tolgee stocke tout l'état dans PostgreSQL/NFS, donc un StatefulSet avec des PVC par pod n'est pas nécessaire. |
-
-### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `enable_nfs` | `true` | Provisionne Cloud Filestore NFS pour le stockage optionnel des pièces jointes de Tolgee. |
-| `gcs_volumes` | `[]` | Montages de volume GCS Fuse pour le bucket de stockage de fichiers optionnel. |
-
-### Groupe 15 — Cache et file d'attente Redis {#group-15--redis-cache--queue}
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `enable_redis` | `false` | Laissez désactivé — Tolgee stocke tout l'état dans PostgreSQL et ne nécessite pas Redis. |
-
-### Groupe 16 — Backend de base de données {#group-16--database-backend}
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `application_database_name` | `tolgee` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `application_database_user` | `tolgee` | Utilisateur de la base de données de l'application. Immuable après le premier déploiement. |
-
-### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `enable_custom_domain` | `true` | Provisionne un Ingress Kubernetes avec un certificat géré par Google pour les noms d'hôte personnalisés. |
-| `application_domains` | `[]` | Noms d'hôte servis par l'Ingress. |
-| `reserve_static_ip` | `true` | **Valeur par défaut essentielle, pas seulement "peut être réservée".** `App_GKE` calcule le `GKE_SERVICE_URL` injecté (et toute URL auto-référente que Tolgee intègre dans la configuration au démarrage) à partir de l'adresse IP statique *réservée* ; avec `reserve_static_ip = false`, Terraform revient au nom d'hôte interne au cluster `*.svc.cluster.local` si l'adresse IP éphémère du LoadBalancer n'est pas encore connue lorsque les variables d'environnement du déploiement sont rendues — une véritable course, reproductible, pas un cas limite théorique. Tolgee est l'un des modules corrigés en basculant cela à `true` pendant la campagne de vérification GKE à l'échelle de la flotte ; le laisser `false` risque que le service pointe vers une adresse inaccessible depuis l'extérieur du cluster. |
-| `static_ip_name` | `""` | Nom de l'adresse IP statique réservée. Laissez vide pour générer automatiquement. |
-| `network_tags` | `["nfsserver"]` | Tags réseau de nœud/pod ; `nfsserver` est requis lorsque `enable_nfs = true`. |
-| `gateway_backend_stage` | `"dev"` | Étape Cloud Deploy dont le service est ciblé par la passerelle HTTPRoute (ignoré lorsque `enable_cloud_deploy = false`). |
-
-Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
+> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
+> entered another address, that is `admin@techequity.cloud`.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 4. Configuration Variables {#4-configuration-variables}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus
-rapide de localiser et d'explorer les ressources en cours d'exécution.
+Variables are grouped exactly as they appear on the deployment platform. Only settings
+specific to or notable for Tolgee are listed; every other input is inherited from
+[App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
-| Sortie | Description |
+### Group 3 — Application Identity {#group-3--application-identity}
+
+| Variable | Default | Description |
+|---|---|---|
+| `application_name` | `tolgee` | Base name for resources. Do not change after first deploy. |
+| `application_version` | `latest` | Tolgee release to run, as an exact tag of its image. `latest` means the tested release `v3.269.4`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
+
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+
+| Variable | Default | Description |
+|---|---|---|
+| `deploy_application` | `true` | Set `false` to provision infrastructure only. |
+| `container_resources` | `cpu_limit=2000m`, `memory_limit=4Gi` | Tolgee requires **at least 2 GiB** memory for reliable operation. |
+| `min_instance_count` | `1` | Minimum replicas; GKE requires ≥ 1 (no scale-to-zero). |
+| `max_instance_count` | `1` | Maximum replicas. Default 1: without a shared Redis each pod keeps its own batch-job state, so with more than one a batch job can stall or run twice. |
+| `container_port` | `8080` | Tolgee's Spring Boot `SERVER_PORT`. |
+| `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar — required; Tolgee connects to the proxy on `127.0.0.1` over TCP. |
+
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+
+| Variable | Default | Description |
+|---|---|---|
+| `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. |
+| `session_affinity` | `ClientIP` | Sticky routing so UI sessions return to the same pod. |
+
+### Group 7 — StatefulSet {#group-7--statefulset}
+
+| Variable | Default | Description |
+|---|---|---|
+| `stateful_pvc_enabled` | `null` (Deployment) | Tolgee stores all state in PostgreSQL/NFS, so a StatefulSet with per-pod PVCs is not needed. |
+
+### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+
+| Variable | Default | Description |
+|---|---|---|
+| `enable_nfs` | `true` | Provisions Cloud Filestore NFS for optional Tolgee attachment storage. |
+| `gcs_volumes` | `[]` | GCS Fuse volume mounts for the optional file-storage bucket. |
+
+### Group 15 — Redis Cache & Queue {#group-15--redis-cache--queue}
+
+| Variable | Default | Description |
+|---|---|---|
+| `enable_redis` | `false` | Leave off — Tolgee stores all state in PostgreSQL and does not require Redis. |
+
+### Group 16 — Database Backend {#group-16--database-backend}
+
+| Variable | Default | Description |
+|---|---|---|
+| `application_database_name` | `tolgee` | PostgreSQL database name. Immutable after first deploy. |
+| `application_database_user` | `tolgee` | Application database user. Immutable after first deploy. |
+
+### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+
+| Variable | Default | Description |
+|---|---|---|
+| `enable_custom_domain` | `true` | Provisions a Kubernetes Ingress with a Google-managed certificate for custom hostnames. |
+| `application_domains` | `[]` | Hostnames served by the Ingress. |
+| `reserve_static_ip` | `true` | **Load-bearing default, not merely "can be reserved."** `App_GKE` computes the injected `GKE_SERVICE_URL` (and any self-referencing URL Tolgee bakes into config at boot) from the *reserved* static IP; with `reserve_static_ip = false`, Terraform falls back to the cluster-internal `*.svc.cluster.local` hostname if the ephemeral LoadBalancer IP isn't yet known when the Deployment's env vars render — a real, reproducible race, not a theoretical edge case. Tolgee is one of the modules fixed by flipping this to `true` during the fleet-wide GKE verification campaign; leaving it `false` risks the service pointing at an address unreachable from outside the cluster. |
+| `static_ip_name` | `""` | Name for the reserved static IP. Leave empty to auto-generate. |
+| `network_tags` | `["nfsserver"]` | Node/pod network tags; `nfsserver` is required when `enable_nfs = true`. Not shown in the form: this setting has no effect; the cluster decides the tags of its machines. |
+| `gateway_backend_stage` | `"dev"` | Cloud Deploy stage whose Service the Gateway HTTPRoute targets (ignored when `enable_cloud_deploy = false`). |
+
+All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
+
+---
+
+## 5. Outputs {#5-outputs}
+
+These values are returned on a successful deployment and are the quickest way to locate
+and explore the running resources.
+
+| Output | Description |
 |---|---|
-| `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Carte des ClusterIP pour les services spécifiques à l'étape. |
-| `service_external_ip` | IP du LoadBalancer externe (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Tolgee. |
-| `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` | Nom de la base de données de l'application. |
-| `database_user` | Utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager secret contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
-| `storage_buckets` | Buckets Cloud Storage créés. |
-| `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
-| `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'importation (facultatifs). |
-| `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
-| `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `service_name` | Kubernetes Service name. |
+| `namespace` | Namespace the workload runs in. |
+| `service_cluster_ip` | In-cluster ClusterIP. |
+| `stage_service_cluster_ips` | Map of ClusterIPs for stage-specific services. |
+| `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
+| `service_url` | URL to reach Tolgee. |
+| `database_instance_name` | Cloud SQL instance name. |
+| `database_name` | Application database name. |
+| `database_user` | Application database user. |
+| `database_password_secret` | Secret Manager secret holding the DB password. |
+| `database_host` / `database_port` | DB endpoint (127.0.0.1 via the Auth Proxy) / port. |
+| `storage_buckets` | Created Cloud Storage buckets. |
+| `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
+| `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
+| `monitoring_enabled` / `monitoring_notification_channels` | Monitoring status and channels. |
+| `initialization_jobs` / `db_import_job` | Names of the setup and (optional) import jobs. |
+| `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
+| `project_id` / `project_number` | Project identifiers. |
+| `cicd_enabled` / `cicd_configuration` | CI/CD status and details (repo, trigger, registry). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | CI/CD GitHub details. |
+| `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
+| `kubernetes_ready` | Whether the cluster/workload is ready. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
+| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin@example.com). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé)
-> — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risk: **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
+> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa
-> configuration au moteur de fondation [App_GKE](App_GKE.md), qui valide les valeurs *et
-> les combinaisons* au moment de la planification — un `redis_port`/`backup_retention_days` hors
-> plage, IAP sans identités autorisées, un runtime `gen1` avec des montages
-> NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, une mémoire
-> ResourceQuota sans suffixe d'unité binaire. Une configuration invalide fait échouer le
-> **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte
-> que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application
-> ou à l'exécution.
+> **Validation héritée au moment du plan.** This module passes its configuration through the [App_GKE](App_GKE.md) foundation engine, which validates values *and combinations* at plan time — an out-of-range `redis_port`/`backup_retention_days`, IAP with no authorized identities, a `gen1` runtime with NFS/GCS mounts, a `database_type` that does not match an enabled extension, ResourceQuota memory without a binary unit suffix. Invalid configuration fails the **plan** with a clear, named error before any resource is created, so most mistakes below are caught up front rather than at apply or runtime.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `TOLGEE_AUTHENTICATION_JWT_SECRET` (auto-généré) | Ne faire pivoter que pendant une fenêtre de maintenance | Critique | Le faire pivoter invalide toutes les sessions utilisateur actives, forçant une reconnexion immédiate pour tout le monde. |
-| `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_cloudsql_volume` | `true` | Critique | Le sidecar Auth Proxy est requis pour la connexion JDBC TCP de Tolgee ; le désactiver supprime le point de terminaison `127.0.0.1` et interrompt la connexion à la base de données. |
-| `container_resources.memory_limit` | `4Gi` (≥ 2 GiB) | Élevé | En dessous de ~2 GiB, la JVM Spring Boot OOM lors des migrations Liquibase au premier démarrage. |
-| `max_instance_count` | `1` sauf validation | Élevé | Tolgee n'a pas de couche de coordination ; plusieurs rédacteurs concurrents sur un même volume de base de données/NFS peuvent entrer en conflit. |
-| `session_affinity` | `ClientIP` | Élevé | Sans persistance, les sessions d'interface utilisateur rebondissent entre les pods et les utilisateurs sont déconnectés de manière inattendue. |
-| `min_instance_count` | `1` | Élevé | GKE nécessite min ≥ 1 ; la garde de validation rejette `0`. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers nus sont des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `application_version` | Épinglez en production | Élevé | `latest` peut tirer une nouvelle version majeure avec des migrations incompatibles lors du redéploiement. |
-| `startup_probe` (`/actuator/health`) | Gardez la large fenêtre de premier démarrage | Moyen | Une fenêtre trop courte fait échouer le pod pendant que les migrations Liquibase sont toujours en cours sur une nouvelle base de données. |
-| `enable_redis` | `false` | Moyen | Redis est inutilisé ; l'activer ajoute des coûts sans avantage. |
+| `TOLGEE_AUTHENTICATION_JWT_SECRET` (auto-generated) | Only rotate in a maintenance window | Critique | Rotating it invalidates all active user sessions, forcing immediate re-login for everyone. |
+| `application_database_name` / `application_database_user` | Set once | Critique | Immutable after first deploy; renaming recreates the DB/user and destroys all data. |
+| `enable_cloudsql_volume` | `true` | Critique | The Auth Proxy sidecar is required for Tolgee's TCP JDBC connection; disabling it removes the `127.0.0.1` endpoint and breaks the database connection. |
+| `container_resources.memory_limit` | `4Gi` (≥ 2 GiB) | Élevé | Below ~2 GiB the Spring Boot JVM OOMs during first-boot Liquibase migrations. |
+| `max_instance_count` | `1` (the default) unless validated | Élevé | Tolgee has no coordination layer; multiple concurrent writers against one DB/NFS volume can conflict, and a batch job can stall or run twice. |
+| `session_affinity` | `ClientIP` | Élevé | Without stickiness, UI sessions bounce between pods and users are logged out unexpectedly. |
+| `min_instance_count` | `1` | Élevé | GKE requires min ≥ 1; the validation guard rejects `0`. |
+| `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critique | Bare integers are bytes and block all pod scheduling in the namespace. |
+| `application_version` | Pin in production | Élevé | Tolgee release to run, as an exact tag of its image. `latest` means the tested release `v3.269.4`, so a site does not change on its own. To move to a newer release, take a backup, set the exact tag of that release and apply. |
+| `startup_probe` (`/actuator/health`) | Keep the wide first-boot window | Moyen | Too tight a window fails the pod while Liquibase migrations are still running on a fresh DB. |
+| `enable_redis` | `false` | Moyen | Redis is unused; enabling it adds cost without benefit. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La
-configuration d'application spécifique à Tolgee partagée avec la variante Cloud Run est
-décrite dans **[Tolgee_Common](Tolgee_Common.md)**.
+For the foundation behaviour referenced throughout — IAM and Workload Identity,
+autoscaling, ingress and certificates, CI/CD, Cloud Armor, IAP, Binary Authorization,
+VPC-SC, backups, and image mirroring — see **[App_GKE](App_GKE.md)**. Tolgee-specific
+application configuration shared with the Cloud Run variant is described in
+**[Tolgee_Common](Tolgee_Common.md)**.
 
-<!-- related-guides -->
+## Related guides {#related-guides}
 
-## Guides associés {#related-guides}
-
-- [Lab pratique : Tolgee sur GKE Autopilot](../labs/Tolgee_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
-- [Tolgee sur Google Cloud Run](Tolgee_CloudRun.md) — la même application sur Cloud Run, pour lorsque vous avez besoin de l'autre cible de déploiement.
-- [Tolgee Common — Configuration d'application partagée](Tolgee_Common.md) — la configuration partagée par les deux cibles de déploiement.
+- [Hands-on lab: Tolgee on GKE Autopilot](../labs/Tolgee_GKE.md) — deploy it step by step, with the console screens and commands at each stage.
+- [Tolgee on Google Cloud Run](Tolgee_CloudRun.md) — the same application on Cloud Run, for when you need the other deployment target.
+- [Tolgee Common — Shared Application Configuration](Tolgee_Common.md) — the configuration shared by both deployment targets.

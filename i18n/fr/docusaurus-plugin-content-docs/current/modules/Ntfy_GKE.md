@@ -1,273 +1,272 @@
 ---
-title: "Ntfy sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Ntfy sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Ntfy on GKE Autopilot"
+description: "Configuration reference for deploying Ntfy on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Ntfy_GKE.md @ d8297b62 sha256:83bfa835f5dd -->
+<!-- translated-from: docs/modules/Ntfy_GKE.md @ 2ea88681 sha256:2493001b031d -->
 
-# Ntfy sur GKE Autopilot {#ntfy-on-gke-autopilot}
+# Ntfy on GKE Autopilot {#ntfy-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ntfy_GKE.png" alt="Ntfy sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Ntfy_GKE.png" alt="Ntfy on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-ntfy est un serveur de notifications push pub/sub open source, sous licence Apache 2.0,
-écrit en Go. Les applications publient des messages via une API REST/HTTP simple et les clients les reçoivent
-instantanément via des flux WebSocket ou Server-Sent-Events (SSE) — aucune base de données externe
-n'est requise. Ce module déploie ntfy sur **GKE Autopilot** au-dessus de la
-fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google
-Cloud et Kubernetes.
+ntfy est un serveur de notifications push pub/sub open source sous licence Apache 2.0
+écrit en Go. Les applications publient des messages via une API REST/HTTP simple et les clients les
+reçoivent instantanément via des flux WebSocket ou Server-Sent-Events (SSE) — aucune base de données
+externe n'est requise. Ce module déploie ntfy sur **GKE Autopilot** au-dessus de la
+fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et
+Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par ntfy et sur la manière de les explorer et de les exploiter
-depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à
-chaque application GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor,
+Ce guide se concentre sur les services cloud utilisés par ntfy et sur la manière de les explorer
+et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs
+à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor,
 IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —
-reportez-vous au [guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+veuillez vous référer au [guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
-## Ce que coûte Ntfy sur RAD, et comment cela se compare {#what-ntfy-costs-on-rad-and-how-that-compares}
+## What Ntfy costs on RAD, and how that compares {#what-ntfy-costs-on-rad-and-how-that-compares}
 
-**Le module Ntfy sur GKE Autopilot de RAD coûte environ 40 à 113 $ US par mois, les frais de module étant facturés une seule fois en crédits RAD.** GKE Autopilot convient à Ntfy qui doit rester opérationnel, s'adapter à travers les pods ou fonctionner aux côtés d'autres charges de travail Kubernetes ; pour le coût le plus bas, le [module Cloud Run](Ntfy_CloudRun.md) exécute le même Ntfy pour environ 51 $ US par mois. Si vous n'en avez besoin qu'occasionnellement — une démo, un projet saisonnier, quelque chose que vous évaluez — un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires au lieu de payer pour qu'il reste inactif. Voir **Mettez-le en pause gratuitement**, ci-dessous. Les chiffres sont à jour au 8 octobre 2026 ; les sources sont listées à la fin de cette section.
+**Ntfy on RAD's GKE Autopilot module costs about US$40–113 a month, with the module fee charged once in RAD credits.** GKE Autopilot suits Ntfy that must stay up, scale across pods or run beside other Kubernetes workloads; for the lowest cost, the [Cloud Run module](Ntfy_CloudRun.md) runs the same Ntfy for about US$51 a month. If you only need it occasionally — a demo, a seasonal project, something you're evaluating — a RAD-managed project can be deleted and restored within 30 days at no extra charge instead of paying for it to sit idle. See **Pause it for free**, below. Figures are as at 8 October 2026; sources are listed at the end of this section.
 
-### Ce que vous payez sur RAD {#what-you-pay-on-rad}
+### What you pay on RAD {#what-you-pay-on-rad}
 
-RAD déploie **Ntfy**, qui est open source, il n'y a donc pas de frais de licence par utilisateur. Vous payez pour
-trois choses :
+RAD deploys **Ntfy**, which is open source, so there is no licence fee per user. You pay for
+three things:
 
-| | Dans un projet Google Cloud que vous possédez | Dans un projet géré par RAD pour vous |
+| | In a Google Cloud project you own | In a project RAD manages for you |
 |---|---|---|
-| Frais de module, une fois par déploiement | 40 crédits (4 $ US au prix de la recharge) | 36 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites, puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **40 $ US par mois** pour la configuration par défaut (tableau ci-dessous) — plus si ce n'est pas votre seul cluster Autopilot | Mesuré à l'heure en crédits ; RAD publie **70 crédits par jour**, soit environ 2 100 par mois (environ 210 $ US au prix de la recharge ; estimé à partir des prix catalogue de Google, et incluant les frais de cluster) |
-| Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde acheté minimum est conservé en réserve |
+| Module fee, once per deployment | 40 credits (US$4 at the top-up price) | 36 credits (10% lower) |
+| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
+| Google Cloud running cost | Billed by Google to your own billing account, about **US$40 a month** for the default configuration (table below) — more if this isn't your only Autopilot cluster | Metered hourly in credits; RAD publishes **70 credits a day**, about 2,100 a month (about US$210 at the top-up price; estimated from Google list prices, and including the cluster fee) |
+| Who owns what | You own the project and its billing; RAD deploys and updates it | RAD owns the project, with guardrails, quotas and budget alerts; you get console access, and a minimum purchased balance is held in reserve |
 
-**Pourquoi les deux colonnes diffèrent.** Le chiffre géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ US par mois) et la fondation partagée du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que le chiffre du projet propre suppose. Il est estimé à partir des prix catalogue de Google, car il n'y a pas encore suffisamment d'historique GKE géré par RAD pour le mesurer, de sorte que la confirmation de déploiement ne le cite pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
+**Why the two columns differ.** The RAD-managed figure includes the GKE cluster's management fee (about US$73 a month) and the project's shared foundation. In your own project, Google's free tier covers the management fee of one cluster per billing account, which the own-project figure assumes. It is estimated from Google's list prices, because there is not yet enough RAD-managed GKE history to measure it, so the deploy confirmation does not quote it. A second GKE application in the same RAD-managed project shares the cluster and adds only its own pods.
 
-Votre premier déploiement réussi sur RAD est exempt des frais de module, quel que soit le montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+Your first successful deployment on RAD is free of the module fee, whatever the fee: once per account, for a module you deploy and pay for yourself (in a solution, one application's fee: the first to succeed; never a lab session or a client project).
 
-10 crédits coûtent 1 $ US pour une recharge ponctuelle, et moins pour un plan mensuel. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par chaque application du projet, de sorte qu'une deuxième application n'ajoute pas un deuxième ensemble de ceux-ci.
+10 credits cost US$1 on a one-off top-up, and less on a monthly plan. In a project RAD manages, the database, file server and network are shared by every application in the project, so a second application does not add a second set of them.
 
-**Coût d'exécution par défaut dans votre propre projet** (us-central1, prix catalogue Google) :
+**Default running cost in your own project** (us-central1, Google list prices):
 
-| Ressource (valeur par défaut du module) | Par mois |
+| Resource (module default) | Per month |
 |---|---|
-| Pod GKE Autopilot, 1x vCPU / 0,5 Gio | 34,29 $ US |
-| Cloud NAT et réseau | 5 $ US |
-| Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
-| Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ si c'est votre seul cluster, sinon ~73 $ |
-| **Total** | **environ 40 $ US** (environ 113 $ US si ce n'est pas votre seul cluster Autopilot) |
+| GKE Autopilot pod, 1x vCPU / 0.5 GiB | US$34.29 |
+| Cloud NAT and networking | US$5 |
+| Cloud Storage (add-ons, backups) | US$1 |
+| GKE cluster management fee | shared across every GKE app in the project; $0 if this is your only cluster, else ~73 |
+| **Total** | **about US$40** (about US$113 if this isn't your only Autopilot cluster) |
 
-### Comment cela se compare {#how-it-compares}
+### How it compares {#how-it-compares}
 
-| Option | Prix | Qui l'exécute |
+| Option | Price | Who runs it |
 |---|---|---|
-| ntfy.sh, Supporter | 6 $/mois (5 $ facturés annuellement) | L'instance hébergée par le mainteneur de ntfy. 2 500 messages/jour, 3 sujets réservés |
-| ntfy.sh, Pro | 12 $/mois (10 $ facturés annuellement) | 20 000 messages/jour, 10 sujets réservés |
-| ntfy.sh, Business | 25 $/mois (20 $ facturés annuellement) | 50 000 messages/jour, 50 sujets réservés, appels téléphoniques |
-| **RAD, Cloud Run, votre propre projet** | **Environ 51 $ US**, plus 4 $ une fois par déploiement | L'automatisation de RAD, dans votre projet |
-| **RAD, Cloud Run, un projet géré par RAD** | **Environ 750 crédits (60-75 $ US)** | RAD |
-| RAD, GKE Autopilot | Voir le [guide GKE](Ntfy_GKE.md) | RAD |
+| ntfy.sh, Supporter | $6/month ($5 billed annually) | The ntfy maintainer's own hosted instance. 2,500 messages/day, 3 reserved topics |
+| ntfy.sh, Pro | $12/month ($10 billed annually) | 20,000 messages/day, 10 reserved topics |
+| ntfy.sh, Business | $25/month ($20 billed annually) | 50,000 messages/day, 50 reserved topics, phone calls |
+| **RAD, Cloud Run, your own project** | **About US$51**, plus US$4 once per deployment | RAD's automation, in your project |
+| **RAD, Cloud Run, a RAD-managed project** | **About 750 credits (US$60–75)** | RAD |
+| RAD, GKE Autopilot | See the [GKE guide](Ntfy_GKE.md) | RAD |
 
-Le mainteneur de ntfy vend exactement cela — une copie hébergée du même serveur open source — c'est donc la comparaison la plus juste disponible. **La version auto-hébergée gratuite n'a aucune limite de messages**, ce qui est la raison habituelle de s'auto-héberger plutôt que de s'abonner : une intégration occupée peut dépasser même les 50 000 messages/jour du plan Business, tandis que le propre projet de RAD n'a pas de tel plafond.
+ntfy's own maintainer sells exactly this — a hosted copy of the same open-source server — so it is the fairest comparison available. **The free, self-hosted version has no message cap at all**, which is the usual reason to self-host rather than subscribe: a busy integration can outgrow even the Business plan's 50,000 messages/day, while RAD's own project has no such ceiling.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Ntfy s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien
-au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque
-rien.** Cela convient à Ntfy dont vous n'avez besoin qu'occasionnellement — une démo, une évaluation, un projet
-saisonnier — bien mieux que de le faire fonctionner en continu.
+If Ntfy runs in **a project RAD manages for you**, you have a second option that goes well
+beyond scaling to zero: **delete the whole project, and restore it within 30 days for close to
+nothing.** This suits Ntfy you only need occasionally — a demo, an evaluation, a seasonal
+project — far better than running it continuously.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **A restore is not guaranteed — keep your own backups.** Google Cloud's terms do not guarantee that a restored project, or the resources in it, will be usable after it is restored, so restoring cannot be relied on as a way to recover a deleted project. Before you delete, make sure you have taken appropriate backups of the application's data and configuration and stored them outside the project. If a restore fails, or the restored project does not work, the fall-back is to redeploy the application (see the next section) and restore its configuration and data from those backups.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de
-  supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable,
-  pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement
-  à la suppression d'un module, cela ne démantèle pas le cluster ou la ressource de calcul
-  un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer.
-  RAD demande à Google de restaurer le projet et de rattacher son compte de facturation, puis vous demande de
-  exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été
-  détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une
-  reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 210 $ US par mois pour le maintenir en fonctionnement.** Déployez Ntfy, utilisez-le
-  pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et
-  supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une fois et le temps
-  pendant lequel Ntfy était réellement actif.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet que vous apportez et dont RAD ne gère que la facturation),
-  et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement.
-  La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser
-  le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude et de démonstration conviennent). Google indique que la plupart
-  des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du
-  projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable
-  qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30
-  jours. Si vous avez personnalisé Ntfy et souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive,
-  ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **How it works.** Deleting a RAD-managed project unlinks its billing first, then asks Google to
+  delete the project. Google does not remove the project immediately: it keeps it, recoverable,
+  for 30 days. Because billing is already unlinked, nothing is charged while it waits. Unlike
+  deleting one module, this does not tear down the cluster or the compute resource
+  one by one — the whole project, and everything in it, simply stops.
+- **Restoring is a check, not a rebuild.** Within 30 days, the project's owner can restore
+  it. RAD asks Google to undelete the project and reattaches its billing account, then asks you to
+  run **Update** on each deployment to confirm everything came back. Because nothing was
+  individually destroyed, that Update finds the same resources already there — it is a check, not a
+  rebuild, and an Update never charges the module fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
+- **So a month of occasional use can cost a few dollars, not the US$210 a month of keeping it running.** Deploy Ntfy, use
+  it for a while, delete the project. Restore it next time you want it, confirm with Update, and
+  delete it again when you're done. You pay only for the module fee once and whatever
+  time Ntfy was actually live.
+- **What this needs.** You must own the project (not a bring-your-own one RAD only manages billing
+  for), and you restore it yourself within the 30 days — after that, Google deletes it for good.
+  Restoring is admitted like creating a new project: your purchased credit balance must still clear
+  the tier's floor (100 credits for the sandbox tier most study and demo use fits). Google says most
+  services are fully working again within 36 hours of a restore.
+- **One real gap: nightly backups don't survive.** Backups are written to a bucket inside the
+  project, and that bucket keeps deleted objects for only 7 days (Cloud Storage soft delete, as the
+  module sets it), so do not count on it once you delete the project — even though the project
+  itself is recoverable for 30 days. If you've customised Ntfy and want to keep that work, copy a
+  backup out (to Google Drive, or a bucket outside the project) before you delete. For a default
+  installation with nothing irreplaceable in it, this does not matter.
 
-### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la fenêtre de 30 jours
-passée, la façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous
-en avez besoin.**
+The option above only applies to a RAD-managed project; **in your own project, or once the 30-day
+window has passed, the way to stop paying is to delete the deployment and deploy it again when you
+need it.**
 
-- **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont inclus) : 40 crédits (4,00 $ US) dans votre propre projet, ou 36
-  crédits dans un projet géré par RAD. La suppression permet d'économiser de l'argent une fois que Ntfy resterait inutilisé pendant
-  environ 3 jours ou plus dans votre propre projet (environ 1,34 $ US par
-  jour), ou environ 1 jour ou plus dans un projet géré par RAD (70 crédits par
-  jour).
-- **La majeure partie du coût d'exécution est généralement la base de données et toute VM de fichier/cache partagée.** Elles ne s'arrêtent que
-  lorsque rien d'autre dans le projet ne les utilise, donc la suppression de Ntfy alors que quelque chose d'autre partage le
-  projet n'économise que la partie calcul de cette application.
-- **Conservez d'abord vos données.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées
-  avec lui, donc copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
+- **What a redeploy costs.** The module fee again (builds are included): 40 credits (US$4.00) in your own project, or 36
+  credits in a RAD-managed one. Deleting saves money once Ntfy would otherwise sit unused for
+  about 3 days or more in your own project (about US$1.34 a
+  day), or about 1 day or more in a RAD-managed one (70 credits a
+  day).
+- **Most of the running cost is usually the database and any shared file/cache VM.** They stop only
+  when nothing else in the project uses them, so deleting Ntfy while something else shares the
+  project saves only this app's own compute part.
+- **Keep your data first.** Nightly backups go to a bucket inside the deployment and are deleted
+  with it, so copy the latest backup out before deleting if you want to keep it.
 
-### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
+### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
 
-- **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient
-  Ntfy dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par
-  le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne.
-  Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
-- **Environnements gérés, pour les sociétés de conseil.** Un partenaire exécute Ntfy pour un client à partir d'un
-  portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible, la facturation
-  est suspendue et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire remet
-  le projet et les déploiements deviennent la propriété du client.
-- Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par
-  carte, virement bancaire ou argent mobile.
+- **Lab sessions, for training.** A trainer runs a session for a class. Each participant gets
+  Ntfy in their own Google Cloud project for 15 minutes to 24 hours, within an allowance the
+  trainer sets. Alternatively, the trainer builds one shared environment for the whole class, and everyone uses the same application and its data. Either the trainer funds every place, or each participant pays for their own.
+  Everything is deleted when the session ends and unused credits go back to the trainer.
+- **Managed Environments, for consultancies.** A partner runs Ntfy for a client from a
+  ring-fenced wallet it funds, and settles with the client directly. If the wallet runs low, billing
+  pauses and the data is kept, so nobody receives an unexpected charge. At the end the partner hands
+  the project over and the deployments become the client's own.
+- Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, KES and ZAR, by
+  card, bank transfer or mobile money.
 
-**Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle ; frais RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [ntfy.sh](https://ntfy.sh/). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+**Sources (8 October 2026):** Google Cloud list prices from the Cloud Billing Catalog API; [Delete and restore projects](https://cloud.google.com/resource-manager/docs/delete-restore-projects) for the 30-day recovery window and what it says about Cloud Storage objects without soft delete; RAD fees and the daily-credit estimates from [radmodules.dev/pricing](https://radmodules.dev/pricing); [ntfy.sh](https://ntfy.sh/). Prices change; check each source before relying on a figure.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-ntfy s'exécute comme une seule charge de travail web Go. Le déploiement relie un ensemble délibérément
-petit de services Google Cloud — ntfy n'a pas de dépendance propre à une base de données, un cache ou un stockage d'objets :
+ntfy runs as a single Go web workload. The deployment wires together a deliberately
+small set of Google Cloud services — ntfy has no database, cache, or object-storage
+dependency of its own:
 
-| Capacité | Service Google Cloud | Notes |
+| Capability | Google Cloud service | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Déploiement Go unique, 1 vCPU / 512 Mio par défaut |
-| Base de données | **Aucune** | `database_type = "NONE"` ; le cache de messages est un fichier SQLite local, aucune instance Cloud SQL provisionnée |
-| Persistance | Disque éphémère (par défaut), NFS ou PVC de bloc (StatefulSet) | Cache SQLite à `/var/cache/ntfy/cache.db` ; NFS ou PVC pour l'historique durable |
-| Stockage d'objets | **Aucun** | ntfy ne stocke rien dans Cloud Storage |
-| Cache / file d'attente | **Aucun** | Pas de Redis ; ntfy utilise un bus de messages in-process |
-| Secrets | Secret Manager | Pas de secrets auto-générés ; seulement `secret_environment_variables` fournis par l'utilisateur |
-| Ingress | Cloud Load Balancing | Service LoadBalancer externe ; domaine personnalisé facultatif + certificat géré |
+| Compute | GKE Autopilot | Single Go Deployment, 1 vCPU / 512 MiB by default |
+| Database | **None** | `database_type = "NONE"`; message cache is a local SQLite file, no Cloud SQL provisioned |
+| Persistence | Disk of its own (default) or NFS | SQLite cache at `/var/cache/ntfy/cache.db` |
+| Object storage | **None** | ntfy stores nothing in Cloud Storage |
+| Cache / queue | **None** | No Redis; ntfy uses an in-process message bus |
+| Secrets | Secret Manager | No auto-generated secrets; only user-supplied `secret_environment_variables` |
+| Ingress | Cloud Load Balancing | External LoadBalancer Service; optional custom domain + managed certificate |
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Sensible defaults worth knowing up front:**
 
-- **Aucune base de données n'est provisionnée.** `database_type = "NONE"` — ntfy conserve son cache de messages
-  dans un fichier SQLite local. Les variables liées à la base de données existent pour
-  être complètes mais sont inertes à moins que vous n'optiez délibérément pour une base de données externe.
-- **Déploiement sans état par défaut.** `workload_type = "Deployment"` avec un cache SQLite
-  **éphémère** à `/var/cache/ntfy/cache.db`. L'historique des messages est perdu
-  lorsqu'un pod redémarre. Pour la durabilité, activez NFS (`enable_nfs = true`) ou
-  passez à un **PVC de bloc StatefulSet** (`stateful_pvc_enabled = true` avec
-  `stateful_pvc_mount_path = "/var/cache/ntfy"`).
-- **Réplica unique par défaut** (`min_instance_count = 1`, `max_instance_count = 1`).
-  Le flux d'un abonné est ancré au pod qui le contient et il n'y a pas de bus de messages partagé,
-  donc la mise à l'échelle n'est pas la valeur par défaut. Gardez le maximum à 1 à moins que vous ne placiez un
-  cache/broker partagé derrière ntfy.
-- **Exposé via un service LoadBalancer** (`service_type = "LoadBalancer"`,
-  `reserve_static_ip = true`, `enable_custom_domain = true`), afin que les éditeurs et les
-  abonnés puissent l'atteindre depuis l'extérieur du cluster.
-- **Le point de terminaison de santé est `/v1/health`**, qui renvoie `{"healthy":true}` avec HTTP
-  200 dès que le serveur lie son port.
-- **La variante GKE s'exécute sur son propre espace de noms de locataire.** `Ntfy_GKE` ajoute `-gke` à
-  `tenant_id`, afin qu'il puisse coexister avec `Ntfy_CloudRun` sur le même locataire
-  sans collision de noms.
-- **Le contrôle d'accès est une étape post-déploiement.** ntfy est livré avec un accès ouvert ; configurez
-  les utilisateurs et les ACL de sujets après le déploiement via son CLI ou les variables d'environnement
-  `NTFY_AUTH_*`.
+- **No database is provisioned.** `database_type = "NONE"` — ntfy keeps its message
+  cache in a local SQLite file. The database-related variables exist for
+  completeness but are inert unless you deliberately opt in to an external database.
+- **A disk of its own by default.** The SQLite cache at `/var/cache/ntfy/cache.db` lies on
+  a 10 GiB disk (`stateful_pvc_enabled = true`), so messages that a phone has not fetched
+  yet survive a restart. The module uses a StatefulSet for it. Two other choices: the
+  shared disk (`enable_nfs = true`), or no disk (`stateful_pvc_enabled = false`), where
+  the messages are lost when the pod restarts.
+- **Single replica by default** (`min_instance_count = 1`, `max_instance_count = 1`).
+  A subscriber's stream is anchored to the pod that holds it and there is no shared
+  message bus, so scaling out is not the default. Keep max at 1 unless you place a
+  shared cache/broker behind ntfy.
+- **Exposed via a LoadBalancer Service** (`service_type = "LoadBalancer"`,
+  `reserve_static_ip = true`, `enable_custom_domain = true`), so publishers and
+  subscribers can reach it from outside the cluster.
+- **The health endpoint is `/v1/health`**, which returns `{"healthy":true}` with HTTP
+  200 as soon as the server binds its port.
+- **The GKE variant runs on its own tenant namespace.** `Ntfy_GKE` appends `-gke` to
+  `tenant_id`, so it can run alongside `Ntfy_CloudRun` on the same tenant
+  without a naming collision.
+- **Access control is a post-deploy step.** ntfy ships with open access; configure
+  users and topic ACLs afterwards via its CLI or `NTFY_AUTH_*` environment variables.
 
 ---
 
-## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
+## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
 
-Toutes les commandes supposent que vous avez exécuté
+All commands assume you have run
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
-et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
-identifiants sont signalés dans les [Sorties](#5-outputs) du déploiement.
+and that `PROJECT`, `REGION`, and `NAMESPACE` are set. The namespace and other
+identifiers are reported in the deployment [Outputs](#5-outputs).
 
-### A. GKE Autopilot — la charge de travail ntfy {#a-gke-autopilot--the-ntfy-workload}
+### A. GKE Autopilot — the ntfy workload {#a-gke-autopilot--the-ntfy-workload}
 
-Les pods ntfy sont planifiés sur Autopilot, qui facture le CPU/la mémoire que les pods
-demandent réellement. Par défaut, la charge de travail est un `Deployment` sans état avec un seul
-réplica ; le passage à un `StatefulSet` provisionne un PVC de bloc par pod pour un historique
-de messages durable.
+ntfy pods are scheduled on Autopilot, which bills for the CPU/memory the pods
+actually request. By default the workload is a `StatefulSet` with a single replica and
+a 10 GiB disk of its own for the message history.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail ntfy pour voir les pods
-  et les événements. Kubernetes Engine → Services et Ingress affiche l'adresse IP externe.
-- **CLI :**
+- **Console:** Kubernetes Engine → Workloads → select the ntfy workload to see pods
+  and events. Kubernetes Engine → Services & Ingress shows the external IP.
+- **CLI:**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   kubectl get statefulset -n "$NAMESPACE"          # when stateful_pvc_enabled = true
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail
-(Déploiement vs StatefulSet).
+See [App_GKE](App_GKE.md) for how Autopilot, scaling, and the workload type
+(Deployment vs StatefulSet) are managed.
 
-### B. Persistance — le cache de messages SQLite {#b-persistence--the-sqlite-message-cache}
+### B. Persistence — the SQLite message cache {#b-persistence--the-sqlite-message-cache}
 
-ntfy n'a **pas d'instance Cloud SQL**. Son cache de messages est un fichier SQLite local à
-`NTFY_CACHE_FILE` (`/var/cache/ntfy/cache.db`), créé par le point d'entrée au démarrage.
-Avec le déploiement sans état par défaut, le cache est **éphémère** — l'historique des messages
-ne survit pas à un redémarrage de pod. Deux façons de le rendre durable :
+ntfy has **no Cloud SQL instance**. Its message cache is a local SQLite file at
+`NTFY_CACHE_FILE` (`/var/cache/ntfy/cache.db`), created by the entrypoint on boot.
+It survives a pod restart in one of two places:
 
-- **NFS (Filestore) :** `enable_nfs = true`, et pointez le répertoire du cache vers le
-  montage.
-- **PVC de bloc StatefulSet :** `stateful_pvc_enabled = true` avec
-  `stateful_pvc_mount_path = "/var/cache/ntfy"` — un disque persistant par pod contient la
-  base de données du cache.
+- **A disk of its own (the default):** `stateful_pvc_enabled = true` with
+  `stateful_pvc_mount_path = "/var/cache/ntfy"`.
+- **The shared disk:** `enable_nfs = true`. It is mounted at the same path and then takes
+  the place of the disk.
 
-- **Console :** Filestore → Instances (NFS) ; Kubernetes Engine → Stockage →
-  PersistentVolumeClaims (PVC de bloc).
-- **CLI :**
+With both off, the messages are lost at every restart.
+
+- **Console:** Filestore → Instances (NFS); Kubernetes Engine → Storage →
+  PersistentVolumeClaims (block PVC).
+- **CLI:**
   ```bash
   kubectl get pvc -n "$NAMESPACE"                                   # StatefulSet PVCs
   kubectl exec -n "$NAMESPACE" <pod> -- ls -l /var/cache/ntfy       # cache location
   ```
 
-Voir [App_GKE](App_GKE.md) pour les modèles NFS et StatefulSet PVC.
+See [App_GKE](App_GKE.md) for the NFS and StatefulSet PVC models.
 
 ### C. Secret Manager {#c-secret-manager}
 
-ntfy ne génère **aucun** secret au moment du déploiement — il n'y a pas de mot de passe de base de données ou
-de clé de chiffrement à gérer. Secret Manager n'est utilisé que si vous fournissez les vôtres via
-`secret_environment_variables` (par exemple une valeur `NTFY_AUTH_*` ou une
-crential de push en amont).
+ntfy generates **no** secrets at deploy time — there is no database password or
+encryption key to manage. Secret Manager is used only if you supply your own via
+`secret_environment_variables` (for example an `NTFY_AUTH_*` value or an upstream
+push credential).
 
-- **Console :** Sécurité → Secret Manager.
-- **CLI :**
+- **Console:** Security → Secret Manager.
+- **CLI:**
   ```bash
   gcloud secrets list --project "$PROJECT"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
+See [App_GKE](App_GKE.md) for the Secret Store CSI integration and rotation.
 
-### D. Réseau et ingress {#d-networking--ingress}
+### D. Networking & ingress {#d-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing via un
-service LoadBalancer. Un domaine personnalisé avec un certificat géré par Google peut être
-activé, et une adresse IP statique est réservée par défaut afin que l'adresse survive aux redéploiements.
-Si les clients utilisent le streaming HTTP/2, définissez `container_protocol = "h2c"`.
+By default the workload is exposed through an external Cloud Load Balancing IP via a
+LoadBalancer Service. A custom domain with a Google-managed certificate can be
+enabled, and a static IP is reserved by default so the address survives redeploys.
+If clients use HTTP/2 streaming, set `container_protocol = "h2c"`.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
-- **CLI :**
+- **Console:** Network services → Load balancing; VPC network → IP addresses.
+- **CLI:**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de l'adresse IP statique.
+See [App_GKE](App_GKE.md) for custom domains, Cloud CDN, and static IP details.
 
-### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
 
-Les flux stdout/stderr des pods vers Cloud Logging ; les métriques GKE vers Cloud Monitoring.
-Des tests de disponibilité et des stratégies d'alerte facultatifs sont disponibles. ntfy enregistre son
-adresse d'écoute et le chemin de cache résolu au démarrage.
+Pod stdout/stderr flow to Cloud Logging; GKE metrics flow to Cloud Monitoring.
+Optional uptime checks and alert policies are available. ntfy logs its listen
+address and resolved cache path on startup.
 
-- **Console :** Logging → Explorateur de journaux ; Monitoring → Tableaux de bord / Alertes.
-- **CLI :**
+- **Console:** Logging → Logs Explorer; Monitoring → Dashboards / Alerting.
+- **CLI:**
   ```bash
   gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace_name="'"$NAMESPACE"'"' \
     --project "$PROJECT" --limit 50
@@ -275,218 +274,218 @@ adresse d'écoute et le chemin de cache résolu au démarrage.
 
 ---
 
-## 3. Comportement de l'application Ntfy {#3-ntfy-application-behaviour}
+## 3. Ntfy Application Behaviour {#3-ntfy-application-behaviour}
 
-- **Pas de configuration de base de données au premier déploiement.** ntfy n'a pas de base de données externe et pas d'étape de migration.
-  Le point d'entrée prépare le répertoire du cache SQLite et exécute immédiatement
-  `ntfy serve`. Il n'y a pas de job `db-init` par défaut.
-- **La persistance dépend du type de charge de travail.** Un `Deployment` sans état utilise un
-  cache éphémère ; un `StatefulSet` avec un PVC de bloc (ou un montage NFS) rend l'historique des messages
-  durable après les redémarrages de pod.
-- **`imagePullPolicy = Always` pour l'image personnalisée.** App_GKE le définit pour
-  les images personnalisées/miroirs afin qu'une reconstruction et un redéploiement sous une balise inchangée tirent
-  les nouvelles couches plutôt que de servir un cache de nœud obsolète.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/v1/health`, qui renvoie
-  `{"healthy":true}` et HTTP 200 dès que le serveur lie le port 80. Vérifiez depuis
-  l'intérieur du cluster :
+- **No first-deploy database setup.** ntfy has no external database and no migration
+  step. The entrypoint prepares the SQLite cache directory and immediately execs
+  `ntfy serve`. There is no `db-init` job by default.
+- **Messages survive a restart** on the disk that the module makes by default, or on the
+  shared disk with `enable_nfs = true`.
+- **`imagePullPolicy = Always` for the custom image.** App_GKE sets this for
+  custom-built/mirrored images so a rebuild-and-redeploy under an unchanged tag pulls
+  the new layers rather than serving a stale node cache.
+- **Health path.** Startup and liveness probes target `/v1/health`, which returns
+  `{"healthy":true}` and HTTP 200 as soon as the server binds port 80. Verify from
+  inside the cluster:
   ```bash
   kubectl run curl --rm -it --image=curlimages/curl -n "$NAMESPACE" -- \
     curl -s http://<service-name>.$NAMESPACE.svc.cluster.local/v1/health   # {"healthy":true}
   ```
-- **Test de fumée de publication / abonnement** (contre l'adresse IP externe) :
+- **Publish / subscribe smoke test** (against the external IP):
   ```bash
   EXTERNAL_IP=$(kubectl get svc <service-name> -n "$NAMESPACE" \
     -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
   curl -d "hello from ntfy" "http://$EXTERNAL_IP/mytopic"    # publish
   ```
-- **L'accès est ouvert jusqu'à ce que vous le verrouilliez.** Par défaut, tout client peut publier et
-  s'abonner à n'importe quel sujet. Configurez les utilisateurs et les ACL par sujet après le déploiement via l'interface de ligne de commande de ntfy
-  (`ntfy user add`, `ntfy access`) ou les variables d'environnement `NTFY_AUTH_*`.
-- **URL de base publique pour les pièces jointes / push web.** Si vous utilisez des pièces jointes ou le push web du navigateur,
-  définissez `NTFY_BASE_URL` (via `environment_variables`) sur l'URL externe afin que
-  les liens générés se résolvent correctement.
+- **Access is open until you lock it down.** By default any client can publish to and
+  subscribe from any topic. Configure users and per-topic ACLs post-deploy via ntfy's
+  CLI (`ntfy user add`, `ntfy access`) or the `NTFY_AUTH_*` environment variables.
+- **Public base URL for attachments / web push.** If you use attachments or browser
+  web-push, set `NTFY_BASE_URL` (via `environment_variables`) to the external URL so
+  generated links resolve correctly.
 
 ---
 
-## 4. Variables de configuration {#4-configuration-variables}
+## 4. Configuration Variables {#4-configuration-variables}
 
-Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls
-les paramètres spécifiques ou notables pour ntfy sont listés ; toutes les autres entrées sont héritées
-de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs par défaut.
+Variables are grouped exactly as they appear on the deployment platform. Only
+settings specific to or notable for ntfy are listed; every other input is inherited
+from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 
-### Groupe 1 — Projet et identité {#group-1--project--identity}
+### Group 1 — Project & Identity {#group-1--project--identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `project_id` | _(obligatoire)_ | Projet Google Cloud cible. |
-| `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
+| `project_id` | _(required)_ | Target Google Cloud project. |
+| `region` | `us-central1` | Region for the workload and regional resources. |
 
-### Groupe 2 / 3 — Environnement de déploiement et identité de l'application {#group-2--3--deployment-environment--application-identity}
+### Group 2 / 3 — Deployment Environment & Application Identity {#group-2--3--deployment-environment--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `tenant_id` | `demo` | Suffixe court ; `Ntfy_GKE` ajoute `-gke` en interne afin qu'il puisse coexister avec la variante Cloud Run. |
-| `application_name` | `ntfy` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag de version d'image ; `latest` correspond à une base `v2.11.0` épinglée. Épinglez `v2.x.y` en production. |
+| `tenant_id` | `demo` | Short suffix; `Ntfy_GKE` appends `-gke` internally so it can coexist with the Cloud Run variant. |
+| `application_name` | `ntfy` | Base name for resources. Do not change after first deploy. |
+| `application_version` | `latest` | Image version tag; `latest` maps to a pinned `v2.39.0` base. Pin `v2.x.y` in production. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
-| `container_image_source` | `custom` | `custom` construit l'image wrapper via Cloud Build ; `prebuilt` déploie une image directement. |
-| `min_instance_count` | `1` | Réplicas minimum (GKE n'a pas de mise à l'échelle à zéro). |
-| `max_instance_count` | `1` | **Gardez à 1** — les flux sont locaux aux pods sans broker partagé. |
-| `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | CPU/mémoire par pod. |
-| `container_port` | `80` | ntfy écoute sur le port 80. |
-| `container_protocol` | `http1` | Définissez `h2c` pour le streaming HTTP/2 de bout en bout. |
-| `workload_type` | `Deployment` | Par défaut sans état ; `StatefulSet` pour un PVC par pod durable. |
-| `enable_cloudsql_volume` | `false` | Désactivé — ntfy n'a pas de base de données. |
-| `enable_image_mirroring` | `true` | Mettre en miroir l'image ntfy dans Artifact Registry. |
+| `deploy_application` | `true` | Set `false` to provision infrastructure only. |
+| `container_image_source` | `custom` | `custom` builds the wrapper image via Cloud Build; `prebuilt` deploys an image directly. |
+| `min_instance_count` | `1` | Minimum replicas (GKE has no scale-to-zero). |
+| `max_instance_count` | `1` | **Keep at 1** — streams are pod-local with no shared broker. |
+| `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | Per-pod CPU/memory. |
+| `container_port` | `80` | ntfy listens on port 80. |
+| `container_protocol` | `http1` | Set `h2c` for end-to-end HTTP/2 streaming. |
+| `workload_type` | `Deployment` | With the disk (the default) the module uses a `StatefulSet`, whatever is set here. |
+| `enable_cloudsql_volume` | `false` | Off — ntfy has no database. |
+| `enable_image_mirroring` | `true` | Mirror the ntfy image into Artifact Registry. |
 
-### Groupe 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
+### Group 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google. **Bloque la publication/abonnement non authentifié.** Nécessite `iap_oauth_client_id` / `_secret`. |
+| `enable_iap` | `false` | Require Google sign-in. **Blocks unauthenticated publish/subscribe.** Needs `iap_oauth_client_id` / `_secret`. |
 
-### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
+> A person allowed into one app with IAP also passes the Google sign-in of the other apps with IAP in the same project:
+> have only one per project, or the same people in all. More in [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
-| Variable | Valeur par défaut | Description |
+### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+
+| Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | `{}` | Paramètres `NTFY_*` supplémentaires (par exemple `NTFY_BASE_URL`, `NTFY_AUTH_DEFAULT_ACCESS`). |
-| `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager (facultatif ; aucun requis). |
+| `environment_variables` | `{}` | Extra `NTFY_*` settings (e.g. `NTFY_BASE_URL`, `NTFY_AUTH_DEFAULT_ACCESS`). |
+| `secret_environment_variables` | `{}` | Map of env var → Secret Manager secret name (optional; none required). |
 
-### Groupe 6 — Cluster GKE {#group-6--gke-cluster}
+### Group 6 — GKE Cluster {#group-6--gke-cluster}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `gke_cluster_name` | `""` | Laissez vide pour découvrir automatiquement le cluster Services_GCP. |
-| `service_type` | `LoadBalancer` | Comment le service est exposé. |
-| `session_affinity` | `None` | Définissez `ClientIP` pour épingler le flux d'un client à un pod si vous mettez à l'échelle les réplicas. |
+| `gke_cluster_name` | `""` | Leave empty to auto-discover the Services_GCP cluster. |
+| `service_type` | `LoadBalancer` | How the Service is exposed. |
+| `session_affinity` | `None` | Set `ClientIP` to pin a client's stream to one pod if you scale replicas. |
 
-### Groupe 7 — StatefulSet (historique des messages durable) {#group-7--statefulset-durable-message-history}
+### Group 7 — StatefulSet (durable message history) {#group-7--statefulset-durable-message-history}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Définissez `true` pour un PVC de bloc par pod — cache de messages durable après les redémarrages. |
-| `stateful_pvc_size` | `10Gi` | Taille de stockage PVC par pod. |
-| `stateful_pvc_mount_path` | `/var/cache/ntfy` | Chemin de montage ; correspond au répertoire de `NTFY_CACHE_FILE`. |
-| `stateful_pvc_storage_class` | `standard-rwo` | StorageClass pour le PVC. |
+| `stateful_pvc_enabled` | `true` | A disk of its own for the message cache, on by default. Not used when the shared disk is mounted at the same path (`enable_nfs = true`). |
+| `stateful_pvc_size` | `10Gi` | Per-pod PVC storage size. |
+| `stateful_pvc_mount_path` | `/var/cache/ntfy` | Mount path; matches `NTFY_CACHE_FILE`'s directory. |
+| `stateful_pvc_storage_class` | `standard-rwo` | StorageClass for the PVC. |
 
-### Groupe 9 — Politiques de fiabilité {#group-9--reliability-policies}
+### Group 9 — Reliability Policies {#group-9--reliability-policies}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_pod_disruption_budget` | `true` | Protéger la disponibilité pendant les mises à niveau de nœuds. |
-| `pdb_min_available` | `1` | Nombre minimum de pods disponibles pendant les interruptions volontaires. |
+| `enable_pod_disruption_budget` | `true` | Protect availability during node upgrades. |
+| `pdb_min_available` | `1` | Minimum pods available during voluntary disruptions. |
 
-### Groupe 10 — Observabilité et santé {#group-10--observability--health}
+### Group 10 — Observability & Health {#group-10--observability--health}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `startup_probe_config` | HTTP `/v1/health` | Sonde de démarrage. ntfy devient sain en quelques secondes. |
-| `health_check_config` | HTTP `/v1/health` | Sonde de vivacité. |
-| `uptime_check_config` | désactivé | Test de disponibilité Cloud Monitoring facultatif. |
+| `startup_probe_config` | HTTP `/v1/health` | Startup probe. ntfy becomes healthy within seconds. |
+| `health_check_config` | HTTP `/v1/health` | Liveness probe. |
+| `uptime_check_config` | disabled | Optional Cloud Monitoring uptime check. |
 
-### Groupe 13 / 14 — Système de fichiers et Cloud Storage {#group-13--14--filesystem--cloud-storage}
+### Group 13 / 14 — Filesystem & Cloud Storage {#group-13--14--filesystem--cloud-storage}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_nfs` | `false` | Activer pour sauvegarder le cache SQLite avec NFS pour un historique durable (alternative à un PVC). |
-| `nfs_mount_path` | `/var/cache/ntfy` | Chemin de montage NFS. |
-| `storage_buckets` | `[]` | Non requis — ntfy n'utilise pas de stockage d'objets. |
+| `enable_nfs` | `false` | Enable to back the SQLite cache with NFS for durable history (alternative to a PVC). |
+| `nfs_mount_path` | `/var/cache/ntfy` | NFS mount path. |
+| `storage_buckets` | `[]` | Not required — ntfy uses no object storage. |
 
-### Groupe 16 — Backend de base de données {#group-16--database-backend}
+### Group 16 — Database Backend {#group-16--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `NONE` | ntfy n'a pas de base de données externe ; laissez `NONE`. |
-| `application_database_name` / `application_database_user` | `ntfy` | Inerte à moins qu'une base de données externe ne soit délibérément activée. |
+| `database_type` | `NONE` | ntfy has no external database; leave `NONE`. |
+| `application_database_name` / `application_database_user` | `ntfy` | Inert unless an external database is deliberately enabled. |
 
-### Groupe 15 — Cache Redis {#group-15--redis-cache}
+### Group 15 — Redis Cache {#group-15--redis-cache}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Non requis — ntfy n'a pas de dépendance Redis. |
+| `enable_redis` | `false` | Not required — ntfy has no Redis dependency. |
 
-### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
+### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provisionner Ingress pour les noms d'hôte personnalisés + certificat géré. |
-| `application_domains` | `[]` | Noms d'hôte à servir. |
-| `reserve_static_ip` | `true` | IP externe stable après les redéploiements. |
+| `enable_custom_domain` | `true` | Provision Ingress for custom hostnames + managed certificate. |
+| `application_domains` | `[]` | Hostnames to serve. |
+| `reserve_static_ip` | `true` | Stable external IP across redeploys. |
 
-Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
+All other inputs follow standard [App_GKE](App_GKE.md) behaviour.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de
-localiser et d'explorer les ressources en cours d'exécution.
+These values are returned on a successful deployment and are the quickest way to
+locate and explore the running resources.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
-| `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIPs pour les services spécifiques à l'étape. |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre ntfy. |
-| `database_instance_name` / `database_name` / `database_user` | Identifiants de base de données — vides pour le moteur `NONE` par défaut. |
-| `database_password_secret` / `database_host` / `database_port` | Champs de point de terminaison de base de données — inutilisés pour `NONE`. |
-| `storage_buckets` | Buckets Cloud Storage créés (aucun par défaut). |
-| `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
-| `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'importation (aucun par défaut). |
-| `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
-| `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `service_name` | Kubernetes Service name. |
+| `namespace` | Namespace the workload runs in. |
+| `service_cluster_ip` | In-cluster ClusterIP. |
+| `stage_service_cluster_ips` | Map of ClusterIPs for stage-specific services. |
+| `service_external_ip` | External LoadBalancer IP (when a static IP is reserved). |
+| `service_url` | URL to reach ntfy. |
+| `database_instance_name` / `database_name` / `database_user` | Database identifiers — empty for the default `NONE` engine. |
+| `database_password_secret` / `database_host` / `database_port` | Database endpoint fields — unused for `NONE`. |
+| `storage_buckets` | Created Cloud Storage buckets (none by default). |
+| `network_name` / `network_exists` / `regions` | VPC network, presence, available regions. |
+| `container_image` / `container_registry` | Deployed image and Artifact Registry repo. |
+| `monitoring_enabled` / `monitoring_notification_channels` | Monitoring status and channels. |
+| `initialization_jobs` / `db_import_job` | Names of any setup and import jobs (none by default). |
+| `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
+| `project_id` / `project_number` | Project identifiers. |
+| `cicd_enabled` / `cicd_configuration` | CI/CD status and details (repo, trigger, registry). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | CI/CD GitHub details. |
+| `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registry and build trigger. |
+| `kubernetes_ready` | Whether the cluster/workload is ready. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | VPC-SC status. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging and CMEK status. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risk: **Critical** (data loss / outage / security) — **High** (service degraded) —
+> **Medium** (cost or partial degradation) — **Low** (minor).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de fondation [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment de la planification — IAP sans identifiants OAuth, `enable_cloudsql_volume = true` avec `database_type = "NONE"`, `min_instance_count > max_instance_count`, `quota_memory_*` sans unités binaires. Le propre `validation.tf` de la variante GKE applique ces protections. Une configuration invalide échoue à la **planification** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Inherited plan-time validation.** This module passes its configuration through the [App_GKE](App_GKE.md) foundation engine, which validates values *and combinations* at plan time — IAP with no OAuth credentials, `enable_cloudsql_volume = true` with `database_type = "NONE"`, `min_instance_count > max_instance_count`, `quota_memory_*` without binary units. The GKE variant's own `validation.tf` enforces these guards. Invalid configuration fails the **plan** with a clear, named error before any resource is created, so most mistakes below are caught up front rather than at apply or runtime.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `stateful_pvc_enabled` / `enable_nfs` (pour l'historique durable) | Activez-en un lorsque l'historique est important | Élevé | Avec le déploiement sans état par défaut et le cache éphémère, tout l'historique des messages est perdu à chaque redémarrage de pod. |
-| `stateful_pvc_mount_path` | `/var/cache/ntfy` | Élevé | Monter le PVC ailleurs que dans le répertoire `NTFY_CACHE_FILE` persiste le mauvais chemin et le cache reste éphémère. |
-| `max_instance_count` | `1` | Élevé | La mise à l'échelle au-delà de 1 divise les abonnés entre les pods sans bus partagé, de sorte qu'un message publié sur un pod n'est pas livré aux abonnés sur un autre. |
-| `enable_cloudsql_volume` | `false` | Élevé | Définir `true` avec `database_type = "NONE"` démarre un sidecar Auth Proxy sans instance à atteindre — rejeté par la protection au moment de la planification. |
-| `session_affinity` | `ClientIP` si vous mettez à l'échelle | Élevé | Sans persistance, un abonné qui se reconnecte atterrit sur un pod différent et manque les messages mis en cache par le pod d'origine. |
-| `enable_iap` | uniquement si protégé par authentification | Élevé | IAP nécessite une connexion Google pour chaque requête, bloquant la publication/abonnement non authentifié. |
-| `min_instance_count` | `1` | Élevé | GKE exige min ≥ 1 ; la protection de validation rejette les valeurs invalides, et 0 ne laisserait aucun pod pour contenir les flux. |
-| `NTFY_BASE_URL` | URL externe réelle | Moyen | Non défini, les liens de pièce jointe et de push web se résolvent vers le mauvais hôte. |
-| Contrôle d'accès ntfy | Configurer après le déploiement | Moyen | Par défaut, tout client peut publier et s'abonner à n'importe quel sujet sur une IP publique. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'expulser tous les pods simultanément pendant la maintenance. |
-| `application_version` | Épinglez `v2.x.y` en production | Faible | `latest` correspond à une base épinglée (`v2.11.0`) ; épinglez explicitement pour contrôler les mises à niveau. |
+| `stateful_pvc_enabled` / `enable_nfs` | Keep one of them on (the disk is on by default) | High | With both off, all messages are lost on every pod restart. |
+| `stateful_pvc_mount_path` | `/var/cache/ntfy` | High | Mounting the PVC anywhere other than the `NTFY_CACHE_FILE` directory persists the wrong path and the cache stays ephemeral. |
+| `max_instance_count` | `1` | High | Scaling beyond 1 splits subscribers across pods with no shared bus, so a message published to one pod is not delivered to subscribers on another. |
+| `enable_cloudsql_volume` | `false` | High | Setting `true` with `database_type = "NONE"` starts an Auth Proxy sidecar with no instance to reach — rejected by the plan-time guard. |
+| `session_affinity` | `ClientIP` if you scale | High | Without stickiness, a reconnecting subscriber lands on a different pod and misses cached messages held by the original pod. |
+| `enable_iap` | only when auth-gated | High | IAP requires Google sign-in for every request, blocking unauthenticated publish/subscribe. |
+| `min_instance_count` | `1` | High | GKE requires min ≥ 1; the validation guard rejects invalid values, and 0 would leave no pod to hold streams. |
+| `NTFY_BASE_URL` | Actual external URL | Medium | Unset, attachment and web-push links resolve to the wrong host. |
+| ntfy access control | Configure post-deploy | Medium | Left default, any client can publish to and subscribe from any topic on a public IP. |
+| `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are bytes and block all pod scheduling in the namespace. |
+| `enable_pod_disruption_budget` | `true` | Medium | Disabling allows GKE to evict all pods simultaneously during maintenance. |
+| `application_version` | Pin `v2.x.y` in prod | Low | `latest` maps to a pinned base (`v2.39.0`); pin explicitly to control upgrades. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**.
-La configuration d'application spécifique à ntfy partagée avec la variante Cloud Run est
-décrite dans **[Ntfy_Common](Ntfy_Common.md)**.
+For the foundation behaviour referenced throughout — IAM and Workload Identity,
+autoscaling, ingress and certificates, CI/CD, Cloud Armor, IAP, Binary
+Authorization, VPC-SC, backups, and image mirroring — see **[App_GKE](App_GKE.md)**.
+ntfy-specific application configuration shared with the Cloud Run variant is
+described in **[Ntfy_Common](Ntfy_Common.md)**.
 
-<!-- related-guides -->
+## Related guides {#related-guides}
 
-## Guides associées {#related-guides}
-
-- [Lab pratique : Ntfy sur GKE Autopilot](../labs/Ntfy_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
+- [Lab pratique : Ntfy sur GKE Autopilot](../labs/Ntfy_GKE.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.
 - [Ntfy sur Google Cloud Run](Ntfy_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.
-- [Ntfy Common — Configuration d'application partagée](Ntfy_Common.md) — la configuration partagée par les deux cibles de déploiement.
+- [Ntfy Common — Shared Application Configuration](Ntfy_Common.md) — la configuration partagée par les deux cibles de déploiement.

@@ -1,25 +1,15 @@
 ---
-title: "Strapi Common — Configuration applicative partagée"
-description: "Référence de la configuration partagée du module Strapi — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "Strapi Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Strapi — paramètres de la couche application consommés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Strapi_Common.md @ 3055034 sha256:6e0ab885f4d7 -->
+<!-- translated-from: docs/modules/Strapi_Common.md @ 2ea88681 sha256:dd346c8b67b9 -->
 
-# Strapi Common — Configuration applicative partagée {#strapi-common--shared-application-configuration}
+# Strapi Common — Configuration d'application partagée {#strapi-common--shared-application-configuration}
 
-`Strapi_Common` est la **couche applicative partagée** de Strapi. Elle n'est pas
-déployée seule ; elle fournit la configuration propre à Strapi sur laquelle
-s'appuient [Strapi_GKE](Strapi_GKE.md) et [Strapi_CloudRun](Strapi_CloudRun.md), de
-sorte que les deux variantes de plateforme se comportent de manière identique là où
-cela compte. Les utilisateurs finaux ne configurent jamais cette couche directement —
-elle ne possède aucune entrée propre dans l'interface de déploiement — mais comprendre
-ce qu'elle fournit explique les valeurs par défaut que vous voyez dans la
-documentation des plateformes.
+`Strapi_Common` est la **couche application partagée** pour Strapi. Elle n'est pas déployée seule ; à la place, elle fournit la configuration spécifique à Strapi sur laquelle s'appuient à la fois [Strapi_GKE](Strapi_GKE.md) et [Strapi_CloudRun](Strapi_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où c'est important. Les utilisateurs finaux ne configurent jamais directement cette couche — elle n'a pas ses propres entrées d'UI de déploiement — mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute réellement Strapi, consultez les
-guides des plateformes ([Strapi_GKE](Strapi_GKE.md), [Strapi_CloudRun](Strapi_CloudRun.md))
-et les guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
-[App_Common](App_Common.md)).
+Pour l'infrastructure qui provisionne et exécute réellement Strapi, consultez les guides de plateforme ([Strapi_GKE](Strapi_GKE.md), [Strapi_CloudRun](Strapi_CloudRun.md)) et les guides de socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 
 ---
 
@@ -27,134 +17,88 @@ et les guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 | Domaine | Fourni par Strapi_Common | Où cela apparaît |
 |---|---|---|
-| Secrets cryptographiques | Génère et stocke cinq secrets Strapi dans **Secret Manager** | Injectés automatiquement comme variables d'environnement à l'exécution |
-| Image de conteneur | Définit un build Node.js 20 en deux étapes (node:20-alpine) avec le panneau d'administration Strapi précompilé | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Impose **Cloud SQL for PostgreSQL 15** comme moteur requis | §Base de données dans les guides des plateformes |
-| Amorçage de la base de données | Définit le job du premier déploiement qui crée la base de données, l'utilisateur et les droits (dont `CREATEDB`) | Sortie `initialization_jobs` |
-| Stockage d'objets | Déclare le bucket **Cloud Storage** des téléversements (suffixe `strapi-uploads`) | Sortie `storage_buckets` |
-| Paramètres de base | Définit `NODE_ENV = "production"`, le port de Strapi, la configuration du proxy et les variables d'environnement Redis facultatives | Comportement de l'application dans les guides des plateformes |
-| Contrôles de santé | Fournit la configuration par défaut des sondes de démarrage (`/_health`, délai de 30 secondes, seuil de 30 échecs) et de vivacité (`/_health`, délai de 15 secondes) | §Observabilité dans les guides des plateformes |
+| Secrets cryptographiques | Génère et stocke six secrets Strapi dans **Secret Manager** | Injectés automatiquement en tant que variables d'environnement à l'exécution |
+| Image de conteneur | Définit un build Node.js 24 en deux étapes (`node:24-alpine`) avec le panneau d'administration Strapi pré-compilé | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | Fixe **Cloud SQL for PostgreSQL 15** comme moteur requis | §Database dans les guides de plateforme |
+| Bootstrap de la base de données | Définit le job du premier apply qui crée la base de données, l'utilisateur et les privilèges (y compris `CREATEDB`) | Sortie `initialization_jobs` |
+| Stockage objets | Déclare le bucket d'imports **Cloud Storage** (suffixe `strapi-uploads`) | Sortie `storage_buckets` |
+| Paramètres principaux | Définit `NODE_ENV = "production"`, le port Strapi, la configuration du proxy et les variables d'environnement Redis optionnelles | Comportement de l'application dans les guides de plateforme |
+| Tests de santé | Fournit la configuration par défaut des sondes de démarrage (`/_health`, délai de 30 secondes, seuil d'échec de 30) et de vivacité (`/_health`, délai de 15 secondes) | §Observability dans les guides de plateforme |
 
 ---
 
 ## 2. Secrets cryptographiques dans Secret Manager {#2-cryptographic-secrets-in-secret-manager}
 
-Strapi requiert cinq valeurs cryptographiques distinctes qui doivent rester stables
-lors des redémarrages, des événements de mise à l'échelle et des mises à niveau de
-version. Les cinq sont générées automatiquement lors du premier déploiement et
-stockées dans Secret Manager — elles ne sont jamais définies en clair.
+Strapi nécessite cinq valeurs cryptographiques distinctes qui doivent rester stables lors des redémarrages, des événements de mise à l'échelle et des mises à niveau de version. Ces cinq valeurs sont générées automatiquement lors du premier apply et stockées dans Secret Manager — elles ne sont jamais définies en clair.
 
-| Secret (variable d'environnement) | Rôle |
+| Secret (variable d'environnement) | Objectif |
 |---|---|
-| `APP_KEYS` | Quatre clés de 32 caractères (jointes par des virgules) qui signent les cookies de session de Strapi |
-| `ADMIN_JWT_SECRET` | Signe les jetons JWT du panneau d'administration |
-| `JWT_SECRET` | Signe les jetons JWT de l'API destinée aux utilisateurs |
-| `API_TOKEN_SALT` | Hache les jetons d'API générés |
-| `TRANSFER_TOKEN_SALT` | Hache les jetons de transfert de données |
+| `APP_KEYS` | Quatre clés de 32 caractères (séparées par des virgules) qui signent les cookies de session Strapi |
+| `ADMIN_JWT_SECRET` | Signe les tokens JWT du panneau d'administration |
+| `JWT_SECRET` | Signe les tokens JWT de l'API destinés aux utilisateurs |
+| `ADMIN_PASSWORD` | Premier mot de passe du super administrateur `admin@example.com`. Ne peut être lu tant que Strapi n'a pas d'administrateur |
+| `API_TOKEN_SALT` | Hache les tokens API générés |
+| `TRANSFER_TOKEN_SALT` | Hache les tokens de transfert de données |
+| `ENCRYPTION_KEY` | Chiffre les tokens API afin que le panneau d'administration puisse les afficher à nouveau |
 
-Récupérez un secret après le déploiement :
+Récupérer un secret après le déploiement :
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~strapi"
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
-**Ces secrets ne doivent jamais faire l'objet d'une rotation ni être régénérés après
-le premier déploiement.** Modifier l'un d'entre eux invalide immédiatement toutes les
-sessions utilisateur et tous les jetons d'API actifs — chaque utilisateur connecté est
-déconnecté et chaque intégration d'API échoue avec des erreurs 401 jusqu'à ce que tous
-les consommateurs régénèrent leurs jetons. Le mot de passe de la base de données est
-généré et géré séparément par le socle ; le nom de son secret est indiqué dans les
-sorties du déploiement de la plateforme (`database_password_secret`). Consultez
-[App_Common](App_Common.md) pour le modèle partagé des secrets et de Workload
-Identity.
+**Ces secrets ne doivent jamais être pivotés ou régénérés après le premier apply.** Modifier l'un d'entre eux invalide immédiatement toutes les sessions utilisateur actives et tous les tokens API — chaque utilisateur connecté est déconnecté et chaque intégration API échoue avec des erreurs 401 tant que les tokens ne sont pas régénérés par tous les consommateurs. Le mot de passe de la base de données est généré et géré séparément par le socle ; le nom de son secret est indiqué dans les sorties de déploiement de la plateforme (`database_password_secret`). Consultez [App_Common](App_Common.md) pour le modèle de secret partagé et de Workload Identity.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
-Strapi requiert **PostgreSQL** ; le moteur est imposé et MySQL n'est pas pris en
-charge. Lors du premier déploiement, un job ponctuel `db-init` se connecte à
-Cloud SQL via l'Auth Proxy et, de manière idempotente :
+Strapi nécessite **PostgreSQL** ; le moteur est figé et MySQL n'est pas pris en charge. Lors du premier déploiement, un job unique `db-init` se connecte à Cloud SQL via l'Auth Proxy et, de manière idempotente :
 
-1. Attend que PostgreSQL accepte les connexions (test de connexion complet, pas un
-   simple ping).
-2. Crée l'utilisateur de l'application avec le mot de passe généré (ou met à jour le
-   mot de passe si l'utilisateur existe déjà).
-3. Accorde le privilège `CREATEDB` — requis par le système de migration de Strapi basé
-   sur Knex, qui crée et supprime des bases de données lors de certaines opérations.
-4. Crée la base de données de l'application, dont l'utilisateur de l'application est
-   propriétaire (ou la reprend si elle existe déjà).
-5. Accorde tous les privilèges sur la base de données et sur son schéma public.
-6. Signale au sidecar Cloud SQL Auth Proxy de s'arrêter proprement.
+1. Attend que PostgreSQL accepte les connexions (test de connexion complet, pas seulement un ping).
+2. Crée l'utilisateur de l'application avec le mot de passe généré (ou met à jour le mot de passe si l'utilisateur existe déjà).
+3. Accorde le privilège `CREATEDB` — requis par le système de migration de Strapi basé sur Knex, qui crée et supprime des bases de données lors de certaines opérations.
+4. Crée la base de données de l'application possédée par l'utilisateur de l'application (ou l'adopte si elle existe déjà).
+5. Accorde tous les privilèges sur la base de données et son schéma public.
+6. Signale au conteneur secondaire (sidecar) Cloud SQL Auth Proxy de s'arrêter proprement.
 
-Le job peut être relancé sans risque. Inspectez directement la base de données
-avec :
+Le job peut être relancé en toute sécurité. Inspectez la base de données directement avec :
 
 ```bash
-gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun or App_GKE, "Finding Your Site's Names"):
+# the database has no public address, so "gcloud sql connect" cannot reach it.
 ```
 
-Les noms de l'instance, de la base de données et de l'utilisateur figurent dans les
-sorties du déploiement de la plateforme.
+Les noms de l'instance, de la base de données et de l'utilisateur se trouvent dans les sorties de déploiement de la plateforme.
 
 ---
 
 ## 4. Paramètres principaux de l'application {#4-core-application-settings}
 
-`Strapi_Common` établit l'environnement Strapi de référence :
+`Strapi_Common` établit l'environnement Strapi de base :
 
-- **Environnement Node** — `NODE_ENV = "production"` afin que Strapi serve les
-  ressources compilées et désactive les middlewares réservés au développement.
-- **Port du conteneur** — le serveur HTTP de Strapi écoute par défaut sur le port
-  1337. La variante Cloud Run le remplace par 8080 pour s'aligner sur le port standard
-  de Cloud Run.
-- **Confiance envers le proxy** — `proxy: true` est codé en dur dans
-  `config/server.js` afin que Strapi lise correctement les en-têtes
-  `X-Forwarded-Proto` et `X-Forwarded-For` derrière les équilibreurs de charge de
-  Cloud Run et de GKE.
-- **Fournisseur de téléversement GCS** — `config/plugins.js` détecte
-  `GCS_BUCKET_NAME` et active automatiquement
-  `@strapi-community/strapi-provider-upload-google-cloud-storage`.
-  `GCS_BUCKET_NAME` et `GCS_BASE_URL` sont injectées par les modules de plateforme.
-- **Envoi d'e-mails (facultatif)** — si `SMTP_HOST` est défini dans
-  `environment_variables`, `config/plugins.js` active automatiquement le fournisseur
-  d'e-mails `nodemailer`.
-- **Redis (facultatif)** — lorsque `enable_redis = true`, `ENABLE_REDIS`,
-  `REDIS_HOST`, `REDIS_PORT` et `REDIS_PASSWORD` sont injectées. Si `redis_host` est
-  laissé vide et que NFS est activé, l'IP de l'hôte NFS est résolue au démarrage du
-  conteneur via `strapi-entrypoint.sh`. Le plugin Redis s'active selon la présence de
-  `REDIS_HOST` plutôt que selon `ENABLE_REDIS`.
+- **Environnement Node** — `NODE_ENV = "production"` afin que Strapi serve les assets compilés et désactive les middlewares réservés au développement.
+- **Port du conteneur** — Le serveur HTTP de Strapi écoute sur le port 1337 par défaut. La variante Cloud Run remplace cette valeur par 8080 pour s'aligner sur le port standard de Cloud Run.
+- **Confiance du proxy (Proxy trust)** — `TRUSTED_PROXY_HOPS` indique combien d'entrées à la fin de `X-Forwarded-For` ont été écrites par Google. Strapi n'utilise que celles-ci pour reconnaître un visiteur, car le visiteur peut écrire les entrées qui les précèdent et pourrait autrement contourner la limite de connexion. Les modules de plateforme le configurent : 1 sur une URL Cloud Run, 2 derrière l'équilibreur de charge Cloud Run ou la passerelle GKE, et 0 sur un LoadBalancer GKE standard, où Strapi ignore les en-têtes transférés. Avec Cloud Deploy, seule la dernière étape compte pour 2, car les autres étapes conservent une adresse publique. Si vous placez votre propre proxy en amont, définissez le bon nombre dans `environment_variables`.
+- **Fournisseur de stockage GCS** — `config/plugins.js` détecte `GCS_BUCKET_NAME` et active automatiquement `@strapi-community/strapi-provider-upload-google-cloud-storage`. `GCS_BUCKET_NAME` et `GCS_BASE_URL` sont injectés par les modules de plateforme.
+- **Distribution d'e-mails (optionnel)** — si `SMTP_HOST` est défini dans `environment_variables`, `config/plugins.js` active automatiquement le fournisseur d'e-mails `nodemailer`.
+- **Redis (optionnel)** — lorsque `enable_redis = true`, `ENABLE_REDIS`, `REDIS_HOST`, `REDIS_PORT` et `REDIS_PASSWORD` sont injectés. Si `redis_host` est laissé vide et que NFS est activé, l'IP de l'hôte NFS est résolue au démarrage du conteneur via `strapi-entrypoint.sh`. Le plugin Redis se base sur le fait que `REDIS_HOST` est défini plutôt que sur `ENABLE_REDIS`.
 
 ---
 
 ## 5. Comportement des sondes de santé {#5-health-probe-behaviour}
 
-Les sondes par défaut ciblent le point de terminaison `/_health` de Strapi, qui ne
-renvoie HTTP 200 que lorsque l'application et la connexion à la base de données sont
-entièrement initialisées.
+Les sondes par défaut ciblent l'endpoint `/_health` de Strapi, qui répond par un code HTTP 204 une fois que Strapi a démarré. Chaque module wrapper définit ses propres valeurs :
 
-- **Sonde de démarrage** — HTTP `/_health`, délai initial de 30 secondes, période de
-  10 secondes, seuil de 30 échecs — ce qui accorde jusqu'à ~330 secondes de délai de
-  grâce pendant l'initialisation de la base de données au premier démarrage et la
-  compilation du panneau d'administration.
-- **Sonde de vivacité** — HTTP `/_health`, délai initial de 15 secondes, période de
-  30 secondes, seuil de 3 échecs — redémarre rapidement les conteneurs défaillants en
-  régime établi.
-
-Les variantes GKE et Cloud Run utilisent toutes deux des sondes HTTP directement sur
-`/_health`, car Strapi ne pose pas de problème de redirection HTTP vers HTTPS
-(contrairement aux applications PHP qui redirigent le HTTP simple).
+- **Cloud Run** utilise `/_health` pour les deux sondes.
+- **GKE** utilise `/_health` pour la sonde de démarrage et `/admin` pour la sonde de vivacité, la sonde de disponibilité (readiness) et le test de disponibilité de l'équilibreur de charge, car l'équilibreur de charge n'accepte qu'un code 200.
 
 ---
 
-## 6. Stockage d'objets {#6-object-storage}
+## 6. Stockage objets {#6-object-storage}
 
-Un bucket **Cloud Storage** dédié avec le suffixe `strapi-uploads` est déclaré ici et
-provisionné par le socle, qui accorde également l'accès au compte de service de la
-charge de travail. `GCS_BUCKET_NAME` et `GCS_BASE_URL` sont injectées automatiquement
-par les modules de plateforme, ce qui relie la médiathèque de Strapi à ce bucket sans
-aucune configuration manuelle. Listez-le avec :
+Un bucket **Cloud Storage** dédié portant le suffixe `strapi-uploads` est déclaré ici et provisionné par le socle, qui accorde également l'accès au compte de service de la charge de travail. `GCS_BUCKET_NAME` et `GCS_BASE_URL` sont injectés automatiquement par les modules de plateforme, connectant la médiathèque de Strapi à ce bucket sans aucune configuration manuelle. Listez-le avec :
 
 ```bash
 gcloud storage buckets list --project "$PROJECT"
@@ -164,27 +108,16 @@ gcloud storage buckets list --project "$PROJECT"
 
 ## 7. Image de conteneur {#7-container-image}
 
-`Strapi_Common` définit un build en deux étapes sur `node:20-alpine` :
+`Strapi_Common` définit un build en deux étapes sur `node:24-alpine` :
 
-- **Étape de build** — installe toutes les dépendances npm, compile le panneau
-  d'administration de Strapi (`npm run build`) et produit les artefacts de build.
-- **Étape d'exécution** — installe uniquement les dépendances de production, copie
-  les fichiers sources et les artefacts de build, supprime les fichiers d'attributs
-  étendus macOS, crée le répertoire `public/uploads` requis par Strapi à l'exécution
-  et définit l'utilisateur `node` pour un fonctionnement selon le moindre privilège.
-  Utilise `tini` comme PID 1 pour une gestion correcte des signaux.
+- **Étape de build** — installe toutes les dépendances npm, compile le panneau d'administration Strapi (`npm run build`) et produit les artefacts de build.
+- **Étape d'exécution** — copie le projet compilé, crée le répertoire `public/uploads` et s'exécute en tant qu'utilisateur `node` avec `tini` comme PID 1.
 
-La bibliothèque `vips-dev` est incluse pour satisfaire le paquet npm `sharp`, que
-Strapi utilise pour le traitement des images dans la médiathèque. Le script
-`strapi-entrypoint.sh` résout l'espace réservé `$(NFS_SERVER_IP)` dans `REDIS_HOST`
-avant de démarrer Strapi.
+La version de Strapi est définie par l'argument de build `STRAPI_VERSION`, qui provient de `application_version`. Le script `strapi-entrypoint.sh` résout le paramètre de substitution `$(NFS_SERVER_IP)` dans `REDIS_HOST` avant de démarrer Strapi.
 
 ---
 
-Pour la configuration de Strapi destinée aux utilisateurs (variables par groupe,
-sorties et exploration de chaque service depuis la console et la CLI), consultez les
-guides des plateformes : **[Strapi_GKE](Strapi_GKE.md)** et
-**[Strapi_CloudRun](Strapi_CloudRun.md)**.
+Pour la configuration spécifique à Strapi et destinée à l'utilisateur (variables par groupe, sorties et méthodes pour explorer chaque service depuis la Console et la CLI), consultez les guides de plateforme : **[Strapi_GKE](Strapi_GKE.md)** et **[Strapi_CloudRun](Strapi_CloudRun.md)**.
 
 <!-- related-guides -->
 

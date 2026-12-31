@@ -1,48 +1,35 @@
 ---
-title: "Passbolt Common — configuration applicative partagée"
-description: "Référence de la configuration partagée du module Passbolt — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "Passbolt Common — Configuration d'application partagée"
+description: "Référence de configuration partagée pour le module Passbolt — paramètres de la couche application utilisés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Passbolt_Common.md @ 3055034 sha256:1778e732be66 -->
+<!-- translated-from: docs/modules/Passbolt_Common.md @ 2ea88681 sha256:44a2e8129fe9 -->
 
-# Passbolt Common — configuration applicative partagée {#passbolt-common--shared-application-configuration}
+# Passbolt Common — Configuration d'application partagée {#passbolt-common--shared-application-configuration}
 
-`Passbolt_Common` est la **couche applicative partagée** de Passbolt. Elle n'est
-pas déployée seule ; elle fournit la configuration propre à Passbolt sur laquelle
-s'appuient [Passbolt_GKE](Passbolt_GKE.md) et [Passbolt_CloudRun](Passbolt_CloudRun.md),
-afin que les deux variantes de plateforme se comportent de manière identique là
-où c'est important. Les utilisateurs finaux ne configurent jamais cette couche
-directement — elle n'a aucune entrée propre dans l'interface de déploiement —
-mais comprendre ce qu'elle fournit explique les valeurs par défaut que vous
-voyez dans la documentation des plateformes.
+`Passbolt_Common` est la **couche application partagée** pour Passbolt. Elle n'est pas déployée seule ; elle fournit à la place la configuration spécifique à Passbolt sur laquelle s'appuient [Passbolt_GKE](Passbolt_GKE.md) et [Passbolt_CloudRun](Passbolt_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où c'est important. Les utilisateurs finaux ne configurent jamais directement cette couche — elle ne possède aucune entrée d'interface de déploiement propre —, mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut observées dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute réellement Passbolt, consultez
-les guides des plateformes ([Passbolt_GKE](Passbolt_GKE.md),
-[Passbolt_CloudRun](Passbolt_CloudRun.md)) et les guides des socles
-([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md)).
+Pour l'infrastructure qui provisionne et exécute réellement Passbolt, consultez les guides de plateforme ([Passbolt_GKE](Passbolt_GKE.md), [Passbolt_CloudRun](Passbolt_CloudRun.md)) et les guides de socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md)).
 
 ---
 
 ## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
 
-| Domaine | Fourni par Passbolt_Common | Où cela apparaît |
+| Zone | Fourni par Passbolt_Common | Où cela apparaît |
 |---|---|---|
-| Image de conteneur | L'image officielle `passbolt/passbolt`, déployée telle quelle — réellement préconstruite, sans Dockerfile personnalisé ni étape Cloud Build | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | Impose **Cloud SQL for MySQL** (`MYSQL_8_0`) comme seul moteur pris en charge, avec des noms de variables d'environnement distincts `DATASOURCES_DEFAULT_*` | §Base de données dans les guides des plateformes |
+| Image de conteneur | L'image officielle `passbolt/passbolt`, déployée telle quelle — véritablement précompilée, sans Dockerfile personnalisé ni étape Cloud Build | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | Fixe **Cloud SQL for MySQL** (`MYSQL_8_0`) comme unique moteur pris en charge, en utilisant des noms de variables d'environnement `DATASOURCES_DEFAULT_*` distincts | §Database dans les guides de plateforme |
 | Amorçage de la base de données | Définit une chaîne de jobs d'initialisation en 2 étapes — `db-init` → `admin-bootstrap` | Sortie `initialization_jobs` |
-| État cryptographique | Deux volumes GCS spécialisés (`storage` sur `/etc/passbolt/gpg`, `jwt` sur `/etc/passbolt/jwt`) contenant la paire de clés GPG du serveur et la paire de clés JWT générées par l'application | Sortie `storage_buckets` |
-| Secrets | **Aucun.** Passbolt n'a aucun secret propre généré par Terraform — `secret_ids`/`secret_values` valent toujours `{}` | §Secrets ci-dessous |
-| Génération d'URL HTTPS | Injecte statiquement `HTTPS = "on"` pour que le `bootstrap.php` de Passbolt génère des URL `https://` malgré un TLS terminé en périphérie | `config.environment_variables` |
-| Contrôles d'état | Fournit la sonde de démarrage/vivacité par défaut ciblant `GET /healthcheck/status.json` | §Observabilité dans les guides des plateformes |
+| État cryptographique | Deux volumes GCS dédiés (`storage` sur `/etc/passbolt/gpg`, `jwt` sur `/etc/passbolt/jwt`) contenant la paire de clés de serveur GPG et la paire de clés JWT générées automatiquement par l'éditeur | Sortie `storage_buckets` |
+| Secrets | **Aucun.** Passbolt n'a pas de secret généré par Terraform qui lui soit propre — `secret_ids`/`secret_values` sont toujours des `{}` vides | §Secrets ci-dessous |
+| Génération d'URL HTTPS | Injecte de manière statique `HTTPS = "on"` afin que le composant `bootstrap.php` de Passbolt génère des URL `https://` malgré la terminaison TLS au niveau de la périphérie (edge) | `config.environment_variables` |
+| Tests de santé | Fournit la sonde de démarrage/vivacité par défaut ciblant `GET /healthcheck/status.json` | §Observability dans les guides de plateforme |
 
 ---
 
-## 2. Image de conteneur — réellement préconstruite, sans wrapper d'entrypoint {#2-container-image--genuinely-prebuilt-no-entrypoint-wrapper}
+## 2. Image de conteneur — véritablement précompilée, sans wrapper de point d'entrée (entrypoint) {#2-container-image--genuinely-prebuilt-no-entrypoint-wrapper}
 
-Contrairement à de nombreux modules applicatifs de ce catalogue qui enveloppent
-leur image amont dans un `entrypoint.sh` personnalisé pour faire le lien avec les
-conventions de variables d'environnement de la plateforme, `Passbolt_Common`
-déploie l'image officielle `passbolt/passbolt` **telle quelle** :
+Contrairement à de nombreux modules d'application de ce catalogue qui enveloppent leur image en amont (upstream) avec un `entrypoint.sh` personnalisé pour faire le lien avec les conventions de variables d'environnement de la plateforme, `Passbolt_Common` déploie l'image officielle `passbolt/passbolt` **telle quelle** :
 
 ```hcl
 container_image        = "passbolt/passbolt"
@@ -50,10 +37,7 @@ image_source            = "prebuilt"
 container_build_config = { enabled = false, ... }
 ```
 
-Il n'y a ni Dockerfile personnalisé ni étape Cloud Build. Les modules applicatifs
-font plutôt correspondre la convention standard de la plateforme `DB_HOST`/`DB_USER`/`DB_NAME`/`DB_PASSWORD`
-aux noms de variables d'environnement CakePHP/PDO distincts propres à Passbolt,
-grâce au mécanisme d'alias du socle :
+Il n'y a pas de Dockerfile personnalisé ni d'étape Cloud Build. À la place, les modules d'application font le lien entre la convention standard de la plateforme `DB_HOST`/`DB_USER`/`DB_NAME`/`DB_PASSWORD` et les noms de variables d'environnement distincts CakePHP/PDO propres à Passbolt via le mécanisme d'aliasing du socle :
 
 ```hcl
 db_host_env_var_name     = "DATASOURCES_DEFAULT_HOST"
@@ -62,48 +46,24 @@ db_name_env_var_name     = "DATASOURCES_DEFAULT_DATABASE"
 db_password_env_var_name = "DATASOURCES_DEFAULT_PASSWORD"
 ```
 
-ce qui a été vérifié dans le fichier `/passbolt/env.sh` de l'éditeur, qui lit
-exactement ces noms.
+ce qui a été vérifié par rapport au `/passbolt/env.sh` de l'éditeur, qui lit exactement ces noms.
 
 ---
 
 ## 3. Moteur de base de données {#3-database-engine}
 
-Passbolt nécessite **MySQL** ; le moteur est fixé à `MYSQL_8_0` et les autres
-moteurs ne sont pas pris en charge (le schéma CakePHP de Passbolt est
-exclusivement MySQL). Les deux modules applicatifs exécutent le script
-`db-init.sh` partagé par tout le catalogue (`mysql:8.0-debian`), compatible
-`caching_sha2_password` — il détecte si un socket Unix du Cloud SQL Auth Proxy
-est disponible et, sinon, se rabat sur TCP via l'IP privée ; il crée le rôle et
-la base de données, accorde les privilèges et vérifie que l'utilisateur
-applicatif peut réellement se connecter avant de se terminer.
+Passbolt exige **MySQL** ; le moteur est fixé à `MYSQL_8_0` et les autres moteurs ne sont pas pris en charge (le schéma CakePHP de Passbolt est exclusif à MySQL). Les deux modules d'application exécutent le script d'initialisation MySQL `db-init.sh` partagé à l'échelle du catalogue (`mysql:8.0-debian`), qui est sécurisé pour les relances (`caching_sha2_password`-safe) — il détecte si un socket Unix Cloud SQL Auth Proxy est disponible et bascule sinon sur TCP via l'IP privée, crée le rôle et la base de données, accorde les privilèges et vérifie que l'utilisateur de l'application peut réellement se connecter avant de terminer.
 
 ---
 
-## 4. La paire de clés GPG du serveur et la paire de clés JWT — un état natif de l'éditeur, autoréparateur {#4-the-gpg-server-keypair-and-jwt-keypair--self-healing-vendor-native-state}
+## 4. La paire de clés de serveur GPG et la paire de clés JWT — état auto-cicatrisant et natif de l'éditeur {#4-the-gpg-server-keypair-and-jwt-keypair--self-healing-vendor-native-state}
 
-C'est l'exigence d'infrastructure la plus singulière de Passbolt dans ce
-catalogue, et la raison pour laquelle son processus d'amorçage ne ressemble en
-rien à celui d'une application classique de type WordPress/Laravel. Vérifié en
-lisant le code source `/passbolt/entrypoint.sh` de l'image `passbolt/passbolt`
-réelle :
+C'est l'exigence d'infrastructure la plus distinctive de Passbolt dans ce catalogue, et la raison pour laquelle son flux d'amorçage ne ressemble en rien à une application typique de style WordPress/Laravel. Confirmé en lisant le code source `/passbolt/entrypoint.sh` de la véritable image `passbolt/passbolt` :
 
-1. **La paire de clés GPG du serveur.** L'entrypoint de l'éditeur génère
-   `/etc/passbolt/gpg/serverkey.asc` et
-   `/etc/passbolt/gpg/serverkey_private.asc` au premier démarrage **uniquement si
-   ces fichiers n'existent pas déjà**, puis les réutilise à chaque démarrage
-   suivant. `Passbolt_Common` ne génère pas cette clé — il se contente de doter
-   ce chemin d'un volume persistant.
-2. **La paire de clés JWT.** Même schéma autoréparateur, dans `/etc/passbolt/jwt`.
+1. **La paire de clés de serveur GPG.** Le point d'entrée de l'éditeur génère `/etc/passbolt/gpg/serverkey.asc` et `/etc/passbolt/gpg/serverkey_private.asc` chaque fois que **l'une d'elles est manquante**, même si la base de données est remplie. Cela bloquerait l'accès à tout le monde, c'est pourquoi `scripts/server-key.sh` s'exécute en premier, dans l'application et dans le job `admin-bootstrap`. Il restaure les fichiers à partir du trousseau de clés si possible, crée une clé uniquement pour un site sans utilisateurs, et sinon interrompt le démarrage. La vérification propre de l'image trouve alors toujours les deux fichiers.
+2. **La paire de clés JWT.** Même modèle d'auto-cicatrisation, sur `/etc/passbolt/jwt`.
 
-Les deux sont montées comme des volumes **distincts et à portée restreinte** —
-`storage` sur `/etc/passbolt/gpg`, `jwt` sur `/etc/passbolt/jwt` — et
-délibérément pas sur l'ensemble du répertoire `/etc/passbolt`, ce qui masquerait
-les fichiers de configuration/PHP intégrés (`app.php`, `bootstrap.php`, `routes.php`)
-qui se trouvent directement sous `/etc/passbolt` dans l'image. C'est le même
-piège de masquage par un volume que celui déjà documenté dans ce catalogue pour
-Cloudreve, où le montage d'un volume bloc vierge sur un répertoire contenant à la
-fois le binaire de l'application et ses données masque le binaire.
+Toutes deux sont montées en tant que volumes **séparés et à la portée ciblée** — `storage` sur `/etc/passbolt/gpg`, `jwt` sur `/etc/passbolt/jwt` — et délibérément pas le répertoire `/etc/passbolt` entier, ce qui masquerait les fichiers de configuration/PHP intégrés (`app.php`, `bootstrap.php`, `routes.php`) qui se trouvent directement sous `/etc/passbolt` dans l'image. Il s'agit du même piège de masquage de volume déjà documenté dans ce catalogue pour Cloudreve, où le montage d'un nouveau volume de blocs par-dessus un répertoire contenant à la fois le binaire de l'application et ses données masque le binaire.
 
 ```hcl
 gcs_volumes = tolist(concat(
@@ -115,17 +75,9 @@ gcs_volumes = tolist(concat(
 ))
 ```
 
-### Spécificité GKE : l'UID de GCS Fuse doit correspondre à l'utilisateur d'exécution réel {#gke-specific-the-gcs-fuse-uid-must-match-the-actual-runtime-user}
+### Spécifique à GKE : l'UID GCS Fuse doit correspondre à l'utilisateur d'exécution réel {#gke-specific-the-gcs-fuse-uid-must-match-the-actual-runtime-user}
 
-Même si le processus principal du conteneur de l'image `passbolt/passbolt`
-s'exécute en tant que root (aucune directive `USER` dans l'image), la fonction
-`gpg_gen_key()` de l'entrypoint de l'éditeur effectue l'étape d'export de la clé
-en tant que `su ... www-data` (uid=33/gid=33) — vérifié en lisant
-`/passbolt/entrypoint.sh`. Le pilote GCS Fuse CSI de GKE, contrairement à
-l'intégration gcsfuse propre à Cloud Run, ne fournit pas par défaut un montage
-accessible en écriture à un UID non root. Sans surcharge explicite, `www-data`
-obtient `EACCES: permission denied` en écrivant les fichiers de clés GPG/JWT au
-premier démarrage. Les deux volumes définissent donc :
+Même si le processus conteneur principal de l'image `passbolt/passbolt` s'exécute en tant que root (pas de directive `USER` dans l'image), la fonction `gpg_gen_key()` du point d'entrée de l'éditeur effectue l'étape d'exportation de clé proprement dite en tant que `su ... www-data` (uid=33/gid=33) — ce qui a été vérifié en lisant `/passbolt/entrypoint.sh`. Le pilote CSI GCS Fuse de GKE, contrairement à l'intégration gcsfuse propre à Cloud Run, n'utilise pas par défaut un montage inscriptible pour un UID non root. Sans substitution explicite, `www-data` obtient `EACCES: permission denied` lors de l'écriture des fichiers de clés GPG/JWT au premier démarrage. Les deux volumes définissent par conséquent :
 
 ```hcl
 mount_options = [
@@ -139,32 +91,17 @@ mount_options = [
 ]
 ```
 
-C'est le deuxième cas confirmé de cette *catégorie* exacte de bug trouvé dans ce
-catalogue le même jour — une fois pour une application Node en uid 1000, une
-fois pour ce cas PHP/`www-data` en uid 33. La leçon générale : vérifiez l'UID
-d'exécution réel du processus qui écrit dans un chemin monté via GCS Fuse, et pas
-seulement le `USER` déclaré de l'image.
+C'est la deuxième occurrence confirmée de cette *classe* exacte de bogue trouvée dans ce catalogue le même jour — une fois pour une application Node uid-1000, une fois pour ce cas PHP/`www-data` uid-33. La leçon générale : vérifiez l'UID d'exécution réel du processus qui écrit dans un chemin monté via GCS Fuse, et pas seulement l'UID `USER` déclaré de l'image.
 
 ---
 
 ## 5. La chaîne de jobs d'initialisation en 2 étapes {#5-the-2-stage-initialization-job-chain}
 
-1. **`db-init`** (`mysql:8.0-debian`, `depends_on_jobs = []`) — le script
-   d'initialisation MySQL partagé par tout le catalogue (voir §3).
+1. **`db-init`** (`mysql:8.0-debian`, `depends_on_jobs = []`) — le script d'init MySQL partagé à l'échelle du catalogue (voir §3).
 
-2. **`admin-bootstrap`** (`passbolt/passbolt:<version>`,
-   `depends_on_jobs = ["db-init"]`, monte les volumes `storage` et `jwt`) —
-   enregistre le compte administrateur initial. Ce job existe précisément parce
-   que les Cloud Run Jobs et les Jobs Kubernetes invoquent **directement** la
-   `command`/les `args` d'un conteneur, en contournant entièrement la chaîne
-   `/docker-entrypoint.sh` de l'éditeur. Un `cake passbolt register_user` naïf
-   sur un conteneur fraîchement provisionné échoue avec une erreur interne 500,
-   car la paire de clés GPG du serveur (normalement générée pendant la séquence
-   de démarrage de l'entrypoint de l'éditeur) n'existe pas encore, et le schéma
-   n'a pas non plus été installé.
+2. **`admin-bootstrap`** (`passbolt/passbolt:<version>`, `depends_on_jobs = ["db-init"]`, monte les volumes `storage` et `jwt`) — enregistre le compte administrateur initial. Ce job existe spécifiquement parce que les Cloud Run Jobs et les jobs Kubernetes invoquent le `command`/`args` d'un conteneur **directement**, en contournant entièrement la chaîne `/docker-entrypoint.sh` propre de l'éditeur. Un `cake passbolt register_user` naïf sur un conteneur fraîchement provisionné échoue avec une erreur interne 500, car la paire de clés de serveur GPG (générée normalement pendant la séquence de démarrage propre du point d'entrée de l'éditeur) n'existe pas encore, et le schéma n'a pas non plus été installé.
 
-   Le job reproduit donc la partie pertinente de la séquence de démarrage réelle
-   de l'éditeur :
+   Le job reproduit à la place la partie pertinente de la véritable séquence de démarrage de l'éditeur :
    ```bash
    source /passbolt/entrypoint.sh
    source /passbolt/env.sh
@@ -192,37 +129,20 @@ seulement le `USER` déclaré de l'image.
      -s /bin/bash www-data
    ```
 
-   Chaque étape a été vérifiée dans le code source réel `/passbolt/entrypoint.sh`
-   de l'éditeur, et non devinée. Le job est idempotent — `gpg_gen_key`/`install()`
-   ne font rien une fois que les clés et le schéma existent déjà depuis une
-   exécution précédente. Point essentiel, `register_user` est exécuté **sans**
-   l'option `-q`/silencieuse, afin que l'URL de configuration à usage unique
-   (`https://<host>/setup/start/<user-id>/<token>`) soit affichée sur stdout et
-   arrive dans Cloud Logging.
+   Chaque étape est confirmée par rapport au véritable code source `/passbolt/entrypoint.sh` de l'éditeur, et non devinée. Le job est idempotent — `gpg_gen_key`/`install()` ne font rien si les clés et le schéma existent déjà suite à une exécution précédente. Fait crucial, `register_user` est exécuté **sans** le drapeau `-q`/quiet, de sorte que l'URL de configuration à usage unique (`https://<host>/setup/start/<user-id>/<token>`) est affichée sur la sortie standard (stdout) et atterrit dans Cloud Logging.
 
 ---
 
-## 6. Secrets — la seule sortie de secrets réellement vide de ce catalogue {#6-secrets--the-one-genuinely-empty-secrets-output-in-this-catalog}
+## 6. Secrets — la seule sortie de secrets véritablement vide de ce catalogue {#6-secrets--the-one-genuinely-empty-secrets-output-in-this-catalog}
 
 ```hcl
 output "secret_ids"    { value = {} }
 output "secret_values" { value = {} }
 ```
 
-Le modèle de sécurité de Passbolt exige que le **client** — une extension de
-navigateur — génère localement sa propre paire de clés GPG et son mot de passe
-maître lors de la configuration. Il n'y a aucun mot de passe côté serveur que
-Terraform pourrait initialiser, ni aucune clé de chiffrement applicative
-comparable à une `APP_KEY` Laravel ou aux sels WordPress. Les deux éléments
-d'état cryptographique côté serveur qui existent *bel et bien* (la paire de clés
-GPG du serveur et la paire de clés JWT) sont générés par l'entrypoint de
-l'éditeur au premier démarrage, et non par Terraform — voir §4.
+Le modèle de sécurité de Passbolt exige que le **client** — une extension de navigateur — génère sa propre paire de clés GPG et son mot de passe maître localement lors de la configuration. Il n'y a pas de mot de passe côté serveur que Terraform doit initialiser, ni de clé de chiffrement d'application analogue à une clé de chiffrement Laravel `APP_KEY` ou à des sels WordPress. Les deux éléments d'état cryptographique côté serveur qui *existent* (la paire de clés de serveur GPG et la paire de clés JWT) sont générés automatiquement par le point d'entrée de l'éditeur au premier démarrage, et non par Terraform — voir §4.
 
-Le processus d'amorçage vu par l'opérateur est donc réellement différent de
-celui de presque tous les autres modules applicatifs de ce catalogue : il n'y a
-aucun identifiant à récupérer dans Secret Manager après le déploiement. Le seul
-produit du job `admin-bootstrap` est l'URL de configuration à usage unique
-affichée dans les journaux.
+Cela rend le flux d'amorçage du point de vue de l'opérateur véritablement différent de presque tous les autres modules d'application de ce catalogue : il n'y a aucun identifiant à récupérer dans Secret Manager après le déploiement. Le seul artefact du job `admin-bootstrap` est l'URL de configuration à usage unique affichée dans les logs.
 
 ---
 
@@ -232,8 +152,8 @@ Configuration statique définie dans `config.environment_variables` :
 
 | Nom | Valeur |
 |---|---|
-| `HTTPS` | `"on"` — toujours défini. Voir §Vue d'ensemble dans les guides des plateformes pour en connaître la raison. |
-| `APP_FULL_BASE_URL` | `var.service_url`, uniquement s'il n'est pas vide. |
+| `HTTPS` | `"on"` — toujours défini. Voir §Overview dans les guides de plateforme pour en comprendre la raison. |
+| `APP_FULL_BASE_URL` | `var.service_url`, uniquement lorsqu'il n'est pas vide. |
 
 ---
 
@@ -241,11 +161,10 @@ Configuration statique définie dans `config.environment_variables` :
 
 | Bucket (`name_suffix`) | Chemin de montage | Rôle |
 |---|---|---|
-| `storage` | `/etc/passbolt/gpg` | Paire de clés GPG du serveur générée par l'application |
-| `jwt` | `/etc/passbolt/jwt` | Paire de clés JWT générée par l'application |
+| `storage` | `/etc/passbolt/gpg` | Paire de clés de serveur GPG générée automatiquement |
+| `jwt` | `/etc/passbolt/jwt` | Paire de clés JWT générée automatiquement |
 
-Les deux utilisent la classe de stockage `STANDARD`, `force_destroy = true`,
-`public_access_prevention = "enforced"`.
+Tous deux ont la classe de stockage `STANDARD`, `force_destroy = true`, `public_access_prevention = "enforced"`.
 
 ---
 
@@ -253,7 +172,7 @@ Les deux utilisent la classe de stockage `STANDARD`, `force_destroy = true`,
 
 | Sortie | Description |
 |---|---|
-| `config` | Objet complet de configuration applicative destiné au module socle |
+| `config` | Objet de configuration d'application complet pour le module de socle |
 | `secret_ids` | `{}` — toujours vide. |
 | `secret_values` | `{}` — toujours vide (sensible). |
 | `storage_buckets` | `[{ name_suffix = "storage", ... }, { name_suffix = "jwt", ... }]` |
@@ -261,11 +180,7 @@ Les deux utilisent la classe de stockage `STANDARD`, `force_destroy = true`,
 
 ---
 
-Pour les détails de déploiement, les valeurs par défaut et les regroupements de
-variables propres à chaque plateforme, voir [Passbolt_CloudRun](Passbolt_CloudRun.md)
-et [Passbolt_GKE](Passbolt_GKE.md).
-
-<!-- related-guides -->
+Pour les détails de déploiement spécifiques à la plateforme, les valeurs par défaut et les regroupements de variables, consultez [Passbolt_CloudRun](Passbolt_CloudRun.md) et [Passbolt_GKE](Passbolt_GKE.md).
 
 ## Guides associés {#related-guides}
 

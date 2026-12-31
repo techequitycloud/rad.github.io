@@ -3,157 +3,156 @@ title: "Seerr sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Seerr sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Seerr_GKE.md @ d8297b62 sha256:77628db6976a -->
+<!-- translated-from: docs/modules/Seerr_GKE.md @ 2ea88681 sha256:8bb6db947cca -->
 
 # Seerr sur GKE Autopilot {#seerr-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Seerr_GKE.png" alt="Seerr sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Seerr_GKE.png" alt="Seerr on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Seerr est la fusion en 2026 de **Jellyseerr** et **Overseerr** — une interface
-utilisateur de requêtes open source, sous licence MIT, qui se place devant un
-serveur multimédia Jellyfin, Plex ou Emby. Les utilisateurs parcourent et
-demandent des titres ; un administrateur approuve la requête, et Seerr appelle
-les API de Sonarr et Radarr pour déclencher l'acquisition. Ce module déploie
-Seerr sur **GKE Autopilot** au-dessus de la fondation
-[App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de
-Google Cloud et Kubernetes.
+Seerr est la fusion de **Jellyseerr** et **Overseerr** intervenue en 2026 — une
+interface de requêtes open source sous licence MIT qui s'intercale devant un serveur
+média Jellyfin, Plex ou Emby. Les utilisateurs parcourent et demandent des titres ;
+un administrateur approuve la requête, et Seerr appelle les API de Sonarr et Radarr
+pour déclencher l'acquisition. Ce module déploie Seerr sur **GKE Autopilot** par-dessus
+le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure Google Cloud et Kubernetes partagée.
 
-Ce guide se concentre sur les services cloud que Seerr utilise et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à chaque application GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — veuillez vous référer au
-[guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Seerr et sur la manière de les explorer
+et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les
+mécanismes communs à toutes les applications GKE — Workload Identity, ingress,
+autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
+Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
+[guide du module socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
-## Ce que coûte Seerr sur RAD, et comment cela se compare {#what-seerr-costs-on-rad-and-how-that-compares}
+## Ce que coûte Seerr sur RAD et comment cela se compare {#what-seerr-costs-on-rad-and-how-that-compares}
 
-**L'exécution de Seerr dans votre propre projet GCP coûte environ 149,81 $/mois en frais Google Cloud ; les frais de module de RAD sont de 110 crédits uniques (ou 99 crédits dans un projet géré par RAD), couvrant la configuration et le support — pas la facture cloud continue, que Google vous facture directement dans votre propre projet ou que RAD mesure à l'heure en crédits dans un projet géré par RAD.**
-Ou consultez le guide Cloud Run pour la cible de déploiement alternative ; dans tous les cas, si vous déployez dans un projet géré par RAD, vous pouvez tout mettre en pause gratuitement lorsque vous ne l'utilisez pas — voir [Mettez-le en pause gratuitement](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) ci-dessous.
+**Exécuter Seerr dans votre propre projet GCP coûte environ 149,81 $/mois en frais Google Cloud ; les frais de module RAD s'élèvent à un montant unique de 110 crédits (ou 99 crédits dans un projet géré par RAD), couvrant l'installation et le support — et non la facture cloud courante, que Google vous facture directement dans votre propre projet ou que RAD facture au prorata horaire en crédits dans un projet géré par RAD.**
+Ou consultez le guide Cloud Run pour l'autre cible de déploiement ; dans les deux cas, si vous déployez dans un projet géré par RAD, vous pouvez tout mettre en pause gratuitement lorsque vous ne l'utilisez pas — voir [Mettre en pause gratuitement](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) ci-dessous.
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
-| Frais de module | 110 crédits, une fois | 99 crédits, une fois (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
-| Coût d'exécution Google Cloud | ~149,81 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~141 crédits/jour, mesuré à l'heure par RAD au prix catalogue plus marge |
+| Frais de module | 110 crédits, une seule fois | 99 crédits, une seule fois (10 % de moins) |
+| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Coût de fonctionnement Google Cloud | ~149,81 $/mois, facturé sur votre propre compte de facturation au tarif public de Google | ~141 crédits/jour, facturés au prorata horaire par RAD au tarif public majoré d'une marge |
 
-**Pourquoi les deux colonnes diffèrent.** Le chiffre du projet géré par RAD inclut les frais de gestion du cluster GKE (environ 73 US$ par mois) et la fondation partagée du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que le chiffre du propre projet suppose. Il est estimé à partir des prix catalogue de Google, car il n'y a pas encore assez d'historique GKE géré par RAD pour le mesurer, de sorte que la confirmation de déploiement ne le cite pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
+**Pourquoi les deux colonnes diffèrent.** Le montant pour le projet géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ par mois) et le socle partagé du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que suppose le chiffre de votre propre projet. Il est estimé à partir des tarifs publics de Google, car l'historique GKE géré par RAD est encore insuffisant pour le mesurer ; la confirmation de déploiement ne l'affiche donc pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+Votre premier déploiement réussi sur RAD est exonéré des frais de module, quel que soit leur montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
 
-**Coût d'exécution par défaut dans votre propre projet**
+**Coût de fonctionnement par défaut dans votre propre projet**
 
-| Ressource | US$/mois (prix catalogue Google, us-central1) |
+| Ressource | $ US/mois (tarif public Google, us-central1) |
 |---|---|
-| Pod GKE Autopilot, 2x vCPU / 4 Gio | 79,35 $ |
-| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51,02 $ |
+| Pod GKE Autopilot, 2x vCPU / 4 Go | 79,35 $ |
+| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, SSD de 10 Go | 51,02 $ |
 | Serveur de fichiers NFS/cache (petite VM) | 13,43 $ |
 | Cloud NAT et réseau | 5,00 $ |
-| Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $ |
-| Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ si c'est votre seul cluster, sinon ~73 $ |
+| Cloud Storage (add-ons, sauvegardes) | 1,00 $ |
+| Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre seul cluster, sinon environ 73 $ |
 | **Total** | **149,81 $** |
 
 ### Comment cela se compare {#how-it-compares}
 
-- L'exécuter vous-même sur un VPS nu reste l'option la moins chère en espèces — Hetzner CPX22 (2 vCPU/4 Go) coûte environ **24 $/mois**, un Droplet DigitalOcean 2 vCPU/4 Go coûte également **24 $/mois**, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ **49 $/mois** — plus le temps de l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL, Secret Manager et la surveillance gérés par RAD couvrent pour vous — mais le prix de RAD n'est jamais destiné à battre un VPS, seulement à remplacer le temps d'administration qu'un VPS nécessite encore.
-- Seerr se trouve devant un serveur multimédia domestique plutôt que l'internet public, il fonctionne donc en continu mais avec un faible trafic — notez que ce module nécessite `alwaysOn` de calcul pour maintenir l'acquisition déclenchée par les requêtes réactive, c'est pourquoi son propre coût d'exécution est plus élevé que la plupart des applications de ce lot.
+- L'exécuter vous-même sur un VPS nu reste l'option la moins chère en espèces — un Hetzner CPX22 (2 vCPU/4 Go) coûte environ **24 $/mois**, un Droplet DigitalOcean 2 vCPU/4 Go coûte également **24 $/mois**, et un Compute Engine e2-standard-2 de GCP (2 vCPU/8 Go) revient à environ **49 $/mois** — auxquels s'ajoute le temps propre de l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que le Cloud SQL géré, Secret Manager et la surveillance de RAD prennent en charge pour vous — mais le prix de RAD n'est jamais censé battre un VPS, seulement remplacer le temps d'administration qu'un VPS exige toujours.
+- Seerr se positionne devant un serveur média domestique plutôt que sur l'internet public, il tourne donc en continu mais avec un faible trafic — notez que ce module nécessite `alwaysOn` de ressources de calcul pour maintenir la réactivité des acquisitions déclenchées par les requêtes, c'est pourquoi son propre coût de fonctionnement est supérieur à la plupart des applications de ce lot.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-**C'est le titre pour un projet géré par RAD.** La suppression d'un projet géré par RAD
-délie d'abord sa facturation, puis demande à Google de supprimer le projet
-purement et simplement — la suppression logicielle récupérable de 30 jours de Google.
-Contrairement à la suppression d'un module, cela ne supprime pas Cloud SQL, aucune VM
-ni la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et
-rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+**C'est l'argument phare pour un projet géré par RAD.** La suppression d'un projet géré par RAD dissocie d'abord
+sa facturation, puis demande à Google de supprimer purement et simplement le projet — bénéficiant de la suppression
+réversible de 30 jours propre à Google. Contrairement à la suppression d'un module unique, cela ne supprime pas Cloud SQL,
+une VM ou la ressource de calcul une par une : tout le projet s'arrête simplement, et plus rien n'est facturé pendant
+cette attente, la facturation étant déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; on ne peut donc pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à
-Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande
-d'exécuter une mise à jour sur chaque déploiement pour confirmer que tout est revenu.
-Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources
-déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne
-facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix
-(5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun
-crédit.
+La restauration, dans un délai de 30 jours et réalisable uniquement par le propriétaire du projet, demande à Google de réactiver
+le projet et de rattacher son compte de facturation, puis vous invite à lancer Update (Mise à jour) sur chaque déploiement pour confirmer
+que tout est revenu. Étant donné que rien n'a été détruit individuellement, cette mise à jour (Update) retrouve les mêmes ressources
+déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne facture plus jamais les frais de module.
+Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère
-uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après
-cela, Google le supprime définitivement — et la restauration est admise comme la création
-d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil
-du niveau (100 crédits pour le niveau sandbox qui convient à la plupart des utilisations
-d'étude/démo). Google affirme que la plupart des services sont à nouveau pleinement
-opérationnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez
+le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement — et la restauration est considérée
+comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le plancher du palier
+(100 crédits pour le palier bac à sable utilisé par la plupart des études/démos conviennent). Google indique que la plupart
+des services sont de nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-vous avez personnalisé l'application et que vous souhaitez conserver ce travail, copiez
-une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer.
-Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+**Une véritable lacune :** les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau conserve
+les objets supprimés pendant seulement 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez
+donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si
+vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou
+dans un seau hors du projet) avant la suppression. Pour une installation par défaut sans rien d'irremplaçable dedans,
+cela n'a pas d'importance.
 
-### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-Dans votre propre projet (ou une fois que vous avez dépassé la fenêtre de restauration de 30 jours ci-dessus), l'alternative est de supprimer Seerr purement et simplement et de le redéployer plus tard. Un redéploiement coûte à nouveau les frais de module (les builds sont inclus) — 110 crédits.
+Dans votre propre projet (ou une fois dépassée la fenêtre de restauration de 30 jours ci-dessus), l'alternative consiste à supprimer purement et simplement Seerr et à le redéployer plus tard. Un redéploiement facture à nouveau les frais de module (les builds sont inclus) — soit 110 crédits.
 
-La suppression ne permet d'économiser de l'argent que si Seerr reste inutilisé assez longtemps pour compenser ce coût de redéploiement par rapport à son propre coût d'exécution quotidien — par rapport au total du projet ci-dessus, cela représente environ 2 jours ou plus. La majeure partie du coût d'exécution ici est généralement la base de données et la VM NFS/cache ; elles ne s'arrêtent que si rien d'autre dans le projet ne les utilise, donc la suppression de cette application alors que quelque chose d'autre partage le projet n'économise que la partie calcul de cette application.
+La suppression ne fait faire des économies que si Seerr devait autrement rester inutilisé assez longtemps pour compenser ce coût de redéploiement par rapport à son propre coût de fonctionnement journalier — par rapport au total propre au projet ci-dessus, cela représente environ 2 jours ou plus. La majeure partie du coût de fonctionnement provient généralement de la base de données et de la VM NFS/cache ; elles ne s'arrêtent que lorsque rien d'autre dans le projet ne les utilise, de sorte que la suppression de cette application alors qu'une autre partage le projet ne permet d'économiser que la part de calcul propre à cette application.
 
-**Conservez les données en premier :** les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
+**Conservez d'abord les données :** les sauvegardes nocturnes vont dans un seau à l'intérieur du déploiement et sont supprimées avec lui, pensez donc à copier la dernière sauvegarde hors du projet avant la suppression si vous souhaitez la conserver.
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
-- **Sessions de lab, pour la formation :** un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
-- **Environnements gérés, pour les sociétés de conseil :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible, la facturation est suspendue et les données sont conservées, afin que personne ne reçoive de frais inattendus. À la fin, le partenaire transfère le projet et les déploiements deviennent la propriété du client.
-- Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
+- **Sessions de lab, pour la formation :** un formateur lance une session pour une classe. Chaque participant obtient
+  l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans le cadre d'un quota
+  défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour son propre compte.
+  Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
+- **Environnements gérés, pour les cabinets de conseil :** un partenaire exécute l'application pour un client à partir d'un
+  portefeuille cloisonné qu'il alimente, et règle directement ses comptes avec le client. Si le portefeuille s'épuise,
+  la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le
+  partenaire remet le projet au client et les déploiements deviennent ceux du client.
+- Les crédits peuvent être achetés dans plus de 20 monnaies, notamment le XAF, le XOF, le NGN, le GHS, le KES et le ZAR,
+  par carte, virement bancaire ou mobile money.
 
-**Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les propres frais de RAD et les estimations de crédits quotidiens ; https://cloud.google.com/resource-manager/docs/delete-restore-projects pour les mécanismes de pause/restauration.
+**Sources (8 octobre 2026) :** Tarifs publics de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les propres tarifs de RAD et les estimations de crédits journaliers ; https://cloud.google.com/resource-manager/docs/delete-restore-projects pour les mécanismes de pause/restauration.
 
 ## 1. Vue d'ensemble {#1-overview}
 
-Seerr s'exécute comme un seul pod Node.js/Next.js. Le déploiement relie un
-petit ensemble de services Google Cloud :
+Seerr s'exécute sous la forme d'un unique pod Node.js/Next.js. Le déploiement relie
+un petit ensemble de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Pod de processus Node.js unique, 2 vCPU / 4 Gio par défaut |
-| Base de données | Cloud SQL PostgreSQL 15 | Contient les données de requête/utilisateur ; les migrations s'exécutent automatiquement à chaque démarrage de pod |
-| Stockage d'objets | Cloud Storage | Un bucket `storage` monté à `/app/config` via GCS FUSE (ou un PVC StatefulSet facultatif) — contient `settings.json`, les propres paramètres de l'application Seerr |
-| Cache et file d'attente | aucun | Seerr n'a pas de dépendance Redis ou de file d'attente |
-| Secrets | Secret Manager | Seulement le mot de passe de la base de données généré — le premier administrateur de Seerr provient de l'assistant de configuration web de l'application |
-| Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
+| Calcul | GKE Autopilot | Pod de processus Node.js unique, 2 vCPU / 4 Go par défaut |
+| Base de données | Cloud SQL PostgreSQL 15 | Contient les données des requêtes et des utilisateurs ; les migrations s'exécutent automatiquement à chaque démarrage de pod |
+| Stockage objet | Cloud Storage | Un seau `storage` monté sur `/app/config` via GCS FUSE (ou un StatefulSet PVC optionnel) — contient `settings.json`, les paramètres de l'application Seerr |
+| Cache et file d'attente | aucun | Seerr n'a pas de dépendance envers Redis ou une file d'attente |
+| Secrets | Secret Manager | Le mot de passe de base de données généré et le mot de passe généré de l'administrateur (sortie `admin_password_secret`) |
+| Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé optionnel + certificat géré |
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Valeurs par défaut judicieuses utiles à connaître d'emblée :**
 
-- **Véritablement pré-construit — pas d'image personnalisée.** Le répertoire
-  `Seerr_Common` de `scripts/` est vide. `container_image_source = "prebuilt"` déploie
-  `ghcr.io/seerr-team/seerr` directement.
-- **`DB_TYPE=postgres` est défini inconditionnellement** par `Seerr_Common` — voir le
-  [§3 du guide Cloud Run](Seerr_CloudRun.md#-the-db_type-trap--the-most-important-thing-to-know-about-this-module)
+- **Véritablement préconstruit — aucune image personnalisée.** `container_image_source = "prebuilt"` déploie
+  `ghcr.io/seerr-team/seerr` directement. Seule la commande de démarrage du conteneur
+  est remplacée (élément suivant).
+- **L'administrateur est créé pour vous ; il n'y a pas d'assistant d'installation.** Avant que Seerr
+  n'écoute, la commande de démarrage crée un administrateur local (`admin_email`, mot de passe
+  généré dans Secret Manager) sur un site qui n'a aucun utilisateur. Voir §3.
+- **`DB_TYPE=postgres` est défini inconditionnellement** par `Seerr_Common` — voir
+  [la section 3 du guide Cloud Run](Seerr_CloudRun.md#-the-db_type-trap--the-most-important-thing-to-know-about-this-module)
   pour l'explication complète ; le même piège et la même correction s'appliquent ici.
-- **Port 5055, chemin de santé `/api/v1/status`.** Confirmé via des tests locaux
-  `docker run` et un déploiement en direct (le pod a signalé `3/3 Running`,
-  `GET /api/v1/status` a renvoyé du JSON réel via `kubectl exec`).
-- **Un bug de permission GCS-FUSE spécifique à GKE, trouvé et corrigé.** Le
-  conteneur de Seerr s'exécute en tant que `uid=1000/gid=1000`. L'intégration gcsfuse
-  de Cloud Run applique automatiquement cet UID/GID au montage ; le **pilote CSI
-  GKE GCS FUSE ne le fait pas** — sans correction explicite, le pod boucle en
-  cas de crash au premier démarrage avec `EACCES: permission denied` en essayant de créer
-  `/app/config/logs/`. `Seerr_Common` monte le volume avec `uid=1000`,
-  `gid=1000`, `file-mode=0664`, `dir-mode=0775` pour corriger cela. Voir §3.
-- **Deux éléments d'état distincts.** PostgreSQL contient les données de
-  requête/utilisateur. Les propres paramètres de l'application Seerr (serveurs
-  multimédias connectés, curseurs de découverte, agents de notification) vivent
-  dans un simple fichier `settings.json` sous `/app/config` — quel que soit le
-  backend de la base de données.
-- **`DB_PASS`, pas `DB_PASSWORD`.** La source de données TypeORM de Seerr lit
-  une variable d'environnement `DB_PASS` nommée spécifiquement. Ce module
-  définit `db_password_env_var_name = "DB_PASS"` pour correspondre.
+- **Port 5055, chemin de santé `/api/v1/status`.** Confirmé par des tests
+  locaux `docker run` et un déploiement réel (le pod a renvoyé `3/3 Running`,
+  `GET /api/v1/status` a retourné du JSON réel via `kubectl exec`).
+- **Un bogue de permission GCS FUSE spécifique à GKE, découvert et corrigé.** Le conteneur
+  de Seerr s'exécute en tant que `uid=1000/gid=1000`. L'intégration gcsfuse native de Cloud Run
+  applique automatiquement ce UID/GID au montage ; **le pilote CSI GCS FUSE de GKE ne le fait pas** — sans correction explicite,
+  le pod boucle sur les erreurs (crash-loop) au premier démarrage avec
+  `EACCES: permission denied` en essayant de créer `/app/config/logs/`.
+  `Seerr_Common` monte le volume avec `uid=1000`, `gid=1000`,
+  `file-mode=0664`, `dir-mode=0775` pour corriger ce problème. Voir §3.
+- **Deux types d'états distincts.** PostgreSQL contient les données des requêtes et des utilisateurs.
+  Les paramètres propres à l'application Seerr (serveurs médias connectés, curseurs de découverte,
+  agents de notification) résident dans un simple fichier `settings.json` sous
+  `/app/config` — quel que soit le moteur de base de données.
+- **`DB_PASS`, et non `DB_PASSWORD`.** La source de données TypeORM de Seerr lit
+  une variable d'environnement nommée spécifiquement `DB_PASS`. Ce module définit
+  `db_password_env_var_name = "DB_PASS"` en conséquence.
 
 ---
 
@@ -171,7 +170,7 @@ et que `PROJECT`, `REGION` et `NAMESPACE` sont définis.
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
   ```
 
-### B. Cloud SQL — données de requête/utilisateur {#b-cloud-sql--requestuser-data}
+### B. Cloud SQL — données des requêtes/utilisateurs {#b-cloud-sql--requestuser-data}
 
 - **CLI :**
   ```bash
@@ -179,7 +178,7 @@ et que `PROJECT`, `REGION` et `NAMESPACE` sont définis.
   gcloud sql databases list --instance=<instance-name> --project "$PROJECT"
   ```
 
-### C. Stockage — Cloud Storage ou un PVC de bloc {#c-storage--cloud-storage-or-a-block-pvc}
+### C. Stockage — Cloud Storage ou PVC de type bloc {#c-storage--cloud-storage-or-a-block-pvc}
 
 - **CLI :**
   ```bash
@@ -188,6 +187,9 @@ et que `PROJECT`, `REGION` et `NAMESPACE` sont définis.
   ```
 
 ### D. Secret Manager {#d-secret-manager}
+
+Deux secrets résident ici : le mot de passe de base de données généré automatiquement et le mot de passe
+généré de l'administrateur (sortie `admin_password_secret`).
 
 - **CLI :**
   ```bash
@@ -201,7 +203,7 @@ et que `PROJECT`, `REGION` et `NAMESPACE` sont définis.
   kubectl get svc -n "$NAMESPACE" -o wide
   ```
 
-### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
 
 - **CLI :**
   ```bash
@@ -212,36 +214,56 @@ et que `PROJECT`, `REGION` et `NAMESPACE` sont définis.
 
 ## 3. Comportement de l'application Seerr {#3-seerr-application-behaviour}
 
-- **Pas de job de schéma de base de données au premier déploiement.** Le
-  `dist/index.js` de Seerr appelle `dbConnection.runMigrations()` explicitement à chaque
-  démarrage de pod, il n'y a donc pas de job d'initialisation dans ce module et
-  aucun n'est nécessaire. `initialization_jobs` est vide par défaut.
-- **La configuration initiale se fait entièrement dans l'interface web de
-  l'application.** Il n'y a aucune information d'identification d'administrateur
-  pré-remplie — connectez-vous au service et complétez l'assistant de
-  configuration de Seerr : serveur multimédia d'abord, puis Sonarr/Radarr.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes
-  deux `GET /api/v1/status`.
-- **Inspecter l'exécution du job (ne devrait rien afficher, par conception) :**
+- **Pas de job de schéma de base de données au premier déploiement.** Le fichier `dist/index.js` de Seerr appelle
+  `dbConnection.runMigrations()` explicitement à chaque démarrage de pod, il n'y a donc pas de
+  job d'initialisation dans ce module et aucun n'est nécessaire. `initialization_jobs` est vide
+  par défaut.
+- **L'administrateur est créé avant que Seerr n'écoute.** Un nouveau site Seerr affiche son
+  assistant d'installation à tout le monde : quiconque se connecte en premier avec un compte Plex, Jellyfin ou Emby
+  devient administrateur. Ce module neutralise ce comportement. Avant que Seerr n'écoute, la
+  commande de démarrage du conteneur crée un administrateur local sur un site qui n'a pas
+  d'utilisateur — avec l'e-mail dans `admin_email` et un mot de passe généré dans Secret Manager — et
+  marque le site comme configuré avec le type de serveur média indiqué dans `media_server_type`.
+  L'assistant de configuration publique n'est plus proposé, et la connexion via un serveur média
+  est désactivée. Un inconnu ne peut plus devenir administrateur en se connectant en premier
+  ou en nommant son propre serveur. Un site qui possède déjà des utilisateurs et sa propre configuration
+  n'est jamais modifié.
+- **Après l'installation.**
+  1. Lisez le mot de passe ; la sortie `admin_password_secret` nomme le secret :
+     ```bash
+     gcloud secrets versions access latest --secret=<admin_password_secret> --project "$PROJECT"
+     ```
+  2. Connectez-vous sur `/login` avec l'e-mail et le mot de passe (connexion « Compte Seerr »).
+  3. Saisissez le serveur média sous Paramètres (Settings). Pour Jellyfin ou Emby : son adresse et une
+     clé d'API créée dans le tableau de bord du serveur média. Jusqu'alors, la clé enregistrée est un
+     texte fictif (placeholder). Connectez ensuite Sonarr/Radarr.
+  4. Activez la connexion via le serveur média sous Paramètres → Utilisateurs (Settings → Users), si les utilisateurs
+     du serveur média doivent pouvoir se connecter.
+
+  La connexion d'un serveur Plex avec cet administrateur local n'est pas testée.
+- **`media_server_type` peut être modifié** et appliqué à nouveau tant qu'aucun serveur n'est
+  connecté. Par la suite, il est ignoré.
+- **Chemin de santé (health path).** Les sondes de démarrage et de vivacité ciblent toutes deux `GET /api/v1/status`.
+- **Inspecter l'exécution du job (ne doit rien renvoyer, par conception) :**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
   ```
 
-### ⚠ Le bug UID/GID de GCS-FUSE — le piège spécifique à GKE que ce module corrige {#-the-gcs-fuse-uidgid-bug--the-gke-specific-gotcha-this-module-fixes}
+### ⚠ Le bogue UID/GID de GCS-FUSE — la complexité spécifique à GKE que ce module corrige {#-the-gcs-fuse-uidgid-bug--the-gke-specific-gotcha-this-module-fixes}
 
-Le conteneur de Seerr s'exécute en tant que `uid=1000/gid=1000` (l'utilisateur
-`node` — confirmé via `docker run ghcr.io/seerr-team/seerr id`), et au premier démarrage
-tente `mkdir '/app/config/logs/'`.
+Le conteneur de Seerr s'exécute en tant que `uid=1000/gid=1000` (l'utilisateur `node` — confirmé
+via `docker run ghcr.io/seerr-team/seerr id`), et tente au premier démarrage
+`mkdir '/app/config/logs/'`.
 
-- **Sur Cloud Run**, l'intégration gcsfuse de la plateforme applique
-  automatiquement `uid:1000/gid:1000` au volume monté, cela fonctionne donc sans
+- **Sur Cloud Run**, l'intégration gcsfuse native de la plateforme
+  applique automatiquement `uid:1000/gid:1000` au volume monté, ce qui fonctionne sans
   configuration supplémentaire.
-- **Sur GKE**, le **pilote CSI GCS FUSE ne définit pas par défaut un UID
-  inscriptible.** Un montage `gcs_volumes` nu est détenu par root, et le
-  conteneur non-root boucle en cas de crash avec `EACCES: permission denied`.
+- **Sur GKE**, le **pilote CSI GCS FUSE n'attribue pas par défaut un UID inscriptible.**
+  Un montage `gcs_volumes` brut appartient à root, et le conteneur non-root
+  boucle sur les erreurs avec `EACCES: permission denied`.
 
-`Seerr_Common` corrige cela en définissant des `mount_options` explicites sur le
-volume de stockage qu'il déclare pour `/app/config` :
+`Seerr_Common` corrige cela en définissant explicitement `mount_options` sur le volume
+de stockage qu'il déclare pour `/app/config` :
 
 ```hcl
 mount_options = [
@@ -250,15 +272,13 @@ mount_options = [
 ]
 ```
 
-Il s'agit d'une classe de bugs connue dans ce catalogue — la même forme de
-défaillance a été précédemment trouvée et corrigée sur les variantes GKE de
-Paperless, CodeServer et CloudBeaver (voir la découverte "GKE gcsfuse UID/GID
-permission denied" du dépôt `CLAUDE.md`). Seerr est la dernière instance
-confirmée, maintenant corrigée au niveau `Seerr_Common` afin que les deux
-modules d'application héritent de la correction uniformément.
+Il s'agit d'une classe de bogue connue dans ce catalogue — la même forme de défaillance a
+été précédemment découverte et corrigée sur les variantes GKE de Paperless, CodeServer et CloudBeaver
+(voir la constatation « GKE gcsfuse UID/GID permission denied » dans le dépôt `CLAUDE.md`).
+Seerr est la dernière instance confirmée, désormais corrigée au niveau de `Seerr_Common`
+afin que les deux modules d'application héritent uniformément de la correction.
 
-**Indicateur de diagnostic**, si vous rencontrez ce symptôme sur un fork de ce
-module :
+**Indice de diagnostic**, si vous observez un jour ce symptôme sur une variante de ce module :
 
 ```bash
 kubectl describe pod -n "$NAMESPACE" <seerr-pod>
@@ -269,60 +289,61 @@ kubectl describe pod -n "$NAMESPACE" <seerr-pod>
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
-Les variables sont regroupées exactement telles qu'elles apparaissent sur la
-plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour
-Seerr sont listés ; toute autre entrée est héritée de
-[App_GKE](App_GKE.md) avec son comportement standard.
+Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls
+les paramètres spécifiques ou notables pour Seerr sont répertoriés ; chaque autre entrée est
+héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 
 ### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `seerr` | Nom de base des ressources. |
-| `application_display_name` | `Seerr` | Nom lisible par l'homme affiché dans l'interface utilisateur de la plateforme. |
-| `application_version` | `latest` | Tiré directement comme étiquette d'image `ghcr.io/seerr-team/seerr` — aucune étape de build n'est impliquée. |
+| `application_display_name` | `Seerr` | Nom explicite affiché dans l'interface de la plateforme. |
+| `application_version` | `latest` | Récupéré directement comme tag d'image `ghcr.io/seerr-team/seerr` — aucune étape de build impliquée. |
+| `admin_email` | `admin@example.com` | E-mail de connexion de l'administrateur du site. Sur un site sans utilisateur, le module crée cet administrateur avec un mot de passe généré (Secret Manager, sortie `admin_password_secret`) avant que le site ne soit accessible ; l'assistant d'installation n'est pas affiché. (ex. : `you@example.com`) |
+| `media_server_type` | `jellyfin` | Type de serveur média que vous connecterez : `jellyfin`, `emby` ou `plex`. Après l'installation, connectez-vous en tant qu'administrateur, saisissez le serveur sous Paramètres, puis activez la connexion via le serveur média sous Paramètres, Utilisateurs. Le type peut être modifié ici et appliqué de nouveau tant qu'aucun serveur n'est connecté. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et passage à l'échelle (Runtime & Scaling) {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `container_port` | `5055` | Confirmé via `docker run` local et déploiement en direct ; le service K8s et les sondes doivent tous être d'accord sur cette valeur. |
-| `container_image_source` | `prebuilt` | Seerr ne prend en charge que l'image officielle ; `Seerr_Common` la code également en dur en interne. |
-| `min_instance_count` / `max_instance_count` | `1` / `5` | Voir §6 ci-dessous. |
+| `container_port` | `5055` | Confirmé par des tests locaux `docker run` et un déploiement réel ; le Service K8s et les sondes doivent tous s'accorder sur cette valeur. |
+| `container_image_source` | `prebuilt` | Seerr ne prend en charge que l'image officielle ; `Seerr_Common` intègre également cela en dur en interne. |
+| `min_instance_count` / `max_instance_count` | `1` / `5` | Voir la section §6 ci-dessous. |
 
 ### Groupe 31 — Configuration du StatefulSet {#group-31--statefulset-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `false` | `settings.json` est un petit état JSON de fichier entier — sûr sur un volume GCS FUSE à `max_instance_count = 1`, donc un PVC de bloc est facultatif ici, contrairement aux applications SQLite en mode WAL de ce catalogue. |
+| `stateful_pvc_enabled` | `false` | `settings.json` est un petit état JSON sous forme de fichier complet — sans risque sur un volume GCS FUSE à `max_instance_count = 1`, de sorte qu'un PVC de type bloc est optionnel ici, contrairement aux applications SQLite en mode WAL de ce catalogue. |
 | `stateful_pvc_mount_path` | `/app/config` | Correspond au chemin de montage par défaut de GCS FUSE. |
-| `stateful_pvc_storage_class` | `standard` | HDD `pd-standard` — `settings.json` n'a pas besoin de IOPS élevées. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD `pd-standard` — `settings.json` n'a pas besoin de performances IOPS élevées. |
 
 ### Groupe 16 — Base de données {#group-16--database}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Requis — Seerr n'a pas de chemin non-Postgres. |
-| `application_database_name` / `application_database_user` | `seerr` / `seerr` | Transmis à `Seerr_Common`, injecté comme `DB_NAME`/`DB_USER`. |
-| `db_password_env_var_name` | `DB_PASS` | **Critique** — la source de données de Seerr lit spécifiquement `DB_PASS`, et non le `DB_PASSWORD` par défaut de la Fondation. |
+| `database_type` | `POSTGRES_15` | Obligatoire — Seerr n'a pas de chemin sans Postgres. |
+| `application_database_name` / `application_database_user` | `seerr` / `seerr` | Transmis à `Seerr_Common`, injecté en tant que `DB_NAME`/`DB_USER`. |
+| `db_password_env_var_name` | `DB_PASS` | **Critique** — La source de données de Seerr lit spécifiquement `DB_PASS`, et non la valeur par défaut du socle `DB_PASSWORD`. |
 
-### Groupe 11 — Automatisation de la charge de travail {#group-11--workload-automation}
+### Groupe 11 — Automatisation des charges de travail {#group-11--workload-automation}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Vide et reste généralement ainsi — `dbConnection.runMigrations()` s'exécute à chaque démarrage de pod au sein de l'application elle-même. |
+| `initialization_jobs` | `[]` | Vide et le reste généralement — `dbConnection.runMigrations()` s'exécute à chaque démarrage de pod à l'intérieur de l'application elle-même. |
 
 ### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `gcs_volumes` | `[]` | Le montage du bucket `storage` avec correction de permissions à `/app/config` est ajouté automatiquement (voir §3) ; utilisez ceci uniquement pour des volumes *supplémentaires*. |
+| `gcs_volumes` | `[]` | Le montage de seau `storage` avec correction des permissions sur `/app/config` est ajouté automatiquement (voir §3) ; à n'utiliser que pour des volumes *supplémentaires*. |
 
 ### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` / `liveness_probe` | HTTP `/api/v1/status` (via `Seerr_Common`) | Point de terminaison de statut JSON `200` non authentifié ; la valeur par défaut `variables.tf` de la variante (HTTP `/`) est remplacée par la valeur par défaut plus précise de `Seerr_Common`. |
+| `startup_probe` / `liveness_probe` | HTTP `/api/v1/status` (via `Seerr_Common`) | Point de terminaison d'état JSON non authentifié `200` ; la valeur par défaut propre à la variante `variables.tf` (HTTP `/`) est remplacée par la valeur par défaut plus précise de `Seerr_Common`. |
 
 ---
 
@@ -330,10 +351,11 @@ Seerr sont listés ; toute autre entrée est héritée de
 
 | Sortie | Description |
 |---|---|
-| `service_name` / `service_url` / `service_external_ip` | Identité et adresse du service Kubernetes. |
+| `service_name` / `service_url` / `service_external_ip` | Identité et adresse du Service Kubernetes. |
 | `database_instance_name` / `database_name` / `database_user` / `database_password_secret` | Identifiants de l'instance Cloud SQL et de la base de données Seerr. |
-| `storage_buckets` | Le bucket `storage` supportant `/app/config` (inutilisé comme montage si `stateful_pvc_enabled = true`). |
-| `kubernetes_ready` | Indique si la charge de travail a atteint l'état Prêt. |
+| `storage_buckets` | Le seau `storage` adossé à `/app/config` (inutilisé comme point de montage si `stateful_pvc_enabled = true`). |
+| `kubernetes_ready` | Indique si la charge de travail a atteint l'état Ready. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré de l'administrateur. |
 
 ---
 
@@ -342,27 +364,27 @@ Seerr sont listés ; toute autre entrée est héritée de
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si erroné |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| Variable d'environnement `DB_TYPE` | Laissez la valeur par défaut de `Seerr_Common` (`postgres`) intacte | **Critique** | `DB_TYPE` manquant/écrasé place silencieusement Seerr sur un fichier SQLite par pod effacé à chaque redémarrage. |
-| GCS FUSE `mount_options` sur `/app/config` | Laissez la correction `uid=1000`/`gid=1000` de `Seerr_Common` en place | **Critique** | Sans cela, le pod boucle en cas de crash avec `EACCES: permission denied` au premier démarrage — un mode de défaillance spécifique à GKE non observé sur Cloud Run. |
-| `db_password_env_var_name` | Laissez à `DB_PASS` | **Critique** | La source de données TypeORM de Seerr ne lit que `DB_PASS` ; le `DB_PASSWORD` par défaut de la Fondation n'est jamais lu seul. |
-| `max_instance_count` | Définissez `1` si les changements de paramètres ne doivent jamais être en concurrence | Moyen | `settings.json` est un fichier unique et mutable — des écritures concurrentes de plusieurs pods risquent une perte d'écriture. La valeur par défaut du module est `5`, plus lâche que la valeur sûre pour un seul rédacteur. |
-| `stateful_pvc_enabled` | Laissez `false` à moins d'avoir une raison spécifique pour le stockage par blocs | Faible | `settings.json` n'a pas besoin de verrouillage de fichier POSIX comme le ferait une application SQLite en mode WAL ; GCS FUSE est une valeur par défaut appropriée ici, contrairement aux applications qui nécessitent réellement un véritable périphérique de bloc. |
+| Variable d'environnement `DB_TYPE` | Laisser la valeur par défaut de `Seerr_Common` (`postgres`) inchangée | **Critique** | Une variable `DB_TYPE` manquante ou surchargée bascule silencieusement Seerr sur un fichier SQLite par pod effacé à chaque redémarrage. |
+| GCS FUSE `mount_options` sur `/app/config` | Conserver le correctif `uid=1000`/`gid=1000` de `Seerr_Common` en place | **Critique** | Sans cela, le pod boucle sur les erreurs (crash-loop) avec `EACCES: permission denied` au premier démarrage — un mode d'échec propre à GKE absent sur Cloud Run. |
+| `db_password_env_var_name` | Conserver la valeur `DB_PASS` | **Critique** | La source de données TypeORM de Seerr ne lit que `DB_PASS` ; la valeur par défaut du socle `DB_PASSWORD` seule n'est jamais lue. |
+| `admin_email` | Votre propre adresse | Moyen | C'est le nom de connexion de l'administrateur sur un site sans utilisateur. Le modifier ultérieurement ne change pas un administrateur existant. |
+| `media_server_type` | Le type de serveur que vous connecterez | Moyen | Il n'est appliqué que tant qu'aucun serveur média n'est connecté ; par la suite, il est ignoré. |
+| `max_instance_count` | Définir `1` si les modifications de paramètres ne doivent jamais entrer en conflit | Moyen | `settings.json` est un fichier mutable unique — des écritures simultanées provenant de plusieurs pods risquent d'entraîner la perte d'une écriture. La valeur par défaut du module est `5`, plus souple que la valeur sécurisée pour un écrivain unique. |
+| `stateful_pvc_enabled` | Laisser `false` sauf si vous avez une raison spécifique d'utiliser du stockage par blocs | Faible | `settings.json` n'a pas besoin de verrouillage de fichier POSIX de la même manière qu'une application SQLite en mode WAL ; GCS FUSE est un choix par défaut approprié ici, contrairement aux applications nécessitant véritablement un véritable périphérique de blocs. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — Workload Identity,
+Pour le comportement du socle mentionné tout au long de ce document — Workload Identity,
 ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC,
-sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La
-configuration d'application spécifique à Seerr partagée avec la variante Cloud
-Run est décrite dans **[Seerr_Common](Seerr_Common.md)**.
-
-<!-- related-guides -->
+sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La configuration
+d'application spécifique à Seerr partagée avec la variante Cloud Run est décrite dans
+**[Seerr_Common](Seerr_Common.md)**.
 
 ## Guides associés {#related-guides}
 
 - [Lab pratique : Seerr sur GKE Autopilot](../labs/Seerr_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Seerr sur Google Cloud Run](Seerr_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.
 - [Seerr Common — Configuration d'application partagée](Seerr_Common.md) — la configuration partagée par les deux cibles de déploiement.
-- Déployé aux côtés de [Jellyfin sur GKE Autopilot](Jellyfin_GKE.md), [Prowlarr sur GKE Autopilot](Prowlarr_GKE.md), [Jellystat sur GKE Autopilot](Jellystat_GKE.md), [Homepage sur GKE Autopilot](Homepage_GKE.md) dans la solution **Serveur multimédia**.
+- Déployé aux côtés de [Jellyfin sur GKE Autopilot](Jellyfin_GKE.md), [Prowlarr sur GKE Autopilot](Prowlarr_GKE.md), [Jellystat sur GKE Autopilot](Jellystat_GKE.md), [Homepage sur GKE Autopilot](Homepage_GKE.md) dans la solution **Media Server**.

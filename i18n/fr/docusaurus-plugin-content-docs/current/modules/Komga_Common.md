@@ -3,185 +3,109 @@ title: "Komga Common — Configuration d'application partagée"
 description: "Référence de configuration partagée pour le module Komga — paramètres de la couche application consommés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/Komga_Common.md @ 15fd4c7 sha256:77536ea521dd -->
+<!-- translated-from: docs/modules/Komga_Common.md @ 2ea88681 sha256:726e7a7e1c45 -->
 
 # Komga Common — Configuration d'application partagée {#komga-common--shared-application-configuration}
 
-`Komga_Common` est la **couche d'application partagée** pour Komga. Elle n'est pas déployée
-seule ; elle fournit plutôt la configuration spécifique à Komga sur laquelle
-[Komga_GKE](Komga_GKE.md) et [Komga_CloudRun](Komga_CloudRun.md) s'appuient,
-de sorte que les deux variantes de plateforme se comportent de manière identique
-là où cela compte. Les utilisateurs finaux ne configurent jamais cette couche
-directement — elle n'a pas ses propres entrées d'interface utilisateur de
-déploiement — mais comprendre ce qu'elle fournit explique les valeurs par défaut
-que vous voyez dans la documentation de la plateforme.
+`Komga_Common` est la **couche application partagée** pour Komga. Elle n'est pas déployée seule ; elle fournit à la place la configuration spécifique à Komga sur laquelle s'appuient [Komga_GKE](Komga_GKE.md) et [Komga_CloudRun](Komga_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où c'هم important. Les utilisateurs finaux ne configurent jamais directement cette couche — elle n'a pas ses propres entrées d'interface de déploiement — mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute Komga, consultez les guides de
-la plateforme ([Komga_GKE](Komga_GKE.md), [Komga_CloudRun](Komga_CloudRun.md))
-et les guides de base ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
-[App_Common](App_Common.md)).
+Pour l'infrastructure qui provisionne et exécute réellement Komga, consultez les guides de plateforme ([Komga_GKE](Komga_GKE.md), [Komga_CloudRun](Komga_CloudRun.md)) et les guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 
 ---
 
-## 1. Ce que cette couche fournit {#1-what-this-layer-provides}
+## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
 
-| Domaine | Fourni par Komga_Common | Où cela apparaît |
+| Zone | Fourni par Komga_Common | Où cela apparaît |
 |---|---|---|
-| Authentification | **Aucun secret généré** — le compte administrateur est créé via l'assistant de configuration de première exécution de Komga à `/` | Interface utilisateur web de Komga lors du premier accès |
-| Image de conteneur | L'image officielle pré-construite `gotson/komga`, déployée directement (aucune étape de build) | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | **Aucun** — Komga utilise une base de données SQLite embarquée (`database.sqlite`, mode WAL) sous `/config` (`database_type = "NONE"`) | §Base de données dans les guides de la plateforme |
-| Amorçage de la base de données | **Aucun** — il n'y a pas de job `db-init` ; Komga gère son propre stockage et son schéma (les migrations Flyway s'exécutent automatiquement au démarrage) | n/a |
-| Stockage d'objets | Déclare le bucket **Cloud Storage** `storage` qui soutient `/config` sur Cloud Run (et sur GKE lorsque le PVC de bloc est désactivé) | Sortie `storage_buckets` |
-| Paramètres de base | Définit le port de conteneur `25600` et, éventuellement, le dimensionnement du tas JVM via `JAVA_TOOL_OPTIONS` | Comportement de l'application dans les guides de la plateforme |
-| Vérifications de santé | Fournit les sondes de démarrage/vivacité par défaut ciblant `/actuator/health` | §Observabilité dans les guides de la plateforme |
+| Authentification | Génère le mot de passe du premier administrateur (`admin_email`) et crée cet utilisateur avant qu'un nouveau site ne soit accessible | Sortie `admin_password_secret` |
+| Image de conteneur | Une image légère construite avec Cloud Build au-dessus de `gotson/komga` officielle | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | **Aucun** — Komga utilise une base de données SQLite intégrée (`database.sqlite`, mode WAL) sous `/config` (`database_type = "NONE"`) | §Database dans les guides de plateforme |
+| Bootstrap de la base de données | **Aucun** — il n'y a pas de job `db-init` ; Komga gère son propre stockage et son schéma (les migrations Flyway s'exécutent automatiquement au démarrage) | S/O |
+| Stockage objet | Déclare le seau **Cloud Storage** `storage` qui prend en charge `/config` sur Cloud Run (et sur GKE lorsque le PVC de type bloc est désactivé) | Sortie `storage_buckets` |
+| Paramètres principaux | Définit le port du conteneur `25600` et, éventuellement, le dimensionnement du tas JVM via `JAVA_TOOL_OPTIONS` | Comportement de l'application dans les guides de plateforme |
+| Contrôles de santé | Fournit les sondes de démarrage / de vivacité par défaut ciblant `/actuator/health` | §Observability dans les guides de plateforme |
 
 ---
 
 ## 2. Secrets dans Secret Manager {#2-secrets-in-secret-manager}
 
-Komga n'a **aucun secret de service injectable**. Contrairement aux applications
-s'appuyant sur une base de données, il ne nécessite pas de clé de chiffrement,
-de jeton administrateur ou de secret de signature JWT fourni par l'opérateur
-pour être créé à l'avance — le compte administrateur est créé de manière
-interactive via l'**assistant de configuration de première exécution** la
-première fois que vous ouvrez l'interface utilisateur web à `/`, et il n'y a
-pas de chemin API/CLI pour l'amorcer de manière non interactive.
+Le seul secret généré est le mot de passe du premier administrateur. La variable des wrappers `admin_email` (valeur par défaut `admin@example.com`) définit l'e-mail de connexion de cet utilisateur. Sur un nouveau site, le point d'entrée de l'image lance Komga uniquement sur localhost, crée l'administrateur, puis ouvre le site. Komga ne nécessite aucune clé de chiffrement, aucun jeton d'administrateur ni aucun secret de signature JWT fourni par l'opérateur.
 
-En conséquence, les deux sorties de secrets de la couche Common sont vides :
+Le secret n'est lu que tant que le site n'a pas d'utilisateur : un site existant conserve ses comptes, et un mot de passe modifié dans Komga n'est pas réécrit. Avec `container_image_source = "prebuilt"`, l'image officielle s'exécute sans modification et n'utilise pas le secret.
 
-- `secret_ids` — `{}` (transmis à la fondation en tant que `module_secret_env_vars`)
-- `secret_values` — `{}` (transmis en tant que carte de valeurs de secrets explicite)
+Le mot de passe est transmis en tant que `RAD_ADMIN_PASSWORD` via deux sorties :
 
-Elles sont conservées en tant que sorties uniquement pour que les wrappers
-CloudRun/GKE puissent les connecter uniformément aux applications qui *ont* des
-secrets générés. Il n'y a rien à récupérer de Secret Manager pour un
-déploiement Komga standard ; tous les secrets que vous ajoutez manuellement via
-l'entrée `secret_environment_variables` de la plateforme sont les seules entrées que vous trouverez :
+- `secret_ids` (transmis au socle en tant que `module_secret_env_vars`)
+- `secret_values` (transmis sous forme de correspondance explicite de valeurs de secrets)
+
+Les secrets que vous ajoutez vous-même via l'entrée `secret_environment_variables` de la plateforme sont listés à côté :
 
 ```bash
 # List secrets for this deployment (names include the resource prefix):
 gcloud secrets list --project "$PROJECT" --filter="name~komga"
 ```
 
-Voir [App_Common](App_Common.md) pour le secret partagé et le modèle Workload
-Identity.
+Consultez [App_Common](App_Common.md) pour le secret partagé et le modèle Workload Identity.
 
 ---
 
-## 3. Moteur de base de données et amorçage {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
-Komga ne prend **pas** en charge une base de données externe. Tout son état —
-l'index de la bibliothèque, les comptes d'utilisateurs, la progression de la
-lecture, les signets, les collections et les paramètres — réside dans une
-**base de données SQLite embarquée** (`database.sqlite`, mode WAL) écrite sous `/config`,
-aux côtés de l'index de recherche en texte intégral Lucene, du cache de
-miniatures, de la file d'attente des tâches (`tasks.sqlite`) et des journaux. Confirmé
-via une demande de fonctionnalité en amont de Komga (problème #1327, ouvert et
-non implémenté) — il n'y a pas d'option de base de données externe à activer.
-Par conséquent :
+Komga ne prend **pas** en charge de base de données externe. Tout son état — l'index de la bibliothèque, les comptes d'utilisateurs, la progression de la lecture, les signets, les collections et les paramètres — réside dans une **base de données SQLite intégrée** (`database.sqlite`, mode WAL) écrite sous `/config`, aux côtés de l'index de recherche en texte intégral Lucene, du cache de miniatures, de la file d'attente des tâches (`tasks.sqlite`) et des journaux. Confirmé via une demande de fonctionnalité en amont de Komga (ticket #1327, ouvert et non implémenté) — il n'y a pas d'option de base de données externe à activer. Par conséquent :
 
-- `database_type = "NONE"` — aucune instance Cloud SQL, base de données ou utilisateur n'est
-  créé pour Komga.
-- Il n'y a **pas de job `db-init`** — Komga exécute ses propres migrations de
-  schéma Flyway au premier démarrage (confirmé via les journaux de conteneur
-  locaux : `org.flywaydb.core.FlywayExecutor`) ; rien n'a besoin d'être amorcé à l'avance.
-- Aucune extension PostgreSQL, aucun plugin MySQL et aucun Redis ne sont
-  impliqués.
+- `database_type = "NONE"` — aucune instance Cloud SQL, aucune base de données et aucun utilisateur ne sont créés pour Komga.
+- Il n'y a **pas de job `db-init`** — Komga exécute ses propres migrations de schéma Flyway au premier démarrage (confirmé via les journaux du conteneur local : `org.flywaydb.core.FlywayExecutor`) ; rien n'a besoin d'être amorcé à l'avance.
+- Aucune extension PostgreSQL, aucun plugin MySQL et aucun Redis ne sont impliqués.
 
-Étant donné que la base de données est un fichier sur le volume persistant
-`/config`, la durabilité est fonction du backend de stockage, et non d'un service
-de base de données géré (voir §5 et §7). Si vous avez besoin de tâches de
-chargement ou de migration de données personnalisées, vous pouvez fournir votre
-propre `initialization_jobs` ; aucune n'est fournie par défaut.
+La base de données étant un fichier sur le volume persistant `/config`, la durabilité est fonction du backend de stockage, et non d'un service de base de données managé (voir §5 et §7). Si vous avez besoin de tâches personnalisées de chargement de données ou de migration, vous pouvez fournir votre propre `initialization_jobs` ; aucune n'est fournie par défaut.
 
 ---
 
 ## 4. Image de conteneur {#4-container-image}
 
-Komga fournit une **image multi-architecture véritablement pré-construite**
-(`gotson/komga`) — confirmée via `docker pull` + `docker inspect` local (Point d'entrée : `java -jar application.jar
---spring.config.additional-location=file:/config/`).
-Aucun Dockerfile personnalisé ou étape Cloud Build n'est utilisé :
+Komga propose une image multi-architecture (`gotson/komga`). Ce module construit une image légère par-dessus :
 
-- **`image_source = "prebuilt"`** — la fondation déploie `gotson/komga:<version>` directement.
-- **`enable_image_mirroring = true`** par défaut met toujours en miroir l'image dans Artifact Registry
-  via une copie sensible au digest (`mirror-image.sh`), évitant les limites de débit de
-  Docker Hub — il s'agit d'une copie, pas d'une reconstruction.
-- **`application_version`** est transmis directement comme étiquette d'image (par exemple
-  `"latest"`, `"1.25.0"`) — aucun ARG de build spécifique à l'application n'est
-  nécessaire, contrairement aux modules qui encapsulent une image via un
-  Dockerfile de build personnalisé mince.
+- **`image_source = "custom"`** — Cloud Build exécute `scripts/Dockerfile` (`FROM gotson/komga:<version>`), qui ajoute uniquement le point d'entrée créant l'administrateur avant qu'un nouveau site ne soit accessible.
+- **`container_image_source = "prebuilt"`** dans le wrapper déploie l'image officielle sans modification. Un nouveau site n'a alors pas d'administrateur jusqu'à ce que le premier visiteur en crée un.
+- **`application_version`** est transmis comme argument de build `KOMGA_VERSION` et utilisé comme tag d'image (par ex. `"latest"`, `"1.25.0"`).
 
 ---
 
-## 5. Paramètres d'application de base {#5-core-application-settings}
+## 5. Paramètres principaux de l'application {#5-core-application-settings}
 
-`Komga_Common` établit l'environnement minimal dont Komga a besoin pour démarrer au
-premier lancement et écrire son état sur le volume persistant :
+`Komga_Common` établit l'environnement minimal dont Komga a besoin pour démarrer lors du premier lancement et écrire son état sur le volume persistant :
 
-- **Port de conteneur `25600`** — Komga sert HTTP sur le port 25600 par défaut
-  (confirmé via le `EXPOSE` de l'image), correspondant au `container_port` du module.
-- **Répertoire d'état fixe `/config`** — défini via la valeur par défaut de
-  l'environnement `KOMGA_CONFIGDIR` de l'image (confirmé via `docker inspect`). La
-  configuration de Komga, la base de données SQLite embarquée, l'index de
-  recherche Lucene, le cache de miniatures, la file d'attente des tâches et les
-  journaux résident tous sous ce répertoire unique.
-- **Dimensionnement optionnel du tas JVM** — `jvm_heap_max` (vide par défaut), lorsqu'il
-  est défini, injecte `JAVA_TOOL_OPTIONS = "-Xmx<value>"` ; confirmé respecté par la JVM Eclipse Temurin de
-  l'image via des tests de conteneur locaux (`Picked up
+- **Port du conteneur `25600`** — Komga dessert HTTP sur le port 25600 par défaut (confirmé via `EXPOSE` de l'image), ce qui correspond à `container_port` du module.
+- **Répertoire d'état fixe `/config`** — défini via la valeur par défaut de la variable d'environnement `KOMGA_CONFIGDIR` de l'image (confirmée via `docker inspect`). La configuration de Komga, la base de données SQLite intégrée, l'index de recherche Lucene, le cache de miniatures, la file d'attente des tâches et les journaux résident tous dans ce répertoire unique.
+- **Dimensionnement optionnel du tas JVM** — `jvm_heap_max` (vide par défaut), lorsqu'il est défini, injecte `JAVA_TOOL_OPTIONS = "-Xmx<value>"` ; son respect par la JVM Eclipse Temurin de l'image est confirmé par des tests de conteneur locaux (`Picked up
   JAVA_TOOL_OPTIONS`).
-- **Aucun paramètre de télémétrie, de file d'attente ou de mode d'exécution**
-  — il n'y a rien de plus à configurer au démarrage ; le reste de la
-  configuration (compte administrateur, bibliothèques) se fait via l'assistant
-  de première exécution de l'interface utilisateur web.
+- **Aucun paramètre de télémétrie, de file d'attente ou de mode d'exécution** — il n'y a rien de plus à configurer au démarrage ; l'administrateur ajoute les bibliothèques dans l'interface web.
 
 Montage spécifique à la plateforme de `/config` :
 
-- **Cloud Run** monte le partage Filestore (NFS) à `/config` (`Komga_CloudRun` par
-  défaut `enable_nfs = true`, `nfs_mount_path = "/config"`) et définit `enable_gcs_storage_volume = false`. Bien que `/config` soit sur
-  NFS, ce module définit `KOMGA_DATABASE_CHECKLOCALFILESYSTEM` et `KOMGA_TASKSDB_CHECKLOCALFILESYSTEM` à `false` : les vérifications
-  de démarrage de Komga rejettent tout système de fichiers réseau par type,
-  bien que NFS fournisse le verrouillage dont SQLite a besoin. Le bucket
-  `storage` est monté à `/config` via GCS FUSE uniquement si NFS ne l'est pas.
-- **GKE** avec `stateful_pvc_enabled = true` (par défaut) monte un PVC de bloc à `/config` et
-  définit `enable_gcs_storage_volume = false` pour éviter un double montage au même chemin (l'absence de
-  verrouillage de fichier réel de gcsfuse corromprait également les fichiers
-  WAL SQLite de Komga).
+- **Cloud Run** monte le partage Filestore (NFS) sur `/config` (`Komga_CloudRun` par défaut `enable_nfs = true`, `nfs_mount_path = "/config"`) et définit `enable_gcs_storage_volume = false`. Bien que `/config` soit sur NFS, ce module définit `KOMGA_DATABASE_CHECKLOCALFILESYSTEM` et `KOMGA_TASKSDB_CHECKLOCALFILESYSTEM` sur `false` : les vérifications de démarrage de Komga rejetteront tout système de fichiers réseau par type, bien que NFS fournisse le verrouillage dont SQLite a besoin. Le seau `storage` est monté sur `/config` via GCS FUSE uniquement si NFS ne l'est pas.
+- **GKE** avec `stateful_pvc_enabled = true` (par défaut) monte un PVC de type bloc sur `/config` et définit `enable_gcs_storage_volume = false` pour éviter un double montage au même chemin (l'absence de véritable verrouillage de fichiers de gcsfuse corromprait également les fichiers WAL SQLite de Komga).
 
-Notez que ce module ne persiste que le répertoire d'**état** de Komga. Le
-contenu réel de la bibliothèque (bandes dessinées, mangas) est censé être fourni
-via des volumes montés — `gcs_volumes` supplémentaires ou un montage NFS — que vous
-enregistrez ensuite comme bibliothèques dans l'interface utilisateur de Komga.
+Notez que ce module ne persiste que le répertoire d'**état** de Komga. Le contenu réel de la bibliothèque (bandes dessinées, mangas) doit être fourni par des volumes montés — un `gcs_volumes` supplémentaire ou un montage NFS — que vous enregistrez ensuite en tant que bibliothèques dans l'interface de Komga.
 
 ---
 
-## 6. Comportement de la sonde de santé {#6-health-probe-behaviour}
+## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
-Les sondes de démarrage et de vivacité émettent toutes deux un **HTTP GET
-`/actuator/health`**, le point de terminaison public et non authentifié de Spring Boot
-Actuator de Komga qui renvoie `200 {"status":"UP"}` une fois que le serveur est en service —
-confirmé via des tests de conteneur locaux. **N'utilisez pas** `/api/v1/actuator/health` — le
-préfixe d'API versionné est protégé par authentification et renvoie `401 Unauthorized` même
-lorsque l'application est saine.
+Les sondes de démarrage et de vivacité émettent toutes deux un **HTTP GET `/actuator/health`**, l'endpoint public et non authentifié de Spring Boot Actuator de Komga qui renvoie `200 {"status":"UP"}` une fois que le serveur est opérationnel — ce qui a été confirmé par des tests de conteneur locaux. **N'utilisez pas** `/api/v1/actuator/health` — le préfixe d'API versionné est protégé par authentification et renvoie `401 Unauthorized` même lorsque l'application est saine.
 
-- **Sonde de démarrage** — `initial_delay = 15s`, `timeout = 5s`, `period = 10s`, `failure_threshold = 10`.
+- **Sonde de démarrage** — `initial_delay = 15s`, `timeout = 5s`, `period = 10s`, `failure_threshold = 55`.
 - **Sonde de vivacité** — `initial_delay = 30s`, `timeout = 5s`, `period = 30s`, `failure_threshold = 3`.
 
 ---
 
-## 7. Stockage d'objets {#7-object-storage}
+## 7. Stockage objet {#7-object-storage}
 
-Un seul bucket **Cloud Storage** est déclaré ici et provisionné par la
-fondation, qui accorde également l'accès au compte de service de la charge de
-travail :
+Un unique seau **Cloud Storage** est déclaré ici et provisionné par le socle, qui accorde également l'accès au compte de service de la charge de travail :
 
-- **`name_suffix = "storage"`**, classe de stockage **STANDARD**, `force_destroy = true`,
-  versioning désactivé, avec `public_access_prevention = "enforced"`.
-- Le bucket `location` est laissé vide afin que la fondation le résolve via la
-  région de déploiement auto-découverte (évitant un remplacement forcé du
-  bucket à emplacement immuable lors d'un nouvel apply inter-régions).
-- Il soutient `/config` via GCS FUSE uniquement lorsque ni NFS (par défaut de
-  Cloud Run) ni un PVC de bloc (par défaut de GKE) n'y est monté.
+- **`name_suffix = "storage"`**, classe de stockage **STANDARD**, `force_destroy = true`, versioning désactivé, avec `public_access_prevention = "enforced"`.
+- Le seau `location` est laissé vide afin que le socle le résolve via la région de déploiement découverte automatiquement (évitant un remplacement forcé du seau à emplacement immuable lors d'un nouvel apply inter-région).
+- Il prend en charge `/config` via GCS FUSE uniquement lorsque ni NFS (par défaut sur Cloud Run) ni un PVC de type bloc (par défaut sur GKE) n'y est monté.
 
 Listez-le avec :
 
@@ -189,21 +113,11 @@ Listez-le avec :
 gcloud storage buckets list --project "$PROJECT"
 ```
 
-**Note sur le type de stockage.** Le `/config` de Komga contient une base de
-données SQLite en mode WAL, qui nécessite un véritable verrouillage de fichier
-pour rester cohérente — gcsfuse ne le fournit pas. Sur GKE, le PVC de bloc
-(`stateful_pvc_enabled = true`) le fournit ; sur Cloud Run, le partage NFS le fait. Sur GCS FUSE, les
-bases de données ne sont pas persistantes, ne faites donc pas fonctionner
-`/config` là-bas.
+**Remarque sur le type de stockage.** L'élément `/config` de Komga contient une base de données SQLite en mode WAL, qui nécessite un véritable verrouillage de fichiers pour rester cohérente — gcsfuse ne fournit pas cela. Sur GKE, le PVC de type bloc (`stateful_pvc_enabled = true`) le fournit ; sur Cloud Run, le partage NFS le fait. Sur GCS FUSE, les bases de données ne sont pas persistées, n'exécutez donc pas `/config` dessus.
 
 ---
 
-Pour la configuration spécifique à Komga et orientée utilisateur (variables par
-groupe, sorties et comment explorer chaque service depuis la Console et la CLI),
-consultez les guides de la plateforme : **[Komga_GKE](Komga_GKE.md)** et
-**[Komga_CloudRun](Komga_CloudRun.md)**.
-
-<!-- related-guides -->
+Pour la configuration spécifique à Komga et destinée à l'utilisateur (variables par groupe, sorties et méthodes d'exploration de chaque service depuis la Console et la CLI), consultez les guides de plateforme : **[Komga_GKE](Komga_GKE.md)** et **[Komga_CloudRun](Komga_CloudRun.md)**.
 
 ## Guides associés {#related-guides}
 
