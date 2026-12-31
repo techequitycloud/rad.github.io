@@ -3,7 +3,7 @@ title: "ActualBudget sur Google Cloud Run"
 description: "Référence de configuration pour déployer ActualBudget sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/ActualBudget_CloudRun.md @ 2ea88681 sha256:df7609396e33 -->
+<!-- translated-from: docs/modules/ActualBudget_CloudRun.md @ 11f6b7b5 sha256:8e710e9b8759 -->
 
 # ActualBudget sur Google Cloud Run {#actualbudget-on-google-cloud-run}
 
@@ -287,8 +287,6 @@ Comportement standard d'App_CloudRun — consultez [App_CloudRun](App_CloudRun.m
 | `create_cloud_storage` | `true` | Le bucket de données `storage` est toujours déclaré par `ActualBudget_Common`. |
 | `gcs_volumes` | `[]` | Montages GCS FUSE supplémentaires ; le montage de stockage `/data` est ajouté automatiquement. |
 | `enable_nfs` | `false` | Non nécessaire — la persistance réside sur le bucket GCS. |
-
-Sur Cloud Run, n'ajoutez pas et ne supprimez pas de bucket personnel (`gcs_volumes`) et ne modifiez pas `enable_nfs` pendant que le site est utilisé : l'ancienne et la nouvelle version pourraient alors écrire dans les données en même temps et les corrompre. En attendant une version ultérieure, faites ce choix lors de la première installation du site.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 

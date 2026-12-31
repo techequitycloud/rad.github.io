@@ -3,7 +3,7 @@ title: "Activepieces on GKE Autopilot"
 description: "Configuration reference for deploying Activepieces on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Activepieces_GKE.md @ 2ea88681 sha256:c2899ccc673e -->
+<!-- translated-from: docs/modules/Activepieces_GKE.md @ 11f6b7b5 sha256:57df37376fc5 -->
 
 # Activepieces on GKE Autopilot {#activepieces-on-gke-autopilot}
 
@@ -452,7 +452,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusque-là reste où il est et n'est pas copié.
 
 ### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
 

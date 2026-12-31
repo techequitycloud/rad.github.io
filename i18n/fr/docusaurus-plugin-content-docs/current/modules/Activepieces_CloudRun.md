@@ -3,7 +3,7 @@ title: "Activepieces sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement d'Activepieces sur Google Cloud Run avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Activepieces_CloudRun.md @ 2ea88681 sha256:5decdc131c07 -->
+<!-- translated-from: docs/modules/Activepieces_CloudRun.md @ 11f6b7b5 sha256:15c7efcbf74b -->
 
 # Activepieces sur Google Cloud Run {#activepieces-on-google-cloud-run}
 
@@ -313,7 +313,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — consultez [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
-N'activez pas `enable_cloud_deploy` sur un site contenant déjà des données : dans de nombreuses applications, les environnements intermédiaires travaillent sur les données du site principal.
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque environnement intermédiaire possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusque-là reste où il est et n'est pas copié.
 
 ### Group 9 — Load Balancer, CDN & Image Retention {#group-9--load-balancer-cdn--image-retention}
 
