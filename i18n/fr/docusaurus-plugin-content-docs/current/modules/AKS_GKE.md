@@ -109,7 +109,7 @@ Le module provisionne l'infrastructure dans les deux clouds. Lors d'un apply, il
 
 ---
 
-## 2. Cloud Services & How to Explore Them {#2-cloud-services--how-to-explore-them}
+## 2. Services Cloud et comment les explorer {#2-cloud-services--how-to-explore-them}
 
 Le côté Google Cloud s'explore avec `gcloud` et `kubectl` ; le côté Azure avec la CLI `az`. Définissez `PROJECT` sur votre projet Google Cloud, `GCP_LOCATION` sur la région de la flotte et `CLUSTER` sur le nom du cluster rattaché (la valeur de `cluster_name_prefix`). Confirmez le nom exact de l'adhésion avec `gcloud container fleet memberships list`.
 
