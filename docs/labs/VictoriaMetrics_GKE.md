@@ -604,7 +604,7 @@ apply to an inline cluster.
 | `termination_grace_period_seconds` | `60` | Yes | Seconds Kubernetes waits after SIGTERM before forcibly terminating. Increase to allow VictoriaMetrics to flush in-flight writes. Valid range: 0–3600. (e.g., 60) |
 | `enable_network_segmentation` | `false` | **No** | Enable Kubernetes NetworkPolicies for micro-segmentation. (e.g., false) |
 | `gke_cluster_name` | `""` | **No** | Name of the GKE cluster to deploy into. Leave empty to auto-discover. (e.g., 'gke-cluster-1') |
-| `namespace_name` | `""` | **No** | Kubernetes namespace for deployment. Leave empty to auto-generate from application_name and tenant_id. (e.g., 'victoriametrics-prod'). Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `namespace_name` | `""` | **No** | Kubernetes namespace for deployment. Leave empty to auto-generate from application_name and tenant_id. (e.g., 'victoriametrics-prod'). An installed site keeps its namespace: an update that changes it is refused, because it would delete the site with its disks. To move, make a new deployment and restore a backup into it. |
 | `session_affinity` | `"None"` | Yes | Session affinity mode for the Kubernetes Service. (e.g., 'None' or 'ClientIP') |
 | `deployment_timeout` | `1800` | Yes | Maximum seconds Terraform waits for the Kubernetes rollout to complete. (e.g., 1800) |
 | `gke_cluster_selection_mode` | `"primary"` | Yes | Strategy for choosing target GKE cluster. (e.g., 'primary') Not shown in the form: this setting has no effect; the platform finds the cluster by itself. |
@@ -772,8 +772,8 @@ A sample that comes back after the pod was replaced was read from the PVC, not f
 
 #### Watch out for
 
-- Raising `stateful_pvc_size` later does not resize an existing claim through this module. Size it
-  for retention up front. Not tested.
+- A larger `stateful_pvc_size` grows the existing disk during the next update. A disk cannot shrink:
+  a smaller size stops in the plan.
 - `stateful_fs_group` is create-time only on a StatefulSet.
 - Deleting the deployment (Task 6) deletes the PVC and every sample in it.
 - A StatefulSet update occasionally fails with *"Missing Resource Identity After Update"* (a
@@ -1121,7 +1121,7 @@ additional_services = []
 | `github_app_installation_id` | `""` | Yes | GitHub App installation ID. |
 | `cicd_trigger_config` | see `variables.tf` | Yes | Cloud Build trigger configuration for automated CI/CD pipeline. Example: &#123; branch_pattern = "^main$", included_files = [], ignored_files = [], trigger_name = null, description = "Automated build and deployment trigger", substitutions = &#123; } }. |
 | `enable_cloud_deploy` | `false` | **No** | Enable Google Cloud Deploy for a managed Dev → Staging → Prod promotion pipeline. Requires enable_cicd_trigger = true. |
-| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered list of Cloud Deploy pipeline stages. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered list of Cloud Deploy pipeline stages. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
 #### Step 1 — Configure

@@ -279,9 +279,9 @@ policies are available (disabled by default).
   module: the image has no browser and there is no beat process.
 - **Health path.** Readiness/liveness probes target `/health`, which returns HTTP 200
   when the Gunicorn worker pool is ready.
-- **Admin login.** The admin credentials are set through the environment variables
-  `SUPERSET_ADMIN_USERNAME`, `SUPERSET_ADMIN_EMAIL`, and `SUPERSET_ADMIN_PASSWORD`.
-  The password defaults to the value of `SUPERSET_SECRET_KEY` when not explicitly set.
+- **Admin login.** The user name is `admin`, unless you set `SUPERSET_ADMIN_USERNAME`. The
+  first password is generated and stored in the Secret Manager secret named by the output
+  `admin_password_secret`. Change it after the first sign-in.
 
 ---
 
@@ -391,7 +391,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — Filesystem (NFS)
 

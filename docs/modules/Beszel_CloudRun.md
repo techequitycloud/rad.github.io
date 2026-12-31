@@ -337,8 +337,6 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `gcs_volumes` | `[]` | Extra GCS Fuse mounts (requires gen2). Do not mount one at `/beszel_data`. |
 | `create_cloud_storage` | `true` | Provision the declared storage bucket(s). |
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 ### Group — Database Backend
 
 | Variable | Default | Description |

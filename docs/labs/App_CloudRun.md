@@ -788,7 +788,7 @@ The sibling service, job and trigger are deleted, and the main revision returns 
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Yes | `branch_pattern`, `included_files`, `ignored_files`, `trigger_name`, `description`, `substitutions`. |
 | `enable_cloud_deploy` | `false` | **No** | Creates a Cloud Deploy pipeline and one service per stage. Requires `enable_cicd_trigger` (plan-time check). |
 | `cicd_enable_cloud_deploy` | `false` | Yes | Trigger creates Cloud Deploy releases instead of updating the service. Requires `enable_cloud_deploy` (plan-time check). |
-| `cloud_deploy_stages` | dev, staging, prod (prod requires approval) | **No** | Ordered stages: `name`, `target_name`, `service_name`, `project_id`, `region`, `require_approval`, `auto_promote`. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | dev, staging, prod (prod requires approval) | **No** | Ordered stages: `name`, `target_name`, `service_name`, `project_id`, `region`, `require_approval`, `auto_promote`. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | No | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in Services_GCP (binauthz_evaluation_mode). |
 | `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | `ALWAYS_ALLOW` (every image runs), `REQUIRE_ATTESTATION` (only signed images run) or `ALWAYS_DENY`. The policy counts for the whole project; a strict policy that already exists is kept. |
 

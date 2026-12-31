@@ -375,7 +375,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `enable_binary_authorization`, `binauthz_evaluation_mode` (not referenced —
 setting it has no effect on this application module).
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — NFS & Custom SQL
 
@@ -410,8 +410,6 @@ Do not switch `enable_cloud_deploy` on for a site with data yet: in many applica
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 | `enable_redis` | `true` (variable default) | **Inert.** `main.tf` hardcodes `enable_redis = false` on the `App_CloudRun` call regardless of this value — Qdrant has no caching dependency. |
 | `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | **Inert** — never forwarded, since Redis is hardcoded off. |
-
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
 
 ### Group 12 — Database Backend
 

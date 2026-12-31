@@ -23,7 +23,7 @@ not interact with this module directly; you interact with it through the variabl
 platforms:
 
 1. **Auto-generated admin secret** — creates `ODOO_MASTER_PASS` in Secret Manager.
-2. **Container image wiring** — sets the image source (`custom`), version channel (`18.0` by
+2. **Container image wiring** — sets the image source (`custom`), Odoo version (`20.0` by
    default), and all Odoo-specific environment variables.
 3. **Storage definitions** — defines the `odoo-addons` GCS bucket for custom and community
    addons.
@@ -57,14 +57,10 @@ To use a specific master password instead of the generated one, pass a value for
 
 ## 3. Container Image & Custom Build
 
-Odoo is deployed from a **custom Ubuntu Noble image** built by Cloud Build from the Dockerfile
+Odoo is deployed from a **custom image** built by Cloud Build from the Dockerfile
 in `Odoo_Common/scripts/`. The build:
 
-- Installs Odoo Community Edition from the official Odoo nightly `.deb` package repository
-  for the selected version channel (default `18.0`).
-- Installs `wkhtmltopdf` for PDF report generation (invoices, sales orders, purchase orders,
-  financial reports).
-- Installs `postgresql-client` for the `db-init` job and health-check scripts.
+- Starts from the official `odoo:<version>` image (default `20.0`).
 - Adds `rad_proxy.py`, which tells Odoo who is visiting. Odoo reads its proxy's headers only
   when `X-Forwarded-Host` is there, and Google never sends it: all visitors would share one
   address, and ten wrong passwords from anybody would lock the sign-in for everybody. The

@@ -159,8 +159,8 @@ wires together a focused set of Google Cloud services:
 - **Scale-to-zero is enabled by default** (`min_instance_count = 0`,
   `max_instance_count = 1`). While no instance exists, the worker does not run
   either; set `min_instance_count = 1` if scheduled work matters.
-- **No administrator account is provisioned.** The module creates no admin
-  user and no admin secret (see §3).
+- **The first administrator is created for you.** On a site without an administrator
+  the setup job creates the user `admin`; its password is in Secret Manager (see §3).
 
 ---
 
@@ -423,7 +423,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — Custom SQL Scripts & NFS Naming
 

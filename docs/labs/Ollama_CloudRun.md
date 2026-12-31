@@ -941,7 +941,7 @@ backup_retention_days = 7
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation ID, alternative to github_token. |
 | `cicd_trigger_config` | see `variables.tf` | Yes | Advanced Cloud Build trigger configuration. |
 | `enable_cloud_deploy` | `false` | **No** | Switch CI/CD to a managed Cloud Deploy pipeline with promotion stages. |
-| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered promotion stages for the Cloud Deploy pipeline. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered promotion stages for the Cloud Deploy pipeline. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in Services_GCP (binauthz_evaluation_mode). |
 
 #### Step 1 — Configure

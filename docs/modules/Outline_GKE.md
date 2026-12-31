@@ -180,9 +180,9 @@ deployment wires together a focused set of Google Cloud services:
   ship blank; Outline builds its OIDC `redirect_uri` from `URL`, so with no
   provider configured it registers **zero** auth methods. See
   [Section 3](#3-outline-application-behaviour).
-- **The default LoadBalancer is plain HTTP**, which breaks OAuth logins
-  outright until a domain and TLS are added — see
-  [Section 6](#6-configuration-pitfalls--sensible-defaults).
+- **Use the HTTPS address.** By default the site answers over HTTPS on a
+  `<ip>.nip.io` name, or on your own domain. OAuth logins need HTTPS; over plain HTTP
+  they fail — see [Section 6](#6-configuration-pitfalls--sensible-defaults).
 
 ---
 
@@ -295,11 +295,10 @@ See [App_GKE](App_GKE.md) for the SecretSync/CSI integration and rotation.
 
 ### F. Networking & ingress
 
-By default the workload is exposed through an external Cloud Load Balancing
-IP (`service_type = LoadBalancer`, `reserve_static_ip = true`, plain HTTP — no
-TLS terminator). A custom domain with a Google-managed certificate can be
-enabled via `enable_custom_domain` + `application_domains`, which is required
-for Outline's OAuth logins to work at all (see
+By default (`enable_custom_domain = true`, `reserve_static_ip = true`) a Gateway
+serves the site over HTTPS with a Google-managed certificate, on the name
+`<ip>.nip.io` or on the domains in `application_domains`. A new certificate can take
+up to an hour. Outline's OAuth logins need HTTPS (see
 [Section 6](#6-configuration-pitfalls--sensible-defaults)).
 
 - **Console:** Network services → Load balancing; VPC network → IP addresses.
@@ -414,7 +413,7 @@ defaults.
 
 | Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | External IP for the Outline UI; plain HTTP by default. |
+| `service_type` | `LoadBalancer` | How the Kubernetes Service is exposed. The HTTPS address comes from the Gateway (`enable_custom_domain`). |
 | `workload_type` | `null` → `Deployment` | Deployment, `Recreate` strategy (NFS-backed). |
 | `session_affinity` | `ClientIP` | Sticky routing so a client reaches the same pod. |
 
@@ -516,7 +515,7 @@ to locate and explore the running resources.
 | `application_database_name` / `application_database_user` | Set once | Critical | Immutable after first deploy; renaming recreates the DB/user and orphans all documents. |
 | `SECRET_KEY` (auto-generated) | Never change | Critical | Rotating it invalidates every existing session cookie and any data encrypted at rest with the old key. |
 | `URL` / auto-injected `GKE_SERVICE_URL` | Left unset (auto) or explicitly the real public URL | Critical | If it resolves to the wrong host, Outline's OIDC `redirect_uri` won't match what's registered with the IdP, and/or zero providers register — unusable login page. |
-| HTTPS in front of the Service | Configure `enable_custom_domain` + `application_domains` + TLS before enabling auth | Critical | Passport sets the OAuth `state` cookie `secure: true`; over the default plain-HTTP L4 LoadBalancer, `/auth/<provider>` returns `500 — Cannot send secure cookie over unencrypted connection`. The landing page loads fine, masking the real cause. |
+| HTTPS in front of the Service | Keep `enable_custom_domain = true` and open the site at its HTTPS address | Critical | Passport sets the OAuth `state` cookie `secure: true`; over plain HTTP, `/auth/<provider>` returns `500 — Cannot send secure cookie over unencrypted connection`. The landing page loads fine, masking the real cause. |
 | `enable_redis` | `true` | Critical | Outline requires Redis even at a single replica; disabling it breaks realtime/session coordination and the app will not function correctly. |
 | `enable_nfs` | `true` | High | Disabling it makes uploaded files ephemeral — lost on pod recreation — and breaks sharing across replicas. |
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` moved from plain to secret-backed | Set only in `secret_environment_variables`; remove from `environment_variables` in the same apply | High | These ship as **plain empty-string env vars**. Unlike Cloud Run's imperative `gcloud run services update` (which needs a `--remove-env-vars` step first, erroring "already set with a different type"), GKE's switch is declarative — `tofu apply` renders the whole desired `env` list in one pass. But leaving the key in **both** maps at once puts **two `env` entries of the same name** in the Pod spec (one `value`, one `valueFrom.secretKeyRef`); Kubernetes accepts this, but which value the process observes is unverified here — remove the plain-text key when adding the secret-backed one. {/* TODO: verify observed env precedence for a duplicate plain+secret env name on this cluster's container runtime */} |

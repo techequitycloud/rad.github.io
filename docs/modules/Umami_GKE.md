@@ -372,7 +372,7 @@ Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-12--cicd).
 | `github_token` | `""` | GitHub Personal Access Token. Sensitive. |
 | `github_app_installation_id` | `""` | GitHub App installation ID. |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Advanced Cloud Build trigger configuration. |
-| `enable_cloud_deploy` | `false` | Switches to a managed Google Cloud Deploy pipeline. Do not switch this on for a site with data yet: in many applications the stages work on the data of the main site. |
+| `enable_cloud_deploy` | `false` | Switches to a managed Google Cloud Deploy pipeline. Each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied. |
 | `cloud_deploy_stages` | `[dev, staging, prod(approval)]` | Ordered promotion stages. |
 | `enable_binary_authorization` | `false` | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (`ALWAYS_ALLOW`) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in `Services_GCP` (`enable_binary_authorization`, `binauthz_evaluation_mode`). |
 | `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Binary Authorization enforcement mode. Not referenced. |

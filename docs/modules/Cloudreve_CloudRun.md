@@ -384,7 +384,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — Custom SQL Scripts & NFS Instance Selection
 
@@ -414,8 +414,6 @@ Do not switch `enable_cloud_deploy` on for a site with data yet: in many applica
 | `gcs_volumes` | `[]` | Additional GCS Fuse volume mounts. The `storage` bucket is mounted at `/cloudreve` only when `enable_nfs = false`; with NFS on (the default) only the entries here are mounted. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 | `enable_redis` | App_CloudRun default `true`, but **forced `false`** in `main.tf` | Cloudreve does not use Redis; the variable's value has no effect regardless of setting. |
-
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
 
 ### Group 12 — Database Backend
 
