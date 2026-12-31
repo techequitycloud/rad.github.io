@@ -25,8 +25,8 @@ agent) translating by hand follows it, so the whole site reads as one voice.
   file paths, URLs, email addresses, image sources.
 - Numbers, prices, percentages and units as written, with two exceptions:
   write thousands with a non-breaking space (10,000 -> 10 000, because "10,000"
-  reads as ten in French) and put a space before % (75 %). Keep the decimal
-  point (17.5).
+  reads as ten in French) and put a space before % (75 %). The decimal sign is
+  a comma in prose; see "Numbers" below for the details and the exceptions.
 - RAD Console UI labels (buttons, tabs, menus, statuses, field names) stay in
   English in the same bold or quoted form, because the console is not in
   French. On a label's first use you may add a short French gloss in
