@@ -1,9 +1,9 @@
 ---
 title: "Chibisafe sur Cloud Run — Guide de lab"
-description: "Lab pratique : déployez Chibisafe sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
+description: "Lab pratique : déployez Chibisafe sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Chibisafe_CloudRun.md @ d8297b62 sha256:6d2e552ad02b -->
+<!-- translated-from: docs/labs/Chibisafe_CloudRun.md @ 2ea88681 sha256:e4d8cc2b7180 -->
 
 # Chibisafe sur Cloud Run — Guide de lab {#chibisafe-on-cloud-run--lab-guide}
 
@@ -11,52 +11,35 @@ description: "Lab pratique : déployez Chibisafe sur Cloud Run dans votre propre
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Temps estimé :** 45–90 minutes
 
-Chibisafe est un outil auto-hébergé de téléversement de fichiers et d'images, avec téléversement par glisser-déposer,
-albums et API publique. Ce module déploie la **pile Chibisafe complète** —
-le backend chibisafe-server, l'interface web Next.js et un reverse proxy Caddy,
-réunis dans une seule image construite sur mesure et à l'écoute sur le port 8000 — sous la forme d'un unique
-service Cloud Run v2 sans base de données externe — SQLite, les fichiers téléversés et les journaux résident tous dans un même bucket
-Cloud Storage monté via GCS Fuse. Ce lab vous fait parcourir tout le cycle de vie
-opérationnel du module **Chibisafe on Cloud Run** : le déployer, y accéder et
-le vérifier, l'exploiter au quotidien, l'observer, diagnostiquer les problèmes courants et le
-démanteler.
+Chibisafe est un outil d'hébergement de fichiers et d'images auto-hébergé avec glisser-déposer, albums et API publique. Ce module déploie la **pile Chibisafe complète** — le backend chibisafe-server, l'interface web Next.js et un proxy inverse Caddy, regroupés dans une seule image personnalisée et à l'écoute sur le port 8000 — en tant que service Cloud Run v2 unique sans base de données externe : SQLite, les fichiers téléversés et les journaux résident tous dans un seul compartiment Cloud Storage monté via GCS Fuse. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **Chibisafe sur Cloud Run** : déploiement, accès et vérification, exploitation au jour le jour, observation, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module Cloud Run et de la plateforme Google
-Cloud**, et non sur les fonctionnalités de Chibisafe. Pour la liste complète des
-services provisionnés et de chaque paramètre de configuration (organisés par groupe), consultez
-le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Chibisafe_CloudRun) —
-ce lab ne duplique volontairement pas ce détail afin de rester exact dans le
-temps.
+Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Chibisafe. Pour obtenir la liste complète des services provisionnés et chaque paramètre de configuration (organisés par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Chibisafe_CloudRun) — ce lab évite délibérément de dupliquer ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
-- Accéder à l'interface web de Chibisafe et vérifier le service via son endpoint de santé.
-- Effectuer les opérations du jour 2 — inspecter les révisions, gérer le secret administrateur
-  facultatif et comprendre pourquoi le service est limité à une seule instance.
-- Inspecter l'état SQLite/fichiers téléversés/journaux sur le volume adossé à Cloud Storage.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
+- Accéder à l'interface web de Chibisafe et vérifier le service via son point de terminaison de santé.
+- Effectuer des opérations de jour 2 — inspecter les révisions, gérer le secret administrateur optionnel et comprendre pourquoi le service est épinglé à une seule instance.
+- Inspecter l'état de SQLite, des fichiers téléversés et des journaux sur le volume stocké dans Cloud Storage.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service
-  partagés dont dépend ce module). Vous n'avez pas besoin de le déployer vous-même
-  au préalable — la plateforme détecte automatiquement s'il existe déjà dans le
-  projet cible et, sinon, le provisionne avant ce module (voir la tâche 1).
+- **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes qu'elle affiche en tant que Owner du projet, puis **Verify**) et d'accorder le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous ne requiert ni l'un ni l'autre.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
-- Un **accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
+- **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
+- Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification**, exécuter les commandes affichées en tant que Propriétaire du projet, puis **Vérifier**) et d'accorder le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD, guère plus que le nom du locataire et la région). Tout autre paramètre du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches de jour 2 — se modifie ensuite via **Update** (Mettre à jour) sur la page du déploiement après avoir coché **Enable advanced mode** (Activer le mode avancé), qui est ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables de shell une seule fois ; chaque tâche ci-dessous les réutilise :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -65,25 +48,13 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Chibisafe (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), renseignez `project_id` et
-   passez en revue les paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Chibisafe_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page
-   d'état du déploiement avec les journaux en temps réel.
+1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Chibisafe (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous détenez des crédits achetés ou êtes partenaire ou administrateur), définissez `project_id` et examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Chibisafe_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît, puis cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
 
-2. La plateforme construit et publie l'image chibisafe-server personnalisée (épinglée sur
-   `v6.5.5`, sauf si vous définissez une version précise), provisionne le service Cloud Run v2
-   et provisionne systématiquement un bucket Cloud Storage `storage` monté sur
-   `/data` via GCS Fuse. Aucune instance Cloud SQL n'est créée — `database_type` est
-   fixé à `NONE`. Si `enable_api_key = true`, un secret contenant un mot de passe administrateur aléatoire
-   est également créé dans Secret Manager. Comme il n'y a aucune base de données à provisionner,
-   les premiers déploiements prennent généralement **10 à 20 minutes** (le build de l'image personnalisée
-   représente l'essentiel du temps).
+2. La plateforme compile et pousse l'image personnalisée chibisafe-server (épinglée à `v6.7.0` sauf si vous définissez une version spécifique), provisionne le service Cloud Run v2 et provisionne toujours un compartiment Cloud Storage `storage` monté à l'emplacement `/data` via GCS Fuse. Aucune instance Cloud SQL n'est créée — `database_type` est figé à `NONE`. Un secret de mot de passe administrateur aléatoire est également créé dans Secret Manager (`enable_api_key = true`, par défaut). Il n'y a pas de base de données à provisionner, de sorte que les premiers déploiements prennent généralement **10 à 20 minutes** (le build de l'image personnalisée domine).
 
-3. Une fois l'opération terminée, repérez les ressources avec des filtres indépendants des noms (afin que
-   les commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources avec des filtres agnostiques quant au nom (afin que les commandes continuent de fonctionner quel que soit le suffixe de déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -96,28 +67,18 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que le service est sain. Dans le conteneur, Caddy route
-   `/api/*` (ainsi que la référence OpenAPI `/docs`) vers le backend, sert les fichiers
-   téléversés par leur nom et envoie tout le reste à l'interface web. L'endpoint de santé
-   sollicite à la fois le proxy et le backend :
+1. Confirmez que le service est sain. À l'intérieur du conteneur, Caddy achemine `/api/*` (et la référence OpenAPI `/docs`) vers le backend, sert les fichiers téléversés par leur nom et envoie tout le reste à l'interface web. Le point de terminaison de santé sollicite à la fois le proxy et le backend :
 
    ```bash
    curl -s "$SERVICE_URL/api/health"   # expect HTTP 200, {"status":"yes"}
    curl -s -o /dev/null -w '%{http_code}\n' "$SERVICE_URL/"   # expect 200 — the Chibisafe web UI (HTML)
    ```
 
-2. Ouvrez `$SERVICE_URL` dans un navigateur — l'interface web de Chibisafe se charge (tableau de bord,
-   connexion, téléversements, albums). L'API REST se trouve à `$SERVICE_URL/api` (la sortie
-   `api_url` du module), vers laquelle pointent les clients de type ShareX.
+2. Ouvrez `$SERVICE_URL` dans un navigateur — l'interface web de Chibisafe se charge (tableau de bord, connexion, fichiers téléversés, albums). L'API REST se trouve à `$SERVICE_URL/api` (la sortie `api_url` du module), qui est la cible des clients de style ShareX.
 
-3. **Identifiant administrateur :** connectez-vous au tableau de bord en tant que `admin`. Par défaut
-   (`enable_api_key = false`), le compte administrateur du premier lancement utilise
-   le mot de passe par défaut amont de Chibisafe (`admin`) — changez-le immédiatement
-   après la première connexion. Pour éviter complètement ce mot de passe par défaut bien connu, redéployez avec
-   `enable_api_key = true` ; le module génère alors une valeur aléatoire, la stocke
-   dans Secret Manager et l'injecte en tant que `ADMIN_PASSWORD`. Récupérez-la avec :
+3. **Connectez-vous en tant qu'administrateur.** Le compte propriétaire est `admin`. Son mot de passe est généré (`enable_api_key = true`, par défaut) et conservé dans Secret Manager. Lisez-le, connectez-vous au tableau de bord et modifiez-le sur place si vous le souhaitez :
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~chibisafe AND name~api-key"
@@ -126,37 +87,27 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (Jour 2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
-   immuable ; le trafic bascule vers la plus récente qui soit saine) :
+1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et la plus saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Ne dépassez pas une seule instance.** `min_instance_count = max_instance_count
-   = 1` par défaut, et il s'agit d'une exigence stricte, et non d'une valeur par défaut ajustable :
-   Chibisafe est une application SQLite à écrivain unique partageant un seul montage GCS Fuse,
-   et la sémantique de verrouillage de fichiers POSIX de GCS Fuse est plus faible que celle d'un véritable
-   système de fichiers. Un second écrivain concurrent risque de corrompre la base de données
-   SQLite. Si vous avez besoin d'un stockage durable et pouvant monter en charge en toute sécurité, utilisez plutôt
-   `Chibisafe_GKE` (PVC en mode bloc).
+2. **Ne pas mettre à l'échelle au-delà d'une seule instance.** `min_instance_count = max_instance_count
+   = 1` par défaut et il s'agit d'une exigence stricte, et non d'une valeur par défaut modifiable : Chibisafe est une application SQLite à écriture unique partageant un point de montage GCS Fuse unique, et la sémantique de verrouillage de fichiers POSIX de GCS Fuse est plus faible qu'un véritable système de fichiers. Un deuxième écrivain simultané risque de corrompre la base de données SQLite. Si vous avez besoin d'un stockage durable et évolutif en toute sécurité, utilisez plutôt `Chibisafe_GKE` (PVC bloc).
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre `application_version`
-   dans la plateforme RAD et en l'appliquant via **Update** ; l'image est
-   reconstruite avec l'argument de build épinglé `CHIBISAFE_VERSION` et une nouvelle révision
-   est déployée.
+3. **Mettez à jour la version de l'application** en modifiant le paramètre `application_version` dans la plateforme RAD et en l'appliquant via **Update** ; l'image est recompilée avec l'argument de build `CHIBISAFE_VERSION` épinglé et une nouvelle révision est déployée.
 
-4. **Gérez le secret administrateur facultatif :**
+4. **Gérez le secret administrateur optionnel :**
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~chibisafe"
    ```
 
-5. **Inspectez directement l'état stocké** — il n'y a aucun client de base de données auquel
-   se connecter ; SQLite, les fichiers téléversés et les journaux résident sur le bucket monté :
+5. **Inspectez directement l'état stocké** — il n'y a pas de client de base de données auquel se connecter ; SQLite, les fichiers téléversés et les journaux résident sur le compartiment monté :
 
    ```bash
    BUCKET=$(gcloud storage buckets list --project="$PROJECT" --filter="name~chibisafe" --format="value(name)" --limit=1)
@@ -165,7 +116,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Journaux et surveillance [Manual] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -173,75 +124,45 @@ export REGION="us-central1"          # the region you deploy into
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
 
-2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez
-   le nombre de requêtes, la latence des requêtes, le nombre d'instances et l'utilisation CPU / mémoire
-   (attendez-vous à une instance unique et stable en utilisation normale). Un test
-   de disponibilité est disponible mais **désactivé par défaut**
-   (`uptime_check_config.enabled = false`) — activez-le dès que vous disposez d'une URL publique
-   stable, puis vérifiez qu'il est au vert sous Monitoring → Uptime checks.
+2. **Surveillance (Monitoring)** — ouvrez le tableau de bord Cloud Run pour le service et examinez le nombre de requêtes, la latence des requêtes, le nombre d'instances et l'utilisation du processeur / de la mémoire (attendez-vous à une seule instance plate en utilisation normale). Un test de disponibilité (uptime check) est disponible mais **désactivé par défaut** (`uptime_check_config.enabled = false`) — activez-le une fois que vous disposez d'une URL publique stable, puis confirmez qu'il passe au vert sous Monitoring → Uptime checks.
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus probablement. Il s'agit
-de diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de Chibisafe.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Chibisafe.
 
-- **Révision non saine / boucle de redémarrage :** les sondes de démarrage et de vivacité
-  ciblent `/api/health` par défaut, qui passe par Caddy jusqu'au backend
-  et renvoie littéralement un 200 `{"status":"yes"}`. Conservez-les sur ce chemin — `/` est servi
-  par l'interface web et ne sollicite pas le backend. Le conteneur exécute le
-  backend, l'interface web et Caddy sous un même superviseur qui s'arrête si l'un d'eux
-  tombe, si bien qu'un plantage de n'importe quel processus se manifeste par un redémarrage ; les journaux indiquent lequel.
-  Si vous avez redéfini `startup_probe` / `liveness_probe`, rétablissez le chemin
-  `/api/health`.
-- **Les téléversements de plus de 32 MiB échouent :** Cloud Run limite le corps des requêtes HTTP/1 à
-  32 MiB, alors que la taille de fragment de téléversement par défaut de Chibisafe est supérieure (~81 MB). Réduisez
-  **Chunk Size** dans les paramètres du tableau de bord en dessous de 32 MiB.
+- **Révision non saine / boucle de redémarrage (restart loop) :** les sondes de démarrage et de vivacité ciblent par défaut `/api/health`, qui passe par Caddy vers le backend et renvoie littéralement un code 200 `{"status":"yes"}`. Laissez-les ainsi — `/` est servi par l'interface web et ne sollicite pas le backend. Le conteneur exécute le backend, l'interface web et Caddy sous un même superviseur qui s'arrête si l'un d'eux meurt, de sorte qu'un plantage dans n'importe quel processus apparaît comme un redémarrage ; les journaux indiquent lequel. Si vous avez remplacé `startup_probe` / `liveness_probe`, rétablissez le chemin à `/api/health`.
+- **Les transferts (uploads) supérieurs à 32 Mio échouent :** Cloud Run limite les corps de requêtes HTTP/1 à 32 Mio, tandis que la taille de bloc de transfert par défaut de Chibisafe est supérieure (~81 Mo). Réduisez **Chunk Size** dans les paramètres du tableau de bord à une valeur inférieure à 32 Mio.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Les fichiers téléversés ou la base de données semblent réinitialisés ou corrompus :** la sémantique de verrouillage
-  de fichiers POSIX de GCS Fuse n'est pas entièrement sûre pour des écritures SQLite soutenues/concurrentes.
-  Vérifiez que `max_instance_count = 1` n'a pas été modifié, et considérez
-  cette variante Cloud Run comme adaptée à un usage léger / à faible trafic — passez à
-  `Chibisafe_GKE` (PVC en mode bloc) pour des charges de travail plus lourdes ou de production.
-- **Service injoignable alors que les contrôles d'état réussissent :** vérifiez que
-  `ingress_settings = "all"` (public) — ce module a par le passé été touché par un bogue
-  à l'échelle du parc qui réglait par défaut l'ingress de certains modules sur `internal` ; la
-  valeur par défaut actuelle du code source est bien `all`, mais vérifiez la configuration
-  que vous avez déployée.
+- **Les transferts ou la base de données semblent se réinitialiser ou se corrompre :** la sémantique de verrouillage de fichiers POSIX de GCS Fuse n'est pas totalement sûre pour des écritures SQLite soutenues/concurrentes. Confirmez que `max_instance_count = 1` n'a pas été modifié et considérez cette variante Cloud Run comme adaptée à un usage léger / à faible trafic — passez à `Chibisafe_GKE` (PVC bloc) pour des charges de travail plus lourdes ou de production.
+- **Service injoignable malgré des contrôles de santé réussis :** confirmez `ingress_settings = "all"` (public) — ce module a été par le passé pris dans un bug général de la flotte qui a défini par défaut l'accès de certains modules à `internal` ; la valeur par défaut actuelle du code source est correctement `all`, mais vérifiez votre configuration déployée.
 - **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution.
-- **Échec du build de l'image :** consultez l'historique de Cloud Build pour le journal du build en échec.
+- **Échec de la compilation de l'image (build) :** consultez l'historique de Cloud Build pour voir le journal du build ayant échoué.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les
-pièges propres à chaque paramètre (notamment le risque lié au modèle de persistance, le
-compromis de sécurité de `enable_api_key`, et les variables inertes `startup_probe_config` /
-`health_check_config` / `enable_redis` / `enable_cloudsql_volume`).
+Consultez la section *Pièges de configuration* (Configuration Pitfalls) du Guide de configuration pour connaître les pièges spécifiques aux paramètres (y compris le risque lié au modèle de persistance, le compromis de sécurité `enable_api_key` et les variables inertes `startup_probe_config` / `health_check_config` / `enable_redis` / `enable_cloudsql_volume`).
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action retire le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie le déploiement). La suppression retire tout ce que le module a créé — le service Cloud Run,
-le bucket de données Cloud Storage (base SQLite, fichiers téléversés et journaux) et le
-secret facultatif du mot de passe administrateur. Il n'y a aucune base de données Cloud SQL à supprimer — aucune
-n'a jamais été créée. Les ressources appartenant à **Services_GCP** (le VPC, Artifact
-Registry) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, le compartiment de données Cloud Storage (base de données SQLite, fichiers téléversés et journaux) et le secret du mot de passe administrateur. Il n'y a pas de base de données Cloud SQL à supprimer — aucune n'a jamais été créée. Les ressources appartenant à **Services_GCP** (le VPC, Artifact Registry) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module construit l'image personnalisée et provisionne Cloud Run, un bucket de données GCS (`/data` via GCS Fuse) et un secret administrateur facultatif — pas de Cloud SQL |
-| 2 — Accéder et vérifier | Manuel | Le contrôle d'état sur `/api/health` réussit ; l'interface web de Chibisafe se charge sur `/` ; se connecter en tant que `admin` et changer le mot de passe |
-| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à jour la version, gérer le secret administrateur, inspecter SQLite/fichiers téléversés/journaux sur le bucket ; ne jamais dépasser 1 instance |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité facultatif |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de chemin de sonde, de taille de téléversement, de sûreté des écritures GCS Fuse, d'ingress, d'IAM et de build |
-| 6 — Démanteler | Automatisé | La suppression (Trash) retire le service, le bucket et le secret facultatif |
+| 1 — Déployer | Automated | Le module compile l'image personnalisée et provisionne Cloud Run, un compartiment de données GCS (`/data` via GCS Fuse) et un secret de mot de passe administrateur — pas de Cloud SQL |
+| 2 — Accéder et vérifier | Manual | Le contrôle de santé sur `/api/health` réussit ; l'interface web de Chibisafe se charge sur `/` ; connectez-vous en tant que `admin` avec le mot de passe généré |
+| 3 — Exploiter | Manual | Inspecter les révisions, mettre à jour la version, gérer le secret administrateur, inspecter SQLite/fichiers téléversés/journaux sur le compartiment ; ne jamais dépasser 1 instance |
+| 4 — Observer | Manual | Interroger Cloud Logging ; examiner les métriques de Cloud Monitoring et le test de disponibilité optionnel |
+| 5 — Dépanner | Manual | Diagnostiquer les problèmes de chemin de sonde, de taille de transfert, de sécurité d'écriture GCS Fuse, d'accès, d'IAM et de build |
+| 6 — Supprimer | Automated | La suppression (corbeille / Delete) supprime le service, le compartiment et le secret optionnel |

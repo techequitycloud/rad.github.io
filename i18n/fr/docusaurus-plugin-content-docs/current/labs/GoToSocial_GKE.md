@@ -1,61 +1,44 @@
 ---
 title: "GoToSocial sur GKE Autopilot — Guide de lab"
-description: "Lab pratique : déployez GoToSocial sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
+description: "Lab pratique : déployez GoToSocial sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/GoToSocial_GKE.md @ d8297b62 sha256:50861a334ea1 -->
+<!-- translated-from: docs/labs/GoToSocial_GKE.md @ 2ea88681 sha256:8eae36b8d652 -->
 
 # GoToSocial sur GKE Autopilot — Guide de lab {#gotosocial-on-gke-autopilot--lab-guide}
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/GoToSocial_GKE)**
 
-## Vue d’ensemble {#overview}
+## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Durée estimée :** 45 à 90 minutes
 
-GoToSocial est un serveur ActivityPub/Fediverse léger et auto-hébergé — une
-petite alternative à Mastodon, écrite sous la forme d’un unique binaire Go statique. Ce lab
-vous fait parcourir le cycle de vie opérationnel complet du module **GoToSocial sur GKE
-Autopilot** sur Google Cloud : le déployer, y accéder et le vérifier (y compris
-confirmer — ou, si nécessaire, terminer manuellement — la création de son premier compte
-administrateur), l’exploiter au quotidien, l’observer, diagnostiquer les problèmes courants, puis le
-supprimer.
+GoToSocial est un serveur ActivityPub/Fediverse léger et auto-hébergé — une petite alternative à Mastodon, écrite sous la forme d'un unique binaire Go statique. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **GoToSocial sur GKE Autopilot** sur Google Cloud : le déployer, y accéder et le vérifier (notamment en confirmant — ou, si nécessaire, en terminant manuellement — la création de son premier compte administrateur), l'exploiter au quotidien, l'observer, diagnostiquer les problèmes courants et le supprimer.
 
-Le lab porte sur l’exploitation du **module GKE et de la plateforme Google Cloud**, et non
-sur les fonctionnalités du produit GoToSocial. Pour la liste complète des services provisionnés et
-de chaque paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/GoToSocial_GKE) —
-ce lab ne reprend volontairement pas ce détail afin de rester exact dans la durée.
+Le lab se concentre sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit GoToSocial. Pour obtenir la liste complète des services provisionnés et chaque paramètre de configuration (organisé par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/GoToSocial_GKE) — ce lab évite délibérément de dupliquer ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu’il provisionne.
-- Vous connecter au cluster GKE, accéder à la charge de travail en cours d’exécution, et confirmer (ou
-  terminer manuellement) la création du premier compte administrateur de GoToSocial.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l’échelle, mettre à jour, et gérer les secrets et le stockage.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
+- Vous connecter au cluster GKE, accéder à la charge de travail en cours d'exécution et confirmer (ou terminer manuellement) la création du premier compte administrateur de GoToSocial.
+- Effectuer des opérations de jour 2 : inspecter, mettre à l'échelle, mettre à jour et gérer les secrets et le stockage.
 - Observer la charge de travail avec Cloud Logging et Cloud Monitoring.
-- Diagnostiquer et résoudre les problèmes de déploiement et d’exécution les plus courants, y compris
-  une création de compte administrateur bloquée ou partiellement échouée.
-- Démanteler proprement le déploiement.
+- Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants, y compris la création d'un compte administrateur bloquée ou partiellement en échec.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact
-  Registry et les comptes de service partagés dont dépend ce module). Vous n’avez pas besoin
-  de le déployer vous-même au préalable — la plateforme détecte automatiquement s’il
-  existe déjà dans le projet cible et, sinon, le provisionne avant ce module
-  (voir la tâche 1).
+- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et
-  `gcloud auth application-default login` effectués.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez en tant que Owner du projet les commandes qu’elle affiche, puis **Verify**) et d’attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous ne nécessite ni l’un ni l’autre.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l’échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement, après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l’utiliser). Les mises à jour n’entraînent jamais de frais de module.
-- Un **accès à la plateforme RAD** avec l’autorisation de déployer des modules dans le projet.
+- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` effectués.
+- Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir le code de vérification** (**Get verification code**), exécutez les commandes affichées en tant que propriétaire du projet, puis cliquez sur **Vérifier** (**Verify**)) et d'attribuer le rôle de **Propriétaire** (**Owner**) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches de jour 2 — sont modifiés ultérieurement à l'aide du bouton **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, qui est accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables d'environnement une seule fois ; toutes les tâches ci-dessous les réutilisent :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -64,28 +47,13 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **GoToSocial
-   (GKE)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s’ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou êtes partenaire ou administrateur), renseignez `project_id` et définissez
-   **`host`** sur votre véritable domaine si vous en avez un (cette valeur est intégrée à
-   chaque URI ActivityPub au moment de la création et devient **immuable** dès qu’il existe de vrais
-   comptes/publications — la valeur provisoire `gotosocial.local` convient pour ce
-   lab). Passez en revue les autres paramètres — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/GoToSocial_GKE)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu’elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d’un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d’état du
-   déploiement avec les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **GoToSocial (GKE)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous disposez de crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id`, et définissez **`host`** sur votre vrai domaine si vous en avez un (cette valeur est intégrée dans chaque URI ActivityPub au moment de la création et est **immutable** une fois que de vrais comptes/publications existent — laissez-le vide pour ce lab : le site utilise alors sa propre adresse). Examinez les autres paramètres — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/GoToSocial_GKE) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
 
-2. La plateforme déploie la charge de travail dans le cluster GKE Autopilot,
-   provisionne une base de données Cloud SQL (PostgreSQL 15, créée avec la collation `C`
-   obligatoire) avec ses secrets Secret Manager (`SUPERUSER_PASSWORD`,
-   une paire de clés HMAC pour le stockage d’objets compatible S3, et le mot de passe
-   de la base), un bucket Cloud Storage `storage`, une IP statique réservée avec un
-   Service LoadBalancer, et exécute le job d’initialisation `db-init` (ainsi qu’une
-   tentative `admin-create` au mieux — voir la tâche 2). Un premier déploiement prend
-   environ **15 à 25 minutes** (la création de Cloud SQL représente l’essentiel du temps).
+2. La plateforme déploie la charge de travail dans le cluster GKE Autopilot, provisionne une base de données Cloud SQL (PostgreSQL 15, créée avec le tri (collation) obligatoire `C`) avec ses secrets Secret Manager (`SUPERUSER_PASSWORD`, une paire de clés HMAC pour le stockage d'objets compatible S3 et le mot de passe de la base de données), un compartiment (bucket) Cloud Storage `storage`, une passerelle (Gateway) avec une IP statique réservée, et exécute le job d'initialisation `db-init` (plus un job `admin-create` pour le premier administrateur — voir la tâche 2). Les premiers déploiements prennent environ **15 à 25 minutes** (la création de Cloud SQL domine).
 
-3. Connectez-vous au cluster et repérez l’espace de noms à l’aide de filtres indépendants du nom :
+3. Connectez-vous au cluster et découvrez l'espace de noms (namespace) avec des filtres agnostiques :
 
    ```bash
    CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
@@ -98,90 +66,63 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Tâche 2 — Accès et vérification [Manual] {#task-2--access--verify-manual}
 
-1. Trouvez l’adresse externe (une IP statique est réservée par défaut) :
+1. Recherchez l'adresse (une adresse IP statique est réservée par défaut) :
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
-2. **Vérifiez que le service est démarré — mais vous devez envoyer un en-tête `User-Agent`, sinon
-   GoToSocial rejettera la requête.** Les points de contrôle de santé de GoToSocial
-   (`/readyz`, `/livez`) sont bien réels et sans authentification, mais ils rejettent délibérément
-   toute requête dépourvue de `User-Agent` avec une réponse `418 I'm a teapot`
-   — c’est une mesure anti-scraping, et non un bug :
+   Un nouveau certificat peut prendre jusqu'une heure. D'ici là, `https` ne répond pas ; utilisez `kubectl port-forward` vers le service si vous ne souhaitez pas attendre.
+
+2. **Vérifiez que le service est opérationnel — mais vous devez envoyer un en-tête `User-Agent`, sinon GoToSocial rejettera la requête.** Les points de terminaison de santé (health endpoints) de GoToSocial (`/readyz`, `/livez`) sont réels et non authentifiés, mais ils rejettent délibérément toute requête ne comportant pas un `User-Agent` avec une réponse `418 I'm a teapot` — il s'agit d'une mesure anti-aspirateur (anti-scraper) et non d'un bug :
 
    ```bash
-   curl -s "http://${EXTERNAL_IP}/readyz"                        # 418 — no User-Agent sent
-   curl -A "gotosocial-lab-check/1.0" -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/readyz"   # expect 200
+   curl -s "$URL/readyz"                        # 418 — no User-Agent sent
+   curl -A "gotosocial-lab-check/1.0" -s -o /dev/null -w "%{http_code}\n" "$URL/readyz"   # expect 200
    ```
 
-3. **Vérifiez si le compte administrateur a déjà été créé automatiquement.**
-   Contrairement à Cloud Run, l’ordre plus souple des jobs d’initialisation sur GKE laisse à la
-   boucle de nouvelles tentatives interne du job `admin-create` (20 tentatives, espacées de 15 s) une réelle
-   chance de gagner sa course contre le démarrage du pod principal — il se peut donc qu’il ait
-   déjà réussi pendant le déploiement :
+3. **Vérifiez que le premier administrateur a bien été créé.** Le job `admin-create` attend que le serveur réponde, crée le compte et le vérifie. Le déploiement se solde par une erreur en cas d'échec, il s'agit donc uniquement d'une consultation :
 
    ```bash
-   kubectl get jobs -n "$NS"
-   kubectl logs -n "$NS" job/$(kubectl get jobs -n "$NS" -o name | grep admin-create | head -1 | cut -d/ -f2)
+   kubectl logs -n "$NS" job/$(kubectl get jobs -n "$NS" -o name | grep admin-create | head -1 | cut -d/ -f2) --all-containers | grep admin-create
    ```
 
-   Cherchez `[admin-create] Done.` dans la sortie. Si vous constatez au contraire qu’il
-   réessaie encore ou qu’il a échoué, déclenchez une nouvelle exécution :
+   La dernière ligne indique `Checked: admin is a confirmed administrator. Done.`
 
-   ```bash
-   JOB=$(kubectl get jobs -n "$NS" -o name | grep admin-create | head -1 | cut -d/ -f2)
-   kubectl create job --from=job/"$JOB" "${JOB}-retry" -n "$NS"
-   kubectl wait --for=condition=complete --timeout=300s job/"${JOB}-retry" -n "$NS"
-   ```
-
-4. **Récupérez le `SUPERUSER_PASSWORD` généré dans Secret Manager :**
+4. **Récupérez le paramètre `SUPERUSER_PASSWORD` généré depuis Secret Manager :**
 
    ```bash
    SECRET=$(gcloud secrets list --project="$PROJECT" --filter="name~superuser-password" --format="value(name)" --limit=1)
    gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"
    ```
 
-5. Connectez-vous avec le nom d’utilisateur par défaut `admin` (ou la valeur donnée à `superuser_username`)
-   et le mot de passe récupéré, à l’aide de n’importe quel
-   client compatible ActivityPub/GoToSocial, ou vérifiez directement l’API
-   client :
+5. Connectez-vous avec le nom d'utilisateur par défaut `admin` (ou celui défini par `superuser_username`) et le mot de passe récupéré, à l'aide de n'importe quel client compatible ActivityPub/GoToSocial, ou vérifiez directement l'API client :
 
    ```bash
-   curl -A "gotosocial-lab-check/1.0" -s "http://${EXTERNAL_IP}/api/v1/instance" | head -c 500
+   curl -A "gotosocial-lab-check/1.0" -s "$URL/api/v1/instance" | head -c 500
    ```
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploitation et maintien en conditions opérationnelles (Jour 2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspecter la charge de travail** — le déploiement, les pods et les jobs :
+1. **Inspectez la charge de travail** — déploiement, pods et jobs :
 
    ```bash
    kubectl get deploy,pods -n "$NS"
    kubectl describe deploy -n "$NS"
    ```
 
-2. **Mettre à l’échelle** en modifiant les paramètres de nombre minimal/maximal d’instances puis en cliquant sur **Update**
-   sur la page de détails du déploiement — le module est propriétaire de la spécification de la charge de travail, la
-   mise à l’échelle est donc une modification de configuration, et non un `kubectl scale` manuel (une modification
-   manuelle serait annulée à l’application suivante). GoToSocial utilise par défaut
-   `min_instance_count = 0` (mise à l’échelle à zéro) et `max_instance_count = 1` —
-   **n’augmentez pas `max_instance_count`** : le cache interne au processus de GoToSocial n’a
-   aucune synchronisation entre instances, et le projet amont ne prend pas en charge plusieurs
-   instances sur la même base de données / le même stockage.
+2. **Mettez à l'échelle** en modifiant les paramètres de nombre min/max d'instances et en cliquant sur **Update** sur la page de détails du déploiement — le module possède la spécification de la charge de travail, la mise à l'échelle est donc une modification de configuration, pas un `kubectl scale` manuel (une modification manuelle serait annulée lors du apply suivant). GoToSocial utilise par défaut `min_instance_count = 0` (mise à l'échelle à zéro) et `max_instance_count = 1` — **n'augmentez pas `max_instance_count`** : le cache en mémoire (in-process) de GoToSocial ne dispose d'aucune synchronisation inter-instances, et la version amont (upstream) ne prend pas en charge plusieurs instances sur la même base de données ou le même stockage.
 
-3. **Mettre à jour la version de l’application** en modifiant le paramètre de version dans la
-   plateforme RAD et en l’appliquant via **Update** ; la récupération d’une nouvelle image et une mise à jour
-   progressive remplacent le pod. Les migrations de schéma s’exécutent automatiquement au démarrage —
-   il n’y a pas de job de migration distinct à exécuter.
+3. **Mettez à jour la version de l'application** en modifiant le paramètre de version sur la plateforme RAD et en l'appliquant via **Update** ; un nouveau téléchargement d'image (pull) et une mise à jour glissante (rolling update) remplacent le pod. Les migrations de schéma s'exécutent automatiquement au démarrage — il n'y a pas de job de migration séparé à lancer.
 
-4. **Gérer les secrets, le stockage et les jobs :**
+4. **Gérez les secrets, le stockage et les jobs :**
 
    ```bash
    kubectl get secrets -n "$NS"
@@ -189,18 +130,24 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get jobs -n "$NS"          # db-init, admin-create jobs
    ```
 
-5. **Ouvrir une session de base de données** pour l’inspection ou la maintenance :
+5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="name~gotosocial" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="databaseVersion~POSTGRES" --format="value(name)" | head -1)
    # Role and database are tenant-prefixed (e.g. gotosocialdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^gotosocial" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
-6. **Vérifier que le stockage d’objets est bien utilisé** (les médias, avatars et pièces jointes vont
-   directement dans GCS via le client S3 natif de GoToSocial, et non via un montage de système de fichiers) :
+6. **Vérifiez que le stockage d'objets est utilisé** (les médias, avatars et pièces jointes vont directement vers GCS via le client S3 natif de GoToSocial, et non via un montage de système de fichiers) :
 
    ```bash
    BUCKET=$(gcloud storage buckets list --project="$PROJECT" --filter="name~gotosocial" --format="value(name)" --limit=1)
@@ -209,133 +156,68 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observation : Journaux et surveillance [Manual] {#task-4--observe-logging--monitoring-manual}
 
-1. **Journaux** — depuis `kubectl` ou l’explorateur de journaux (Logs Explorer) :
+1. **Journaux (Logs)** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
    ```bash
    kubectl logs -n "$NS" deploy/"$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')" --tail=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="k8s_container" AND resource.labels.namespace_name="<namespace>"`.
 
-2. **Surveillance** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l’utilisation du processeur
-   et de la mémoire des pods, le nombre de redémarrages et les métriques de requêtes. Le module
-   peut provisionner un **test de disponibilité** (uptime check, lorsqu’il est activé) ; consultez Monitoring →
-   Uptime checks et Alerting → Policies. Notez que si vous l’activez, un
-   test de disponibilité sur `/` (et non `/readyz`/`/livez`) évite le
-   risque de faux échecs dû au filtrage par User-Agent, sauf si le vérificateur envoie un
-   `User-Agent`.
+2. **Surveillance (Monitoring)** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l'utilisation du processeur et de la mémoire des pods, les nombres de redémarrages et les métriques de requêtes. Le module peut provisionner un **test de disponibilité (uptime check)** (lorsqu'il est activé) ; consultez Monitoring → Uptime checks et Alerting → Policies. Notez que si vous l'activez, un test de disponibilité `/` simple (et non `/readyz`/`/livez`) évite le risque de faux positif lié au filtre User-Agent, à moins que le vérificateur n'envoie un `User-Agent`.
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépannage et correction [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s’agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de GoToSocial.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de GoToSocial.
 
-- **Les contrôles de santé / curl renvoient `418 I'm a teapot` :** c’est attendu —
-  GoToSocial rejette toute requête sans en-tête `User-Agent` par mesure
-  anti-scraping, même sur ses points de terminaison « sans authentification » `/readyz`/`/livez`.
-  Passez toujours `curl -A "<some-agent>" ...`. Ce n’est *pas* le signe
-  que le pod est en mauvaise santé.
-- **Pod non Ready / CrashLoopBackOff :** examinez les événements et les journaux. Les sondes de
-  démarrage et de vivacité sont toutes deux des sondes **TCP** sur le port 8080 (et non HTTP) ; un pod
-  « Ready » peut donc tout de même échouer sur les requêtes si Postgres ou GCS n’est pas joignable
-  — consultez les journaux de l’application, et pas seulement l’état du pod.
+- **Les vérifications de santé / curl renvoient `418 I'm a teapot` :** c'est le comportement attendu — GoToSocial rejette toute requête sans en-tête `User-Agent` en tant que mesure anti-aspirateur (anti-scraper), même sur ses points de terminaison "non authentifiés" `/readyz`/`/livez`. Transmettez toujours `curl -A "<some-agent>" ...`. Ce n'est *pas* le signe que le pod est en mauvaise santé.
+- **Pod not Ready / CrashLoopBackOff :** inspectez les événements et les journaux. Les sondes de démarrage et de vivacité sont toutes deux des sondes **TCP** sur le port 8080 (pas HTTP), de sorte qu'un pod "Ready" peut tout de même renvoyer une erreur sur les requêtes si Postgres ou GCS ne sont pas joignables — vérifiez les journaux de l'application, et pas seulement l'état du pod.
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **`error opening storage backend: ... Access Denied` :** lors d’un *tout premier
-  déploiement*, il peut s’agir d’une course ponctuelle de propagation IAM (l’attribution de
-  `roles/storage.objectAdmin` au compte de service de stockage peut mettre 1 à 2 minutes à se
-  propager) — le cycle de redémarrage et de nouvelle tentative du pod résout le problème de lui-même en quelques
-  minutes. S’il persiste, vérifiez l’attribution :
+- **`error opening storage backend: ... Access Denied` :** lors d'un *premier déploiement à neuf*, il peut s'agir d'une anomalie ponctuelle de propagation IAM (l'attribution de `roles/storage.objectAdmin` au compte de service de stockage peut prendre 1 à 2 minutes pour se propager) — le cycle de redémarrage et de nouvelle tentative du pod se résout de lui-même en quelques minutes. Si le problème persiste, vérifiez l'attribution :
   ```bash
   BUCKET=$(gcloud storage buckets list --project="$PROJECT" --filter="name~gotosocial" --format="value(name)" --limit=1)
   gcloud storage buckets get-iam-policy "gs://$BUCKET"
   ```
-- **Le job `admin-create` ne s’est jamais terminé (aucun `[admin-create] Done.` dans ses
-  journaux) :** la boucle de nouvelles tentatives du job (20 tentatives espacées de 15 secondes) a perdu la course
-  contre le premier démarrage du pod principal. Vérifiez que le pod principal est `Ready`, puis
-  redéclenchez le job (tâche 2, étape 3).
-- **La nouvelle tentative de `admin-create` échoue avec `sql: no rows in result set` /
-  `IsUsernameAvailable` indique que le nom d’utilisateur est déjà pris, alors que vous ne l’avez jamais
-  créé avec succès :** cela signifie qu’une tentative précédente a laissé une ligne
-  `accounts` orpheline, sans ligne `users` correspondante (GoToSocial insère d’abord le compte,
-  puis plante à l’étape de la ligne utilisateur si l’application d’instance n’était pas
-  prête). Il s’agit d’un mode de défaillance réel et récurrent sur tout déploiement où la
-  première tentative entre en course avec le démarrage du pod et la perd — et non d’un cas isolé. Pour rétablir la situation,
-  connectez-vous directement à la base de données (un pod de débogage ponctuel est le plus simple sur
-  GKE) et supprimez la ligne orpheline avant de réessayer :
-  ```bash
-  kubectl run pg-debug --rm -it --restart=Never --image=postgres:15-alpine -n "$NS" -- sh
-  # inside the debug pod:
-  #   psql "postgresql://<db-user>:<db-password>@<db-host>:5432/<db-name>"
-  ```
-  ```sql
-  SELECT id, username, domain FROM accounts WHERE username='admin';  -- or your superuser_username
-  DELETE FROM account_settings WHERE account_id='<the id above>';
-  DELETE FROM account_stats WHERE account_id='<id>';
-  DELETE FROM accounts WHERE id='<id>';
-  ```
-  Relancez ensuite proprement `admin-create` (tâche 2, étape 3). (Les identifiants de la base se trouvent dans
-  Secret Manager — `gcloud secrets list --project="$PROJECT" --filter="name~gotosocial-db"`.)
-- **Erreurs de connexion à la base de données :** vérifiez que l’instance Cloud SQL est
-  `RUNNABLE`, que le secret du mot de passe de la base a bien été matérialisé dans l’espace de noms via le
-  pilote Secret Store CSI, et que le job `db-init` s’est terminé, la base de données
-  affichant la collation `C` :
+- **Le déploiement s'est terminé avec une erreur mentionnant `admin-create` :** le site est en ligne, mais il n'a pas d'administrateur. L'erreur affiche les dernières lignes du job ou la commande permettant de trouver son journal. Une fois la cause résolue, redéployez (une mise à jour sans modification) ; le job est relancé.
+- **Personne ne peut se connecter sur un site provenant d'une version antérieure, et `admin-create` indique que le nom est déjà utilisé :** le compte a été partiellement créé, car le job et le serveur ont modifié la base de données au même moment. Mettez le site à jour une fois : `db-init` supprime le compte partiellement créé et `admin-create` le recrée.
+- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de données a bien été matérialisé dans l'espace de noms via le pilote Secret Store CSI, et que le job `db-init` s'est terminé avec la base de données affichant le tri `C` :
   ```sql
   SELECT datname, datcollate, datctype FROM pg_database WHERE datname = 'gotosocial';
   ```
-  `enable_cloudsql_volume` vaut `true` par défaut sur ce module (le
-  sidecar cloud-sql-proxy) — laissez-le activé ; GoToSocial se connecte via son interface de bouclage
-  `127.0.0.1` (`GTS_DB_TLS_MODE = "disable"` est correct ici, contrairement à
-  Cloud Run).
-- **Le job d’initialisation a échoué :** examinez le job et les journaux de son pod :
+  `enable_cloudsql_volume` utilise par défaut `true` sur ce module (le conteneur d'accompagnement (sidecar) cloud-sql-proxy) — laissez-le activé ; GoToSocial se connecte via sa boucle locale `127.0.0.1` (`GTS_DB_TLS_MODE = "disable"` est correct ici, contrairement à Cloud Run).
+- **Échec du job d'initialisation :** inspectez le job et les journaux de son pod :
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<db-init-job-name>
   ```
-- **Pod en attente / pas d’IP externe :** consultez les événements de `kubectl describe pod` pour repérer des
-  problèmes de ressources ou de quotas, et vérifiez que le Service LoadBalancer a une
-  IP attribuée (`reserve_static_ip = true` est le paramètre par défaut et recommandé
-  — consultez le Guide de configuration au sujet de la course liée au DNS interne qu’il évite).
-- **Erreurs de récupération d’image :** vérifiez que l’image existe dans Artifact Registry et que le
-  compte de service des nœuds peut la récupérer.
+- **Pod en attente (Pending) / pas d'adresse :** vérifiez les événements `kubectl describe pod` pour détecter des problèmes de ressources ou de quotas, et confirmez que la passerelle (Gateway) possède une adresse (`kubectl get gateway -n "$NS"`) (`reserve_static_ip = true` est le paramètre par défaut et recommandé — consultez le Guide de configuration pour connaître la course critique (race condition) DNS interne qu'il évite).
+- **Erreurs de téléchargement d'image (Image pull) :** confirmez que l'image existe dans Artifact Registry et que le compte de service du nœud peut la télécharger.
 
-Consultez la section *Configuration Pitfalls & Sensible Defaults* du Guide de configuration
-pour les pièges propres à chaque paramètre (notamment le fait que `max_instance_count` soit un
-plafond architectural strict, l’immuabilité de `host`, et la procédure de récupération
-des comptes orphelins).
+Consultez la section *Configuration Pitfalls & Sensible Defaults* du Guide de configuration pour connaître les pièges spécifiques aux paramètres (notamment `max_instance_count` qui constitue une limite architecturale absolue, l'immutabilité de `host` et la procédure de vérification du premier administrateur).
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Suppression [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l’icône **Trash**
-(**Delete**). La suppression exécute `terraform destroy` et est irréversible (l’enregistrement
-du déploiement est conservé pour l’historique). Si un déploiement est bloqué et que la
-plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en
-conflit avec l’état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — elle retire le
-déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD
-oublie simplement le déploiement). Cela supprime tout ce que le module a créé —
-la charge de travail Kubernetes et son espace de noms, la base de données Cloud SQL, les secrets
-Secret Manager, le bucket GCS `storage`, l’IP statique réservée et les images
-Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE,
-le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail et l'espace de noms Kubernetes, la base de données Cloud SQL, les secrets Secret Manager, le compartiment (bucket) GCS `storage`, l'adresse IP statique réservée et les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, le cluster GKE, la base de données Cloud SQL partagée, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module déploie la charge de travail GKE, Cloud SQL (PostgreSQL 15, collation `C`), des secrets, le bucket `storage`, une IP statique, et exécute `db-init` (+ `admin-create` au mieux) |
-| 2 — Accéder et vérifier | Manuel | Vérifier la santé avec un en-tête `User-Agent` ; vérifier ou terminer manuellement `admin-create` ; récupérer `SUPERUSER_PASSWORD` |
-| 3 — Exploiter | Manuel | Inspecter la charge de travail, mettre à l’échelle (jamais au-delà de `max_instance_count = 1`), mettre à jour la version, gérer secrets/stockage, accès à la base |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer la particularité 418/User-Agent, la propagation IAM du stockage, les courses de admin-create, les lignes de compte orphelines, les problèmes de base de données, de planification et de récupération d’image |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 1 — Déployer | Automated | Le module déploie la charge de travail GKE, Cloud SQL (PostgreSQL 15, tri `C`), les secrets, le compartiment `storage`, l'IP statique, et exécute `db-init` (+ tentative optimale `admin-create`) |
+| 2 — Accès et vérification | Manual | Confirmer l'état de santé avec un en-tête `User-Agent` ; vérifier `admin-create` ; récupérer `SUPERUSER_PASSWORD` |
+| 3 — Exploitation | Manual | Inspecter la charge de travail, mettre à l'échelle (jamais au-dessus de `max_instance_count = 1`), mettre à jour la version, gérer les secrets/le stockage, accès à la base de données |
+| 4 — Observation | Manual | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
+| 5 — Dépannage | Manual | Diagnostiquer la particularité 418/User-Agent, la propagation IAM du stockage, un échec de `admin-create`, la base de données, le placement (scheduling) et les problèmes de téléchargement d'image |
+| 6 — Suppression | Automated | Delete (Corbeille) supprime toutes les ressources du module |

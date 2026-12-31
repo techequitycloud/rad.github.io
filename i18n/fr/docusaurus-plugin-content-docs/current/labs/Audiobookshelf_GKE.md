@@ -1,9 +1,9 @@
 ---
 title: "Audiobookshelf sur GKE Autopilot — Guide de lab"
-description: "Lab pratique : déployez Audiobookshelf sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
+description: "Lab pratique : déployez Audiobookshelf sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Audiobookshelf_GKE.md @ d8297b62 sha256:4f0c7186ca2d -->
+<!-- translated-from: docs/labs/Audiobookshelf_GKE.md @ 2ea88681 sha256:02b88986fb6a -->
 
 # Audiobookshelf sur GKE Autopilot — Guide de lab {#audiobookshelf-on-gke-autopilot--lab-guide}
 
@@ -11,48 +11,34 @@ description: "Lab pratique : déployez Audiobookshelf sur GKE Autopilot dans vot
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Durée estimée :** 45 à 90 minutes
 
-Audiobookshelf est un serveur auto-hébergé de livres audio et de podcasts, doté d'une interface web, d'applications
-mobiles et d'une synchronisation de la progression d'écoute par utilisateur. Ce lab vous accompagne tout au long du
-cycle de vie opérationnel du module **Audiobookshelf sur GKE Autopilot** sur Google
-Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien, l'observer, diagnostiquer
-les problèmes courants et le démanteler.
+Audiobookshelf est un serveur d'audiolivres et de podcasts auto-hébergé doté d'une interface web, d'applications mobiles et d'une synchronisation de la progression d'écoute par utilisateur. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **Audiobookshelf sur GKE Autopilot** sur Google Cloud : déploiement, accès et vérification, exploitation au jour le jour, observation, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non
-sur les fonctionnalités du produit Audiobookshelf. Pour la liste complète des services provisionnés et de
-chaque paramètre de configuration (organisé par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/Audiobookshelf_GKE) —
-ce lab ne reprend volontairement pas ce détail afin de rester exact dans la durée.
+Le lab se concentre sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Audiobookshelf. Pour la liste complète des services provisionnés et de chaque paramètre de configuration (organisé par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Audiobookshelf_GKE) — ce lab ne reproduit délibérément pas ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
 - Vous connecter au cluster GKE et accéder à la charge de travail en cours d'exécution.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l'échelle (dans la limite d'un rédacteur unique),
-  mettre à jour, et gérer le volume de stockage en mode bloc.
+- Effectuer des opérations de jour 2 (day-2) — inspection, mise à l'échelle (dans la limite d'un écrivain unique), mise à jour et gestion du volume de stockage par blocs.
 - Observer la charge de travail avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry
-  et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer
-  vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà
-  dans le projet cible et, sinon, le provisionne avant ce module (voir la
-  tâche 1).
+- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et
-  `gcloud auth application-default login` effectués.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement dans ce projet, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant qu'Owner du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous ne requiert ni l'un ni l'autre.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour ne comportent jamais de frais de module.
-- **Un accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
+- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` effectués.
+- Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire du projet, puis **Verify**) et d'attribuer le rôle de **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches de jour 2 (day-2) — se modifient ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables de shell une seule fois ; toutes les tâches ci-dessous les réutilisent :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -63,28 +49,11 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Audiobookshelf (GKE)**
-   dans la liste **Platform Modules** pour démarrer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et
-   passez en revue les paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Audiobookshelf_GKE)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. `service_type` vaut désormais par défaut
-   `LoadBalancer` ; une IP externe directement joignable est donc provisionnée d'emblée
-   (un domaine personnalisé est également activé par défaut et fournit son propre chemin externe).
-   Ne définissez `service_type = "ClusterIP"` que si vous souhaitez délibérément le rendre interne au cluster. Cliquez sur **Deploy Module**,
-   vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état
-   du déploiement avec les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Audiobookshelf (GKE)** depuis la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id` et examinez les paramètres. Configurez uniquement ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Audiobookshelf_GKE) documente chaque paramètre par groupe, avec ses valeurs par défaut. Par défaut, une passerelle (Gateway) publie le site en HTTPS (`enable_custom_domain = true`). Définissez `enable_custom_domain = false` et `service_type = "ClusterIP"` uniquement si vous souhaitez qu'il reste confiné au cluster. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît, puis cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**) ; cela ouvre la page d'état du déploiement affichant les logs en temps réel.
 
-2. La plateforme provisionne la charge de travail dans le cluster GKE Autopilot sous la forme d'un
-   **StatefulSet** doté d'un **Persistent Volume Claim** en mode bloc par pod, monté sur
-   `/data`, construit une image de conteneur légère qui enveloppe l'image amont
-   (`FROM ghcr.io/advplyr/audiobookshelf`) dans Artifact Registry, et réserve une
-   IP externe statique. Il n'y a **ni base de données Cloud SQL, ni Redis, ni
-   job d'initialisation** — Audiobookshelf initialise lui-même sa base de données SQLite au
-   premier démarrage, directement sur le volume persistant. Sans base de données à provisionner,
-   les premiers déploiements prennent environ **15–25 minutes** (le build de l'image par Cloud Build et
-   le provisionnement du PVC représentent l'essentiel de la durée).
+2. La plateforme provisionne la charge de travail dans le cluster GKE Autopilot sous forme de **StatefulSet** avec une réclamation de volume persistant (**Persistent Volume Claim**) à blocs par pod montée sur `/data`, construit une image de conteneur légère (wrapper) (`FROM ghcr.io/advplyr/audiobookshelf`) dans Artifact Registry et réserve une IP externe statique. Il n'y a **pas de base de données Cloud SQL, pas de Redis et pas de job d'initialisation** — Audiobookshelf initialise lui-même sa base de données SQLite au premier démarrage directement sur le volume persistant. En l'absence de base de données à provisionner, les premiers déploiements prennent environ **15 à 25 minutes** (le build de l'image Cloud Build et le provisionnement de la PVC en constituent la majeure partie).
 
-3. Connectez-vous au cluster et repérez l'espace de noms à l'aide de filtres indépendants des noms :
+3. Connectez-vous au cluster et découvrez l'espace de noms avec des filtres agnostiques quant au nom :
 
    ```bash
    CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
@@ -99,7 +68,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
 
-1. Vérifiez que la charge de travail est en cours d'exécution et repérez le pod et le PVC du StatefulSet :
+1. Confirmez que la charge de travail s'exécute et trouvez le pod et la PVC du StatefulSet :
 
    ```bash
    kubectl get pods,svc,statefulset,pvc -n "$NS"
@@ -107,10 +76,7 @@ export REGION="us-central1"           # the region you deploy into
    echo "Service: $SERVICE"
    ```
 
-2. Vérifiez que le service est en bonne santé. Le chemin de santé d'Audiobookshelf est `/healthcheck`,
-   un point de terminaison renvoyant 200 sans authentification (la sonde de démarrage tolère jusqu'à 10 échecs à
-   intervalle de 10 secondes après un délai initial de 15 secondes — soit environ 115 secondes de délai
-   au premier démarrage) :
+2. Confirmez que le service est sain. Le chemin de santé d'Audiobookshelf est `/healthcheck`, un point de terminaison non authentifié renvoyant 200 (la sonde de vivacité tolère jusqu'à 10 échecs avec une période de 10 secondes après un délai initial de 15 secondes — soit environ 115 secondes de tolérance au premier démarrage) :
 
    ```bash
    kubectl exec -n "$NS" statefulset/"$SERVICE" -- wget -qO- http://localhost:80/healthcheck
@@ -119,64 +85,54 @@ export REGION="us-central1"           # the region you deploy into
    curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/healthcheck   # expect 200
    ```
 
-3. Trouvez l'adresse externe. Si `service_type = LoadBalancer`, lisez l'IP du
-   Service ; si vous avez conservé le chemin par défaut domaine personnalisé / IP statique, lisez plutôt l'adresse
-   réservée :
+3. Trouvez l'adresse publique :
 
    ```bash
-   kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}'
-   gcloud compute addresses list --project="$PROJECT" --filter="name~audiobookshelf"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
-4. Ouvrez l'adresse (ou le domaine personnalisé configuré) dans un navigateur. Au premier démarrage,
-   Audiobookshelf présente son **assistant de configuration initiale** — créez l'utilisateur
-   **root** (administrateur) initial avec un mot de passe robuste. Il n'y a aucun identifiant généré à
-   récupérer : ce module ne crée **aucun secret d'application** (pas de mot de passe de base de données,
-   pas de clé maîtresse). Les jetons d'API pour les applications mobiles ou l'automatisation sont générés ultérieurement dans
-   l'interface web.
+   Un nouveau certificat peut prendre jusqu'une heure. D'ici là, `https` ne répond pas ; utilisez `kubectl port-forward` vers le service si vous ne souhaitez pas attendre.
 
-5. Durcissement immédiat : comme le compte administrateur est créé par la première personne qui atteint
-   l'assistant, effectuez l'étape 4 juste après le déploiement — ou restreignez l'accessibilité
-   (définissez `service_type = ClusterIP` — la valeur par défaut est `LoadBalancer`, il s'agit donc d'une modification explicite et non de la situation actuelle — ou placez le domaine personnalisé derrière IAP) en
-   attendant.
+4. Ouvrez `$URL` (ou votre propre domaine) dans un navigateur. Le module a déjà créé l'administrateur (l'utilisateur **root**) `admin`, de sorte que personne d'autre ne peut s'emparer du serveur. Lisez son mot de passe (le nom du secret correspond également à la sortie de déploiement `admin_password_secret`) et connectez-vous :
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~audiobookshelf AND name~admin-password" --format="value(name.basename())" --limit=1)
+   gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
+   ```
+
+   Les jetons d'API (API tokens) pour les applications mobiles ou l'automatisation se génèrent ultérieurement dans l'interface web.
+
+5. Modifiez le mot de passe généré dans l'interface web. Pour limiter l'accès à la page de connexion, placez IAP devant la passerelle (`enable_iap`).
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en fonctionnement (Jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez la charge de travail** — StatefulSet, pod et PVC :
+1. **Inspecter la charge de travail** — StatefulSet, pod et PVC :
 
    ```bash
    kubectl get statefulset,pods,pvc -n "$NS"
    kubectl describe statefulset -n "$NS" "$SERVICE"
    ```
 
-2. **Mise à l'échelle — à proscrire.** `min_instance_count` et `max_instance_count` sont tous deux fixés
-   à `1` par conception : Audiobookshelf sert une bibliothèque SQLite partagée unique depuis un seul
-   volume en mode bloc à rédacteur unique, et un second pod écrivant sur le même PVC risque de corrompre la base de données
-   et l'index des médias. Augmenter `max_instance_count` via **Update** est le
-   seul moyen de modifier cela, et ce n'est **pas pris en charge** par l'application.
+2. **Mettre à l'échelle — ne le faites pas.** `min_instance_count` et `max_instance_count` sont tous deux épinglés à `1` par conception : Audiobookshelf dessert une bibliothèque SQLite partagée unique à partir d'un volume à blocs à écrivain unique, et un second pod écrivant sur la même PVC risque de corrompre la base de données et l'index des médias. Augmenter `max_instance_count` via **Update** est la seule façon de modifier cela, et ce n'est **pas pris en charge** par l'application.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre `application_version`
-   via **Update** sur la page de détails du déploiement ; Cloud Build produit une nouvelle image
-   (à l'aide de l'ARG de build propre à l'application `AUDIOBOOKSHELF_VERSION`) et la mise à jour progressive
-   `OrderedReady` du StatefulSet remplace l'unique pod. Notez que `latest` correspond à une
-   version épinglée (`2.17.0` au moment de la rédaction) — épinglez une étiquette explicite pour maîtriser
-   délibérément les mises à niveau.
+3. **Mettre à jour la version de l'application** en modifiant le paramètre `application_version` via **Update** sur la page de détails du déploiement ; Cloud Build produit une nouvelle image (utilisant l'argument de build ARG spécifique à l'application `AUDIOBOOKSHELF_VERSION`) et la mise à jour par roulement (rolling update) du StatefulSet (`OrderedReady`) remplace le pod unique. Notez que `latest` résout vers une version épinglée (`2.39.0` au moment de la rédaction) — épinglez un tag explicite pour contrôler les mises à niveau de manière délibérée.
 
-4. **Gérez le volume persistant et les jobs :**
+4. **Gérer le volume persistant et les jobs :**
 
    ```bash
    kubectl get pvc -n "$NS"
    kubectl describe pvc -n "$NS" -l app="$SERVICE"
    gcloud compute disks list --project="$PROJECT" --filter="name~audiobookshelf"
-   kubectl get jobs -n "$NS"          # none by default; only present if you added custom jobs
-   gcloud secrets list --project="$PROJECT" --filter="name~audiobookshelf"   # expect none — no app secrets
+   kubectl get jobs -n "$NS"          # your own jobs, and the last runs of the scheduled backup ("$SERVICE"-files-export)
+   gcloud secrets list --project="$PROJECT" --filter="name~audiobookshelf"   # the administrator's password
    ```
 
-5. **Sauvegardez l'état** à la demande en copiant le contenu du volume monté (le module
-   prend également en charge une sauvegarde planifiée via `backup_schedule`) :
+5. **Sauvegarder l'état** à la demande en copiant le volume monté (le module prend également en charge une sauvegarde planifiée via `backup_schedule`) :
 
    ```bash
    kubectl exec -n "$NS" statefulset/"$SERVICE" -- tar czf - -C /data . \
@@ -185,93 +141,65 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Logging et Monitoring [Manuel] {#task-4--observe-logging--monitoring-manual}
 
-1. **Journaux** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
+1. **Logs** — depuis `kubectl` ou l'explorateur de logs (Logs Explorer) :
 
    ```bash
    kubectl logs -n "$NS" statefulset/"$SERVICE" --tail=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de logs :
    `resource.type="k8s_container" AND resource.labels.namespace_name="<namespace>"`.
 
-2. **Surveillance** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l'utilisation du CPU et de la
-   mémoire des pods (les analyses de bibliothèque sont les pics à surveiller), le nombre de redémarrages et
-   l'utilisation du PVC. Le module peut provisionner un **test de disponibilité** (uptime check) (désactivé par défaut,
-   chemin `/healthcheck`) lorsque le point de terminaison est joignable publiquement — examinez Monitoring
-   → Uptime checks et Alerting → Policies après l'avoir activé.
+2. **Surveillance (Monitoring)** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l'utilisation du processeur et de la mémoire des pods (les scans de bibliothèque provoquent les pics à surveiller), le nombre de redémarrages et l'utilisation des PVC. Le module peut provisionner un **test de disponibilité** (uptime check, désactivé par défaut, chemin `/healthcheck`) lorsque le point de terminaison est joignable publiquement — consultez Monitoring → Uptime checks et Alerting → Policies après l'avoir activé.
 
 ---
 
 ## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de
-diagnostics au niveau de la plateforme, qui ne changent pas d'une version d'Audiobookshelf à l'autre.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions d'Audiobookshelf.
 
-- **Pod non Ready / CrashLoopBackOff :** inspectez les événements et les journaux. La sonde de démarrage
-  cible `/healthcheck` ; un problème de montage du PVC ou un fichier SQLite corrompu
-  empêchera le pod de devenir Ready.
+- **Pod not Ready / CrashLoopBackOff :** inspectez les événements et les logs. La sonde de démarrage cible `/healthcheck` ; un problème de montage avec la PVC ou un fichier SQLite corrompu empêchera le pod de passer à l'état Ready.
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Pod bloqué en `Pending` avec un événement lié au PVC :** recherchez un problème de StorageClass ou
-  un épuisement du quota SSD régional — les PVC en mode bloc de GKE utilisent par défaut la StorageClass
-  `standard-rwo` adossée à des SSD, qui puise dans le quota `SSD_TOTAL_GB` (souvent serré),
-  et ramener une application avec état à zéro ne libère **pas** son PVC.
+- **Pod bloqué `Pending` avec un événement lié à la PVC :** vérifiez l'épuisement du quota de la classe de stockage (storage-class) ou des SSD régionaux — les PVC à blocs GKE utilisent par défaut la StorageClass `standard-rwo` adossée aux SSD, qui consomme le quota (souvent restrictif) `SSD_TOTAL_GB`, et la mise à l'échelle d'une application stateful à zéro ne libère **pas** sa PVC.
   ```bash
   kubectl describe pod -n "$NS" <pod>          # look for "Quota 'SSD_TOTAL_GB' exceeded"
   kubectl get pvc -n "$NS"
   ```
-  Dans ce cas, redéployez (ou mettez à jour, lorsque c'est possible) avec
-  `-var stateful_pvc_storage_class=standard` (HDD `pd-standard`) — la charge de travail
-  SQLite/médias d'Audiobookshelf n'a pas besoin des IOPS d'un SSD. Récupérer un quota SSD déjà consommé
-  nécessite de supprimer le PVC, et pas seulement de ramener la charge à zéro.
-- **Pas d'accessibilité externe :** `service_type` vaut `LoadBalancer` par défaut ; une
-  IP externe devrait donc être attribuée (cela peut prendre une minute ou deux) ; un Service accessible uniquement
-  au sein du cluster signifie qu'il a été explicitement défini sur `ClusterIP`. Vérifiez le type de Service et,
-  si vous utilisez le chemin de domaine personnalisé,
-  que la Gateway / le certificat géré a bien été provisionné :
+  Si vous rencontrez ce problème, redéployez (ou mettez à jour, lorsque cela est pris en charge) avec `-var stateful_pvc_storage_class=rad-hdd-rwo` (HDD `pd-standard`) — la charge de travail SQLite/médias d'Audiobookshelf n'a pas besoin de IOPS de SSD. Récupérer un quota SSD déjà consommé nécessite de supprimer la PVC, et pas seulement de mettre à l'échelle à zéro.
+- **Absence de joignabilité externe :** confirmez que la passerelle possède une adresse et que son certificat est actif (un nouveau certificat peut prendre jusqu'à une heure) :
   ```bash
   kubectl get svc,gateway -n "$NS"
   kubectl describe managedcertificate -n "$NS"
   ```
-- **Corruption de la base de données ou de l'index des médias :** presque toujours causée par plus d'un
-  rédacteur sur `/data`. Vérifiez que `max_instance_count = 1` et qu'aucun
-  `kubectl scale` manuel n'a été appliqué (une mise à l'échelle manuelle est annulée lors du prochain apply, mais
-  peut causer des dégâts entre-temps).
-- **Erreurs de récupération d'image :** vérifiez que l'image existe dans Artifact Registry (Cloud Build
-  enveloppe `ghcr.io/advplyr/audiobookshelf` dans votre registre) et que le compte de service
-  des nœuds peut la récupérer :
+- **Corruption de la base de données ou de l'index des médias :** presque toujours causée par plus d'un écrivain sur `/data`. Confirmez `max_instance_count = 1` et qu'aucun `kubectl scale` manuel n'a été appliqué (une mise à l'échelle manuelle est annulée lors du prochain apply, mais peut causer des dégâts entre-temps).
+- **Erreurs de pull d'image :** confirmez que l'image existe dans Artifact Registry (Cloud Build encapsule `ghcr.io/advplyr/audiobookshelf` dans votre registre) et que le compte de service du nœud peut la récupérer :
   ```bash
   gcloud builds list --project="$PROJECT" --limit=5
   gcloud artifacts docker images list "$REGION-docker.pkg.dev/$PROJECT/<repo>/audiobookshelf" --project="$PROJECT"
   ```
 
-Consultez la section *Configuration Pitfalls & Sensible Defaults* du Guide de configuration
-pour les pièges propres à chaque paramètre (notamment le choix de StorageClass lié au quota SSD et la raison pour laquelle
-`max_instance_count` doit rester à `1`).
+Consultez la section *Configuration Pitfalls & Sensible Defaults* du Guide de configuration pour connaître les pièges spécifiques aux paramètres (y compris le choix de la Storageclass pour le quota SSD et la raison pour laquelle `max_instance_count` doit rester à `1`).
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automatisé] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cette action retire le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (elle fait oublier le déploiement à RAD). La suppression retire tout ce que le module a créé — le StatefulSet Kubernetes
-et l'espace de noms, le Persistent Volume Claim en mode bloc (et le Persistent Disk
-sous-jacent — la base de données SQLite et toutes les métadonnées de la bibliothèque), l'IP statique réservée et
-les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le cluster
-GKE, le registre partagé) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le StatefulSet Kubernetes et l'espace de noms, la réclamation de volume persistant à blocs (et son Persistent Disk sous-jacent — la base de données SQLite et toutes les métadonnées de la bibliothèque), l'IP statique réservée et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE, le registre partagé) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module déploie un StatefulSet à pod unique avec un PVC en mode bloc sur `/data`, construit l'image et réserve une IP statique — pas de base de données, pas de secrets |
-| 2 — Accéder et vérifier | Manuel | Connexion au cluster ; `/healthcheck` renvoie 200 ; créer l'utilisateur root dans l'assistant de configuration initiale |
-| 3 — Exploiter | Manuel | Inspecter le StatefulSet/PVC, maintenir les réplicas à 1 (SQLite à rédacteur unique), mettre à jour la version, sauvegarder `/data` |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de pod, de PVC/quota SSD, d'accès entrant et de récupération d'image |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module, y compris le PVC/disque |
+| 1 — Déployer | Automatisé | Le module déploie un StatefulSet à pod unique doté d'une PVC à blocs sur `/data`, construit l'image et réserve une IP statique — pas de base de données ; le seul secret est le mot de passe de l'administrateur |
+| 2 — Accéder et vérifier | Manuel | Connexion au cluster ; `/healthcheck` renvoie 200 ; connexion en tant que `admin` avec le mot de passe provenant de Secret Manager |
+| 3 — Exploiter | Manuel | Inspection du StatefulSet/PVC, maintien des réplicas à 1 (SQLite à écrivain unique), mise à jour de la version, sauvegarde de `/data` |
+| 4 — Observer | Manuel | Interrogation de Cloud Logging ; examen des métriques de Cloud Monitoring et du test de disponibilité |
+| 5 — Dépanner | Manuel | Diagnostic des problèmes de pod, de PVC/quota SSD, d'ingress et de pull d'image |
+| 6 — Supprimer | Automatisé | La suppression (Trash) supprime toutes les ressources du module, y compris la PVC et le disque |

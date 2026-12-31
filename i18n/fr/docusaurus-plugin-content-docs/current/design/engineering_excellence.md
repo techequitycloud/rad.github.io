@@ -1,268 +1,163 @@
 ---
-title: "L'excellence d'ingénierie, par défaut"
-description: "Les principes d'ingénierie qui sous-tendent les modules de RAD Platform — valeurs par défaut sécurisées, moindre privilège, Terraform reproductible et préparation opérationnelle."
+title: "Excellence en ingénierie, par défaut"
+description: "Les principes d'ingénierie qui sous-tendent les modules de la plateforme RAD : valeurs par défaut sécurisées, moindre privilège, Terraform reproductible et préparation opérationnelle."
 ---
-<!-- translated-from: docs/design/engineering_excellence.md @ 6b90c32 sha256:ba181dc441d1 -->
 
-# L'excellence d'ingénierie, par défaut {#engineering-excellence-by-default}
+<!-- translated-from: docs/design/engineering_excellence.md @ 2ea88681 sha256:3bc82d747ed3 -->
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Engineering_Excellence.png" alt="L'excellence d'ingénierie, par défaut" style={{maxWidth: "100%", borderRadius: "8px"}} />
+# Excellence en ingénierie, par défaut {#engineering-excellence-by-default}
+
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Engineering_Excellence.png" alt="Engineering Excellence, by Default" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ## Vue d'ensemble {#overview}
 
-La plateforme RAD vous permet de déployer des solutions métier de niveau production — plateformes de contenu et
-de commerce, ERP, santé, systèmes d'apprentissage, banque, assistants d'IA,
-automatisation de workflows, et bien d'autres — en **quelques heures plutôt qu'en plusieurs semaines**.
+La plateforme RAD vous permet de déployer des solutions prêtes pour la production — plateformes de contenu et de e-commerce, ERP, santé, systèmes d'apprentissage, services bancaires, assistants IA, automatisation des workflows et plus encore — en **quelques heures plutôt qu'en plusieurs semaines**.
 
-Ce qui distingue RAD n'est pas seulement la rapidité. Chaque solution repose sur le même socle
-durci, qui intègre les principes et pratiques d'ingénierie sur lesquels s'appuient les plus grandes
-entreprises technologiques du monde pour exécuter des logiciels **de manière sécurisée, fiable et
-rentable à grande échelle**. Vous n'assemblez pas ces pratiques vous-même, et vous
-ne touchez jamais aux rouages de l'infrastructure : vous configurez chaque solution au moyen d'un ensemble guidé
-de variables, et la plateforme applique en dessous une ingénierie éprouvée.
+Ce qui distingue RAD, ce n'est pas seulement la vitesse. Chaque solution repose sur un socle durci qui intègre les principes et pratiques d'ingénierie sur lesquels s'appuient les plus grandes entreprises technologiques mondiales pour exécuter des logiciels **de manière sécurisée, fiable et rentable à grande échelle**. Vous n'assemblez pas vous-même ces pratiques et vous ne touchez jamais aux composants internes de l'infrastructure : vous configurez chaque solution via un ensemble guidé de variables, et la plateforme applique l'ingénierie éprouvée sous-jacente.
 
-Ce document résume les résultats que RAD apporte selon six dimensions —
-**sécurité, conformité, coûts, productivité des développeurs, modernisation et
-montée en compétences** — ainsi que les pratiques éprouvées qui sous-tendent chacune d'elles.
+Ce document résume les résultats obtenus par RAD à travers six dimensions — **la sécurité, la conformité, les coûts, la productivité des développeurs, la modernisation et l'habilitation** — ainsi que les pratiques éprouvées qui les sous-tendent.
 
 ---
 
 ## Le principe : des pratiques éprouvées, appliquées automatiquement {#the-principle-proven-practices-applied-automatically}
 
-La plupart des équipes savent *à quoi* ressemble une bonne ingénierie — sécurité zero trust, moindre
-privilège, défense en profondeur, intégrité de la chaîne d'approvisionnement, calcul élastique et correctement
-dimensionné, observabilité complète, modifications auditables et expérience développeur en
-libre-service. Peu ont le temps de tout mettre en œuvre correctement pour chaque
-application, à chaque fois.
+La plupart des équipes savent *à quoi* ressemble une bonne ingénierie : sécurité Zero Trust, moindre privilège, défense en profondeur, intégrité de la chaîne d'approvisionnement, ressources élastiques et dimensionnées au plus juste, observabilité complète, modifications auditables et expérience développeur en libre-service. Rares sont celles qui ont le temps de tout implémenter correctement pour chaque application, à chaque fois.
 
-RAD le fait une seule fois, selon un niveau d'exigence élevé, et l'applique à **chaque** déploiement. Les
-pratiques ci-dessous sont activées par défaut ; les plus déterminantes sont exposées sous forme de
-simples interrupteurs et d'options de dimensionnement que vous contrôlez via la
-configuration de chaque solution. Le travail d'ingénierie difficile est déjà fait — à la manière des meilleurs du
-secteur.
+RAD le fait une fois, selon des normes exigeantes, et l'applique à **chaque** déploiement. Les pratiques ci-dessous sont activées par défaut ; les plus importantes sont exposées sous forme de commutateurs simples et d'options de dimensionnement que vous contrôlez via la configuration de chaque solution. Le travail d'ingénierie complexe est déjà réalisé, selon les meilleures pratiques de l'industrie.
 
 ---
 
-## 1. Sécurité et Zero Trust {#1-security--zero-trust}
+## 1. Sécurité & Zero Trust {#1-security--zero-trust}
 
-> **Pratiques appliquées :** accès Zero Trust, moindre privilège, défense en profondeur,
-> sécurité par défaut, intégrité de la chaîne d'approvisionnement logicielle.
+> **Pratiques appliquées :** Accès Zero Trust, moindre privilège, défense en profondeur, sécurité par défaut, intégrité de la chaîne d'approvisionnement logicielle.
 
-- **L'accès contrôlé par l'identité remplace le VPN.** Chaque requête est authentifiée auprès
-  des identités Google de votre organisation avant d'atteindre l'application — aucun client
-  VPN, aucun port de pare-feu ouvert. L'accès est accordé ou révoqué par identité et entièrement
-  journalisé. *Se configure avec* `enable_iap`, `iap_authorized_users`,
+- **L'accès tenant compte de l'identité remplace le VPN.** Chaque requête est authentifiée auprès des identités Google de votre organisation avant d'atteindre l'application — pas de client VPN, pas de port de pare-feu ouvert. L'accès est accordé ou révoqué par identité et entièrement journalisé. *Configurez avec* `enable_iap`, `iap_authorized_users`,
   `iap_authorized_groups`.
-- **Protection en périphérie.** Un pare-feu applicatif web mondial avec protection DDoS managée
-  bloque les attaques de l'OWASP Top 10 (injection SQL, XSS, traversée de répertoires),
-  applique une limitation de débit adaptative contre les robots et les abus, et restreint
-  les chemins d'administration à des réseaux connus. *Se configure avec* `enable_cloud_armor`,
+- **Protection à la périphérie.** Un pare-feu d'applications web mondial avec protection anti-DDoS gérée bloque les attaques du Top 10 de l'OWASP (injections SQL, XSS, traversée de répertoires), applique une limitation de débit adaptative contre les robots et les abus, et restreint les chemins d'administration aux réseaux connus. *Configurez avec* `enable_cloud_armor`,
   `admin_ip_ranges`.
-- **Les secrets ne sont jamais en clair.** Les mots de passe, clés d'API et jetons sont conservés dans un
-  coffre de secrets managé et fournis à l'application uniquement à l'exécution — jamais
-  visibles dans la configuration, les journaux ou les images. Les identifiants peuvent faire l'objet d'une rotation automatique afin de
-  raccourcir leur durée de validité. *Se configure avec* `enable_auto_password_rotation`.
-- **Une chaîne d'approvisionnement logicielle de confiance.** Seules les images de conteneurs portant une
-  signature cryptographique valide sont autorisées à s'exécuter ; les images non signées, non analysées ou altérées
-  sont rejetées avant leur démarrage. *Se configure avec* `enable_binary_authorization`.
-- **Des certificats de charge de travail à courte durée de vie.** Lorsqu'un maillage de services est activé, le
-  certificat TLS mutuel de chaque charge de travail est émis et renouvelé automatiquement avec une courte
-  durée de validité, et une autorité de certification racine gérée par le client peut adosser le maillage
-  pour les environnements qui exigent leur propre PKI.
-- **Prévention de l'exfiltration de données.** Un périmètre de services autour de vos API cloud empêche
-  la copie de données hors du projet — même au moyen d'un identifiant compromis — et
-  maintient isolées les données de chaque tenant. Un mode d'observation sûr vous permet de valider le
-  périmètre avant de l'appliquer. Disponible dans un projet que vous apportez vous-même ; il n'est
-  pas proposé dans un projet géré par RAD, où le périmètre se trouverait dans l'organisation propre
-  de RAD. *Se configure avec* `enable_vpc_sc`, `vpc_sc_dry_run`.
-- **Le moindre privilège en standard.** Chaque déploiement s'exécute sous une identité dédiée
-  au périmètre restreint plutôt que sous une identité par défaut étendue, utilise une identité de charge de travail
-  sans clé (aucun fichier de clé de longue durée susceptible de fuiter) et chiffre les données au repos avec
-  des clés contrôlées par le client. Les erreurs de configuration sont détectées et bloquées avant tout
-  provisionnement.
-- **Visibilité continue de la posture.** Des constats de sécurité centralisés et une journalisation d'audit
-  à l'échelle du projet vous offrent une vue unique et durable de votre état de sécurité.
+- **Les secrets ne sont jamais en texte clair.** Les mots de passe, clés API et jetons sont conservés dans un gestionnaire de secrets sécurisé et transmis à l'application uniquement au moment de l'exécution — ils ne sont jamais visibles dans la configuration, les journaux ou les images. Les identifiants peuvent pivoter automatiquement pour réduire leur durée de validité. *Configurez avec* `enable_auto_password_rotation`.
+- **Une chaîne d'approvisionnement logicielle de confiance.** Seules les images de conteneurs portant une signature cryptographique valide sont autorisées à s'exécuter ; les images non signées, non analysées ou altérées sont rejetées avant leur démarrage. *Configurez avec* `enable_binary_authorization`.
+- **Certificats de charge de travail à courte durée de vie.** Lorsqu'un service mesh est activé, le certificat mTLS (mutual-TLS) de chaque charge de travail est émis et renouvelé automatiquement sur une courte période de validité, et une autorité de certification racine gérée par le client peut prendre en charge le mesh pour les environnements nécessitant leur propre PKI.
+- **Prévention de l'exfiltration de données.** Un périmètre de sécurité autour de vos API cloud empêche la copie des données en dehors du projet — même par un identifiant compromis — et isole les données de chaque tenant. Un mode d'observation sécurisé vous permet de valider le périmètre avant son application effective. Disponible dans un projet que vous apportez vous-même ; il n'est pas proposé dans un projet géré par RAD, où le périmètre résiderait dans la propre organisation de RAD. *Configurez avec* `enable_vpc_sc`, `vpc_sc_dry_run`.
+- **Le moindre privilège par défaut.** Chaque déploiement s'exécute sous une identité dédiée et strictement limitée plutôt que sous une identité par défaut aux privilèges étendus, utilise l'identité de charge de travail sans clé (pas de fichiers de clés à longue durée de vie susceptibles d'être compromis) et chiffre les données au repos avec des clés gérées par le client. Les erreurs de configuration sont détectées et bloquées avant toute mise en service.
+- **Visibilité continue sur la posture de sécurité.** Des alertes de sécurité centralisées et une journalisation d'audit à l'échelle du projet vous offrent une vue unique et pérenne de votre état de sécurité.
 
 ---
 
-## 2. Conformité et gouvernance {#2-compliance--governance}
+## 2. Conformité & Gouvernance {#2-compliance--governance}
 
-> **Pratiques appliquées :** gestion des modifications auditable, séparation des tâches,
-> preuves sous forme de configuration, correction automatisée des dérives.
+> **Pratiques appliquées :** Gestion des modifications auditable, séparation des tâches, preuve sous forme de configuration, correction automatisée des dérives.
 
-- **Chaque modification est relue, attribuable et réversible**, et chaque déploiement est
-  enregistré et reproductible — les preuves de gestion des modifications qu'attendent les auditeurs, sans
-  collecte manuelle.
-- **Les contrôles sont de la configuration, pas des captures d'écran.** Les contrôles de la plateforme correspondent
-  directement aux familles d'audit courantes qui sous-tendent **SOC 2, ISO 27001, HIPAA et le
-  RGPD** — identités et accès, gestion des secrets, résidence des données et isolation
-  réseau, intégrité de la chaîne d'approvisionnement, contrôles réseau, journalisation d'audit, sauvegarde et
-  isolation des tenants.
-- **La séparation des tâches est intégrée** grâce à des rôles opérationnels clairement séparés
-  (administrateur, utilisateur, partenaire, agent, finance, support, formateur) — les preuves
-  structurelles que recherchent les auditeurs.
-- **Les dérives peuvent être corrigées en réappliquant.** Réappliquer la configuration éprouvée
-  d'un déploiement (une mise à jour) annule les modifications non autorisées, et la validation bloque
-  les erreurs de configuration avant même qu'elles ne prennent effet.
-- **La conformité par tenant** est assurée par des périmètres isolés (lors d'un déploiement dans votre propre projet),
-  des identités dédiées et des limites de coûts et de ressources propres à chaque tenant.
+- **Chaque modification est examinée, attribuable et réversible**, et chaque déploiement est enregistré et reproductible — les preuves de gestion des modifications attendues par les auditeurs, sans collecte manuelle.
+- **Les contrôles sont de la configuration, pas des captures d'écran.** Les contrôles de la plateforme correspondent directement aux référentiels d'audit courants que sont **SOC 2, ISO 27001, HIPAA et le RGPD** — gestion des identités et des accès, gestion des secrets, résidence des données et isolation réseau, intégrité de la chaîne d'approvisionnement, contrôles réseau, journaux d'audit, sauvegarde et isolation des tenants.
+- **La séparation des tâches est intégrée** grâce à des rôles opérationnels clairement distincts (administrateur, utilisateur, partenaire, agent, finance, support, formateur) — les preuves structurelles recherchées par les auditeurs.
+- **La dérive peut être corrigée par un nouvel apply.** Réappliquer la configuration valide d'un déploiement (une mise à jour) annule les modifications non autorisées, et la validation bloque les erreurs de configuration avant même qu'elles ne prennent effet.
+- **La conformité par tenant** est assurée par des périmètres isolés (lors d'un déploiement dans votre propre projet), des identités dédiées et des limites de coûts et de ressources par tenant.
 
 | Domaine | Approche manuelle | Avec RAD |
 |---|---|---|
-| Préparation d'audit SOC 2 / ISO 27001 | Collecte manuelle des preuves | Cartographie des preuves de contrôle préassemblée ; les contrôles sont de la configuration |
-| Piste d'audit | Reconstituée à partir de journaux épars | Chaque modification et chaque déploiement enregistrés, attribuables et exportables |
-| Rotation des secrets | Manuelle ou par scripts sur mesure | Automatisée selon un calendrier |
-| Dérive des contrôles | Revue manuelle périodique | La réapplication annule les dérives ; la validation bloque les erreurs de configuration avant l'application |
+| Préparation à l'audit SOC 2 / ISO 27001 | Collecte manuelle des preuves | Cartographie pré-assemblée des contrôles et des preuves ; les contrôles sont du code de configuration |
+| Piste d'audit | Assemblée à partir de journaux dispersés | Chaque modification et déploiement est enregistré, attribuable et exportable |
+| Rotation des secrets | Scripting manuel ou sur mesure | Automatisée selon un calendrier |
+| Dérive des contrôles | Revue manuelle périodique | Un nouvel apply annule la dérive ; la validation bloque les erreurs de configuration avant l'apply |
 
 ---
 
 ## 3. Optimisation des coûts {#3-cost-optimisation}
 
-> **Pratiques appliquées :** FinOps — élasticité, dimensionnement adapté, automatisation du cycle de vie et
-> transparence des coûts.
+> **Pratiques appliquées :** FinOps — élasticité, dimensionnement au plus juste, automatisation du cycle de vie et transparence des coûts.
 
-- **Calcul avec mise à l'échelle jusqu'à zéro.** Fixez le nombre minimal d'instances à zéro et les applications
-  au repos ne coûtent rien ; vous payez à la requête et à la seconde, et la plateforme
-  s'adapte automatiquement à la demande. *Se configure avec* `min_instance_count`,
+- **Calcul avec mise à l'échelle à zéro (scale-to-zero).** Définissez le nombre minimal d'instances à zéro et les applications inactives ne coûtent rien ; vous payez par requête et par seconde, et la plateforme s'adapte automatiquement à la demande. *Configurez avec* `min_instance_count`,
   `max_instance_count`, `cpu_limit`, `memory_limit`.
-- **Calcul Spot pour les travaux interruptibles.** Certains déploiements de référence GKE (comme
-  les démonstrations bancaires) exécutent leurs nœuds sur de la capacité Spot pour un coût des nœuds inférieur
-  d'environ **60–90%**, en contrepartie de préemptions occasionnelles à court préavis.
-- **Cycle de vie du stockage automatisé.** Les anciennes révisions d'applications et images de conteneurs sont
-  élaguées automatiquement, et le stockage objet bascule vers des niveaux moins coûteux au fil du temps —
-  de sorte que le coût du stockage n'augmente pas insidieusement sans surveillance.
-- **Délestage par la diffusion de contenu.** Servir le contenu pouvant être mis en cache depuis la périphérie mondiale
-  réduit le calcul et la sortie réseau pour les applications principalement en lecture.
-  *Se configure avec* `enable_cdn`.
-- **Répartition et refacturation des coûts.** Une convention de nommage des ressources cohérente se répercute
-  dans les libellés de facturation, ce qui permet un reporting des coûts par tenant et par application sans
-  étiquetage manuel.
-- **Services configurables par niveau.** Chaque service partagé coûteux propose un
-  choix coût/performance — tailles de machine des bases de données, cache standard ou haute disponibilité,
-  niveaux de stockage, et la possibilité de se passer entièrement d'un système de fichiers partagé
-  (`enable_nfs`).
-- **Les schémas coût/performance** — *Low Cost* (mise à l'échelle jusqu'à zéro), *Low Latency* (conserver une
-  instance active) et *Balanced* — sont des points de départ judicieux que vous appliquez au moyen des
-  options de dimensionnement ci-dessus.
+- **Instances Spot pour les tâches interruptibles.** Certains déploiements de référence GKE (tels que les démonstrations bancaires) exécutent leurs nœuds sur des capacités Spot pour un coût de nœud réduit d'environ **60 à 90 %**, en échange d'interruptions occasionnelles à court préavis.
+- **Cycle de vie du stockage automatisé.** Les anciennes révisions d'applications et images de conteneurs sont nettoyées automatiquement, et le stockage d'objets migre vers des paliers moins chers au fil du temps — de sorte que les coûts de stockage n'augmentent pas de manière incontrôlée.
+- **Déchargement de la diffusion de contenu.** La diffusion de contenu cacheable depuis la périphérie mondiale (edge) réduit le calcul et l'egress sur les applications fortement sollicitées en lecture.
+  *Configurez avec* `enable_cdn`.
+- **Imputation des coûts et refacturation.** Une convention de nommage cohérente des ressources s'intègre dans les libellés de facturation, permettant un reporting des coûts par tenant et par application sans étiquetage manuel.
+- **Services configurables par palier.** Chaque service partagé coûteux expose un choix coût/performance — tailles de machines de base de données, cache standard ou haute disponibilité, paliers de stockage, et l'option d'omettre entièrement un système de fichiers partagé (`enable_nfs`).
+- **Modèles coût/performance** — *Coût réduit* (mise à l'échelle à zéro), *Faible latence* (maintien d'une instance chaude) et *Équilibré* — constituent des points de départ judicieux que vous appliquez via les options de dimensionnement ci-dessus.
 
 ---
 
 ## 4. Productivité des développeurs {#4-developer-productivity}
 
-> **Pratiques appliquées :** platform engineering et plateformes de développement internes —
-> chemins balisés, libre-service et convention plutôt que configuration.
+> **Pratiques appliquées :** Ingénierie de plateforme et plateformes internes pour développeurs — chemins balisés (paved roads), libre-service et convention plutôt que configuration.
 
-- **Un catalogue de solutions prêtes à l'emploi.** Une bibliothèque en expansion couvre la gestion
-  de contenu, l'ERP et les systèmes de gestion, la santé, l'éducation, la banque, la recherche, les outils d'IA
-  et de LLM, l'automatisation de workflows et les frameworks applicatifs — la plupart disponibles
-  pour les environnements d'exécution serverless (Cloud Run) et Kubernetes (GKE). Les équipes déploient une
-  solution éprouvée au lieu d'en construire une.
-- **Configuration en libre-service.** Un formulaire guidé organise chaque option en groupes
-  logiques, dans un ordre clair et avec un texte d'aide, de sorte qu'un non-spécialiste peut déployer en toute confiance une pile
-  complexe et sécurisée — sans écrire ni maintenir la moindre infrastructure.
-- **Des valeurs par défaut affirmées, activables d'un seul interrupteur.** Des capacités transverses substantielles —
-  accès contrôlé par l'identité, diffusion en périphérie, attestation d'images, périmètres de services
-  (lors d'un déploiement dans votre propre projet), budgets d'interruption — ne sont chacune qu'à un paramètre près, préintégrées et cohérentes.
-- **Convention plutôt que configuration.** Chaque solution suit la même forme et les
-  mêmes noms d'options : dès qu'une équipe en maîtrise une, elle les connaît toutes.
-- **Un chemin rapide et sûr vers la production**, avec un build et un déploiement automatisés et une validation
-  cohérente à chaque modification.
+- **Un catalogue de solutions prêtes à l'emploi.** Une bibliothèque en constante expansion couvre la gestion de contenu, les ERP et systèmes d'entreprise, la santé, l'éducation, la banque, la recherche, les outils d'IA et de LLM, l'automatisation des workflows et les frameworks d'application — la plupart disponibles pour les environnements serverless (Cloud Run) et Kubernetes (GKE). Les équipes déplient une solution éprouvée au lieu d'en construire une.
+- **Configuration en libre-service.** Un formulaire guidé organise chaque option en groupes logiques avec un ordre clair et du texte d'aide, permettant à un non-spécialiste de déployer une pile complexe et sécurisée en toute confiance — sans écrire ni maintenir d'infrastructure.
+- **Valeurs par défaut pragmatiques à commutateur unique.** Des fonctionnalités transversales substantielles — accès tenant compte de l'identité, diffusion en périphérie, attestation d'images, périmètres de service (lors d'un déploiement dans votre propre projet), budgets de perturbation — sont accessibles via un seul paramètre, pré-intégrées et cohérentes.
+- **Convention plutôt que configuration.** Chaque solution adopte la même structure et les mêmes noms d'options, de sorte qu'une fois qu'une équipe en maîtrise une, elle les connaît toutes.
+- **Un chemin rapide et sécurisé vers la production**, avec un mécanisme de build-and-deploy automatisé et une validation cohérente à chaque modification.
 
 ---
 
 ## 5. Modernisation des applications {#5-application-modernisation}
 
-> **Pratiques appliquées :** modernisation incrémentale — lift-and-shift, puis replatforming,
-> puis refactoring — avec substitution par des services managés.
+> **Pratiques appliquées :** Modernisation incrémentale — migration lift-and-shift, puis ré-hébergement (replatform), puis refactoring — avec substitution de services gérés.
 
-- **Une zone d'atterrissage pour le lift-and-shift.** Faites migrer un parc VMware existant vers Google
-  Cloud grâce à un environnement de cloud privé clés en main et une connectivité sécurisée — aucun
-  refactoring requis dans un premier temps.
-- **Changer de plateforme sans réécrire.** Remplacez les piles de machines virtuelles construites à la main par
-  des solutions managées à mise à l'échelle automatique issues du catalogue — WordPress, wikis, Odoo ERP,
-  Moodle, OpenEMR, Cyclos, Ghost, Strapi, et bien d'autres — en conservant l'application tout en
-  vous délestant de la charge d'exploitation.
-- **Substitution par des services managés.** Les dépendances auto-hébergées sont remplacées par des
-  équivalents managés, plus sûrs et nécessitant moins de maintenance :
+- **Une zone d'atterrissage pour le lift-and-shift.** Intégrez un parc VMware existant dans Google Cloud grâce à un environnement cloud privé clé en main et une connectivité sécurisée — aucun refactoring requis dans un premier temps.
+- **Ré-hébergement sans réécriture.** Remplacez des piles de machines virtuelles créées manuellement par des solutions gérées et à mise à l'échelle automatique issues du catalogue — WordPress, wikis, Odoo ERP, Moodle, OpenEMR, Cyclos, Ghost, Strapi et bien d'autres — tout en conservant l'application et en vous affranchissant de la charge opérationnelle.
+- **Substitution par des services gérés.** Les dépendances auto-hébergées sont remplacées par des équivalents gérés, plus sécurisés et nécessitant moins de maintenance :
 
-  | Auto-hébergé | Remplacement managé |
+  | Auto-hébergé | Remplacement géré |
   |---|---|
-  | Base de données sur une VM | SQL managé (réseau privé, restauration à un instant donné, HA) |
-  | Redis sur une VM | Cache en mémoire managé |
-  | Serveur de fichiers sur une VM | Stockage de fichiers réseau managé |
-  | Registre d'images auto-hébergé | Registre d'artefacts managé |
-  | CI/CD auto-hébergé | Build et livraison managés |
-  | Coffre de secrets auto-hébergé | Coffre de secrets managé |
-  | Supervision auto-hébergée | Supervision et journalisation managées |
-  | VPN pour l'accès d'administration | Accès contrôlé par l'identité |
+  | Base de données sur une VM | SQL géré (réseau privé, récupération à un instant T, haute disponibilité) |
+  | Redis sur une VM | Cache en mémoire géré |
+  | Serveur de fichiers sur une VM | Stockage de fichiers réseau géré |
+  | Registre d'images auto-hébergé | Artifact Registry géré |
+  | CI/CD auto-hébergé | Build et livraison gérés |
+  | Coffre de secrets auto-hébergé | Gestionnaire de secrets géré |
+  | Surveillance auto-hébergée | Surveillance et journalisation gérées |
+  | VPN pour l'accès administrateur | Accès tenant compte de l'identité |
 
-- **Refactoriser vers le serverless** pour supprimer les dernières ressources de calcul préprovisionnées, en ne payant
-  que ce qui s'exécute.
-- **Le renforcement de la sécurité est offert.** Les déploiements modernisés héritent automatiquement du réseau
-  privé, de l'accès contrôlé par l'identité, de l'attestation d'images, de la protection
-  en périphérie et du chiffrement géré par le client.
-- **Les outils de migration** prennent en charge la bascule des données (export, import et initialisation
-  de la base de données), de sorte que le déplacement de données en production devient une opération de routine.
+- **Refactoring vers le serverless** pour éliminer les dernières ressources de calcul pré-provisionnées, ne payant que pour ce qui s'exécute.
+- **Amélioration automatique de la sécurité.** Les déploiements modernisés héritent automatiquement d'un réseau privé, de l'accès tenant compte de l'identité, de l'attestation d'images, de la protection en périphérie et du chiffrement géré par le client.
+- **Les outils de migration** gèrent le basculement des données (exportation, import et initialisation de la base de données) de sorte que le déplacement de données en direct devient une opération courante.
 
 ---
 
-## 6. Formation et montée en compétences {#6-education--enablement}
+## 6. Éducation & Habilitation {#6-education--enablement}
 
-> **Pratiques appliquées :** un apprentissage lié à des systèmes réels et en fonctionnement.
+> **Pratiques appliquées :** Apprentissage lié à des systèmes réels en cours d'exécution.
 
-- **Un apprentissage aligné sur les certifications.** Sept parcours de certification Google Cloud —
-  Associate Cloud Engineer, Professional Cloud Architect, Professional Cloud
-  Developer, Professional Cloud Database Engineer, Professional Cloud Network
-  Engineer, Professional Cloud DevOps Engineer et Professional Cloud Security
-  Engineer — sont directement liés à des solutions fonctionnelles, de sorte que les apprenants explorent les concepts de manière pratique
-  plutôt que dans l'abstrait.
-- **Des labs pratiques** guident un professionnel dans le déploiement, l'exploitation, l'observation et le
-  dépannage de chaque solution sur la plateforme.
-- **Des guides d'exploitation par rôle** pour les administrateurs, utilisateurs, partenaires, agents,
-  membres de la finance, du support et formateurs clarifient les responsabilités et les procédures.
-- **Intégration rapide.** Des guides structurés et des solutions de référence rendent un nouveau
-  contributeur productif en quelques heures plutôt qu'en plusieurs jours.
+- **Apprentissage aligné sur les certifications.** Sept parcours de certification Google Cloud — Associate Cloud Engineer, Professional Cloud Architect, Professional Cloud Developer, Professional Cloud Database Engineer, Professional Cloud Network Engineer, Professional Cloud DevOps Engineer et Professional Cloud Security Engineer — sont directement liés à des solutions opérationnelles, permettant aux apprenants d'explorer les concepts de manière pratique plutôt qu'abstraite.
+- **Des labs pratiques** guident les professionnels dans le déploiement, l'exploitation, l'observation et le dépannage de chaque solution sur la plateforme.
+- **Des guides opérationnels par rôle** pour les administrateurs, utilisateurs, partenaires, agents, services financiers, support et formateurs clarifient les responsabilités et les procédures.
+- **Intégration rapide (onboarding).** Des guides structurés et des solutions de référence rendent un nouveau contributeur opérationnel en quelques heures au lieu de plusieurs jours.
 
 | Domaine | Sans RAD | Avec RAD |
 |---|---|---|
-| Préparation aux certifications | Formation séparée ; étude abstraite | Parcours liés à une infrastructure en fonctionnement ; exploration pratique |
-| Intégration des développeurs | Des jours de documentation non structurée et de savoir tribal | Guides structurés et solutions de référence ; productif en quelques heures |
-| Transfert de connaissances en sécurité | Ponctuel, dépendant des experts | Une revue de sécurité reproductible |
+| Préparation aux certifications | Formation séparée ; étude abstraite | Parcours liés à l'infrastructure en cours d'exécution ; exploration pratique |
+| Intégration des développeurs | Jours de documentation non structurée et de connaissances informelles | Guides structurés et solutions de référence ; opérationnel en quelques heures |
+| Transfert de compétences en sécurité | Ponctuel, dépendant des experts | Une revue de sécurité reproductible |
 
 ---
 
-## Les résultats en un coup d'œil {#outcomes-at-a-glance}
+## Résultats en un coup d'œil {#outcomes-at-a-glance}
 
-| Dimension | Pratique éprouvée | Ce que vous obtenez | Résultat clé |
+| Dimension | Pratique éprouvée | Ce que vous obtenez | Résultat phare |
 |---|---|---|---|
-| Sécurité et Zero Trust | Zero trust, moindre privilège, défense en profondeur | Accès sans VPN, WAF/DDoS, secrets chiffrés, images signées | Des catégories entières d'attaques éliminées par défaut |
-| Conformité et gouvernance | Modifications auditables, séparation des tâches | Preuves sous forme de configuration pour SOC 2 / ISO 27001 / HIPAA / RGPD | Une cartographie des preuves de contrôle préassemblée |
-| Optimisation des coûts | FinOps — élasticité, dimensionnement adapté | Mise à l'échelle jusqu'à zéro, automatisation du cycle de vie, délestage en périphérie, refacturation | Les applications au repos ne coûtent rien ; le coût du stockage ne dérive pas |
-| Productivité des développeurs | Platform engineering, libre-service | Un catalogue de solutions sécurisées, prêtes à l'emploi | Déployer une solution éprouvée au lieu d'en construire une |
-| Modernisation | Lift-and-shift → replatforming → refactoring | Zone d'atterrissage, substitutions managées, outils de migration | Migrer et moderniser sans réécrire |
-| Formation et montée en compétences | Apprentissage sur des systèmes réels | Parcours de certification, labs, guides par rôle | Nouveaux contributeurs productifs en quelques heures |
+| Sécurité & Zero Trust | Zero trust, moindre privilège, défense en profondeur | Accès sans VPN, WAF/DDoS, secrets chiffrés, images signées | Des catégories entières d'attaques éliminées par défaut |
+| Conformité & Gouvernance | Modifications auditables, séparation des tâches | Preuve sous forme de configuration pour SOC 2 / ISO 27001 / HIPAA / RGPD | Une cartographie pré-assemblée des contrôles et des preuves |
+| Optimisation des coûts | FinOps — élasticité, dimensionnement au juste besoin | Mise à l'échelle à zéro, automatisation du cycle de vie, déchargement en périphérie, refacturation | Les applications inactives ne coûtent rien ; les coûts de stockage n'augmentent pas |
+| Productivité des développeurs | Ingénierie de plateforme, libre-service | Un catalogue de solutions sécurisées et prêtes à l'emploi | Déployer une solution éprouvée au lieu d'en construire une |
+| Modernisation | Lift-and-shift → ré-hébergement → refactoring | Zone d'atterrissage, substitutions gérées, outils de migration | Déplacer et moderniser sans réécrire |
+| Éducation & Habilitation | Apprentissage sur des systèmes réels | Parcours de certification, labs, guides par rôle | Nouveaux contributeurs opérationnels en quelques heures |
 
 ---
 
-## Vous gardez la main {#you-stay-in-control}
+## Vous restez aux commandes {#you-stay-in-control}
 
-Les bonnes pratiques sont la règle par défaut — mais c'est à vous de les ajuster. Chaque solution est façonnée
-entièrement au moyen de variables de configuration, sans aucun code d'infrastructure à écrire ni à
-maintenir. Quelques-uns des leviers que vous contrôlez :
+Les bonnes pratiques sont appliquées par défaut, mais vous restez libre de les ajuster. Chaque solution est entièrement façonnée par des variables de configuration, sans code d'infrastructure à écrire ou à maintenir. Parmi les leviers que vous contrôlez :
 
 - **Posture de sécurité :** `enable_iap`, `enable_cloud_armor`, `enable_binary_authorization`,
   `enable_vpc_sc` (lors d'un déploiement dans votre propre projet), `enable_auto_password_rotation`, `admin_ip_ranges`.
 - **Coûts et performances :** `min_instance_count`, `max_instance_count`, `cpu_limit`,
-  `memory_limit`, `enable_cdn`, `enable_nfs`, ainsi que les choix de niveau par service.
-- **Accès et diffusion :** `iap_authorized_users`, `iap_authorized_groups`, domaines
-  personnalisés et diffusion de contenu.
+  `memory_limit`, `enable_cdn`, `enable_nfs`, ainsi que les choix de paliers par service.
+- **Accès et diffusion :** `iap_authorized_users`, `iap_authorized_groups`, domaines personnalisés et diffusion de contenu.
 
 ---
 
 ## En résumé {#in-summary}
 
-Parce que la discipline d'ingénierie est déjà intégrée, chaque déploiement RAD est
-**sécurisé, conforme, économique et prêt pour la production dès le premier jour** — et non
-après des mois de durcissement. Vous obtenez les résultats pour lesquels les plus grandes
-entreprises technologiques du monde conçoivent leurs systèmes, au travers d'une expérience simple et guidée, et ajustés à
-vos besoins par la seule configuration.
+La discipline d'ingénierie étant déjà intégrée, chaque déploiement RAD est **sécurisé, conforme, rentable et prêt pour la production dès le premier jour** — et non après des mois de durcissement. Vous obtenez les résultats recherchés par les plus grandes entreprises technologiques mondiales, fournis via une expérience simple et guidée, et adaptés à vos besoins par la simple configuration.

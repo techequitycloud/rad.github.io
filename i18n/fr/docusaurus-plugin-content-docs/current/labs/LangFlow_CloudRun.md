@@ -1,57 +1,44 @@
 ---
-title: "LangFlow sur Cloud Run — Guide de lab"
-description: "Lab pratique : déployer LangFlow sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
+title: "LangFlow on Cloud Run — Guide de lab"
+description: "Lab pratique : déployer LangFlow sur Cloud Run dans votre propre projet Google Cloud — installation guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/LangFlow_CloudRun.md @ d8297b62 sha256:6a238d92a678 -->
+<!-- translated-from: docs/labs/LangFlow_CloudRun.md @ 2ea88681 sha256:9dd8c15f2de4 -->
 
-# LangFlow sur Cloud Run — Guide de lab {#langflow-on-cloud-run--lab-guide}
+# LangFlow on Cloud Run — Guide de lab {#langflow-on-cloud-run--lab-guide}
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/LangFlow_CloudRun)**
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Durée estimée :** 45 à 90 minutes
 
-LangFlow est un outil visuel open source et low-code de création d'agents et de workflows d'IA,
-construit sur LangChain — vous assemblez des chaînes de modèles de langage, des pipelines RAG et des agents en
-faisant glisser et en reliant des composants sur un canevas, puis vous les exposez sous forme d'API. Ce lab vous fait
-parcourir l'intégralité du cycle de vie opérationnel du module **LangFlow on Cloud Run** sur
-Google Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien, l'observer,
-diagnostiquer les problèmes courants et le démanteler.
+LangFlow est un constructeur visuel open-source low-code pour les agents et les workflows d'IA, basé sur LangChain. Vous y assemblez des chaînes de modèles de langage, des pipelines RAG et des agents en glissant et connectant des composants sur un canevas, puis vous les exposez sous forme d'API. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **LangFlow on Cloud Run** sur Google Cloud : déploiement, accès et vérification, exploitation au jour le jour, observabilité, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module Cloud Run et de la plateforme Google
-Cloud**, et non sur les fonctionnalités du produit LangFlow. Pour la liste complète des services
-provisionnés et de chaque paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/LangFlow_CloudRun) —
-ce lab ne reprend volontairement pas ce détail afin de rester exact dans le temps.
+Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit LangFlow. Pour obtenir la liste complète des services provisionnés et chaque paramètre de configuration (organisé par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/LangFlow_CloudRun) — ce lab évite délibérément de dupliquer ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
 - Accéder au service en cours d'exécution et le vérifier.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l'échelle, mettre à jour, et gérer les secrets et les sauvegardes.
+- Effectuer des opérations de jour 2 : inspecter, mettre à l'échelle, mettre à jour, et gérer les secrets et les sauvegardes.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de
-  service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer
-  vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà
-  dans le projet cible et, sinon, le provisionne avant ce module (voir la
-  tâche 1).
+- **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous ne nécessite ni l'un ni l'autre.
-- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
+- Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification** [Get verification code], exécuter les commandes affichées en tant que propriétaire du projet, puis **Vérifier** [Verify]) et d'attribuer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de saisie (et, dans un projet créé par RAD pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version dans les tâches de jour 2 — se modifient ensuite à l'aide du bouton **Update** (Mettre à jour) sur la page du déploiement après avoir coché **Enable advanced mode** (Activer le mode avancé), accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables d'environnement une seule fois ; toutes les tâches ci-dessous les réutilisent :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -60,24 +47,13 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **LangFlow (Cloud Run)** depuis la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), renseignez `project_id` et passez en revue
-   les paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/LangFlow_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
+1. Dans la plateforme RAD, accédez à **Solutions → Solution Catalog → RAD modules**, puis ouvrez **LangFlow (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** [Conversational Assistant] si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/LangFlow_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les logs en temps réel.
 
-2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL (PostgreSQL 15)
-   avec ses secrets Secret Manager (`LANGFLOW_SECRET_KEY`,
-   `LANGFLOW_SUPERUSER_PASSWORD` et le mot de passe de la base de données), un bucket Cloud Storage `data`,
-   construit l'image du conteneur et exécute un job ponctuel d'initialisation de la base de données
-   qui crée le rôle applicatif, la base de données et les droits. Les premiers déploiements prennent
-   environ **20–35 minutes** (la création de Cloud SQL en représente l'essentiel), et le premier démarrage
-   du conteneur exécute également les migrations Alembic propres à LangFlow ainsi que le chargement des composants (2–4
-   minutes) avant que le service soit en bonne santé.
+2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL (PostgreSQL 15) avec ses secrets Secret Manager (`LANGFLOW_SECRET_KEY`, `LANGFLOW_SUPERUSER_PASSWORD` et le mot de passe de la base de données), un seau Cloud Storage `data`, compile l'image conteneur et exécute un job unique d'initialisation de la base de données qui crée le rôle applicatif, la base de données et les privilèges. Les premiers déploiements prennent environ **20 à 35 minutes** (la création de Cloud SQL prend le plus clair du temps), et le premier démarrage du conteneur exécute également les propres migrations Alembic de LangFlow ainsi que le chargement des composants (2 à 4 minutes) avant que le service ne devienne sain.
 
-3. Une fois l'opération terminée, repérez les ressources avec des filtres indépendants des noms (afin que les
-   commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources à l'aide de filtres agnostiques quant au nom (de sorte que les commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -90,20 +66,15 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que le service est en bonne santé. LangFlow expose un point de terminaison de liveness public qui
-   renvoie `200` dès que le serveur est entièrement démarré (après le chargement des composants et les migrations
-   Alembic) :
+1. Confirmez que le service est sain. LangFlow expose un point de terminaison de vivacité public qui renvoie `200` une fois le serveur entièrement opérationnel (après le chargement des composants et les migrations Alembic) :
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # expect 200
    ```
 
-2. Récupérez le mot de passe administrateur généré automatiquement depuis Secret Manager, puis ouvrez
-   `$SERVICE_URL` dans un navigateur et connectez-vous en tant que `admin` (ou avec la valeur que vous avez définie pour
-   `langflow_username`) avec ce mot de passe — l'authentification de LangFlow est activée
-   par défaut (`LANGFLOW_AUTO_LOGIN = "false"`), il n'y a donc pas d'étape d'inscription ouverte :
+2. Récupérez le mot de passe administrateur généré automatiquement depuis Secret Manager, puis ouvrez `$SERVICE_URL` dans un navigateur et connectez-vous en tant qu'`admin` (ou la valeur que vous avez définie pour `langflow_username`) avec ce mot de passe — l'authentification est activée par défaut dans LangFlow (`LANGFLOW_AUTO_LOGIN = "false"`), il n'y a donc pas d'étape d'inscription libre :
 
    ```bash
    SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -113,53 +84,48 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (Jour 2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
-   immuable ; le trafic bascule vers la plus récente en bonne santé) :
+1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres de nombre minimal/maximal d'instances puis en cliquant sur **Update** sur la
-   page de détails du déploiement — le module possède la spécification du service, la mise à l'échelle est donc une
-   modification de configuration, et non une modification manuelle via `gcloud` (une modification manuelle serait annulée
-   lors de la prochaine application). Conservez `max_instance_count = 1` : LangFlow conserve en mémoire de processus
-   l'état des sessions et de l'éditeur de flux, si bien qu'exécuter plusieurs instances fragmente cet état
-   et produit un comportement incohérent. Définissez `min_instance_count = 1` si vous souhaitez
-   garder le canevas actif pour l'édition interactive plutôt que de le laisser descendre à zéro.
+2. **Mettre à l'échelle** en modifiant les paramètres d'instances min/max et en cliquant sur **Update** sur la page des détails du déploiement — le module gère la spécification du service, la mise à l'échelle est donc une modification de configuration et non une modification manuelle `gcloud` (une modification manuelle serait annulée lors du prochain apply). Conservez `max_instance_count = 1` : LangFlow conserve l'état de la session et de l'éditeur de flux en mémoire, exécuter plus d'une instance divise donc cet état et produit un comportement incohérent. Définissez `min_instance_count = 1` si vous souhaitez maintenir le canevas actif pour l'édition interactive au lieu de le réduire à zéro.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version dans la plateforme
-   RAD et en l'appliquant via **Update** ; une nouvelle image est construite et une nouvelle révision
-   est déployée. Épinglez `application_version` explicitement plutôt que de le laisser à
-   `latest` pour tout usage dépassant le cadre d'un lab.
+3. **Mettre à jour la version de l'application** en modifiant le paramètre de version dans la plateforme RAD et en l'appliquant via **Update** ; une nouvelle image est compilée et une nouvelle révision est déployée. Fixez explicitement `application_version` plutôt que de le laisser à `latest` pour tout usage autre qu'un lab.
 
-4. **Gérez les secrets et les sauvegardes :**
+4. **Gérer les secrets et les sauvegardes :**
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~langflow"
    gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init job
    ```
 
-   Ne renouvelez jamais `LANGFLOW_SECRET_KEY` après le premier démarrage — elle chiffre chaque
-   identifiant stocké intégré à un flux, et la renouveler les rend définitivement
-   indéchiffrables.
+   Ne faites jamais pivoter `LANGFLOW_SECRET_KEY` après le premier démarrage — il chiffre tous les identifiants stockés et intégrés dans un flux, et une rotation les rendrait définitivement indéchiffrables.
 
-5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance :
+5. **Ouvrir une session de base de données** pour inspection ou maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="name~langflow" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --filter="databaseVersion~POSTGRES" --format="value(name)" | head -1)
    # Role and database are tenant-prefixed (e.g. langflowdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^langflow" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Journaux et surveillance [Manual] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -167,66 +133,49 @@ export REGION="us-central1"          # the region you deploy into
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
 
-2. **Surveillance** — ouvrez le tableau de bord Cloud Run du service et examinez le nombre de
-   requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances (comportement de mise à l'échelle) et
-   l'utilisation du CPU et de la mémoire. Activez le **test de disponibilité** (uptime check) du module pour un usage en production
-   (désactivé par défaut) ; vérifiez qu'il est au vert dans Monitoring → Uptime checks, et
-   consultez Alerting → Policies.
+2. **Surveillance** — ouvrez le tableau de bord Cloud Run pour le service et examinez le nombre de requêtes, la latence des requêtes (P50/P95/P99), le nombre d'instances (comportement de mise à l'échelle) et l'utilisation du processeur et de la mémoire. Activez le **test de disponibilité** (uptime check) du module pour un usage en production (désactivé par défaut) ; confirmez qu'il est au vert sous Surveillance (Monitoring) → Tests de disponibilité (Uptime checks), et examinez Alertes (Alerting) → Politiques (Policies).
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus probablement. Il s'agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de LangFlow.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de LangFlow.
 
-- **Révision en mauvaise santé / le service ne répond pas :** inspectez la dernière révision et ses
-  journaux pour repérer les erreurs de démarrage, et vérifiez que les variables d'environnement et les secrets ont été résolus. La sonde
-  de démarrage cible `/health` et prévoit un délai initial de 60 secondes plus une fenêtre d'échec
-  de 600 secondes pour couvrir le chargement des composants et les migrations Alembic du premier démarrage.
+- **Révision non saine / le service ne répond pas :** inspectez la dernière révision et ses journaux pour détecter les erreurs de démarrage, et confirmez que les variables d'environnement et les secrets ont bien été résolus. La sonde de vivacité cible `/health` et autorise un délai initial de 60 secondes ainsi qu'une fenêtre d'échec de 600 secondes pour couvrir le chargement des composants et les migrations Alembic du premier démarrage.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Erreurs de connexion à la base de données :** vérifiez que l'instance Cloud SQL est `RUNNABLE`, que le
-  secret du mot de passe de la base existe et que le job `db-init` s'est terminé avec succès. LangFlow
-  compose `LANGFLOW_DATABASE_URL` à l'exécution à partir des variables `DB_*` injectées, via
-  TCP avec `sslmode=require` — ne définissez pas le DSN manuellement.
-- **Échec du job `db-init` :** listez les exécutions et lisez les journaux de celle qui a échoué :
+- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de données existe et que le job `db-init` s'est terminé avec succès. LangFlow compose `LANGFLOW_DATABASE_URL` à l'exécution à partir des variables injectées `DB_*` sur TCP avec `sslmode=require` — ne définissez pas le DSN manuellement.
+- **Le job `db-init` a échoué :** listez les exécutions et lisez les journaux de celle qui a échoué :
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   ```
-- **Connexion impossible / mot de passe administrateur perdu :** récupérez à nouveau `LANGFLOW_SUPERUSER_PASSWORD`
-  depuis Secret Manager (tâche 2, étape 2) ; il n'est affiché nulle part ailleurs.
-- **Échec du build de l'image :** consultez l'historique de Cloud Build pour lire le journal du build en échec.
+- **Impossible de se connecter / mot de passe administrateur perdu :** récupérez à nouveau `LANGFLOW_SUPERUSER_PASSWORD` depuis Secret Manager (tâche 2, étape 2) ; il n'est affiché nulle part ailleurs.
+- **Échec de la compilation de l'image :** consultez l'historique de Cloud Build pour voir le journal du build en échec.
 - **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres à chaque
-paramètre (notamment la règle essentielle de ne jamais renouveler `LANGFLOW_SECRET_KEY` après
-le premier démarrage, et pourquoi `max_instance_count` doit rester à `1`).
+Consultez la section *Pièges de configuration* (Configuration Pitfalls) du Guide de configuration pour connaître les pièges spécifiques (notamment la règle critique de ne jamais faire pivoter `LANGFLOW_SECRET_KEY` après le premier démarrage, et la raison pour laquelle `max_instance_count` doit rester à `1`).
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). Delete exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie simplement le déploiement). Cela supprime tout ce que le module a créé — le service Cloud Run,
-la base de données Cloud SQL, les secrets Secret Manager, les buckets GCS et les images Artifact Registry.
-Les ressources appartenant à **Services_GCP** (le VPC, le Cloud SQL partagé, le registre)
-sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete** [Supprimer]). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, la base de données Cloud SQL, les secrets Secret Manager, les seaux GCS et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, Cloud SQL (PostgreSQL 15), les secrets, un bucket de stockage `data`, et exécute l'initialisation de la base |
-| 2 — Accéder et vérifier | Manuel | La vérification d'état réussit ; se connecter avec le mot de passe administrateur généré automatiquement depuis Secret Manager |
-| 3 — Exploiter | Manuel | Inspecter les révisions, mettre à l'échelle (conserver max=1), mettre à jour la version, gérer les secrets/sauvegardes, accéder à la base |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; consulter les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de révision, de base de données, de job d'initialisation, de build et d'IAM |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, Cloud SQL (PostgreSQL 15), des secrets, un seau de stockage `data` et exécute l'initialisation de la BDD |
+| 2 — Accéder et vérifier | Manuel | La vérification de santé réussit ; connexion avec le mot de passe administrateur généré automatiquement depuis Secret Manager |
+| 3 — Exploiter | Manuel | Inspection des révisions, mise à l'échelle (conserver max=1), mise à jour de la version, gestion des secrets/sauvegardes, accès à la BDD |
+| 4 — Observer | Manuel | Interrogation de Cloud Logging ; examen des métriques Cloud Monitoring et du test de disponibilité |
+| 5 — Dépanner | Manuel | Diagnostic des problèmes de révision, de base de données, de job d'initialisation, de build et d'IAM |
+| 6 — Supprimer | Automatisé | La suppression (corbeille) efface toutes les ressources du module |

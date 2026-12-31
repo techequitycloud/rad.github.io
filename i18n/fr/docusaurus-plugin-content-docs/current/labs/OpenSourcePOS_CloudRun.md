@@ -1,75 +1,44 @@
 ---
-title: "OpenSourcePOS sur Cloud Run — Guide de Lab"
-description: "Lab pratique : déployez Open Source POS sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
+title: "OpenSourcePOS sur Cloud Run — Guide de lab"
+description: "Lab pratique : déployer Open Source POS sur Cloud Run dans votre propre projet Google Cloud — installation guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/OpenSourcePOS_CloudRun.md @ d8297b62 sha256:d795297fac6f -->
+<!-- translated-from: docs/labs/OpenSourcePOS_CloudRun.md @ 2ea88681 sha256:3984f5938171 -->
 
-# OpenSourcePOS sur Cloud Run — Guide de Lab {#opensourcepos-on-cloud-run--lab-guide}
+# OpenSourcePOS sur Cloud Run — Guide de lab {#opensourcepos-on-cloud-run--lab-guide}
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenSourcePOS_CloudRun)**
 
 ## Vue d'ensemble {#overview}
 
-**Temps estimé :** 45 à 60 minutes
+**Durée estimée :** 45 à 60 minutes
 
-Open Source Point of Sale (OSPOS) est un point de vente de détail web gratuit et
-open source — ventes, articles, clients, fournisseurs, reçus et rapports. Ce lab
-vous guide à travers le cycle de vie opérationnel complet du module
-**OpenSourcePOS sur Cloud Run** sur Google Cloud : déployez-le, accédez-y et
-vérifiez-le, exécutez-le au quotidien, observez-le, diagnostiquez les problèmes
-courants et supprimez-le.
+Open Source Point of Sale (OSPOS) est une solution de point de vente (POS) pour le commerce de détail, gratuite, open source et basée sur le Web — gestion des ventes, des articles, des clients, des fournisseurs, des reçus et des rapports. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **OpenSourcePOS on Cloud Run** sur Google Cloud : le déployer, y accéder et le vérifier, l'exploiter au quotidien, l'observer, diagnostiquer les problèmes courants et le supprimer.
 
-Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme
-Google Cloud**, et non sur les fonctionnalités du produit OpenSourcePOS. Pour la
-liste complète des services provisionnés et de chaque entrée de configuration
-(organisée par groupe), consultez le [Guide de
-configuration](https://docs.radmodules.dev/docs/modules/OpenSourcePOS_CloudRun)
-— ce lab ne duplique délibérément pas ces détails afin qu'ils restent précis
-dans le temps.
+Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit OpenSourcePOS. Pour obtenir la liste complète des services provisionnés et tous les paramètres de configuration (organisés par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenSourcePOS_CloudRun) — ce lab ne reproduit délibérément pas ces détails afin de rester exact au fil du temps.
 
 ## Objectifs {#objectives}
 
-À la fin de ce lab, vous serez capable de :
+À la fin de ce lab, vous saurez :
 
-- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il
-  provisionne.
-- Accéder au service en cours d'exécution et le vérifier, et confirmer le schéma
-  chargé dans Cloud SQL.
-- Effectuer des opérations de jour 2 — inspecter, mettre à l'échelle, mettre à
-  jour et gérer les secrets, les téléchargements et les sauvegardes.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
+- Accéder au service en cours d'exécution et le vérifier, et confirmer que le schéma est chargé dans Cloud SQL.
+- Effectuer des opérations de jour 2 (day-2) — inspecter, mettre à l'échelle, mettre à jour et gérer les secrets, les téléversements (uploads) et les sauvegardes.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
-- Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les
-  plus courants.
+- Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
 - Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes
-  de service partagés dont dépend ce module). Vous n'avez pas besoin de le
-  déployer vous-même en premier — la plateforme détecte automatiquement s'il
-  existe déjà dans le projet cible et le provisionne avant ce module si ce
-  n'est pas le cas (voir Tâche 1).
+- **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** authentifié : `gcloud auth login` et `gcloud auth application-default login`.
-- Rôle IAM de **Propriétaire de projet** (ou équivalent) sur le projet.
-- **Vous apportez votre propre projet ?** Avant le premier déploiement, la
-  boîte de dialogue de confirmation de déploiement vous demande de prouver que
-  vous le contrôlez (**Get verification code**, exécutez les commandes qu'elle
-  affiche en tant que Propriétaire de projet, puis **Verify**) et de donner le
-  rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD
-  crée pour vous n'a besoin ni de l'un ni de l'autre.
-- **Mode avancé pour les modifications ultérieures.** Le formulaire de création
-  ne demande que la première page d'entrées (et, dans un projet que RAD crée
-  pour vous, guère plus que le nom du locataire et la région). Toutes les
-  autres entrées du Guide de configuration — y compris les entrées de mise à
-  l'échelle et de version dans les tâches de jour 2 — sont modifiées
-  ultérieurement avec **Update** sur la page du déploiement après avoir coché
-  **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
-- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules
-  dans le projet.
+- **CLI gcloud** authentifiée : `gcloud auth login` et `gcloud auth application-default login`.
+- Rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que Propriétaire du projet, puis **Verify**) et d'octroyer le rôle **Propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches de jour 2 — se modifient ensuite via **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, accessible à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **Accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez ces variables shell une fois ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables de shell une seule fois ; chaque tâche ci-dessous les réutilise :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -78,37 +47,21 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**,
-   puis ouvrez **OpenSourcePOS (Cloud Run)** depuis la liste **Platform
-   Modules**, choisissez **Configuration Form** sous *How would you like to
-   configure this deployment?* (le formulaire s'ouvre sur l'**Assistant
-   Conversationnel** si vous détenez des crédits achetés ou si vous êtes un
-   partenaire ou un administrateur), définissez `project_id`, et examinez les
-   entrées. Ne configurez que ce dont vous avez besoin — le [Guide de
-   configuration](https://docs.radmodules.dev/docs/modules/OpenSourcePOS_CloudRun)
-   documente chaque entrée par groupe, avec les valeurs par défaut. Cliquez sur
-   **Deploy Module**, examinez le coût estimé dans la boîte de dialogue
-   **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit**
-   (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la
-   vérification d'un projet que vous apportez, complétez-la et cliquez sur
-   **Confirm**), ce qui ouvre la page d'état du déploiement avec des logs en
-   temps réel.
+1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **OpenSourcePOS (Cloud Run)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous disposez de crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id` et examinez
+   les paramètres. Ne configurez que ce dont vous avez besoin — le
+   [Guide de configuration](https://docs.radmodules.dev/docs/modules/OpenSourcePOS_CloudRun)
+   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
 
-2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL
-   (MySQL 8.0) avec son mot de passe dans Secret Manager, un bucket Cloud
-   Storage `storage` (monté à `/app/public/uploads` pour les images d'articles et le logo de
-   l'entreprise) et un bucket générique `data`, construit l'image de conteneur
-   personnalisée (en encapsulant `jekkos/opensourcepos:3.4.1`), et exécute la chaîne
-   d'initialisation en deux étapes : `db-init` (crée la base de données,
-   l'utilisateur et les autorisations) suivi de `schema-load` (charge le schéma
-   fourni dans l'image OpenSourcePOS). La création de Cloud SQL et la
-   construction de l'image dominent un premier déploiement.
+2. La plateforme provisionne le service Cloud Run, une base de données Cloud SQL (MySQL 8.0) avec son mot de passe dans Secret Manager, un bucket Cloud Storage `storage` (monté sur `/app/public/uploads` pour les images d'articles et le logo de l'entreprise) et
+   un bucket générique `data`, construit l'image de conteneur personnalisée (enrobant
+   `jekkos/opensourcepos:3.4.1`) et exécute la chaîne d'initialisation :
+   `db-init` (crée la base de données, l'utilisateur et les privilèges), suivie de `schema-load`
+   (charge le schéma inclus dans l'image OpenSourcePOS). Le
+   job de configuration `secure-admin` remplace ensuite le mot de passe administrateur connu publiquement avant que le site ne soit créé. La création de Cloud SQL et le build de l'image dominent un premier déploiement.
 
-3. Une fois terminé, découvrez les ressources avec des filtres agnostiques au
-   nom (afin que les commandes continuent de fonctionner quel que soit le
-   suffixe de déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources avec des filtres agnostiques quant au nom (de sorte que les commandes continuent de fonctionner quel que soit le suffixe du déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -121,18 +74,15 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder & vérifier [Manual] {#task-2--access--verify-manual}
 
-1. Confirmez que le service répond à la racine du document, ce que les deux
-   sondes de santé vérifient :
+1. Confirmez que le service répond à la racine du document, ce que vérifient les deux sondes de santé :
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
    ```
 
-2. Confirmez que le conteneur a démarré contre Cloud SQL plutôt qu'un
-   mécanisme de secours. Le wrapper enregistre sa cible de connexion à chaque
-   démarrage :
+2. Confirmez que le conteneur a démarré sur Cloud SQL plutôt que sur une solution de repli. Le wrapper journalise sa cible de connexion à chaque démarrage :
 
    ```bash
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -141,22 +91,24 @@ export REGION="us-central1"          # the region you deploy into
 
    Attendez-vous à `OpenSourcePOS pointed at <private-ip>:3306/<db-name> as <db-user>`.
 
-3. Confirmez que le schéma a été chargé. Le log du job `schema-load` se termine par
-   `Schema loaded: N tables in <db-name>` lors du premier déploiement, ou par `Schema already present ... -- nothing to do` lors des
-   applications ultérieures :
+3. Confirmez que le schéma est chargé. Le journal du job `schema-load` se termine par
+   `Schema loaded: N tables in <db-name>` lors du premier déploiement, ou par
+   `Schema already present ... -- nothing to do` lors des apply ultérieurs :
 
    ```bash
    gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~schema-load"
    ```
 
-4. Ouvrez `$SERVICE_URL` dans un navigateur et connectez-vous en tant
-   qu'administrateur (nom d'utilisateur `admin`) créé par le schéma
-   fourni. **Changez immédiatement le mot de passe de l'administrateur** — le
-   module ne le randomise pas.
+4. Lisez le mot de passe administrateur. Le schéma fourni crée l'utilisateur `admin`
+   avec un mot de passe connu publiquement ; `secure-admin` le remplace par un mot de passe généré. Les **Sorties** (Outputs) du déploiement affichent `admin_password_secret`, le nom du secret Secret Manager qui le contient :
 
-5. Téléchargez un logo d'entreprise ou une image d'article, puis confirmez
-   qu'il a atterri dans le bucket `storage` (et survit donc à un
-   redémarrage) :
+   ```bash
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
+   ```
+
+   Ouvrez `$SERVICE_URL` dans un navigateur et connectez-vous en tant que `admin` avec ce mot de passe.
+
+5. Téléversez un logo d'entreprise ou une image d'article, puis confirmez qu'elle a bien atterri dans le bucket `storage` (et qu'elle survit donc à un redémarrage) :
 
    ```bash
    BUCKET=$(gcloud storage buckets list --project="$PROJECT" \
@@ -166,132 +118,93 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 3 — Opérer et maintenir en fonctionnement (Jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter & maintenir en service (Jour 2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une
-   révision immuable ; le trafic bascule vers la plus récente et saine) :
+1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et la plus saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Mettez à l'échelle** en modifiant les entrées d'instances min/max et en
-   cliquant sur **Update** sur la page des détails du déploiement — le module
-   possède la spécification du service, donc la mise à l'échelle est un
-   changement de configuration, pas une modification manuelle `gcloud` (une
-   modification manuelle serait annulée lors du prochain apply). Pour une caisse
-   en utilisation quotidienne, définissez `min_instance_count = 1` afin qu'aucune vente
-   n'attende un démarrage à froid. L'exécution de plus d'une instance est sûre :
-   les sessions sont stockées dans MySQL.
+2. **Mettre à l'échelle** en modifiant les paramètres d'instances min/max et en cliquant sur **Update** sur la page des détails du déploiement — le module gère la spécification du service, la mise à l'échelle constitue donc une modification de configuration, et non une modification manuelle `gcloud` (une modification manuelle serait annulée lors du prochain apply). Pour une caisse enregistreuse en service quotidien, définissez
+   `min_instance_count = 1` afin qu'aucune vente ne subisse de démarrage à froid (cold start). Exécuter plus d'une instance est sans danger : les sessions sont stockées dans MySQL.
 
-3. **Mettez à jour la version de l'application** en changeant `application_version` pour
-   une autre balise de version exacte de `jekkos/opensourcepos` et en l'appliquant via
-   **Update** ; une nouvelle image est construite et une nouvelle révision est
-   déployée. N'utilisez jamais `latest`. Notez que `schema-load` ne charge le
-   schéma que dans une base de données vide — il ne migre pas une base de
-   données existante entre les versions.
+3. **Mettre à jour la version de l'application** en modifiant `application_version` pour
+   un autre tag de version exact de `jekkos/opensourcepos` et en l'appliquant via
+   **Update** ; une nouvelle image est construite et une nouvelle révision est déployée. N'utilisez jamais `latest`. Notez que `schema-load` charge uniquement le schéma dans une base de données vide — il ne migre pas une base de données existante d'une version à une autre.
 
-4. **Gérez les secrets et les sauvegardes :**
+4. **Gérer les secrets et les sauvegardes :**
 
    ```bash
    gcloud secrets list --project="$PROJECT"
    gcloud run jobs list --project="$PROJECT" --region="$REGION"   # init + scheduled backup jobs
    ```
 
-5. **Ouvrez une session de base de données** pour inspection ou maintenance :
+5. **Ouvrir une session de base de données** pour inspection ou maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # User and database are tenant-prefixed — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^ospos" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
 
-## Tâche 4 — Observer : Logging et Monitoring [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Journaux & Surveillance [Manual] {#task-4--observe-logging--monitoring-manual}
 
-1. **Logs** — depuis la CLI ou l'Explorateur de logs :
+1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
    ```bash
    gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=50
    ```
 
-   Filtre de l'Explorateur de logs : `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
+   Filtre de l'explorateur de journaux :
+   `resource.type="cloud_run_revision" AND resource.labels.service_name="<service>"`.
 
-2. **Monitoring** — ouvrez le tableau de bord Cloud Run pour le service et
-   examinez le nombre de requêtes, la latence des requêtes, le nombre
-   d'instances (comportement de mise à l'échelle) et l'utilisation du CPU / de
-   la mémoire. Le test de disponibilité est **désactivé** par défaut ;
-   activez-le avec `uptime_check_config` si vous en voulez un, puis confirmez qu'il est
-   vert sous Monitoring → Uptime checks, et examinez Alerting → Policies.
+2. **Surveillance (Monitoring)** — ouvrez le tableau de bord Cloud Run pour le service et examinez le nombre de requêtes, la latence des requêtes, le nombre d'instances (comportement de mise à l'échelle) et l'utilisation du processeur et de la mémoire. Le test de disponibilité (uptime check) est **désactivé** par défaut ; activez-le avec `uptime_check_config` si vous le souhaitez, puis vérifiez qu'il est au vert sous Surveillance (Monitoring) → Tests de disponibilité (Uptime checks), et examinez Alertes (Alerting) → Politiques (Policies).
 
 ---
 
-## Tâche 5 — Dépannage et débogage [Manuel] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner & déboguer [Manual] {#task-5--troubleshoot--debug-manual}
 
-Techniques durables pour les modes de défaillance que vous êtes le plus
-susceptible de rencontrer. Ce sont des diagnostics au niveau de la plateforme
-et ils ne changent pas avec les versions d'OpenSourcePOS.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions d'OpenSourcePOS.
 
-- **Révision non saine / le service ne répond pas :** inspectez la dernière
-  révision et ses logs pour les erreurs de démarrage, et confirmez que les
-  variables d'environnement et les secrets ont été résolus. Les deux sondes
-  `GET /` ; la sonde de démarrage autorise 20 échecs avec une période de
-  15 secondes.
+- **Révision non saine / le service ne répond pas :** inspectez la dernière révision et ses journaux pour détecter les erreurs de démarrage, et confirmez que les variables d'environnement et les secrets ont été résolus. Les deux sondes `GET /` ; la sonde de démarrage (startup probe) autorise 20 échecs sur une période de 15 secondes.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Le conteneur se termine avec `FATAL: DB_... is empty or unset` :** le wrapper refuse de démarrer
-  lorsqu'une variable de base de données est vide, car OpenSourcePOS utiliserait
-  sinon silencieusement les identifiants `localhost` intégrés à l'image.
-  Vérifiez que `db_host_env_var_name` est toujours `DB_IP` et que le secret du mot de
-  passe de la base de données existe.
-- **Erreurs de connexion à la base de données :** confirmez que l'instance
-  Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de
-  données existe, et que `db-init` s'est terminé avant `schema-load`.
-- **Le job d'initialisation a échoué :** listez les exécutions et lisez les
-  logs de celle qui a échoué :
+- **Le conteneur se ferme avec `FATAL: DB_... is empty or unset` :** le wrapper refuse de démarrer lorsqu'une variable de base de données est vide, car OpenSourcePOS utiliserait autrement silencieusement les identifiants `localhost` intégrés à l'image. Vérifiez que `db_host_env_var_name` est toujours `DB_IP` et que le secret du mot de passe de la base de données existe.
+- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE`, que le secret du mot de passe de la base de données existe et que `db-init` s'est terminé avant `schema-load`.
+- **Échec du job d'initialisation :** listez les exécutions et lisez les journaux de celle qui a échoué :
   ```bash
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   gcloud run jobs executions list --job="${SERVICE}-schema-load" \
     --project="$PROJECT" --region="$REGION"
   ```
-  `schema-load` échoue explicitement si le chargement signale un succès mais que la
-  base de données n'a toujours pas de tables.
-- **Les images téléchargées disparaissent après un redémarrage :** `enable_gcs_storage_volume`
-  a été désactivé, donc les téléchargements sont allés sur le disque éphémère
-  du conteneur.
-- **La construction de l'image a échoué :** examinez l'historique de Cloud
-  Build pour le log de la construction échouée, et vérifiez que `application_version`
-  nomme une balise qui existe sur `jekkos/opensourcepos`.
-- **403 / erreurs de permission :** vérifiez les rôles IAM du compte de
-  service d'exécution.
+  `schema-load` échoue explicitement si le chargement indique un succès mais que la base de données ne contient toujours aucune table.
+- **Les images téléversées disparaissent après un redémarrage :** `enable_gcs_storage_volume` a été désactivé, de sorte que les téléversements ont été envoyés sur le disque éphémère du conteneur.
+- **Échec du build de l'image :** examinez l'historique de Cloud Build pour consulter le journal du build ayant échoué, et vérifiez que `application_version` nomme un tag qui existe sur `jekkos/opensourcepos`.
+- **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les
-pièges spécifiques aux paramètres.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 
-## Tâche 6 — Suppression [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automated] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône
-**Trash** (**Delete**). La suppression exécute `terraform destroy` et est irréversible
-(l'enregistrement du déploiement est conservé pour l'historique). Si un
-déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par
-exemple après des modifications manuelles qui entrent en conflit avec l'état
-Terraform), utilisez **Purge** à la place (depuis la même boîte de dialogue
-**Delete**) — cela supprime le déploiement des enregistrements de RAD **sans**
-détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela
-supprime tout ce que le module a créé — le service Cloud Run, la base de
-données Cloud SQL, les secrets Secret Manager, les buckets GCS (y compris les
-images téléchargées) et les images Artifact Registry. Les ressources
-appartenant à **Services_GCP** (le VPC, Cloud SQL partagé, le registre) sont
-gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, la base de données Cloud SQL, les secrets Secret Manager, les buckets GCS (y compris les images téléversées) et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, la base de données Cloud SQL partagée, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
@@ -299,9 +212,9 @@ gérées séparément et ne sont pas supprimées ici.
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module provisionne Cloud Run, Cloud SQL (MySQL 8.0), les buckets `storage` et `data`, et exécute la chaîne d'initialisation `db-init` → `schema-load` |
-| 2 — Accéder et vérifier | Manuel | La ligne de log `[startup]` nomme Cloud SQL ; schéma chargé ; connectez-vous en tant que `admin` et changez le mot de passe ; le téléchargement atterrit dans le bucket `storage` |
-| 3 — Opérer | Manuel | Inspecter les révisions, mettre à l'échelle (min 1 pour une caisse), mettre à jour la version, gérer les secrets/sauvegardes, accès à la base de données |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring ; activer éventuellement le test de disponibilité |
-| 5 — Dépannage | Manuel | Diagnostiquer les problèmes de révision, de refus de variable vide, de base de données, de job d'initialisation, de téléchargement et de build |
-| 6 — Suppression | Automatisé | Supprimer (Trash) supprime toutes les ressources du module |
+| 1 — Déployer | Automated | Le module provisionne Cloud Run, Cloud SQL (MySQL 8.0), les buckets `storage` et `data`, et exécute la chaîne d'init `db-init` → `schema-load` → `secure-admin` |
+| 2 — Accéder & vérifier | Manual | La ligne de journal `[startup]` nomme Cloud SQL ; schéma chargé ; connexion en tant que `admin` avec le mot de passe généré ; le téléversement atterrit dans le bucket `storage` |
+| 3 — Exploiter | Manual | Inspecter les révisions, mettre à l'échelle (min 1 pour une caisse), mettre à jour la version, gérer les secrets/sau sauvegardes, accès à la BD |
+| 4 — Observer | Manual | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring ; activer éventuellement le test de disponibilité |
+| 5 — Dépanner | Manual | Diagnostiquer la révision, le refus de variable vide, la base de données, le job d'init, les problèmes de téléversement et de build |
+| 6 — Supprimer | Automated | Delete (Corbeille) supprime toutes les ressources du module |

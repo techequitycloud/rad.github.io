@@ -1,55 +1,56 @@
 ---
-title: "Préparation PCD, section 1 : conception d'applications cloud natives évolutives"
-description: "Préparez la section 1 de l'examen PCD (conception d'applications cloud natives évolutives) avec des labs pratiques de déploiement RAD sur Google Cloud."
----
-<!-- translated-from: docs/certification/PCD_Section_1_Exploration_Guide.md @ cb682e8 sha256:0abbbffb243d -->
-
-# Guide de préparation à la certification PCD : Section 1 — Conception d'applications cloud natives hautement évolutives, sécurisées et fiables (Designing highly scalable, secure, and reliable cloud-native applications) (~32 % de l'examen) {#pcd-certification-preparation-guide-section-1--designing-highly-scalable-secure-and-reliable-cloud-native-applications-32-of-the-exam}
-
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section1.png" alt="Guide de préparation à la certification PCD : Section 1 — Conception d'applications cloud natives hautement évolutives, sécurisées et fiables (~32 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
-
-Ce guide couvre la plus importante section de l'examen PCD à l'aide des modules de fondation de la plateforme RAD. Vous mettrez en pratique `App_CloudRun` (conception de services Cloud Run v2), `App_GKE` (conception de charges de travail Kubernetes) et `Services_GCP` (l'infrastructure partagée de base de données, de cache et de sécurité). Déployez le profil **Serverless baseline** (socle serverless) de la [carte des labs](PCD_Certification_Guide.md) avant de commencer ; ajoutez le profil **Hardened edge** (périphérie renforcée) pour 1.1 (mise en cache/CDN) et 1.2 (IAP, rotation).
-
+title: "Préparation à la section 1 du PCD : conception d'applications cloud-native scalables"
+description: "Préparez-vous à la section 1 de l'examen PCD (conception d'applications cloud-native scalables) avec des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-## 1.1 Conception d'applications et d'API performantes (Designing high-performing applications and APIs) {#11-designing-high-performing-applications-and-apis}
+<!-- translated-from: docs/certification/PCD_Section_1_Exploration_Guide.md @ 2ea88681 sha256:dab5eea0e296 -->
 
-> ⏱ ~90 min · 💰 faible (valeurs par défaut avec mise à l'échelle jusqu'à zéro) ; Memorystore et l'équilibreur de charge global sont facturés en continu s'ils sont activés · ⚙️ Prérequis : Serverless baseline ; Hardened edge pour les étapes CDN/Redis
+# Guide de préparation à la certification PCD : Section 1 — Conception d'applications cloud-native hautement scalables, sécurisées et fiables (~32 % de l'examen) {#pcd-certification-preparation-guide-section-1--designing-highly-scalable-secure-and-reliable-cloud-native-applications-32-of-the-exam}
 
-**Pourquoi l'examen s'y intéresse** — Les scénarios PCD vous demandent sans cesse de choisir entre Cloud Run et GKE, puis d'ajuster la plateforme retenue : quand `min_instances > 0` est-il préférable à l'acceptation des démarrages à froid, quand la limitation du CPU entre les requêtes est-elle acceptable, comment déployer une nouvelle révision en canary sans redéployer, et où placer un cache ou un CDN sur le chemin des requêtes. Les critères de décision opposent coût, latence et contrôle opérationnel : Cloud Run pour les charges de travail requête/réponse sans état au trafic irrégulier, GKE pour les charges de travail qui nécessitent des sidecars que vous contrôlez, des StatefulSets ou une mise en réseau fine des pods.
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section1.png" alt="PCD Certification Preparation Guide: Section 1 — Designing highly scalable, secure, and reliable cloud-native applications (~32% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-**Comment RAD l'implémente** — Les deux modules de fondation exposent le même vocabulaire de mise à l'échelle, avec des valeurs par défaut adaptées à chaque plateforme :
+Ce guide couvre la plus grande section de l'examen PCD à l'aide des modules socles de la plateforme RAD. Vous manipulerez `App_CloudRun` (conception de services Cloud Run v2), `App_GKE` (conception de charges de travail Kubernetes) et `Services_GCP` (la base de données partagée, le cache et l'infrastructure de sécurité). Déployez le profil **Serverless baseline** depuis la [carte des labs](PCD_Certification_Guide.md) avant de commencer ; ajoutez le profil **Hardened edge** pour les points 1.1 (mise en cache / CDN) et 1.2 (IAP, rotation).
+
+---
+
+## 1.1 Conception d'applications et d'API performantes {#11-designing-high-performing-applications-and-apis}
+
+> ⏱ ~90 min · 💰 faible (valeurs par défaut de mise à l'échelle à zéro) ; Memorystore et l'équilibreur de charge mondial sont facturés en continu s'ils sont activés · ⚙️ Nécessite : Serverless baseline ; Hardened edge pour les étapes CDN/Redis
+
+**Pourquoi l'examen s'y intéresse** — Les scénarios du PCD vous demandent constamment de choisir entre Cloud Run et GKE, et d'ajuster la plateforme choisie : quand `min_instances > 0` l'emporte-t-il sur l'acceptation de démarrages à froid (cold starts), à quel moment la limitation du processeur (CPU throttling) entre les requêtes est-elle acceptable, comment déployer une révision en version canary sans redéployer, et où placer un cache ou un CDN dans le chemin des requêtes. Les critères de décision reposent sur le coût par rapport à la latence et au contrôle opérationnel : Cloud Run pour les charges de travail sans état (stateless) de type requête/réponse avec du trafic par rafales, GKE pour les charges de travail nécessitant des sidecars que vous contrôlez, des StatefulSets ou un réseau de pods granulaire.
+
+**Comment RAD l'implémente** — Les deux modules socles exposent le même vocabulaire de mise à l'échelle avec des valeurs par défaut adaptées à chaque plateforme :
 
 | Variable | Valeur par défaut App_CloudRun | Valeur par défaut App_GKE | Ce qu'elle contrôle |
 |---|---|---|---|
-| `min_instance_count` | `0` (mise à l'échelle jusqu'à zéro) | `1` | plancher de mise à l'échelle / `minReplicas` du HPA |
-| `max_instance_count` | `1` | `3` | plafond de mise à l'échelle / `maxReplicas` du HPA |
+| `min_instance_count` | `0` (mise à l'échelle à zéro) | `1` | seuil minimal de mise à l'échelle / HPA `minReplicas` |
+| `max_instance_count` | `1` | `3` | seuil maximal de mise à l'échelle / HPA `maxReplicas` |
 | `container_resources` | `cpu_limit = "1000m"`, `memory_limit = "512Mi"` | identique | ressources par instance/pod |
-| `timeout_seconds` | `300` (0–3600) | `300` | délai d'expiration de la requête / du backend de l'équilibreur |
+| `timeout_seconds` | `300` (0–3600) | `300` | délai d'attente (timeout) de la requête / du backend de l'équilibreur de charge |
 
-Leviers de performance propres à Cloud Run :
+Leviers de performance spécifiques à Cloud Run :
 
-- `cpu_always_allocated` (par défaut `false`, c'est-à-dire facturation à la requête) — définissez `true` pour conserver le CPU alloué entre les requêtes (planificateurs, workers de file d'attente, serveurs WebSocket). Le boost CPU au démarrage est toujours actif, tout comme l'affinité de session pour le service.
-- `execution_environment` (par défaut `"gen2"`) — des validations au moment du plan exigent gen2 pour les montages NFS (`enable_nfs`) et GCS Fuse (`gcs_volumes`).
-- `traffic_split` (par défaut `[]` = 100 % vers la dernière révision) accepte une liste d'entrées `{ type, revision, percent, tag }` où `type` vaut `TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST` ou `TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION` ; la validation impose que la somme des pourcentages soit exactement 100. Le `tag` facultatif donne à une révision une URL d'aperçu stable.
-- `max_revisions_to_retain` (par défaut `7`) supprime automatiquement les anciennes révisions ; les révisions qui reçoivent du trafic ne sont jamais supprimées.
+- `cpu_always_allocated` (par défaut `false`, c'est-à-dire une facturation basée sur les requêtes) — définissez `true` pour maintenir le processeur alloué entre les requêtes (planificateurs, workers de files d'attente, serveurs WebSocket). L'accélération du processeur au démarrage (startup CPU boost) est toujours activée, de même que l'affinité de session pour le service.
+- `execution_environment` (par défaut `"gen2"`) — les validations au moment du plan nécessitent la gen2 pour les montages NFS (`enable_nfs`) et GCS Fuse (`gcs_volumes`).
+- `traffic_split` (par défaut `[]` = 100 % vers la dernière version) prend une liste d'entrées `{ type, revision, percent, tag }` où `type` est `TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST` ou `TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION` ; la validation impose que la somme des pourcentages soit exactement égale à 100. L'option `tag` attribue à une révision une URL de prévisualisation stable.
+- `max_revisions_to_retain` (par défaut `7`) supprime automatiquement les anciennes révisions ; les révisions traitant du trafic ne sont jamais supprimées.
 - La concurrence des requêtes par instance n'est **pas** exposée — le service utilise la valeur par défaut de Cloud Run (80 requêtes simultanées par instance).
-- `container_protocol` (par défaut `"http1"`) définit le port nommé du service Cloud Run : `"h2c"` fait passer Cloud Run en HTTP/2 en clair de bout en bout — indispensable pour les services gRPC (gRPC repose sur HTTP/2) et utile pour les charges de travail de streaming ou à grosses charges utiles. Le conteneur doit servir du HTTP/2 en clair sur le port du conteneur. Sur GKE, la même variable annonce `appProtocol kubernetes.io/h2c` sur le port du Service, afin que les backends Gateway/Ingress communiquent en HTTP/2 avec les pods.
+- `container_protocol` (par défaut `"http1"`) définit le port nommé sur le service Cloud Run : `"h2c"` fait basculer Cloud Run en mode HTTP/2 en clair de bout en bout — requis pour les services gRPC (gRPC repose sur HTTP/2) et utile pour les charges de travail de streaming ou à charges utiles importantes. Le conteneur doit diffuser du HTTP/2 en clair sur son port. Sur GKE, la même variable annonce `appProtocol kubernetes.io/h2c` sur le port du Service afin que les backends Gateway/Ingress communiquent en HTTP/2 avec les pods.
 
-Sur GKE, la plateforme ne crée un HorizontalPodAutoscaler que lorsque `max_instance_count > 1` **et** `enable_vertical_pod_autoscaling = false`, avec une cible de 70 % d'utilisation du CPU et de 80 % de la mémoire.
+Sur GKE, la plateforme crée un HorizontalPodAutoscaler uniquement lorsque `max_instance_count > 1` **et** `enable_vertical_pod_autoscaling = false` sont définis, en ciblant une utilisation du processeur de 70 % et de la mémoire de 80 %.
 
-Mise en cache : `Services_GCP` provisionne Memorystore avec `create_redis` (par défaut `false`), `redis_tier` (par défaut `BASIC`, ou `STANDARD_HA`), `redis_memory_size_gb` (par défaut `1`), avec AUTH activé. Côté application, `enable_redis` (par défaut `true` dans App_CloudRun) injecte les variables d'environnement `REDIS_HOST`/`REDIS_PORT` (et `REDIS_URL` lorsqu'elle peut être dérivée) — définissez `redis_host` sur l'IP de Memorystore, sinon le module se rabat sur le Redis de la VM NFS partagée. CDN : `enable_cdn` (par défaut `false`) place obligatoirement le service derrière un Application Load Balancer externe global (le paramètre d'entrée est automatiquement remplacé par `internal-and-cloud-load-balancing`).
+Mise en cache : `Services_GCP` provisionne Memorystore avec `create_redis` (par défaut `false`), `redis_tier` (par défaut `BASIC` contre `STANDARD_HA`), `redis_memory_size_gb` (par défaut `1`), avec l'authentification (AUTH) activée. Côté application, `enable_redis` (valeur par défaut App_CloudRun `true`) injecte les variables d'environnement `REDIS_HOST`/`REDIS_PORT` (ainsi que `REDIS_URL` lorsqu'elle est déductible) — définissez `redis_host` sur l'adresse IP de Memorystore, sinon le module se replie sur le Redis de la VM NFS partagée. CDN : `enable_cdn` (par défaut `false`) place le service derrière un équilibreur de charge d'application externe mondial (l'accès entrant - ingress - est automatiquement forcé à `internal-and-cloud-load-balancing`).
 
-Équilibrage de charge et affinité de session : Cloud Run n'a besoin d'aucun équilibreur de charge pour un service de base ; les modules n'ajoutent un Application Load Balancer externe global que lorsque vous avez besoin de fonctionnalités en périphérie (`enable_cloud_armor`, `enable_cdn`, domaines personnalisés). Sur GKE, le Service est de type `LoadBalancer` par défaut et `enable_custom_domain` bascule vers un équilibreur de charge L7 global de la Gateway API. L'affinité de session est activée en dur pour le service Cloud Run et définie par `session_affinity` (par défaut `"ClientIP"`) sur le Service GKE — sachez que l'affinité Cloud Run est assurée au mieux (basée sur un cookie), sans garantie.
+Équilibrage de charge et affinité de session : Cloud Run ne nécessite aucun équilibreur de charge pour un service de base ; les modules n'ajoutent un équilibreur de charge d'application externe mondial que lorsque vous avez besoin de fonctionnalités de périphérie (`enable_cloud_armor`, `enable_cdn`, domaines personnalisés). Sur GKE, le Service est un `LoadBalancer` par défaut et `enable_custom_domain` bascule vers un équilibreur de charge L7 mondial Gateway API. L'affinité de session est activée par défaut de manière stricte sur le service Cloud Run et définie par `session_affinity` (par défaut `"ClientIP"`) sur le Service GKE — sachez que l'affinité de Cloud Run repose sur les meilleurs efforts (best-effort, basée sur les cookies) et n'est pas garantie.
 
-Basculement et réplication : `Services_GCP` expose directement le choix entre zonal et régional — `postgres_database_availability_type = "REGIONAL"` (instance de secours synchrone dans une autre zone, basculement automatique), `create_postgres_read_replica` (réplicas asynchrones, placés dans la seconde région de `availability_regions` lorsqu'il y en a une — lectures localisées entre régions et reprise après sinistre) et `redis_tier = "STANDARD_HA"` (Memorystore répliqué). Cloud Run est lui-même un service régional qui répartit automatiquement les instances entre les zones ; les clusters Autopilot sont régionaux.
+Basculement (failover) et réplication : `Services_GCP` expose directement le choix entre zonal et régional — `postgres_database_availability_type = "REGIONAL"` (veille synchrone dans une autre zone, basculement automatique), `create_postgres_read_replica` (réplicas asynchrones, placés dans la deuxième région de `availability_regions` lorsqu'elle est spécifiée — localité des lectures inter-régions et reprise après sinistre), et `redis_tier = "STANDARD_HA"` (Memorystore répliqué). Cloud Run est en soi un service régional qui répartit automatiquement les instances entre les zones ; les clusters Autopilot sont régionaux.
 
-Orchestration : `cron_jobs` (App_CloudRun) déploie chaque entrée sous forme de job Cloud Run déclenché par Cloud Scheduler (`schedule` au format cron, `paused` pour suspendre) — le volet Cloud Scheduler de l'objectif. Workflows et Cloud Tasks ne sont pas provisionnés par les modules, et Eventarc n'apparaît que dans le mécanisme de rotation des secrets (voir 1.2).
+Orchestration : `cron_jobs` (App_CloudRun) déploie chaque entrée sous forme de job Cloud Run avec un déclencheur Cloud Scheduler (cron `schedule`, `paused` pour suspendre) — la composante Cloud Scheduler de l'objectif. Les Workflows et Cloud Tasks ne sont pas provisionnés par les modules, et Eventarc n'apparaît que dans le mécanisme de rotation des secrets (voir le point 1.2).
 
-**À vous de jouer**
+**Essayez par vous-même**
 
-1. Dans le portail, définissez `max_instance_count = 3` et redéployez. Dans **Console > Cloud Run > votre service > Revisions**, constatez qu'une nouvelle révision a été créée — les modifications de configuration créent toujours des révisions.
-2. Déployez une modification triviale (par exemple une nouvelle entrée `environment_variables`), puis définissez `traffic_split` pour envoyer 10 % du trafic vers la nouvelle révision :
+1. Dans le portail, définissez `max_instance_count = 3` et redéployez. Dans **Console > Cloud Run > votre service > Revisions**, remarquez qu'une nouvelle révision a été créée — les modifications de configuration créent toujours des révisions.
+2. Déployez une modification mineure (par exemple, une nouvelle entrée `environment_variables`), puis définissez `traffic_split` pour envoyer 10 % du trafic vers la nouvelle révision :
 
    ```bash
    gcloud run revisions list --service=<service-name> --region=us-central1
@@ -59,64 +60,64 @@ Orchestration : `cron_jobs` (App_CloudRun) déploie chaque entrée sous forme de
      --format="yaml(status.traffic)"
    ```
 
-   (Passer par la variable `traffic_split` garde l'état Terraform comme référence ; c'est la CLI que l'examen évalue.)
-3. Basculez `cpu_always_allocated = false`, appliquez, puis inspectez la révision : **Console > Cloud Run > service > Revisions > onglet Containers** affiche « CPU is only allocated during request processing ».
-4. Générez de la charge (`hey` ou une boucle de `curl`) et observez **Cloud Run > service > Metrics > Container instance count** monter vers 3 puis redescendre à 0.
+   (Effectuer cette opération via la variable `traffic_split` permet de maintenir l'état Terraform comme faisant autorité ; l'interface en ligne de commande (CLI) est celle testée à l'examen.)
+3. Basculez `cpu_always_allocated = false`, appliquez et inspectez la révision : l'onglet **Console > Cloud Run > service > Revisions > Containers tab** indique « CPU is only allocated during request processing » (Le processeur est uniquement alloué pendant le traitement des requêtes).
+4. Générez de la charge (`hey` ou une boucle de `curl`) et observez **Cloud Run > service > Metrics > Container instance count** grimper vers 3 puis redescendre à 0.
 5. Vous savez que cela a fonctionné lorsque le graphique de trafic de l'onglet Revisions affiche la répartition 90/10 et que le nombre d'instances revient à zéro une fois la charge arrêtée.
 
-**Testez-vous**
+**Vérifiez vos connaissances**
 <details>
-<summary>Q1 : Une API sensible à la latence sur Cloud Run présente des pics p99 de 4 secondes après des périodes d'inactivité. Quels deux paramètres corrigent ce problème, et quel est le compromis en termes de coût ?</summary>
+<summary>Q1 : Une API sensible à la latence sur Cloud Run présente des pics de p99 à 4 secondes après des périodes d'inactivité. Quels sont les deux paramétrages qui résolvent ce problème, et quel est le compromis en termes de coûts ?</summary>
 
-R : Définissez `min_instance_count >= 1` pour garder une instance chaude (supprime les démarrages à froid, mais l'instance inactive est facturée en continu) et définissez `cpu_always_allocated = true` pour que l'initialisation en arrière-plan ne soit pas limitée entre les requêtes. Le compromis est de payer du temps d'instance même sans aucun trafic — l'inverse de la mise à l'échelle jusqu'à zéro par défaut.
+A : Définissez `min_instance_count >= 1` pour conserver une instance chaude (ce qui élimine les démarrages à froid et facture l'instance inactive en continu) et configurez `cpu_always_allocated = true` pour que l'initialisation en arrière-plan ne soit pas bridée entre les requêtes. Le compromis consiste à payer le temps d'instance même en l'absence de trafic — c'est l'exact opposé de la valeur par défaut de mise à l'échelle à zéro.
 </details>
 
 <details>
-<summary>Q2 : Vous devez déployer une modification risquée auprès de 5 % des utilisateurs avec un retour arrière instantané. Comment procéder sur Cloud Run sans équilibreur de charge ?</summary>
+<summary>Q2 : Vous devez déployer une modification risquée auprès de 5 % des utilisateurs avec un retour arrière immédiat (rollback). Comment procédez-vous sur Cloud Run sans équilibreur de charge ?</summary>
 
-R : Déployez la modification sous forme de nouvelle révision et utilisez la répartition du trafic par révision (`traffic_split` / `gcloud run services update-traffic`) pour lui envoyer 5 %, éventuellement avec un `tag` pour obtenir une URL de test directe. Le retour arrière consiste à renvoyer 100 % du trafic vers la révision précédente — sans nouveau build ni redéploiement, car les révisions sont immuables.
+A : Déployez la modification sous forme de nouvelle révision et utilisez la répartition du trafic basée sur les révisions (`traffic_split` / `gcloud run services update-traffic`) pour y acheminer 5 % du trafic, éventuellement avec une adresse `tag` pour obtenir une URL de test directe. Le retour arrière consiste à acheminer 100 % du trafic vers la révision précédente — aucun nouveau build ni redéploiement n'est nécessaire, car les révisions sont immutables.
 </details>
 
 <details>
-<summary>Q3 : Quand choisiriez-vous App_GKE plutôt qu'App_CloudRun pour un même conteneur ?</summary>
+<summary>Q3 : Dans quel cas choisiriez-vous App_GKE plutôt qu'App_CloudRun pour le même conteneur ?</summary>
 
-R : Lorsque la charge de travail a besoin d'un stockage stable par pod (StatefulSet via `stateful_pvc_enabled`), de contrôles natifs Kubernetes (NetworkPolicy, ResourceQuota, PDB, répartition topologique), de protocoles non HTTP de longue durée ou de sidecars que vous définissez vous-même. Cloud Run l'emporte pour le HTTP sans état au trafic irrégulier grâce à la mise à l'échelle jusqu'à zéro et à la facturation à la requête.
+A : Lorsque la charge de travail nécessite un stockage stable par pod (StatefulSet via `stateful_pvc_enabled`), des contrôles natifs Kubernetes (NetworkPolicy, ResourceQuota, PDB, topologie de répartition), des protocoles longue durée non-HTTP, ou des sidecars que vous définissez vous-même. Cloud Run l'emporte pour les requêtes HTTP sans état par rafales en raison de la mise à l'échelle à zéro et de la facturation par requête.
 </details>
 
-**Au-delà des modules** — L'examen évalue aussi des modèles de conception d'API et asynchrones que les modules n'implémentent pas : le versionnage REST et les spécifications OpenAPI derrière **API Gateway** ou **Apigee**, y compris leur limitation de débit (quotas/spike arrest), l'authentification par clé d'API/JWT et l'analyse des API (essayez `gcloud api-gateway gateways list` dans un projet de test), le code applicatif gRPC (le volet plateforme est couvert — `container_protocol = "h2c"` est l'équivalent, côté module, de `gcloud run deploy --use-http2` — mais l'écriture du service/client gRPC relève de l'étude seule), la publication/l'abonnement **Pub/Sub** et le choix entre push et pull, **Cloud Tasks** pour la distribution à débit limité, **Workflows** pour l'orchestration en plusieurs étapes, et les déclencheurs **Eventarc** (les modules n'utilisent Eventarc qu'en interne pour la rotation des secrets). Sachez quand chaque orchestrateur convient : Cloud Scheduler pour les déclenchements temporels, Cloud Tasks pour la distribution explicite tâche par tâche avec relances et contrôle du débit, Eventarc pour réagir à des événements, Workflows pour enchaîner des appels avec état et gestion des erreurs. Étudiez aussi la répartition du trafic sur **GKE** (`backendRefs` pondérés de la Gateway API entre deux Services, ou un maillage de services — la HTTPRoute du module cible un seul backend) et le réglage de la concurrence sur Cloud Run (`--concurrency`), puisque les modules figent la valeur par défaut de 80.
+**Au-delà des modules** — L'examen teste également la conception d'API et les modèles asynchrones que les modules n'implémentent pas : le versioning d'API et les spécifications OpenAPI derrière **API Gateway** ou **Apigee**, y compris leur limitation de débit (quotas / coupures de trafic ou spike arrest), l'authentification par clé d'API/JWT et les analyses d'API (essayez `gcloud api-gateway gateways list` dans un projet bac à sable), le code d'application gRPC (l'aspect plateforme est couvert — `container_protocol = "h2c"` est l'équivalent module de `gcloud run deploy --use-http2` — mais l'écriture du service/client gRPC relève de l'étude personnelle), la publication/souscription **Pub/Sub** et les choix entre flux poussés (push) et tirés (pull), **Cloud Tasks** pour un dispatching limité par débit, **Workflows** pour l'orchestration multi-étapes, et les déclencheurs **Eventarc** (les modules n'utilisent Eventarc qu'en interne pour la rotation des secrets). Sachez identifier quand chaque orchestrateur convient : Cloud Scheduler pour les déclencheurs temporels, Cloud Tasks pour le dispatching explicite par tâche avec nouvelles tentatives et contrôle de débit, Eventarc pour réagir aux événements, Workflows pour séquencer des appels avec gestion de l'état et des erreurs. Étudiez également la répartition du trafic sur **GKE** (Gateway API pondéré `backendRefs` entre deux Services, ou un maillage — le HTTPRoute du module cible un seul backend), ainsi que l'ajustement de la concurrence sur Cloud Run (`--concurrency`) puisque les modules fixent la valeur par défaut à 80.
 
-**⚠️ Piège d'examen** — « Min instances = 0 » associé à « CPU toujours alloué » est une contradiction que les candidats ne voient pas : avec `min_instance_count = 0`, vous payez quand même l'intégralité du temps d'instance tant que des instances existent si le CPU est toujours alloué. La mise à l'échelle jusqu'à zéro ne fait économiser de l'argent entre les requêtes que si les instances s'arrêtent réellement.
+**⚠️ Piège d'examen** — L'association « Min instances = 0 » et « CPU always allocated » (Processeur toujours alloué) est une contradiction que les candidats ratent : avec `min_instance_count = 0`, vous payez toujours le temps d'instance complet tant que des instances existent si le processeur est constamment alloué. La mise à l'échelle à zéro ne fait économiser de l'argent entre les requêtes que si les instances s'arrêtent réellement.
 
 ---
 
-## 1.2 Conception d'applications sécurisées (Designing secure applications) {#12-designing-secure-applications}
+## 1.2 Conception d'applications sécurisées {#12-designing-secure-applications}
 
-> ⏱ ~75 min · 💰 faible (Secret Manager : quelques centimes ; clés KMS ~0,06 $/clé/mois ; IAP gratuit) · ⚙️ Prérequis : profil Hardened edge (`enable_iap`, `enable_auto_password_rotation`) ; ajoutez `enable_binary_authorization` sur les deux modules
+> ⏱ ~75 min · 💰 faible (quelques centimes pour Secret Manager ; clés KMS ~0,06 $/clé/mois ; IAP gratuit) · ⚙️ Nécessite : Profil Hardened edge (`enable_iap`, `enable_auto_password_rotation`) ; ajoutez `enable_binary_authorization` sur les deux modules
 
-**Pourquoi l'examen s'y intéresse** — Les questions de sécurité du PCD portent sur *l'emplacement des identifiants et sur qui peut appeler quoi* : les secrets doivent parvenir au code à l'exécution (jamais intégrés aux images ou à l'état), l'authentification des utilisateurs finaux doit avoir lieu avant que le trafic n'atteigne l'application (IAP), et seules les images dont le build est prouvé doivent s'exécuter (Binary Authorization). On attend de vous que vous sachiez quel mécanisme résout quel problème, pas que vous administriez l'organisation.
+**Pourquoi l'examen s'y intéresse** — Les questions de sécurité du PCD portent sur *l'endroit où résident les identifiants et qui peut appeler quoi* : les secrets doivent parvenir au code au moment de l'exécution (jamais intégrés aux images ou à l'état), l'authentification de l'utilisateur final doit intervenir avant que le trafic n'atteigne l'application (IAP), et seules des images dont la construction est prouvée doivent s'exécuter (Binary Authorization). On attend de vous que vous sachiez quel mécanisme résout quel problème, et non que vous administriez l'organisation.
 
 **Comment RAD l'implémente** —
 
-*Secrets à l'exécution.* `secret_environment_variables` (table de correspondance nom de variable d'environnement → nom du secret Secret Manager) est restitué sur le service Cloud Run sous forme de référence de secret épinglée à la version `latest` — le texte en clair n'entre jamais dans l'état Terraform ni dans l'image. Le mot de passe de la base de données est généré automatiquement (`database_password_length`, par défaut 32 dans App_CloudRun) et stocké dans Secret Manager par la couche de secrets de la plateforme. Sur GKE, les secrets arrivent par le module complémentaire Secret Manager : la plateforme crée une `SecretProviderClass` (fournisseur `gke`) qui synchronise les secrets Secret Manager dans un Secret Kubernetes que les pods consomment via `secretKeyRef` — le module complémentaire lui-même (`secret-manager+secret-sync-v1`) est activé sur le cluster via gcloud.
+*Les secrets à l'exécution.* `secret_environment_variables` (dictionnaire associant nom de variable d'environnement et nom de secret Secret Manager) est restitué sur le service Cloud Run sous la forme d'une référence de secret épinglée à la version `latest` — le texte en clair n'entre jamais dans l'état Terraform ni dans l'image. Le mot de passe de la base de données est généré automatiquement (`database_password_length`, par défaut 32 dans App_CloudRun) et stocké dans Secret Manager par la couche de gestion des secrets de la plateforme. Sur GKE, les secrets arrivent via l'extension Secret Manager : la plateforme crée un `SecretProviderClass` (fournisseur `gke`) qui synchronise les secrets Secret Manager dans un Secret Kubernetes que les pods consomment via `secretKeyRef` — l'extension elle-même (`secret-manager+secret-sync-v1`) est activée sur le cluster via gcloud.
 
-*Rotation.* `secret_rotation_period` (par défaut `"2592000s"` = 30 jours) configure la notification de rotation de Secret Manager. À lui seul, il ne fait que publier dans Pub/Sub ; `enable_auto_password_rotation` (par défaut `false`) boucle la boucle : un déclencheur Eventarc appelle un service Cloud Run répartiteur, qui exécute un job Cloud Run de rotation. La logique de rotation fonctionne avec deux versions et sans interruption : d'abord `ALTER USER`, puis ajout de la nouvelle version du secret, attente de `rotation_propagation_delay_sec` (par défaut `90`), puis *désactivation* (et non destruction) de l'ancienne version, de sorte que `latest` soit sans ambiguïté et qu'un retour arrière reste possible.
+*Rotation.* `secret_rotation_period` (par défaut `"2592000s"` = 30 jours) configure la notification de rotation de Secret Manager. Seule, elle se contente de publier sur un sujet Pub/Sub ; `enable_auto_password_rotation` (par défaut `false`) boucle la boucle : un déclencheur Eventarc active un service Cloud Run de répartition qui exécute un job Cloud Run de rotation. La logique de rotation repose sur une double version sans interruption de service (zero-downtime) : `ALTER USER` d'abord, ajout de la nouvelle version du secret, attente pendant `rotation_propagation_delay_sec` (par défaut `90`), puis *désactivation* (et non destruction) de l'ancienne version afin que `latest` reste sans ambiguïté et que le retour arrière (rollback) soit toujours possible.
 
-*IAP.* `enable_iap` (par défaut `false`) active IAP pour le service Cloud Run v2 (stade de lancement BETA). Une validation au moment du plan exige au moins une entrée dans `iap_authorized_users` ou `iap_authorized_groups` ; la plateforme accorde `roles/run.invoker` à l'agent de service IAP et `roles/iap.httpsResourceAccessor` à vos comptes principaux. Sans IAP, les services publics reçoivent une liaison `allUsers` → `roles/run.invoker`. Sur GKE, IAP exige en plus `iap_oauth_client_id`, `iap_oauth_client_secret` et `iap_support_email`.
+*IAP.* `enable_iap` (par défaut `false`) active IAP pour le service Cloud Run v2 (phase de lancement BETA). Une validation au moment du plan exige au moins une entrée dans `iap_authorized_users` ou `iap_authorized_groups` ; la plateforme accorde `roles/run.invoker` à l'agent de service IAP et `roles/iap.httpsResourceAccessor` à vos principaux (principals). Sans IAP, les services publics reçoivent une liaison `allUsers` → `roles/run.invoker`. Sur GKE, IAP requiert en outre `iap_oauth_client_id`, `iap_oauth_client_secret` et `iap_support_email`.
 
-*Chaîne d'approvisionnement.* `enable_binary_authorization` avec `binauthz_evaluation_mode` (par défaut `"ALWAYS_ALLOW"`, les options incluent `REQUIRE_ATTESTATION` et `ALWAYS_DENY`) crée un certificateur adossé à KMS ; le pipeline CI signe les images (voir la section 2). `enable_vulnerability_scanning` (Services_GCP, par défaut `false`) active l'analyse Artifact Analysis pour le dépôt partagé.
+*Chaîne d'approvisionnement.* `enable_binary_authorization` avec `binauthz_evaluation_mode` (par défaut `"ALWAYS_ALLOW"`, les options incluant `REQUIRE_ATTESTATION` et `ALWAYS_DENY`) crée un attesteur adossé à KMS ; le pipeline CI signe les images (voir la section 2). `enable_vulnerability_scanning` (Services_GCP, par défaut `false`) active l'analyse d'Artifact Analysis pour le dépôt partagé.
 
-*Protection en périphérie.* `enable_cloud_armor` (par défaut `false`) déploie une règle de WAF (`{service}-waf-policy`) avec des règles OWASP préconfigurées (SQLi/XSS/LFI/RCE), Adaptive Protection et une limite de débit de 500 requêtes/min/IP derrière un équilibreur de charge HTTPS global. **`application_domains` est facultatif** — si aucun n'est défini, le module dérive un certificat géré par Google `<ip-dashed>.nip.io` sans configuration, de sorte que l'équilibreur de charge dispose toujours d'un nom d'hôte. La contrainte effective va dans *l'autre* sens : `enable_cdn = true` exige `enable_cloud_armor = true`, car le CDN se rattache à l'équilibreur de charge que provisionne Cloud Armor. La limite de débit de Cloud Armor est ce que les modules offrent de plus proche de la limitation de débit applicative que l'examen associe à Apigee/API Gateway (1.1). Renforcements supplémentaires : `enable_cmek` (Services_GCP, par défaut `false`) pour des clés gérées par le client, avec `cmek_key_rotation_period` par défaut `7776000s` (90 jours), `enable_audit_logging` (par défaut `false`) pour les journaux d'audit DATA_READ/DATA_WRITE, et `enable_network_segmentation` (App_GKE, par défaut `false`) pour des NetworkPolicies limitées à l'espace de noms.
+*Protection de la périphérie (Edge).* `enable_cloud_armor` (par défaut `false`) déploie une règle WAF (`{service}-waf-policy`) dotée de règles OWASP préconfigurées (injections SQL, XSS, LFI/RCE), d'Adaptive Protection et d'une limite de débit de 500 requêtes/min/IP derrière un équilibreur de charge HTTPS mondial. **`application_domains` est facultatif** — si aucun n'est défini, le module dérive un certificat géré par Google `<ip-dashed>.nip.io` sans configuration préalable, de sorte que l'équilibreur de charge dispose toujours d'un nom d'hôte. La contrainte opérationnelle s'exerce dans l'autre *sens* : `enable_cdn = true` nécessite `enable_cloud_armor = true`, car le CDN se rattache à l'équilibreur de charge que provisionne Cloud Armor. La limitation de débit de Cloud Armor est l'équivalent le plus proche dans les modules de la limitation de débit applicative associée par l'examen à Apigee/API Gateway (1.1). Fonctionnalités de durcissement supplémentaires : `enable_cmek` (Services_GCP, par défaut `false`) pour les clés gérées par le client (CMEK) avec `cmek_key_rotation_period` par défaut `7776000s` (90 jours), `enable_audit_logging` (par défaut `false`) pour les journaux d'audit DATA_READ/DATA_WRITE, et `enable_network_segmentation` (App_GKE, par défaut `false`) pour les NetworkPolicies délimitées par espace de noms.
 
-*Conservation des données.* Les entrées de `storage_buckets` acceptent des `lifecycle_rules` (conditions d'âge, de versions plus récentes et de changement de classe de stockage) — l'Object Lifecycle Management, mis en œuvre par la couche de stockage objet de la plateforme. Les **règles de conservation** des buckets et le **verrouillage des règles de conservation** (WORM) ne sont pas exposés par les modules.
+*Rétention des données.* Les entrées `storage_buckets` acceptent `lifecycle_rules` (conditions d'âge, de version plus récente et de transition de classe de stockage) — Object Lifecycle Management, rendu par la couche de stockage d'objets de la plateforme. Les **stratégies de rétention** des buckets et le **verrouillage de la politique de rétention** (WORM) ne sont pas exposés par les modules.
 
-*Réponse aux vulnérabilités.* `enable_vulnerability_scanning` (Services_GCP) active Artifact Analysis pour le dépôt partagé, et `enable_security_command_center` / `enable_scc_notifications` (Services_GCP, par défaut `false`, uniquement dans votre propre projet) activent Security Command Center et acheminent ses résultats vers un sujet Pub/Sub. Les modules font remonter les résultats ; les *corriger* — refaire le build sur une image de base corrigée, mettre à jour une dépendance, redéployer — est la compétence de développeur que l'examen évalue.
+*Gestion des vulnérabilités.* `enable_vulnerability_scanning` (Services_GCP) active Artifact Analysis pour le dépôt partagé, et `enable_security_command_center` / `enable_scc_notifications` (Services_GCP, par défaut `false`, réservé aux projets "bring-your-own project") activent Security Command Center et acheminent ses conclusions (findings) vers un sujet Pub/Sub. Les modules affichent ces conclusions ; les *résoudre* — reconstruire sur une image de base corrigée, mettre à jour une dépendance, redéployer — constitue la compétence de développeur évaluée à l'examen.
 
-*Communication entre services.* La sortie Cloud Run utilise la **sortie VPC directe** (Direct VPC egress) (`vpc_egress_setting`, par défaut `"PRIVATE_RANGES_ONLY"` ; pas de connecteur d'accès au VPC sans serveur), Cloud SQL et Memorystore sont joints via l'**accès aux services privés** (pas d'IP publique), `enable_network_segmentation` (App_GKE) ajoute des NetworkPolicies Kubernetes, et `configure_cloud_service_mesh` (Services_GCP) avec `configure_service_mesh` (App_GKE) activent Cloud Service Mesh avec injection de sidecars — les paramètres du maillage exigent votre propre projet (les API GKE Enterprise ne sont pas autorisées dans les projets gérés par RAD). Chaque charge de travail s'exécute sous un compte de service dédié au moindre privilège (section 4.2).
+*Communication de service à service.* La sortie (egress) de Cloud Run utilise la **sortie VPC directe** (`vpc_egress_setting`, par défaut `"PRIVATE_RANGES_ONLY"` ; pas de connecteur Serverless VPC Access), Cloud SQL et Memorystore sont atteints via un **accès aux services privés** (pas d'adresse IP publique), `enable_network_segmentation` (App_GKE) ajoute des NetworkPolicies Kubernetes, et `configure_cloud_service_mesh` (Services_GCP) avec `configure_service_mesh` (App_GKE) activent Cloud Service Mesh avec injection de sidecar — les paramètres du maillage nécessitent un projet apporté par vos soins (Bring-Your-Own Project ; les API GKE Enterprise ne sont pas autorisées dans les projets gérés par RAD). Chaque charge de travail s'exécute sous un compte de service dédié respectant le principe du moindre privilège (section 4.2).
 
-**À vous de jouer**
+**Essayez par vous-même**
 
-1. Ajoutez un secret personnalisé : créez `MY_API_KEY` dans **Console > Security > Secret Manager**, puis définissez `secret_environment_variables = { MY_API_KEY = "<secret-name>" }` et redéployez. Vérifiez dans **Cloud Run > service > Revisions > Variables & Secrets** qu'il apparaît comme « Secret reference », et non comme une valeur.
-2. Activez la rotation (`enable_auto_password_rotation = true`) et inspectez les composants :
+1. Ajoutez un secret personnalisé : créez `MY_API_KEY` dans **Console > Security > Secret Manager**, puis définissez `secret_environment_variables = { MY_API_KEY = "<secret-name>" }` et redéployez. Vérifiez dans **Cloud Run > service > Revisions > Variables & Secrets** qu'il indique « Secret reference » et non une valeur en clair.
+2. Activez la rotation (`enable_auto_password_rotation = true`) et inspectez les composants en action :
 
    ```bash
    gcloud secrets list --filter="name~rotation OR name~password"
@@ -125,7 +126,7 @@ R : Lorsque la charge de travail a besoin d'un stockage stable par pod (Stateful
    gcloud run jobs list --region=us-central1   # look for the rotator job
    ```
 
-3. Activez IAP avec votre utilisateur dans `iap_authorized_users`, puis vérifiez la frontière :
+3. Activez l'IAP avec votre utilisateur dans `iap_authorized_users`, puis prouvez la mise en place de la barrière de sécurité :
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" https://<service-url>/        # 302/403 anonymous
@@ -133,72 +134,72 @@ R : Lorsque la charge de travail a besoin d'un stockage stable par pod (Stateful
      -H "Authorization: Bearer $(gcloud auth print-identity-token)" https://<service-url>/
    ```
 
-4. Vous savez que cela a fonctionné lorsque, après une rotation, la liste des versions du secret affiche une nouvelle version ENABLED et une version précédente DISABLED, et que les requêtes anonymes cessent de renvoyer 200 une fois IAP activé.
+4. Vous savez que cela a fonctionné lorsque la liste des versions de secrets affiche une nouvelle version ENABLED (activée) et une version précédente DISABLED (désactivée) après le déclenchement d'une rotation, et que les requêtes anonymes cessent de renvoyer le code 200 une fois l'IAP activé.
 
-**Testez-vous**
+**Vérifiez vos connaissances**
 <details>
-<summary>Q1 : Votre application lit DB_PASSWORD depuis une variable d'environnement alimentée par Secret Manager avec la version « latest ». Une rotation écrit une nouvelle version alors que 20 instances sont en cours d'exécution. Que se passe-t-il, et comment la conception de RAD évite-t-elle une panne ?</summary>
+<summary>Q1 : Votre application lit DB_PASSWORD à partir d'une variable d'environnement provenant de Secret Manager avec la version « latest ». Une rotation écrit une nouvelle version alors que 20 instances sont en cours d'exécution. Que se passe-t-il, et comment la conception RAD évite-t-elle une panne ?</summary>
 
-R : Les instances en cours conservent la valeur résolue à leur démarrage — les références de secrets en variables d'environnement sont résolues au démarrage de l'instance, pas à chaque requête. Le job de rotation évite la casse grâce aux deux versions : la base de données accepte le nouveau mot de passe (`ALTER USER`) avant la publication de la nouvelle version du secret, l'ancienne version n'est désactivée qu'après un délai de propagation, et la charge de travail est redémarrée pour que les nouvelles instances récupèrent « latest ». Une réponse d'examen doit mentionner que les secrets en variables d'environnement exigent une nouvelle révision ou un redémarrage pour être actualisés.
+A : Les instances en cours d'exécution conservent la valeur qu'elles ont résolue au démarrage — les références de secrets dans les variables d'environnement se résolvent au démarrage de l'instance, et non à chaque requête. Le mécanisme de rotation évite les dysfonctionnements en gérant une double version : la base de données accepte le nouveau mot de passe (`ALTER USER`) avant que la nouvelle version du secret ne soit publiée, l'ancienne version du secret n'est désactivée qu'après un délai de propagation, et la charge de travail est redémarrée pour que les nouvelles instances récupèrent la version « latest ». Une réponse d'examen doit mentionner que les secrets de type variable d'environnement nécessitent une nouvelle révision ou un redémarrage pour être actualisés.
 </details>
 
 <details>
-<summary>Q2 : Une équipe doit garantir que seules les images construites par son pipeline CI s'exécutent en production. Quelles deux variables RAD l'implémentent, et qu'advient-il d'une image poussée manuellement ?</summary>
+<summary>Q2 : Une équipe doit garantir que seules les images construites par son pipeline CI s'exécutent en production. Quelles sont les deux variables RAD qui permettent de réaliser cela, et que se passe-t-il pour une image poussée manuellement ?</summary>
 
-R : `enable_binary_authorization = true` plus `binauthz_evaluation_mode = "REQUIRE_ATTESTATION"`. Le pipeline CI signe chaque image avec le certificateur adossé à KMS après le build ; une image construite localement et poussée directement dans Artifact Registry n'a pas d'attestation, et son admission est donc refusée au moment du déploiement (l'application de la règle consiste à bloquer et à consigner dans le journal d'audit).
+A : `enable_binary_authorization = true` et `binauthz_evaluation_mode = "REQUIRE_ATTESTATION"`. Le pipeline CI signe chaque image avec l'attesteur adossé à KMS après la construction ; une image construite localement et poussée directement vers Artifact Registry ne possède pas d'attestation, l'admission est donc refusée au moment du déploiement (l'application est configurée en mode blocage et journal d'audit - block-and-audit-log).
 </details>
 
 <details>
 <summary>Q3 : Vous activez `enable_cloud_armor = true` sans définir `application_domains`. Que se passe-t-il ?</summary>
 
-R : Le déploiement réussit. Le module provisionne automatiquement un certificat SSL géré par Google `<ip-dashed>.nip.io` sans configuration (`security.tf`, `use_nip_io` / `nip_io_cert`), de sorte que l'équilibreur de charge HTTPS global dispose toujours d'un nom d'hôte auquel se lier. Un domaine est facultatif, pas obligatoire.
+A : Le déploiement s'effectue avec succès. Le module provisionne automatiquement un certificat SSL géré par Google `<ip-dashed>.nip.io` sans configuration préalable (`security.tf`, `use_nip_io` / `nip_io_cert`), de sorte que l'équilibreur de charge HTTPS mondial dispose toujours d'un nom d'hôte auquel se lier. Un nom de domaine est facultatif et non obligatoire.
 
-La validation qui exigeait autrefois un domaine ici a été **supprimée** — `App_CloudRun/validation.tf` ne la conserve que sous forme du commentaire 19, « (removed) Cloud Armor no longer requires a custom domain. »
+La validation qui exigeait auparavant un domaine à cet endroit a été **supprimée** — `App_CloudRun/validation.tf` le conserve uniquement sous la forme du commentaire 19 : « (removed) Cloud Armor no longer requires a custom domain ».
 
-La contrainte qui *existe* va dans l'autre sens : **`enable_cdn = true` exige `enable_cloud_armor = true`** (précondition 26). Cloud CDN se rattache à l'équilibreur de charge HTTPS global que provisionne Cloud Armor ; sans lui, il n'existe aucun backend auquel rattacher le CDN.
+La contrainte qui *existe* s'exerce dans l'autre sens : **`enable_cdn = true` requiert `enable_cloud_armor = true`** (précondition 26). Cloud CDN se rattache à l'équilibreur de charge HTTPS mondial que provisionne Cloud Armor ; sans celui-ci, il n'y a aucun backend auquel rattacher le CDN.
 </details>
 
-**Au-delà des modules** — Étudiez Identity Platform (authentification des utilisateurs finaux/CIAM — les modules ne font qu'IAP pour les identités Google), les flux de jetons OAuth 2.0/OIDC, la validation des JWT et la différence entre jetons d'accès et jetons d'identité, l'AlloyDB Auth Proxy (les modules ne connectent que Cloud SQL via un proxy d'authentification), les règles de conservation des buckets Cloud Storage et leur verrouillage, les URL signées comparées à IAM pour l'accès aux objets, et Web Security Scanner. VPC Service Controls existe dans les modules (`enable_vpc_sc`, en mode simulation par défaut, les étapes étant ignorées sans erreur lorsque la sonde d'autorisations échoue), mais les questions de conception de périmètre vont plus loin — lisez la documentation sur les règles d'entrée/sortie de VPC-SC.
+**Au-delà des modules** — Étudiez Identity Platform (authentification des utilisateurs finaux / CIAM — les modules se contentent d'implémenter l'IAP pour les identités Google), les flux de jetons OAuth 2.0/OIDC, la validation des jetons JWT, la différence entre les jetons d'accès et les jetons d'ID, le proxy d'authentification AlloyDB (les modules ne connectent Cloud SQL qu'au moyen d'un proxy d'authentification), les politiques de rétention des buckets Cloud Storage et le verrouillage de la rétention, les URL signées par rapport à IAM pour l'accès aux objets, ainsi que Web Security Scanner. Les contrôles de services VPC (VPC Service Controls) sont présents dans les modules (`enable_vpc_sc`, en mode simulation (dry-run) par défaut, avec des contournements gracieux des sondes de permissions), mais les questions portant sur la conception de périmètres vont plus loin — lisez la documentation sur les règles d'entrée (ingress) et de sortie (egress) de VPC-SC.
 
-**⚠️ Piège d'examen** — `secret_rotation_period` seul ne fait tourner aucun secret. Il ne fait que planifier une *notification* Pub/Sub. Quelque chose doit consommer cette notification et écrire une nouvelle version — dans RAD, c'est `enable_auto_password_rotation` ; à l'examen, c'est « une fonction/un job de rotation que vous implémentez ».
+**⚠️ Piège d'examen** — `secret_rotation_period` seul ne fait pivoter absolument rien. Il programme uniquement une *notification* Pub/Sub. Quelque chose doit consommer cette notification et écrire une nouvelle version — dans RAD, il s'agit de `enable_auto_password_rotation` ; à l'examen, il s'agit d'« une fonction/un job de rotation que vous implémentez ».
 
 ---
 
-## 1.3 Stockage et accès aux données (Storing and accessing data) {#13-storing-and-accessing-data}
+## 1.3 Stockage et accès aux données {#13-storing-and-accessing-data}
 
-> ⏱ ~60 min · 💰 modéré — Cloud SQL `db-custom-1-3840` est le principal coût de base ; REGIONAL le double environ ; Filestore `BASIC_HDD` de 1 TiB est significatif · ⚙️ Prérequis : Serverless baseline (Postgres est activé par défaut)
+> ⏱ ~60 min · 💰 modéré — Cloud SQL `db-custom-1-3840` représente le coût de base dominant ; REGIONAL double approximativement ce coût ; Filestore `BASIC_HDD` 1 Tio est un coût non négligeable · ⚙️ Nécessite : Serverless baseline (Postgres est activé par défaut)
 
-**Pourquoi l'examen s'y intéresse** — Les questions de choix du stockage vous donnent des exigences de forme des données, de cohérence et d'échelle, et attendent le bon produit : OLTP relationnel → Cloud SQL/AlloyDB, documents avec synchronisation mobile → Firestore, colonnes larges/séries temporelles à l'échelle du pétaoctet → Bigtable, relationnel mondial → Spanner, blobs → Cloud Storage, données éphémères très sollicitées → Memorystore. Le PCD y ajoute l'angle du développeur : comment le code *se connecte* à chacun (traité en 4.1), et quelle cohérence il observe.
+**Pourquoi l'examen s'y intéresse** — Les questions de sélection de stockage vous fournissent des exigences relatives à la structure des données (data shape), à la cohérence et à l'échelle, et attendent le produit adéquat : OLTP relationnel → Cloud SQL/AlloyDB, documents avec synchronisation mobile → Firestore, colonnes larges / séries temporelles à l'échelle du pétaoctet → Bigtable, relationnel mondial → Spanner, objets binaires (blobs) → Cloud Storage, stockage éphémère rapide → Memorystore. Le PCD y ajoute l'angle développeur : comment le code se *connecte* à chacun d'eux (abordé en 4.1), et quelle cohérence il observe.
 
-**Comment RAD l'implémente** — `Services_GCP` provisionne l'offre ; les modules applicatifs la consomment :
+**Comment RAD l'implémente** — `Services_GCP` provisionne le catalogue ; les modules d'application le consomment :
 
-| Variable (Services_GCP) | Par défaut | Ce que vous obtenez |
+| Variable (Services_GCP) | Valeur par défaut | Ce que vous obtenez |
 |---|---|---|
-| `create_postgres` | `true` | Cloud SQL Postgres (`postgres_database_version` par défaut `POSTGRES_17`), IP privée uniquement, SSL `ENCRYPTED_ONLY`, PITR avec 7 jours de conservation des journaux, 7 sauvegardes quotidiennes |
-| `postgres_database_availability_type` | `ZONAL` | définissez `REGIONAL` pour une instance de secours HA avec basculement automatique |
-| `create_postgres_read_replica` | `false` | réplica(s) en lecture (`postgres_read_replica_count` par défaut `1`) pour mettre les lectures à l'échelle |
-| `create_mysql` | `false` | MySQL (`MYSQL_8_4`), récupération basée sur le binlog (pas de configuration PITR) |
-| `enable_alloydb` | `false` | cluster AlloyDB + instance principale ; `enable_alloydb_read_pool` ajoute un pool de lecture (uniquement dans votre propre projet ; les modules applicatifs ne s'y connectent pas) |
-| `create_firestore` | `false` | base de données Firestore Native (édition Enterprise) — provisionnement uniquement |
+| `create_postgres` | `true` | Cloud SQL Postgres (`postgres_database_version` par défaut `POSTGRES_17`), IP privée uniquement, SSL `ENCRYPTED_ONLY`, PITR avec conservation des journaux pendant 7 jours, 7 sauvegardes quotidiennes |
+| `postgres_database_availability_type` | `ZONAL` | définissez `REGIONAL` pour obtenir un réplica de haute disponibilité (HA) avec basculement automatique |
+| `create_postgres_read_replica` | `false` | réplica(s) de lecture (`postgres_read_replica_count` par défaut `1`) pour la mise à l'échelle des lectures |
+| `create_mysql` | `false` | MySQL (`MYSQL_8_4`), récupération basée sur les journaux binaires (binlog, pas de configuration PITR) |
+| `enable_alloydb` | `false` | Cluster AlloyDB + instance principale ; `enable_alloydb_read_pool` ajoute un pool de lecture (réservé aux projets "bring-your-own project" ; les modules d'application ne s'y connectent pas) |
+| `create_firestore` | `false` | Base de données Firestore en mode Native (édition Enterprise) — provisionnement uniquement |
 | `create_redis` | `false` | Memorystore Redis ; persistance `redis_persistence_mode` par défaut `DISABLED` |
 | `create_filestore_nfs` | `false` | Filestore (`filestore_tier` par défaut `BASIC_HDD`, `filestore_capacity_gb` par défaut `1024`) |
-| `create_network_filesystem` | `true` | VM e2-small NFS+Redis autogérée, avec disque avec état et instantanés quotidiens |
+| `create_network_filesystem` | `true` | VM NFS+Redis e2-small autogérée avec disque persistant et instantanés quotidiens |
 
-Le stockage objet se trouve dans les modules applicatifs : `storage_buckets` (une liste de définitions de buckets gérée par la couche de stockage objet de la plateforme) crée des buckets GCS avec gestion des versions, règles de cycle de vie (âge, nombre de versions plus récentes, changements de classe de stockage), CORS, `public_access_prevention` par bucket et IAM au moindre privilège (`roles/storage.objectAdmin` accordé par bucket au compte de service de l'application). `gcs_volumes` monte des buckets dans le conteneur via GCS Fuse (gen2 requis), de sorte que le code peut utiliser de simples appels au système de fichiers.
+Le stockage d'objets réside dans les modules d'application : `storage_buckets` (une liste de définitions de buckets gérée par la couche de stockage d'objets de la plateforme) crée des buckets GCS dotés du versioning, de règles de cycle de vie (âge, décompte des versions plus récentes, transitions de classes de stockage), de CORS, d'un paramètre `public_access_prevention` par bucket, et d'une gestion IAM du moindre privilège (`roles/storage.objectAdmin` accordée par bucket au compte de service de l'application). `gcs_volumes` monte les buckets dans le conteneur via GCS Fuse (gen2 requis), de sorte que le code peut utiliser des appels de système de fichiers standard.
 
-Faits de cohérence à retenir : Cloud SQL est fortement cohérent sur l'instance principale ; les réplicas en lecture accusent un retard asynchrone. L'instance Postgres de RAD active le PITR (restauration à un horodatage) *en plus* des sauvegardes quotidiennes — ce sont deux réponses d'examen différentes. Le niveau Redis `BASIC` n'a pas de réplication et perd ses données au redémarrage, sauf si la persistance RDB/AOF est activée ; le module impose même, au moment du plan, qu'une instance STANDARD_HA de production n'ait pas la persistance `DISABLED`.
+Points de cohérence à retenir : Cloud SQL est fortement cohérent (strongly consistent) sur l'instance principale ; les réplicas de lecture accusent un décalage asynchrone. L'instance Postgres de RAD active PITR (restauration à un instant dans le passé) *en plus* des sauvegardes quotidiennes — ce sont des réponses d'examen distinctes. Le niveau Redis `BASIC` n'a pas de réplication et perd les données en cas de redémarrage, sauf si la persistance RDB/AOF est activée ; le module impose même au moment du plan qu'une instance STANDARD_HA de production ne doit pas comporter de persistance `DISABLED`.
 
-**À vous de jouer**
+**Essayez par vous-même**
 
-1. Inspectez la base de données créée par le profil de base :
+1. Inspectez la base de données créée par le profil de base (baseline) :
 
    ```bash
    gcloud sql instances describe <instance-name> \
      --format="yaml(settings.availabilityType, settings.backupConfiguration, ipAddresses)"
    ```
 
-   Confirmez `availabilityType: ZONAL`, `pointInTimeRecoveryEnabled: true`, et l'absence d'IP publique.
-2. Définissez `postgres_database_availability_type = "REGIONAL"` dans le portail et réappliquez ; la sortie de describe affiche désormais une zone secondaire. (Cela redémarre l'instance — faites-le pendant un créneau de lab.)
+   Confirmez `availabilityType: ZONAL`, `pointInTimeRecoveryEnabled: true`, et l'absence d'adresse IP publique.
+2. Définissez `postgres_database_availability_type = "REGIONAL"` dans le portail et réappliquez la configuration ; la sortie de la commande describe indique désormais une zone secondaire. (Cette opération redémarre l'instance — effectuez-la dans le cadre d'un lab.)
 3. Ajoutez un bucket via `storage_buckets` avec une règle de cycle de vie, puis vérifiez :
 
    ```bash
@@ -206,27 +207,27 @@ Faits de cohérence à retenir : Cloud SQL est fortement cohérent sur l'instanc
      --format="yaml(lifecycle_config, versioning, public_access_prevention)"
    ```
 
-4. Vous savez que cela a fonctionné lorsque le bucket affiche votre règle de cycle de vie et `versioning: enabled`, et que l'instance SQL indique REGIONAL avec une zone de réplica de basculement.
+4. Vous savez que cela a fonctionné lorsque le bucket affiche votre règle de cycle de vie et `versioning: enabled`, et que l'instance SQL indique le statut REGIONAL avec une zone de réplica de basculement.
 
-**Testez-vous**
+**Vérifiez vos connaissances**
 <details>
-<summary>Q1 : Une application doit survivre à une panne de zone sans perte de données sur son stockage relationnel. Les sauvegardes quotidiennes sont déjà activées. Quelle modification est nécessaire, et pourquoi les sauvegardes ne suffisent-elles pas ?</summary>
+<summary>Q1 : Une application doit survivre à une panne de zone sans aucune perte de données sur son stockage relationnel. Les sauvegardes quotidiennes sont déjà activées. Quelle modification est requise et pourquoi les sauvegardes ne suffisent-elles pas ?</summary>
 
-R : Définissez `postgres_database_availability_type = "REGIONAL"` — la réplication synchrone vers une instance de secours dans une autre zone assure un basculement automatique sans perte de données. Les sauvegardes (et même le PITR) sont des mécanismes de récupération, avec un temps de restauration et une perte de données possible jusqu'aux derniers journaux de transactions ; ils n'assurent pas la disponibilité.
+A : Définissez `postgres_database_availability_type = "REGIONAL"` — la réplication synchrone vers un réplica de secours dans une autre zone assure un basculement automatique sans perte de données. Les sauvegardes (et même PITR) sont des mécanismes de récupération comportant un temps de restauration et une perte potentielle de données remontant aux derniers journaux de transactions ; elles n'assurent pas la haute disponibilité.
 </details>
 
 <details>
-<summary>Q2 : Un catalogue de produits est lu 50 fois plus souvent qu'il n'est écrit, et l'instance principale Cloud SQL est saturée en CPU. Classez les options RAD.</summary>
+<summary>Q2 : Un catalogue de produits présente un ratio de lecture/écriture de 50:1 et l'instance principale Cloud SQL sature au niveau du processeur. Classez par ordre de préférence les options RAD.</summary>
 
-R : D'abord, ajoutez une mise en cache Memorystore (`create_redis = true` + `enable_redis` côté application) — elle supprime entièrement les lectures répétées et c'est la solution la moins chère. Ensuite, `create_postgres_read_replica = true` pour délester les lectures restantes (le code doit diriger les lectures vers le réplica et tolérer le retard de réplication). La mise à l'échelle verticale (`postgres_tier`) est la solution de repli, car elle a un plafond et son coût croît linéairement.
+A : Ajoutez d'abord la mise en cache Memorystore (`create_redis = true` + `enable_redis` côté application) — cela élimine entièrement les lectures répétées et constitue la solution la moins coûteuse. En second lieu, utilisez `create_postgres_read_replica = true` pour décharger les lectures restantes (le code doit acheminer les lectures vers le réplica et tolérer le décalage de réplication). La mise à l'échelle verticale (`postgres_tier`) constitue la solution de repli car elle a une limite supérieure et voit son coût croître de manière linéaire.
 </details>
 
 <details>
-<summary>Q3 : Pourquoi un développeur pourrait-il préférer `gcs_volumes` (GCS Fuse) à la bibliothèque cliente Cloud Storage ?</summary>
+<summary>Q3 : Pourquoi un développeur pourrait-il choisir `gcs_volumes` (GCS Fuse) plutôt que la bibliothèque cliente Cloud Storage ?</summary>
 
-R : Fuse permet à du code non modifié d'utiliser la sémantique d'un système de fichiers (utile pour les applications existantes, les fichiers de modèles de ML, les ressources statiques au démarrage), au prix des caractéristiques de performance du stockage objet et de cas limites POSIX. La bibliothèque cliente est la bonne réponse pour les E/S d'objets à haut débit, les URL signées et les opérations sur les métadonnées. Fuse exige `execution_environment = "gen2"` sur Cloud Run — validé au moment du plan.
+A : Fuse permet à du code non modifié d'utiliser des sémantiques de système de fichiers (ce qui est pratique pour les applications existantes / legacy, les fichiers de modèles de Machine Learning, les actifs statiques au démarrage) au détriment des caractéristiques de performance du stockage d'objets et des cas limites POSIX. La bibliothèque cliente est la bonne réponse pour les E/S d'objets à haut débit, les URL signées et les opérations sur les métadonnées. Fuse nécessite `execution_environment = "gen2"` sur Cloud Run — ce point est validé au moment du plan.
 </details>
 
-**Au-delà des modules** — Spanner (tables entrelacées, éviter les clés primaires créant des points chauds, cohérence externe forte), Bigtable (conception des clés de ligne, modèle à index unique, cohérence à terme entre clusters répliqués), la conception de schémas AlloyDB et la cohérence des pools de lecture, la cohérence forte en lecture après écriture de Cloud Storage, les chemins d'écriture BigQuery pour les charges de travail d'analyse et d'IA/ML (Storage Write API, streaming ou chargements par lots) et la génération d'URL signées (`blob.generate_signed_url`, qui exige `roles/iam.serviceAccountTokenCreator` ou une clé) sont tous absents des modules et tous évalués. La base de données Firestore peut être créée ici (`create_firestore = true`), mais l'utilisation du SDK — documents, index composites, écouteurs en temps réel, transactions — doit être pratiquée avec les bibliothèques clientes ou l'émulateur.
+**Au-delà des modules** — Spanner (tables entrelacées, prévention des points chauds sur les clés primaires, cohérence externe forte), Bigtable (conception des clés de lignes, modèle à index unique, cohérence à terme (eventual consistency) entre clusters répliqués), la conception de schémas AlloyDB et la cohérence des pools de lecture, la forte cohérence en lecture après écriture (strong read-after-write consistency) de Cloud Storage, les chemins d'écriture BigQuery pour les charges de travail d'analytique et d'IA/ML (Storage Write API vs streaming vs charges par lots), ainsi que la génération d'URL signées (`blob.generate_signed_url`, nécessite `roles/iam.serviceAccountTokenCreator` ou une clé) sont tous absents des modules et font l'objet de questions à l'examen. La base de données Firestore peut être créée ici (`create_firestore = true`), mais l'utilisation du kit de développement logiciel (SDK) — documents, index composites, écouteurs en temps réel, transactions — doit être pratiquée à l'aide des bibliothèques clientes ou de l'émulateur.
 
-**⚠️ Piège d'examen** — Sauvegardes ≠ PITR. Les sauvegardes quotidiennes restaurent à l'instant d'un instantané ; le PITR rejoue les journaux de transactions jusqu'à un horodatage arbitraire. L'instance Postgres de RAD dispose des deux ; l'instance MySQL de RAD s'appuie sur la journalisation binaire et n'a pas de configuration PITR — une distinction que l'examen adore.
+**⚠️ Piège d'examen** — Les sauvegardes ne remplacent pas PITR. Les sauvegardes quotidiennes restaurent un instantané à un moment précis ; PITR réapplique les journaux de transactions jusqu'à un horodatage arbitraire. L'instance Postgres de RAD dispose des deux ; l'instance MySQL de RAD s'appuie sur la journalisation binaire et ne possède aucune configuration PITR — une distinction que l'examen adore.
