@@ -99,7 +99,7 @@ SparkyFitness s'exécute sous la forme de **deux conteneurs dans un seul service
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définies. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

@@ -41,7 +41,7 @@ Le module assemble VMware Engine et quelques ressources Compute et IAM compléme
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT`, `REGION` et `ZONE` sont définies et que vous êtes authentifié avec une identité disposant de `roles/owner` (ou des rôles d'administrateur VMware Engine et Compute). Les noms de ressources suivent le modèle `altostrat-<deployment-id>-*` ; les ID exacts s'affichent dans les [Sorties](#5-outputs).
 

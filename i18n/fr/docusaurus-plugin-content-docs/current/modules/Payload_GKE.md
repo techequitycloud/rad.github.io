@@ -25,13 +25,13 @@ Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement
 
 ---
 
-## What Payload costs on RAD, and how that compares {#what-payload-costs-on-rad-and-how-that-compares}
+## Ce que coûte Payload sur RAD, et comparaison {#what-payload-costs-on-rad-and-how-that-compares}
 
 **Pour une petite équipe, Payload sur le module GKE Autopilot de RAD coûte environ 107 $ par mois sans licence par utilisateur.** GKE convient à une application Payload qui doit rester disponible, s'exécuter sur plusieurs réplicas (pods) ou tourner aux côtés d'autres charges de travail Kubernetes. Pour un coût minimal, le [module Cloud Run](Payload_CloudRun.md) exécute le même Payload pour environ 84 $ par mois. Les chiffres sont valables au 8 octobre 2026 ; les sources sont listées à la fin de cette section.
 
 Si vous n'en avez besoin que de manière occasionnelle — préparation d'une certification, démo, activité saisonnière —, un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, ce qui fait passer ces 107 $ à quelques dollars par mois. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
@@ -58,13 +58,13 @@ Si vous n'en avez besoin que de manière occasionnelle — préparation d'une ce
 - **GKE Autopilot ne passe pas à zéro.** Au moins un pod Payload s'exécute en permanence ; le coût ci-dessus est donc identique, que quelqu'un utilise l'application ou non. Des réplicas supplémentaires ne sont ajoutés qu'en cas de charge.
 - **Évitez Filestore pour un petit déploiement.** Le module utilise par défaut une petite VM NFS/cache. La plus petite instance Filestore est de 1 Tio, ce qui coûte environ 164 $ par mois à elle seule.
 
-### How it compares {#how-it-compares}
+### Comparaison {#how-it-compares}
 
 - Payload Cloud, l'offre hébergée propre au projet, ne publie pas de grille tarifaire publique actuelle ; cette comparaison s'établit donc face à un serveur nu (bare server).
 - Un VPS nu — Hetzner CPX22 ou un Droplet DigitalOcean 2 vCPU / 4 Go, tous deux à environ 24 $/mois — est moins cher que le chiffre obtenu ci-dessus pour votre propre projet RAD. Payload n'a besoin que de 1 vCPU / 1 à 2 Go, de sorte qu'un palier de VPS plus petit et moins cher ferait probablement l'affaire ; les chiffres ci-dessus correspondent à la plus petite catégorie vérifiée de manière indépendante.
 - La différence réside dans la gestion de la base de données et des secrets : les sauvegardes Cloud SQL avec restauration à un moment précis (PITR) et Secret Manager sont incluses chez RAD au lieu de constituer une tâche de maintenance personnelle sur un VPS.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Payload s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui
 va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30
@@ -102,7 +102,7 @@ en continu.
   également. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a
   aucune importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE Autopilot ne passe pas à zéro entre deux requêtes. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la fenêtre de 30 jours passée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -181,7 +181,7 @@ un ensemble ciblé de services Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`

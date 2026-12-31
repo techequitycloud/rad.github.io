@@ -22,7 +22,7 @@ Pour l'infrastructure qui provisionne et exécute réellement Roundcube, consult
 
 ---
 
-## 1. What this layer provides {#1-what-this-layer-provides}
+## 1. Ce que cette couche fournit {#1-what-this-layer-provides}
 
 | Zone | Fourni par Roundcube_Common | Où cela apparaît |
 |---|---|---|

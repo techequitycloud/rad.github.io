@@ -15,12 +15,12 @@ Ce guide se concentre sur les services cloud utilisés par Loki et sur la maniè
 
 ---
 
-## What Loki costs on RAD, and how that compares {#what-loki-costs-on-rad-and-how-that-compares}
+## Ce que coûte Loki sur RAD, et comment cela se compare {#what-loki-costs-on-rad-and-how-that-compares}
 
 **Loki sur le module GKE Autopilot de RAD coûte environ 40 $ par mois dans votre propre projet.** RAD facture 40 crédits par déploiement dans votre propre projet (36 crédits, soit 10 % de moins, dans un projet géré par RAD). Les builds sont inclus dans le prix. La même application se déploie également sur Cloud Run pour environ 16 $ par mois — consultez le [guide Cloud Run](Loki_CloudRun.md) pour l'option la moins coûteuse. Si vous n'en avez besoin que de temps en temps, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, ce qui ramène ce chiffre mensuel à quelques dollars — voir **Le suspendre gratuitement**, ci-dessous.
 
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
@@ -45,14 +45,14 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre seul cluster, sinon ~73 $ |
 | **Total** | **environ 40 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - **La formule Pro de Grafana Cloud** facture des **frais de plateforme de 19 $ par mois** plus l'utilisation — 0,050 $/Go traité, 0,400 $/Go écrit et 0,100 $/Go conservé, avec 30 jours de rétention inclus.
 - Le module Loki de RAD coûte environ 40 $ par mois dans votre propre projet — plus que les frais de base de Grafana Cloud pour un très faible volume de logs, mais il n'est **pas facturé au volume d'ingestion** : les logs restent dans votre propre projet et bucket plutôt que sur une plateforme mutualisée multi-tenant, et il n'y a pas de frais d'écriture/rétention par Go à budgétiser.
 - Comparaison autogérée : à 1 vCPU / 0,5 Go, Loki s'intègre confortablement sur un droplet Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go (tous deux à ~24 $/mois) — mais vous gérez alors vous-même le câblage du stockage objet, les sauvegardes et les mises à niveau.
 
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Loki s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour presque rien.** Cela convient beaucoup mieux à un Loki dont vous n'avez besoin qu'occasionnellement — évaluation, environnement de démo, charge de travail saisonnière ou intermittente — que de le faire tourner en continu.
 
@@ -65,7 +65,7 @@ Si Loki s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'
 - **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Loki et souhaitez conserver ce travail, copiez une sauvegarde (sur Google Drive ou dans un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 L'option ci-dessus ne s'applique qu'aux projets gérés par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la façon d'arrêter de payer est de supprimer le déploiement et de le déployer à nouveau lorsque vous en avez besoin.**
 
@@ -109,7 +109,7 @@ Loki s'exécute sous la forme d'un pod binaire Go unique, en **mode monolithique
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définies. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#6-outputs) du déploiement.
 

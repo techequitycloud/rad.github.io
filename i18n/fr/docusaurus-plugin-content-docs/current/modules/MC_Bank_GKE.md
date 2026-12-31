@@ -117,7 +117,7 @@ Le module déploie une plateforme entièrement multi-cluster à partir de zéro,
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 S'agissant d'un déploiement multi-cluster, l'essentiel de l'exploration consiste à **basculer entre les contextes des clusters**. Configurez un contexte par cluster et réutilisez-les tout au long :
 
@@ -237,7 +237,7 @@ Les logs des pods affluent vers Cloud Logging ; les métriques de GKE et du mesh
   kubectl --context cluster2 top pods -n bank-of-anthos
   ```
 
-### H. The Bank of Anthos application {#h-the-bank-of-anthos-application}
+### H. L'application Bank of Anthos {#h-the-bank-of-anthos-application}
 
 Bank of Anthos est une simulation de banque de détail : inscription, connexion, consultation des soldes et virement de fonds. Elle comprend un composant `frontend`, `userservice`, `contacts`, `ledgerwriter`, `balancereader`, `transactionhistory`, un `loadgenerator` (générateur de trafic synthétique continu) et les bases de données PostgreSQL `accounts-db` / `ledger-db`. Le générateur de trafic maintient le flux de données afin que les tableaux de bord et les traces du mesh affichent immédiatement des données en direct. L'authentification utilise une paire de clés JWT stockée en tant que `jwt-key` Secret Kubernetes.
 

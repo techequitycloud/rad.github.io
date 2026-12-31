@@ -24,11 +24,11 @@ Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
 
 ---
 
-## What LimeSurvey costs on RAD, and how that compares {#what-limesurvey-costs-on-rad-and-how-that-compares}
+## Ce que coûte LimeSurvey sur RAD, et comment cela se compare {#what-limesurvey-costs-on-rad-and-how-that-compares}
 
 **LimeSurvey sur le module Cloud Run de RAD coûte environ 84 $ US par mois dans un projet Google Cloud dont vous êtes propriétaire, plus des frais de module uniques de 75 crédits (7,50 $ US).** LimeSurvey lui-même étant gratuit et open-source (GPL), il s'agit du coût d'infrastructure de votre propre instance à réponses illimitées plutôt que d'une licence. Si vous n'en avez besoin que de temps en temps — une étude ponctuelle, une campagne d'enquêtes saisonnière —, un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, ramenant ainsi ces 84 $ US à quelques dollars par mois. Consultez la section **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
@@ -55,14 +55,14 @@ base de données.
 | Cloud Storage (add-ons, sauvegardes) | 1,00 $ US |
 | **Total** | **environ 84 $ US** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - **Le projet LimeSurvey vend une solution hébergée LimeSurvey Cloud** sur [limesurvey.org/pricing](https://www.limesurvey.org/pricing) : l'offre Basic est à 66 £/mois (1 000 réponses/mois, 250 Mo, 1 administrateur) ; l'offre Expert est à 30 £/mois facturée annuellement (10 000 réponses/an, 1 Go, 3 administrateurs) ; l'offre Business est à 64 £/mois facturée annuellement (50 000 réponses/an, 3 Go, 5 à 10 administrateurs) ; l'offre Corporate propose un tarif sur mesure avec SSO/LDAP/SAML.
 - **L'offre Expert, à environ 38 $ US/mois, est plus économique que les 84 $ US de RAD** pour un usage léger et plafonné. L'avantage de RAD s'affirme dès que vous avez besoin de plus de 10 000 réponses par an, de plus de trois administrateurs, ou si vous ne souhaitez aucune limite de réponses ni de stockage — des conditions qu'aucune des offres hébergées inférieures à Corporate ne propose.
 - Un VPS nu (Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go, environ 24 $ US/mois) est plus économique dans les deux cas, avec le compromis habituel de devoir gérer soi-même MySQL, les sauvegardes et les correctifs.
 - Consultez le [guide GKE](LimeSurvey_GKE.md) si vous préférez l'exécuter aux côtés d'autres charges de travail Kubernetes.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si LimeSurvey s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui
 va bien au-delà de la mise à l'échelle à zéro (scale-to-zero) : **supprimer l'ensemble du projet et le restaurer dans un délai de
@@ -98,7 +98,7 @@ en continu.
   bucket externe au projet) avant de procéder à la suppression, de la même manière que pour le flux de redéploiement ci-dessous.
   Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Cloud Run effectue déjà une mise à l'échelle à zéro entre les requêtes. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans
 votre propre projet, ou une fois le délai de 30 jours écoulé, la méthode pour cesser de payer consiste à
@@ -181,7 +181,7 @@ un ensemble ciblé de services Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont
 indiqués dans les [Sorties](#5-outputs) du déploiement.

@@ -15,12 +15,12 @@ Ce guide se concentre sur les services cloud utilisés par Matomo et sur la mani
 
 ---
 
-## What Matomo costs on RAD, and how that compares {#what-matomo-costs-on-rad-and-how-that-compares}
+## Ce que coûte Matomo sur RAD, et comment cela se compare {#what-matomo-costs-on-rad-and-how-that-compares}
 
 **Matomo sur le module GKE Autopilot de RAD coûte environ 110 $ par mois dans votre propre projet, sans frais par affichage de page.** RAD facture 110 crédits une seule fois par déploiement dans votre propre projet (99 crédits, soit 10 % de moins, dans un projet géré par RAD). Les builds sont inclus dans le prix. La même application se déploie également sur Cloud Run pour environ 84 $ par mois — consultez le [guide Cloud Run](Matomo_CloudRun.md) pour l'option la moins coûteuse. Si vous n'en avez besoin que de temps en temps, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, ce qui réduit cette facture mensuelle à quelques dollars — voir **Mettre en pause gratuitement**, ci-dessous.
 
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
@@ -47,14 +47,14 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre seul cluster, sinon ~73 $ |
 | **Total** | **environ 110 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - Le « Matomo Cloud » hébergé par Matomo propose des formules payantes, mais son prix dépend d'un sélecteur de niveau de trafic sans chiffre fixe publié, aucun chiffre unique ne peut donc être cité ici de manière fiable — consultez [matomo.org/pricing](https://matomo.org/pricing) pour votre propre volume de trafic avant de comparer.
 - **Google Analytics est gratuit**, ce qui constitue la véritable alternative de départ pour la plupart des sites. Le module Matomo de RAD coûte environ 110 $ par mois dans votre propre projet, et l'argument pour le payer n'est pas le prix, mais la propriété à 100 % de vos données de visiteurs, sans échantillonnage et sans données partagées avec Google, ce qui compte pour les sites sensibles au RGPD/CCPA.
 - Comparaison auto-hébergée : à 1 vCPU / 2 Go avec une base de données MySQL, un droplet Hetzner CPX22 ou DigitalOcean 2 vCPU / 4 Go (~24 $/mois) est envisageable, à charge pour vous d'exécuter MySQL, les sauvegardes et les mises à niveau vous-même.
 
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Matomo s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût proche de zéro.** Cela convient bien mieux à un Matomo dont vous n'avez besoin qu'occasionnellement — évaluation, environnement de démonstration, charge de travail saisonnière ou intermittente — que de le faire tourner en continu.
 
@@ -67,7 +67,7 @@ Si Matomo s'exécute dans **un projet géré par RAD pour vous**, vous disposez 
 - **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes et autres fichiers générés sont écrits dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression différée (soft delete) Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Matomo et que vous souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (vers Google Drive ou un bucket extérieur au projet) avant de supprimer. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois le délai de 30 jours écoulé, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -130,7 +130,7 @@ Matomo s'exécute en tant que charge de travail Web PHP/Apache unique construite
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté
 `gcloud container clusters get-credentials <cluster> --region "$REGION" --project "$PROJECT"`

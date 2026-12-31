@@ -27,11 +27,11 @@ plutôt que de les répéter ici.
 
 ---
 
-## What OnlyOffice costs on RAD, and how that compares {#what-onlyoffice-costs-on-rad-and-how-that-compares}
+## Ce que coûte OnlyOffice sur RAD, et comment cela se compare {#what-onlyoffice-costs-on-rad-and-how-that-compares}
 
 **OnlyOffice sur le module GKE Autopilot de RAD coûte environ 150 à 223 $ US par mois, les frais de module étant prélevés une seule fois en crédits RAD.** GKE Autopilot convient à OnlyOffice qui doit rester opérationnel ou s'exécuter aux côtés d'autres charges de travail Kubernetes ; pour un coût minimal, le [module Cloud Run](OnlyOffice_CloudRun.md) exécute le même OnlyOffice pour environ 102 $ US par mois. Si vous n'en avez besoin qu'occasionnellement — une démo, un projet saisonnier, un outil en cours d'évaluation —, un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires au lieu de payer pour le laisser inactif. Voir **Pause it for free**, ci-dessous. Les chiffres sont valables au 8 octobre 2026 ; les sources sont indiquées à la fin de cette section.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 RAD déploie **OnlyOffice**, qui est open source, il n'y a donc pas de frais de licence par utilisateur. Vous payez pour
 trois éléments :
@@ -57,7 +57,7 @@ trois éléments :
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre seul cluster, sinon ~73 |
 | **Total** | **environ 150 $ US** (environ 223 $ US si ce n'est pas votre seul cluster Autopilot) |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 | Option | Prix | Qui l'exécute |
 |---|---|---|
@@ -69,7 +69,7 @@ trois éléments :
 
 DocSpace d'ONLYOFFICE est tarifé par **administrateur** et non par utilisateur en édition, ce qui constitue la comparaison la plus équitable avec le coût d'infrastructure forfaitaire de RAD. Pour une petite équipe qui n'a besoin que d'un ou deux administrateurs, le palier gratuit Startup de DocSpace ou sa formule Business à 20 $/mois peut s'avérer moins cher en espèces que le coût de fonctionnement de RAD dans votre propre projet — la différence réside dans le fait que ce module déploie le serveur de documents **que vous intégrez dans votre propre application**, plutôt que l'espace de travail groupé d'ONLYOFFICE, ce qui importe si vous exécutez déjà une plateforme de documents (Nextcloud, ownCloud, application personnalisée) qui a seulement besoin du moteur d'édition.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si OnlyOffice s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien
 au-delà du passage à l'échelle à zéro : **supprimer tout le projet et le restaurer dans les 30 jours pour
@@ -104,7 +104,7 @@ un projet saisonnier — que de le faire tourner en continu.
   copiez une sauvegarde à l'extérieur (sur Google Drive, ou un bucket en dehors du projet) avant la suppression. Pour une
   installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de
 30 jours écoulée, la seule façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous en
@@ -217,7 +217,7 @@ bascule sur ses propres bases de données, et le contenu de l'ancienne base est 
 se reconnecter, et un job en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini
 (un serveur Redis qui vous est propre), rien ne change.
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`

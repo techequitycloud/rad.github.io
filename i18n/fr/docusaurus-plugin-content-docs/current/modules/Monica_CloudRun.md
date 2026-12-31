@@ -15,12 +15,12 @@ Ce guide se concentre sur les services cloud utilisés par Monica ainsi que sur 
 
 ---
 
-## What Monica costs on RAD, and how that compares {#what-monica-costs-on-rad-and-how-that-compares}
+## Ce que coûte Monica sur RAD, et comment cela se compare {#what-monica-costs-on-rad-and-how-that-compares}
 
 **Exécuter Monica dans votre propre projet GCP coûte environ 83,61 $/mois en frais Google Cloud ; les frais de module de RAD consistent en un paiement unique de 75 crédits (ou 67,5 crédits dans un projet géré par RAD), couvrant l'installation et le support — et non la facture cloud courante, que Google vous facture directement dans votre propre projet ou que RAD facture au prorata horaire en crédits dans un projet géré par RAD.**
 Ou consultez le guide GKE pour l'autre cible de déploiement alternative ; dans tous les cas, si vous déployez dans un projet géré par RAD, vous pouvez tout mettre en pause gratuitement lorsque vous ne l'utilisez pas — voir [Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
@@ -41,13 +41,13 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 | Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $ |
 | **Total** | **83,61 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - La version hébergée officielle de Monica coûte **9 $/mois** (90 $/an facturés annuellement) (source : https://www.monicahq.com/en/pricing), gérée par le projet lui-même sans infrastructure à opérer — la comparaison importante ici n'est pas tant le prix affiché que de savoir si vous préférez le cloud propre de l'éditeur ou votre propre projet GCP géré par RAD.
 - L'exécuter vous-même sur un VPS nu reste l'option financière la moins chère — un Hetzner CPX22 (2 vCPU/4 Go) coûte environ **24 $/mois**, un Droplet DigitalOcean 2 vCPU/4 Go coûte également **24 $/mois**, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ **49 $/mois** — sans compter le temps de l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL géré par RAD, Secret Manager et la surveillance prennent en charge pour vous — mais le prix de RAD n'est jamais destiné à battre un VPS, seulement à remplacer le temps d'administration dont un VPS a toujours besoin.
 - Quoi qu'il en soit, il s'agit d'un CRM personnel à utilisateur unique, de sorte que le coût d'exécution ci-dessus est ce qui pèse réellement sur la facture, et non les frais de module — et ce coût d'exécution est celui que vous pouvez mettre en pause (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 **C'est l'argument massue pour un projet géré par RAD.** Supprimer un projet géré par RAD commence par dissocier sa facturation, puis demande à Google de supprimer purement et simplement le projet — bénéficiant de la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, une machine virtuelle ou les ressources de calcul une par une : l'ensemble du projet s'arrête tout simplement, et aucun frais n'est prélevé pendant cette attente, car la facturation est déjà dissociée.
 
@@ -59,7 +59,7 @@ Ce que cela implique : vous devez être propriétaire du projet (et non d'un pro
 
 **Une lacune réelle :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un bucket externe au projet) avant la suppression. Pour une installation par défaut sans élément irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payer uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet (ou une fois la fenêtre de restauration de 30 jours dépassée), l'alternative consiste à supprimer purement et simplement Monica et à la redéployer plus tard. Un redéploiement facture à nouveau les frais de module (les builds sont inclus) — soit 75 crédits.
 
@@ -102,7 +102,7 @@ Monica s'exécute sous la forme d'un conteneur PHP/Laravel (image officielle Apa
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

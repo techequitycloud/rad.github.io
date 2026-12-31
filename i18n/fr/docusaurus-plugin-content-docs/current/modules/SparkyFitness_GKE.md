@@ -15,12 +15,12 @@ Ce guide se concentre sur les services cloud utilisés par SparkyFitness et sur 
 
 ---
 
-## What SparkyFitness costs on RAD, and how that compares {#what-sparkyfitness-costs-on-rad-and-how-that-compares}
+## Ce que coûte SparkyFitness sur RAD, et comment cela se compare {#what-sparkyfitness-costs-on-rad-and-how-that-compares}
 
 **Exécuter SparkyFitness dans votre propre projet GCP coûte environ 142,62 $/mois en frais Google Cloud ; les frais de module de RAD consistent en un paiement unique de 300 crédits (ou 270 crédits dans un projet géré par RAD), couvrant l'installation et le support — et non la facture cloud continue, que Google vous facture directement dans votre propre projet ou que RAD facture au prorata horaire en crédits dans un projet géré.**
 Si un coût d'exécution réduit importe plus que la cible de déploiement, consultez le guide Cloud Run pour l'option la moins coûteuse ; sinon, si vous déployez dans un projet géré par RAD, vous pouvez tout suspendre gratuitement lorsque vous ne l'utilisez pas — consultez la section [Pause it for free](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
@@ -40,12 +40,12 @@ Si un coût d'exécution réduit importe plus que la cible de déploiement, cons
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre unique cluster, sinon ~73 $ |
 | **Total** | **142,62 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - L'exécuter vous-même sur un VPS nu reste l'option la moins chère en espèces — un Hetzner CPX22 (2 vCPU/4 Go) coûte environ **24 $/mois**, un Droplet DigitalOcean 2 vCPU/4 Go coûte également **24 $/mois**, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ **49 $/mois** —, sans compter le temps de l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que les services gérés Cloud SQL, Secret Manager et la surveillance de RAD prennent en charge pour vous. Le prix de RAD n'est cependant jamais conçu pour concurrencer un VPS, mais pour remplacer le temps d'administration dont un VPS a toujours besoin.
 - SparkyFitness est utilisé par quelques personnes plusieurs fois par jour, et non par un service soumis à une charge continue. Le coût d'exécution ci-dessous est donc ce qui détermine réellement la facture, et non les frais de module.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 **C'est l'argument phare pour un projet géré par RAD.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — en appliquant la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, une VM ou une ressource de calcul une par une : l'ensemble du projet s'arrête simplement et rien n'est facturé pendant son inactivité, la facturation étant déjà dissociée.
 
@@ -57,7 +57,7 @@ Conditions requises : vous devez être propriétaire du projet (et non d'un proj
 
 **Une lacune concrète :** les sauvegardes nocturnes sont écrites dans un compartiment (bucket) situé à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé l'application et souhaitez conserver ce travail, copiez une sauvegarde vers l'extérieur (sur Google Drive ou dans un compartiment externe au projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet (ou une fois la période de restauration de 30 jours dépassée), l'alternative consiste à supprimer purement et simplement SparkyFitness et à le redéployer ultérieurement. Un redéploiement facture à nouveau les frais de module (les builds sont inclus) — 300 crédits.
 
@@ -102,7 +102,7 @@ Contrairement à la variante Cloud Run (qui doit exécuter les deux conteneurs d
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT`, `REGION` et `NAMESPACE` sont définis (le nom de l'espace de noms figure dans les [Sorties](#5-outputs) du déploiement).
 

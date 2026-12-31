@@ -25,13 +25,13 @@ veuillez vous référer au [guide de la fondation App_CloudRun](App_CloudRun.md)
 
 ---
 
-## What Payload costs on RAD, and how that compares {#what-payload-costs-on-rad-and-how-that-compares}
+## Ce que coûte Payload sur RAD, et comment cela se compare {#what-payload-costs-on-rad-and-how-that-compares}
 
 **Pour une petite équipe, Payload sur le module Cloud Run de RAD coûte environ 84 $ US par mois sans licence par utilisateur.** Payload Cloud, l'offre hébergée propre au projet, ne publie pas de liste de prix publique actuelle ; un serveur autogéré est moins cher en espèces que RAD, mais vous devez alors gérer vous-même la base de données, les sauvegardes, les correctifs de sécurité et les mises à niveau. Les chiffres sont datés du 8 octobre 2026 ; les sources sont listées à la fin de cette section.
 
 Si vous n'en avez besoin que de temps en temps — préparation d'une certification, démo, activité saisonnière —, un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, ce qui ramène ces 84 $ US à quelques dollars par mois. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
@@ -59,14 +59,14 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 - **La mise à l'échelle à zéro (scale-to-zero) est activée par défaut.** La ligne Cloud Run ci-dessus reflète déjà ce coût ; configurer `min_instance_count = 1` maintient une instance active et augmente ce montant, en échange de l'absence de démarrages à froid (cold starts).
 - **Évitez Filestore pour un petit déploiement.** Le module utilise par défaut une petite VM NFS/cache. La plus petite instance de Filestore est de 1 Tio, ce qui coûte environ 164 $ US par mois à elle seule.
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - Payload Cloud, l'offre hébergée propre au projet, ne publie pas de liste de prix publique actuelle ; cette comparaison est donc effectuée face à un serveur nu (bare server).
 - Un VPS nu — Hetzner CPX22 ou un droplet DigitalOcean 2 vCPU/4 Go, tous deux à environ 24 $/mois — est moins cher que le chiffre de RAD pour un projet propre mentionné ci-dessus. Payload n'a besoin que de 1 vCPU / 1-2 Go, un palier de VPS plus petit/moins cher conviendrait donc probablement ; les chiffres ci-dessus correspondent à la plus petite catégorie vérifiée de manière indépendante.
 - La différence réside dans la gestion de la base de données et des secrets : les sauvegardes Cloud SQL et la récupération à un instant T (point-in-time recovery), ainsi que Secret Manager, sont inclus sur RAD au lieu d'être à votre charge sur un VPS.
 - Si Payload doit rester actif sans passer à zéro, ou s'exécuter aux côtés d'autres charges de travail Kubernetes, consultez plutôt le [guide GKE](Payload_GKE.md) — environ 107 $ US par mois dans votre propre projet, ou 2 760 crédits (environ 221 à 276 $ US) par mois dans un projet géré par RAD.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Payload s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui
 va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans un délai de 30
@@ -105,7 +105,7 @@ en continu.
   également. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a
   aucune importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Cloud Run passe déjà à zéro entre les requêtes. L'option ci-dessus s'applique uniquement à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -180,7 +180,7 @@ associe un ensemble ciblé de services Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans
 les [Sorties](#5-outputs) du déploiement.
