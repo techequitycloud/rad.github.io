@@ -393,7 +393,7 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | Variable | Default | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `null` | Enable per-pod PVCs in a StatefulSet. Not needed for the default NFS-backed setup. |
-| `stateful_pvc_size` | `10Gi` | Storage size per PVC. Immutable after creation. |
+| `stateful_pvc_size` | `10Gi` | Storage size per PVC. An update with a larger value grows the disk; it cannot shrink. |
 | `stateful_pvc_mount_path` | `/data` | Container path for the per-pod PVC. |
 | `stateful_pvc_storage_class` | `standard-rwo` | StorageClass for PVCs. |
 | `stateful_headless_service` | `null` | Create a headless Service for stable pod DNS. |
@@ -439,7 +439,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — Filesystem (NFS)
 

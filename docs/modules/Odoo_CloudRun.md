@@ -446,7 +446,7 @@ to or notable for Odoo are listed; every other input is inherited from
 | `application_name` | `odoo` | Base name for resources. Do not change after first deploy. |
 | `application_display_name` | `Odoo ERP` | Friendly name shown in the Console. |
 | `application_description` | `Odoo ERP on Cloud Run` | Service description annotation. |
-| `application_version` | `18.0` | Odoo nightly channel to install (`"18.0"`, `"17.0"`, `"16.0"`). Choose it at first install; changing the major version needs a database migration first. |
+| `application_version` | `20.0` | Odoo version for a new installation (for example `20.0`, `19.0`, `18.0`); selects the official `odoo:<version>` image. An existing database stays on the version that created it: if this names another major version, the update stops before the app is replaced and nothing is changed. Migrate the database first. |
 
 ### Group 4 — Runtime & Scaling
 
@@ -493,7 +493,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — Custom SQL Scripts
 
@@ -619,7 +619,7 @@ explore the running resources.
 | `min_instance_count` | `1` for production | High | Scale-to-zero adds cold-start delays of 30–90 seconds and stops the Odoo background scheduler. |
 | `cpu_always_allocated` | `true` if relying on Odoo's cron | High | Default `false` is request-based billing — CPU throttles to near-zero between requests **even with `min_instance_count = 1`**, so Odoo's in-process cron (`max_cron_threads`) that drives scheduled actions (recurring invoices/reminders) can stall or never run. Set `true` to keep CPU allocated for the cron worker. |
 | `backup_retention_days` | `90` for production | High | Odoo contains financial records; 7 days is insufficient for most compliance requirements. |
-| `application_version` | valid LTS (`18.0`, `17.0`) | High | Invalid version tag fails the Cloud Build step during image build. |
+| `application_version` | a published version (`20.0`, `19.0`, `18.0`) | High | Invalid version tag fails the Cloud Build step during image build. |
 | `enable_iap` / `enable_cloud_armor` | enable for production | High | The Odoo database manager and admin portal should not be publicly reachable without authentication. |
 | `ingress_settings` | `internal-and-cloud-load-balancing` with Cloud Armor | Medium | `all` exposes the Cloud Run URL directly, bypassing the WAF layer. |
 | `timeout_seconds` | `900` for report-heavy deployments | Medium | Long Odoo reports or imports can exceed 5 minutes; the default `300` will return 504 for large report generation. |

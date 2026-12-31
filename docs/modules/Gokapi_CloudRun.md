@@ -423,7 +423,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — Custom SQL Scripts (inert) & NFS Instance Discovery
 
@@ -456,8 +456,6 @@ Do not switch `enable_cloud_deploy` on for a site with data yet: in many applica
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 | `enable_redis` | `true` (variable default) | **Inert** — `main.tf` hardcodes `enable_redis = false` to the foundation regardless of this variable's value. Gokapi has no use for Redis. |
 | `redis_host` / `redis_port` / `redis_auth` | — | Declared for convention mirroring only; never forwarded to the foundation. |
-
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
 
 ### Group 12 — Database Backend
 

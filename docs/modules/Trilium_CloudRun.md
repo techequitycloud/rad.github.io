@@ -314,8 +314,6 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `create_cloud_storage` | `true` | Create the Trilium data bucket. |
 | `gcs_volumes` | `[]` | Additional GCS Fuse volumes beyond the auto-mounted data bucket. |
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 ### Group 12 — Database Backend
 
 | Variable | Default | Description |

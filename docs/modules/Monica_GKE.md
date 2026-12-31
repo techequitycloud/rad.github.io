@@ -312,9 +312,8 @@ Monitoring. Optional uptime checks and alert policies are available.
   Laravel's `storage/`. NFS is enabled by default so the volume is shared and durable;
   the `monica-uploads` GCS bucket is also provisioned. NFS-backed rollouts use the
   `Recreate` strategy to avoid two pods contending on the same volume.
-- **Health path.** The startup probe is **TCP** on `/` (passes as soon as Apache
-  binds the port) and the liveness probe is **HTTP** `GET /` (Monica's home page
-  returns `200`). Allow a generous first-boot window for Apache startup plus the
+- **Health path.** The startup probe is **TCP** (passes as soon as Apache binds the
+  port) and the liveness probe is **HTTP** `GET /login`. Allow a generous first-boot window for Apache startup plus the
   initial `php artisan migrate --force`.
 - **Update `APP_URL` after the IP is known.** The predicted URL is injected at plan
   time; set `APP_URL` to the external LoadBalancer or custom-domain URL via

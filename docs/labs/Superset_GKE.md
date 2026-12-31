@@ -628,7 +628,7 @@ Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$P
 | `termination_grace_period_seconds` | `60` | Yes | Number of seconds Kubernetes waits after sending SIGTERM to the container before forcibly terminating it. Valid range: 0–3600. (e.g., 60) |
 | `enable_network_segmentation` | `false` | **No** | Enable Kubernetes NetworkPolicies for micro-segmentation, restricting pod-to-pod traffic to within the same namespace. (e.g., false) |
 | `gke_cluster_name` | `""` | **No** | Name of the GKE cluster to deploy the application into. Leave empty to auto-discover a Services_GCP-managed cluster. (e.g., 'gke-cluster-1') |
-| `namespace_name` | `""` | **No** | Kubernetes namespace in which to deploy the application resources. Leave empty to auto-generate a namespace name. (e.g., 'superset-prod'). Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `namespace_name` | `""` | **No** | Kubernetes namespace in which to deploy the application resources. Leave empty to auto-generate a namespace name. (e.g., 'superset-prod'). An installed site keeps its namespace: an update that changes it is refused, because it would delete the site with its disks. To move, make a new deployment and restore a backup into it. |
 | `session_affinity` | `"ClientIP"` | Yes | Session affinity mode for the Kubernetes Service. Use 'ClientIP' to route all requests from the same client IP to the same pod (recommended for Superset's login sessions). Use 'None' to distribute requests across all pods. |
 | `deployment_timeout` | `1800` | Yes | Maximum number of seconds Terraform waits for the Kubernetes Deployment rollout to complete. Superset can take longer to initialise. (e.g., 1800) |
 | `prereq_subnet_cidr_override` | `""` | **No** | Override for the inline VPC primary subnet CIDR. When empty, the foundation derives a unique /24 per deployment from the random deployment ID. |
@@ -1086,7 +1086,7 @@ additional_services = []
 | `github_app_installation_id` | `""` | Yes | GitHub App installation ID. Alternative to github_token for organisation-level repositories. |
 | `cicd_trigger_config` | see `variables.tf` | Yes | Cloud Build trigger configuration for automated CI/CD pipeline. |
 | `enable_cloud_deploy` | `false` | **No** | Enable Google Cloud Deploy for a managed Dev → Staging → Prod promotion pipeline. Requires enable_cicd_trigger = true. |
-| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered list of Cloud Deploy pipeline stages. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Ordered list of Cloud Deploy pipeline stages. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
 #### Step 1 — Configure

@@ -626,7 +626,7 @@ then delete the secret: `gcloud secrets delete odoo-lab-marker --project="$PROJE
 | Variable | Default | Update-safe | What it does |
 |---|---|---|---|
 | `gke_cluster_name` | `""` | **No** | Target cluster; empty auto-discovers the Services_GCP cluster. Changing it moves the app to another cluster. |
-| `namespace_name` | `""` | **No** | Namespace; empty uses the service name. Changing it moves every namespaced resource. Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `namespace_name` | `""` | **No** | Namespace; empty uses the service name. Changing it moves every namespaced resource. An installed site keeps its namespace: an update that changes it is refused, because it would delete the site with its disks. To move, make a new deployment and restore a backup into it. |
 | `workload_type` | `null` | **No** | `Deployment` or `StatefulSet`; `null` picks StatefulSet when `stateful_pvc_enabled = true` (Lab 7). |
 | `service_type` | `LoadBalancer` | **No** | Kubernetes Service type. While a Gateway is in use (custom domain, CDN or Cloud Armor — the Odoo default), `LoadBalancer` is created as `ClusterIP` so the Gateway is the only way in. `NodePort` is honoured as set. |
 | `session_affinity` | `ClientIP` | Yes | Sticky routing on the Service. |
@@ -1060,7 +1060,7 @@ Set all three lists back to `[]` (Odoo's own jobs stay). Delete the manual job:
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation id (preferred for organisations). |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Yes | Branch pattern, included/ignored files, substitutions. |
 | `enable_cloud_deploy` | `false` | **No** | Routes releases through a Cloud Deploy pipeline. Requires the trigger. |
-| `cloud_deploy_stages` | dev, staging, prod (prod needs approval) | **No** | Pipeline stages; each stage gets its own namespace `<service>-<stage>`. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | dev, staging, prod (prod needs approval) | **No** | Pipeline stages; each stage gets its own namespace `<service>-<stage>`. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
 #### Step 1 — Configure

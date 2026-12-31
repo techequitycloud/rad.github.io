@@ -485,7 +485,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 forwarded by Documenso, unlike several other Group-12 mirrored variables in
 other modules).
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — Filesystem (NFS)
 

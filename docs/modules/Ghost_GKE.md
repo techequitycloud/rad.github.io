@@ -142,7 +142,7 @@ identifiers are reported in the deployment [Outputs](#5-outputs).
 
 ### A. GKE Autopilot — the Ghost workload
 
-Ghost pods are scheduled on Autopilot, which bills for the CPU/memory the pods actually request. Horizontal Pod Autoscaling sizes the deployment between the minimum and maximum replica counts. The `max_instance_count` variable defaults to 1, because Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters. The module's `main.tf` still sets `min_instance_count = 1` and `max_instance_count = 5` in its `ghost_module` local, so this variable may not take effect on the deployed workload.
+Ghost pods are scheduled on Autopilot, which bills for the CPU/memory the pods actually request. Horizontal Pod Autoscaling sizes the deployment between the minimum and maximum replica counts. The `max_instance_count` variable defaults to 1, because Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters.
 
 - **Console:** Kubernetes Engine → Workloads → select the Ghost workload to see pods, revisions, and events. Kubernetes Engine → Services & Ingress shows the external IP.
 - **CLI:**
@@ -288,7 +288,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 | `cpu_limit` | `2000m` | CPU per pod; 2 vCPU minimum for Ghost 6.x. |
 | `memory_limit` | `4Gi` | Memory per pod; 4 GiB recommended (Ghost OOMs below 1 GiB). |
 | `min_instance_count` | `1` | Minimum replicas. Keep ≥ 1 to avoid cold starts and migration delays. |
-| `max_instance_count` | `1` | Maximum replicas (autoscaler ceiling). Default 1: Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters. The module's `main.tf` still sets `min_instance_count = 1` and `max_instance_count = 5` in its `ghost_module` local, so this variable may not take effect on the deployed workload. |
+| `max_instance_count` | `1` | Maximum replicas (autoscaler ceiling). Default 1: Ghost does not support several instances; each would run its own scheduler for scheduled posts and newsletters. |
 | `container_port` | `2368` | Ghost's native HTTP port. Do not change unless your Dockerfile binds to a different port. |
 | `container_image_source` | `custom` | `custom` builds via Cloud Build (default); `prebuilt` deploys an existing image. |
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy sidecar for socket connections. Required for Ghost. |
@@ -354,7 +354,7 @@ Variables are grouped exactly as they appear on the deployment platform. Only se
 
 Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GKE.md). Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — Filesystem (NFS)
 
