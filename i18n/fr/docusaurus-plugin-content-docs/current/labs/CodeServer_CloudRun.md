@@ -3,7 +3,7 @@ title: "code-server sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez code-server sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
 ---
 
-<!-- translated-from: docs/labs/CodeServer_CloudRun.md @ d8297b62 sha256:ad67629fddaf -->
+<!-- translated-from: docs/labs/CodeServer_CloudRun.md @ 12d6f1a9 sha256:8c1cc419c1e4 -->
 
 # code-server sur Cloud Run — Guide de lab {#code-server-on-cloud-run--lab-guide}
 
@@ -51,23 +51,23 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la barre de navigation supérieure de la plateforme RAD, ouvrez **code-server (Cloud Run)** dans la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et passez en revue les
-   paramètres. Ne configurez que ce dont vous avez besoin — le
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **code-server (Cloud Run)** dans la liste des **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et examinez les
+   entrées. Ne configurez que ce dont vous avez besoin — le
    [Guide de configuration](https://docs.radmodules.dev/docs/modules/CodeServer_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
+   documente chaque entrée par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
 
-2. La plateforme construit une image d'encapsulation légère au-dessus de `codercom/code-server` (répliquée
+2. La plateforme construit une image de surcouche légère au-dessus de `codercom/code-server` (mise en miroir
    dans Artifact Registry via Cloud Build), provisionne le service Cloud Run
-   (port 8080, 1 vCPU / 1 GiB, environnement d'exécution `gen2`), monte un **bucket
-   d'espace de travail** GCS dédié via GCS FUSE sur `/home/coder`, et génère un
-   `PASSWORD` aléatoire pour l'éditeur dans Secret Manager. Il n'y a **ni instance Cloud SQL ni Redis** —
-   code-server n'a pas de base de données. Les premiers déploiements prennent généralement **10–20 minutes** (le
-   build du conteneur domine — il n'y a aucune base de données à attendre).
+   (port 8080, 1 vCPU / 1 Go, environnement d'exécution `gen2`), monte le dossier du site
+   sur le **serveur de fichiers** partagé (NFS) à l'adresse `/home/coder` et génère un mot de passe d'éditeur
+   aléatoire `PASSWORD` dans Secret Manager. Il n'y a **aucune instance Cloud SQL et aucun Redis** —
+   code-server n'a pas de base de données. Les premiers déploiements prennent généralement **10 à 20 minutes** (la
+   construction du conteneur domine — il n'y a pas de base de données à attendre).
 
-3. Une fois terminé, repérez les ressources avec des filtres indépendants du nom (afin que les
-   commandes fonctionnent quel que soit le suffixe du déploiement) :
+3. Une fois l'opération terminée, découvrez les ressources à l'aide de filtres agagnostiques quant au nom (afin que les
+   commandes continuent de fonctionner quel que soit le suffixe de déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -80,33 +80,32 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. **Tenez d'abord compte du mode d'entrée (ingress).** Le module utilise par défaut
-   `ingress_settings = "all"` — l'éditeur est joignable publiquement dès l'installation,
-   protégé par le secret `PASSWORD` généré automatiquement (voir l'étape 3). Vérifiez le
-   mode actuel :
+1. **Attention d'abord au mode d'entrée (ingress).** Le module utilise par défaut
+   `ingress_settings = "all"` — l'éditeur est publiquement accessible d'emblée,
+   protégé par le secret auto-généré `PASSWORD` (voir l'étape 3). Vérifiez le mode
+   actuel :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
      --format="value(metadata.annotations['run.googleapis.com/ingress'])"
    ```
 
-   Pour restreindre plutôt l'accès au VPC, définissez `ingress_settings = "internal"` via
-   **Update** sur la page de détails du déploiement — un `curl` depuis l'extérieur du VPC
-   renverra alors **404** (c'est la règle d'entrée qui fonctionne, pas une panne). Tant que l'entrée
-   est à `all`, **conservez `enable_password = true`** (un IDE public et non authentifié
-   inclut un terminal public).
+   Pour restreindre l'accès au VPC à la place, définissez `ingress_settings = "internal"` via
+   **Update** sur la page des détails du déploiement — un `curl` provenant de l'extérieur du VPC
+   renverra alors **404** (la politique d'entrée fonctionne, ce n'est pas un échec). Chaque fois que l'entrée est `all`, **gardez `enable_password = true`** (un IDE
+   public et non authentifié inclut un terminal public).
 
-2. Une fois le service joignable, vérifiez qu'il est en bonne santé. Le chemin de santé non authentifié
-   de code-server est `/healthz` (remarque : **pas** `/health`, qui renvoie 401 lorsqu'un
+2. Une fois accessible, confirmez que le service est sain. Le chemin de santé
+   non authentifié de code-server est `/healthz` (remarque : **non pas** `/health`, qui renvoie 401 lorsqu'un
    mot de passe est défini) :
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/healthz"
    ```
 
-3. Récupérez le mot de passe de l'éditeur généré dans Secret Manager, puis ouvrez
+3. Récupérez le mot de passe de l'éditeur généré depuis Secret Manager, puis ouvrez
    `$SERVICE_URL` dans un navigateur et connectez-vous :
 
    ```bash
@@ -116,52 +115,56 @@ export REGION="us-central1"          # the region you deploy into
    ```
 
 4. Vérifiez la persistance : créez un fichier ou installez une extension dans l'éditeur, puis
-   vérifiez qu'il arrive dans le bucket d'espace de travail — tout ce qui se trouve sous `/home/coder`
-   (paramètres, raccourcis clavier, extensions, projets ouverts) réside sur GCS FUSE :
+   démarrez un nouveau conteneur et recherchez-le à nouveau. Tout ce qui se trouve sous `/home/coder` (paramètres, raccourcis clavier,
+   extensions, projets ouverts) se trouve sur le serveur de fichiers partagé :
 
    ```bash
-   WORKSPACE_BUCKET=$(gcloud storage buckets list --project="$PROJECT" \
-     --filter="name~codeserver" --format="value(name)" --limit=1)
-   gcloud storage ls "gs://$WORKSPACE_BUCKET/"
+   gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+     --format="yaml(spec.template.spec.volumes)"          # expect: nfs, with the site's own path
+   gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
+     --update-labels=restarted=$(date +%s)
    ```
+
+   Rechargez l'éditeur : le fichier est toujours là. Le compartiment de stockage dont le nom se termine par `-storage` reste vide ; il
+   ne contient l'espace de travail que lorsque `enable_nfs = false`, cas dans lequel l'installation d'une extension échoue.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une
-   révision immuable ; le trafic bascule vers la plus récente en bonne santé) :
+1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
+   immuable ; le trafic bascule vers la plus récente et la plus saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **N'augmentez pas le nombre d'instances.** Le module fixe délibérément
-   `min_instance_count = max_instance_count = 1` : les sessions de l'éditeur sont conservées en mémoire
-   et le volume d'espace de travail n'a qu'un seul rédacteur — une seconde instance diviserait les
-   sessions et risquerait des écritures concurrentes dans `/home/coder`. Les modifications de ressources
-   (`cpu_limit`, `memory_limit` pour les serveurs de langage gourmands) passent par **Update** sur
-   la page de détails du déploiement, et non par des modifications manuelles avec `gcloud` (une modification manuelle serait
+2. **Ne procédez pas à un scale-out.** Le module fixe délibérément
+   `min_instance_count = max_instance_count = 1` : les sessions d'éditeur sont conservées en mémoire
+   et le volume de l'espace de travail n'a qu'un seul auteur — une seconde instance diviserait
+   les sessions et risquerait des écritures concurrentes sur `/home/coder`. Les modifications de ressources
+   (`cpu_limit`, `memory_limit` pour les serveurs de langage lourds) s'effectuent via **Update** sur
+   la page des détails du déploiement, et non par des modifications manuelles de `gcloud` (une modification manuelle serait
    annulée lors du prochain apply).
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version via **Update** sur
-   la page de détails du déploiement ; une nouvelle image est construite et une nouvelle révision est déployée.
-   Il n'y a aucune migration — code-server n'a pas de schéma. `latest` est fixé à `4.99.1` au
-   moment du build ; fixez une version précise en production.
+3. **Mettez à jour la version de l'application** en modifiant l'entrée de version via **Update** sur
+   la page des détails du déploiement ; une nouvelle image est construite et une nouvelle révision est déployée.
+   Il n'y a pas de migrations — code-server n'a pas de schéma. `latest` se fige sur `4.151.0` au
+   moment du build ; épinglez une version spécifique en production.
 
 4. **Gérez les secrets et le stockage :**
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~codeserver"
    gcloud storage buckets list --project="$PROJECT" --filter="name~codeserver"
-   # One-off workspace backup:
-   gcloud storage cp -r "gs://$WORKSPACE_BUCKET" "gs://<your-backup-bucket>/codeserver-$(date +%F)"
+   # The nightly backups of the workspace:
+   gcloud storage ls -l "gs://$(gcloud storage buckets list --project="$PROJECT" \
+     --filter="name~codeserver AND name~backups" --format="value(name)" --limit=1)/**"
    ```
 
-5. **Il n'y a aucune session de base de données à ouvrir.** `database_type = "NONE"` — ni instance
-   Cloud SQL, ni job db-init, ni mot de passe de base de données. Le seul état durable est le
-   bucket d'espace de travail.
+5. **Il n'y a pas de session de base de données à ouvrir.** `database_type = "NONE"` — pas d'instance Cloud SQL,
+   pas de job db-init, pas de mot de passe de base de données. Le seul état durable est l'espace de travail sur le serveur de fichiers partagé.
 
 ---
 
@@ -186,36 +189,23 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus
-probablement. Ce sont des diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de code-server.
+Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de code-server.
 
-- **L'URL renvoie 404 depuis votre machine :** si `ingress_settings` a été passé à
-  `internal`, c'est normal — ce n'est pas une panne. Vérifiez l'annotation d'entrée
-  (tâche 2) avant de lire les journaux.
-- **La révision ne devient jamais Ready :** vérifiez les chemins des sondes. Les sondes doivent cibler
-  `/healthz`, non authentifié ; les faire pointer vers `/health` alors qu'un mot de passe est défini
-  renvoie 401 et la révision échoue au test de disponibilité même si l'application a bien démarré :
+- **L'URL renvoie une erreur 404 depuis votre machine :** si `ingress_settings` a été remplacé par `internal`, c'est normal et il ne s'agit pas d'une panne. Vérifiez l'annotation d'ingress (tâche 2) avant de consulter les logs.
+- **La révision n'atteint jamais l'état Ready :** vérifiez les chemins des sondes. Les sondes doivent cibler l'élément `/healthz` non authentifié ; les pointer vers `/health` alors qu'un mot de passe est défini renvoie 401 et la révision échoue à la sonde de disponibilité (readiness) alors même que l'application a démarré correctement :
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **Connexion refusée :** relisez le secret `PASSWORD` (tâche 2, étape 3) — la valeur est
-  injectée comme variable d'environnement `PASSWORD` du conteneur ; une nouvelle version du secret ne prend
-  effet qu'à la révision suivante.
-- **État de l'espace de travail manquant / extensions disparues :** vérifiez que le bucket d'espace de travail existe
-  et que l'environnement d'exécution est `gen2` (GCS FUSE ne peut pas être monté sous `gen1` — la
-  validation au moment du plan le détecte, mais vérifiez-le si le module a été modifié).
-- **Éditeur lent / arrêts pour manque de mémoire (OOM) :** augmentez `memory_limit` (les serveurs de langage gourmands peuvent manquer de mémoire
-  en dessous de 1 GiB) via le parcours **Update** de RAD et surveillez le graphique de mémoire dans Monitoring.
-- **Échec du build de l'image :** consultez l'historique Cloud Build pour le journal du build en échec ;
-  l'image est une encapsulation légère au-dessus de `codercom/code-server`, répliquée dans Artifact
-  Registry.
-- **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution.
+- **Connexion refusée :** relisez le secret `PASSWORD` (tâche 2, étape 3) — la valeur est injectée en tant que variable d'environnement `PASSWORD` du conteneur ; une nouvelle version de secret ne prend effet qu'à la révision suivante.
+- **État de l'espace de travail manquant / extensions disparues :** confirmez que `enable_nfs` est toujours `true` et que l'environnement d'exécution est `gen2` (NFS ne peut pas être monté sous `gen1` — la validation au moment du plan intercepte ceci, mais vérifiez si le module a été surchargé).
+- **Éditeur lent / arrêts dus à un dépassement de mémoire (OOM) :** augmentez `memory_limit` (les serveurs de langage lourds peuvent saturer la mémoire en dessous de 1 GiB) via le flux **Update** de RAD et surveillez le graphique de mémoire dans Monitoring.
+- **Échec du build de l'image :** consultez l'historique de Cloud Build pour le log du build en échec ; l'image est un wrapper léger autour de `codercom/code-server` mis en miroir dans Artifact Registry.
+- **403 / erreurs de permission :** vérifiez les rôles IAM du compte de service d'exécution.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges
-propres à chaque paramètre.
+Consultez la section *Pièges de configuration* du guide de configuration pour connaître les subtilités propres à chaque paramètre.
 
 ---
 
@@ -225,13 +215,13 @@ Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Tr
 
 ---
 
-## Récapitulatif {#summary}
+## Summary {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module construit l'image et provisionne Cloud Run + le bucket d'espace de travail GCS + le secret `PASSWORD` (ni base de données, ni Redis) |
-| 2 — Accéder et vérifier | Manuel | Comprendre l'entrée publique par défaut (`all`) ; `/healthz` réussit ; récupérer le mot de passe et se connecter ; vérifier la persistance de l'espace de travail |
-| 3 — Exploiter | Manuel | Inspecter les révisions, conserver une seule instance, mettre à jour la version, sauvegarder le bucket d'espace de travail |
+| 1 — Déployer | Automatisé | Le module build l'image et provisionne Cloud Run + l'espace de travail sur le serveur de fichiers partagé + le secret `PASSWORD` (pas de BDD, pas de Redis) |
+| 2 — Accéder et vérifier | Manuel | Comprendre l'entrée (ingress) publique par défaut (`all`) ; les tests `/healthz` réussissent ; récupérer le mot de passe et se connecter ; vérifier la persistance de l'espace de travail |
+| 3 — Exploiter | Manuel | Inspecter les révisions, conserver le dimensionnement à un seul réplica (single-instance), mettre à jour la version, consulter les sauvegardes |
 | 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring ; comprendre quand le test de disponibilité existe |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes d'entrée, de chemin de sonde, de mot de passe, d'espace de travail, de mémoire, de build et d'IAM |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module, y compris le bucket d'espace de travail |
+| 5 — Dépanner | Manuel | Diagnostiquer les problèmes d'entrée, de chemin de sonde (probe-path), de mot de passe, d'espace de travail, de mémoire, de build et d'IAM |
+| 6 — Supprimer | Automatisé | La suppression (Trash) supprime toutes les ressources du module, y compris l'espace de travail et ses sauvegardes |

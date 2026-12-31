@@ -3,7 +3,7 @@ title: "Crawl4AI sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Crawl4AI sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
 ---
 
-<!-- translated-from: docs/labs/Crawl4AI_CloudRun.md @ d8297b62 sha256:259dc6c8bc74 -->
+<!-- translated-from: docs/labs/Crawl4AI_CloudRun.md @ 12d6f1a9 sha256:44078a8f17b0 -->
 
 # Crawl4AI sur Cloud Run — Guide de lab {#crawl4ai-on-cloud-run--lab-guide}
 
@@ -84,50 +84,69 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que le service est en bonne santé. À la première requête, supervisord doit démarrer Redis
+1. Confirmez que le service est sain. Lors de la première requête, supervisord doit démarrer Redis
    puis Gunicorn — prévoyez jusqu'à 60 secondes pour la réponse initiale :
 
    ```bash
    curl -s "$SERVICE_URL/health"   # expect {"status":"ok"}
    ```
 
-2. Crawl4AI n'a ni connexion administrateur ni identifiants générés automatiquement. Le service est
-   prêt lorsque le contrôle de santé ci-dessus renvoie `{"status":"ok"}`. Un
-   playground interactif est disponible à l'adresse `${SERVICE_URL}/playground` dans un navigateur —
-   aucune connexion n'est requise par défaut.
+2. Crawl4AI n'a pas de comptes utilisateurs. Chaque requête de crawling nécessite la clé du site,
+   que le module génère et conserve dans Secret Manager :
+
+   ```bash
+   TOKEN=$(gcloud secrets versions access latest --project="$PROJECT" \
+     --secret="$(gcloud secrets list --project="$PROJECT" \
+       --filter="name~crawl4ai AND name~api-token" --format="value(name.basename())" --limit=1)")
+   ```
+
+3. Faites ce pour quoi l'application est conçue : crawler une page. Sans la clé, la réponse est **401** ;
+   avec elle, la page est renvoyée sous forme de texte :
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" -X POST "$SERVICE_URL/crawl" \
+     -H "Content-Type: application/json" -d '{"urls": ["https://example.com"]}'      # expect 401
+   curl -s -X POST "$SERVICE_URL/crawl" -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/json" -d '{"urls": ["https://example.com"]}' \
+     | grep -o "Example Domain" | head -1                                            # expect: Example Domain
+   ```
+
+   La page sur `${SERVICE_URL}/playground/` s'ouvre sans connexion, mais ses requêtes
+   nécessitent la même clé.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions** (chaque déploiement crée une
-   révision immuable ; le trafic bascule vers la plus récente en bonne santé) :
+1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
+   immuable ; le trafic bascule vers la plus récente qui est saine) :
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres d'instances min/max dans la plateforme RAD et
-   en les appliquant via **Update** — le module gère la spécification du service ; la mise à l'échelle est donc une
-   modification de configuration, et non une modification manuelle avec `gcloud` (une modification manuelle serait annulée lors de
-   l'application suivante).
+2. **Mettez à l'échelle** en modifiant les entrées d'instances min/max dans la plateforme RAD
+   et en appliquant les changements via **Update** (Mettre à jour) — le module gère la spécification du service, la mise à l'échelle est donc une
+   modification de configuration, pas une modification manuelle `gcloud` (une modification manuelle serait écrasée lors du
+   prochain apply). La valeur par défaut est une instance (`max_instance_count = 1`) : la
+   file d'attente de jobs (Redis) réside à l'intérieur de chaque conteneur, donc avec plus d'une instance, un job
+   démarré sur l'une ne peut pas être trouvé sur une autre. N'augmentez le maximum que si vous l'acceptez.
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version dans l'interface
-   RAD et en l'appliquant via **Update** ; une nouvelle image est répliquée et une nouvelle révision est déployée.
+3. **Mettez à jour la version de l'application** en modifiant l'entrée de version dans l'interface
+   RAD et en appliquant les changements via **Update** (Mettre à jour) ; une nouvelle image est mise en miroir et une nouvelle révision est déployée.
 
-4. **Gérez les secrets** (les clés d'API LLM et le secret JWT facultatif sont stockés dans
-   Secret Manager s'ils sont fournis au moment du déploiement) :
+4. **Gérez les secrets** (les clés d'API LLM et le secret JWT optionnel sont stockés dans
+   Secret Manager s'ils sont fournis lors du déploiement) :
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~crawl4ai"
    ```
 
-5. Crawl4AI est **entièrement sans état** — il n'a ni base de données, ni jobs de sauvegarde, ni
-   stockage persistant par défaut. Les résultats des tâches résident dans le Redis intégré au
-   conteneur et sont perdus au redémarrage du conteneur. Aucune session de base de données n'est nécessaire.
+5. Crawl4AI est **totalement sans état** (stateless) — il n'a pas de base de données, pas de job de sauvegarde et pas de
+   stockage persistant par défaut. Les résultats de crawl résident dans le Redis intégré au conteneur et sont perdus en cas de redémarrage du conteneur. Aucune session de base de données n'est nécessaire.
 
 ---
 

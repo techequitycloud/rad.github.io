@@ -1,18 +1,19 @@
 ---
-title: "Préparation PDE, section 4 : observabilité et dépannage"
-description: "Préparez la section 4 de l'examen PDE — mettre en œuvre les pratiques d'observabilité et résoudre les problèmes — avec des labs de déploiement RAD pratiques sur Google Cloud."
+title: "Préparation à la section 4 du PDE : observabilité et résolution des problèmes"
+description: "Préparez la section 4 de l'examen PDE — mise en œuvre de pratiques d'observabilité et résolution des problèmes — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PDE_Section_4_Exploration_Guide.md @ cb682e8 sha256:e2ab5c3ff879 -->
 
-# Guide de préparation à la certification PDE : Section 4 — Mettre en œuvre les pratiques d'observabilité et résoudre les problèmes (Implementing observability practices and troubleshooting issues) (~25 % de l'examen) {#pde-certification-preparation-guide-section-4--implementing-observability-practices-and-troubleshooting-issues-25-of-the-exam}
+<!-- translated-from: docs/certification/PDE_Section_4_Exploration_Guide.md @ 12d6f1a9 sha256:aa49d307b067 -->
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section4.png" alt="Guide de préparation à la certification PDE : section 4 — Mettre en œuvre les pratiques d'observabilité et résoudre les problèmes (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+# PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~25% of the exam) {#pde-certification-preparation-guide-section-4--implementing-observability-practices-and-troubleshooting-issues-25-of-the-exam}
 
-> 📚 **Guide officiel de l'examen :** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section4.png" alt="PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~25% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Ce guide couvre la section 4 de l'examen — à égalité avec la section 2 comme domaine le plus lourd — à l'aide des modules fondamentaux de RAD. La surface d'observabilité est construite à partir de la couche de surveillance (canaux de notification + règles d'alerte), de tableaux de bord par plateforme générés automatiquement, de la journalisation d'audit des accès aux données dans chaque module et de la configuration de journalisation/surveillance du cluster GKE. Déployez le profil **Observability baseline** (socle d'observabilité) de la [carte des labs](PDE_Certification_Guide.md) ; les parties GKE nécessitent aussi le profil **GKE release engineer** (ingénieur de release GKE).
+> 📚 **Guide d'examen officiel :** [Certification Professional Cloud DevOps Engineer](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
-Une précision de périmètre d'emblée : les moteurs d'application créent un véritable test de disponibilité synthétique à partir de `uptime_check_config` (par défaut `{ enabled = false, path = "/" }` — vous devez l'activer explicitement) — et alors **uniquement lorsque le point de terminaison est accessible publiquement**. Cloud Run sonde la première entrée de `application_domains`, à défaut l'hôte nip.io de l'équilibreur de charge, à défaut l'URL run.app lorsque `ingress_settings = "all"` ; GKE sonde le domaine personnalisé via la Gateway (HTTPS:443) ou l'IP d'entrée du Service LoadBalancer en HTTP sur `service_port`. Les déploiements uniquement internes n'ont aucun test, et la sortie `uptime_check_names` renvoie le nom du test créé (vide s'il a été omis).
+Ce guide couvre la section 4 de l'examen — à égalité avec la section 2 comme le domaine le plus important — en utilisant les modules socles de RAD. La surface d'observabilité est construite à partir de la couche de surveillance (canaux de notification + stratégies d'alerte), de tableaux de bord générés automatiquement par plateforme, de la journalisation d'audit Data Access dans chaque module, et de la configuration de journalisation et de surveillance du cluster GKE. Déployez le profil **Observability baseline** depuis la [carte des labs](PDE_Certification_Guide.md) ; les parties GKE nécessitent également le profil **GKE release engineer**.
+
+Une note de cadrage préalable : les moteurs d'application créent un véritable test de disponibilité synthétique à partir de `uptime_check_config` (par défaut `{ enabled = false, path = "/" }` — vous devez y souscrire) — et ce **uniquement lorsque l'endpoint est publiquement accessible**. Cloud Run sonde la première entrée `application_domains`, sinon l'hôte LB nip.io, sinon l'URL run.app lorsque `ingress_settings = "all"` ; GKE sonde le domaine personnalisé via la passerelle (Gateway) (HTTPS:443) ou l'IP d'entrée du service LoadBalancer via HTTP sur `service_port`. Les déploiements purement internes ne bénéficient d'aucun test, et la sortie `uptime_check_names` renvoie le nom du test créé (vide s'il est omis).
 
 ---
 

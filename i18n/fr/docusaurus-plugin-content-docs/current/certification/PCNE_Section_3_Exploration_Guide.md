@@ -1,14 +1,15 @@
 ---
-title: "Préparation PCNE, section 3 : services réseau gérés"
-description: "Préparez la section 3 de l'examen Professional Cloud Network Engineer (PCNE) — configuration des services réseau gérés — avec des labs pratiques RAD sur Google Cloud."
+title: "Préparation PCNE Section 3 : Services réseau gérés"
+description: "Préparez la section 3 de l'examen Professional Cloud Network Engineer (PCNE) — configuration des services réseau gérés — grâce aux labs pratiques RAD sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PCNE_Section_3_Exploration_Guide.md @ cb682e8 sha256:af1b22ea6b35 -->
 
-# Guide de préparation à la certification PCNE : Section 3 — Configuration des services réseau gérés (Configuring managed network services) (~16 % de l'examen) {#pcne-certification-preparation-guide-section-3--configuring-managed-network-services-16-of-the-exam}
+<!-- translated-from: docs/certification/PCNE_Section_3_Exploration_Guide.md @ 12d6f1a9 sha256:a4f9c369529c -->
+
+# Guide de préparation à la certification PCNE : Section 3 — Configuration des services réseau gérés (~16 % de l'examen) {#pcne-certification-preparation-guide-section-3--configuring-managed-network-services-16-of-the-exam}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section3.png" alt="Guide de préparation à la certification PCNE : Section 3 — Configuration des services réseau gérés (~16 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Cette section couvre l'équilibrage de charge, Cloud CDN et Cloud DNS. RAD vous fournit *deux* constructions complètes d'équilibreur de charge d'application externe global à comparer : le moteur Cloud Run en assemble une explicitement à partir des primitives d'équilibrage de charge (NEG → service de backend → mappage d'URL → proxys → règles de transfert), tandis que le moteur GKE laisse le contrôleur Gateway assembler la même chaîne à partir de manifestes Kubernetes. Déployez le profil **Global Edge** avant de commencer. Cloud DNS n'est pas mis en œuvre — prévoyez un réel temps d'étude pour la partie 3.3.
+Cette section couvre l'équilibrage de charge (load balancing), Cloud CDN et Cloud DNS. RAD met à votre disposition *deux* architectures globales et externes d'Application Load Balancer à comparer : le moteur Cloud Run en assemble une explicitement à partir de primitives d'équilibrage de charge (NEG → service de backend → table de routage URL → proxys → règles de transmission), tandis que le moteur GKE laisse le contrôleur Gateway assembler la même chaîne à partir de manifestes Kubernetes. Déployez le profil **Global Edge** avant de commencer. Cloud DNS n'est pas implémenté — prévoyez du temps d'étude dédié pour la section 3.3.
 
 ---
 

@@ -1,16 +1,17 @@
 ---
-title: "Préparation PDE, section 3 : ingénierie de la fiabilité des sites"
-description: "Préparez la section 3 de l'examen PDE — appliquer les pratiques d'ingénierie de la fiabilité des sites — avec des labs de déploiement RAD pratiques sur Google Cloud."
+title: "Préparation à la section 3 du PDE : Ingénierie de la fiabilité des sites"
+description: "Préparez la section 3 de l'examen PDE — application des pratiques d'ingénierie de la fiabilité des sites (SRE) — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PDE_Section_3_Exploration_Guide.md @ cb682e8 sha256:47ff62afc35f -->
 
-# Guide de préparation à la certification PDE : Section 3 — Appliquer les pratiques d'ingénierie de la fiabilité des sites (Applying site reliability engineering practices) (~18 % de l'examen) {#pde-certification-preparation-guide-section-3--applying-site-reliability-engineering-practices-18-of-the-exam}
+<!-- translated-from: docs/certification/PDE_Section_3_Exploration_Guide.md @ 12d6f1a9 sha256:f62f0a2bea95 -->
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section3.png" alt="Guide de préparation à la certification PDE : section 3 — Appliquer les pratiques d'ingénierie de la fiabilité des sites (~18 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+# Guide de préparation à la certification PDE : Section 3 — Appliquer les pratiques d'ingénierie de la fiabilité des sites (~18 % de l'examen) {#pde-certification-preparation-guide-section-3--applying-site-reliability-engineering-practices-18-of-the-exam}
 
-> 📚 **Guide officiel de l'examen :** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section3.png" alt="Guide de préparation à la certification PDE : Section 3 — Appliquer les pratiques d'ingénierie de la fiabilité des sites (~18 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Ce guide couvre la section 3 de l'examen à l'aide des modules fondamentaux de RAD. La *théorie* des SLO et des budgets d'erreur n'est ici abordée que sur le plan conceptuel (les modules émettent les métriques à partir desquelles les SLI sont construits, mais ne créent aucun objet SLO), tandis que la gestion du cycle de vie du service et l'atténuation des incidents sont entièrement pratiques, grâce aux contrôles de scaling d'`App_CloudRun`, à la pile HPA/VPA/PDB d'`App_GKE` et au retour arrière instantané fondé sur le trafic. Déployez le profil **GKE release engineer** (ingénieur de release GKE) ainsi qu'un service Cloud Run (n'importe quel profil) de la [carte des labs](PDE_Certification_Guide.md).
+> 📚 **Guide d'examen officiel :** [Certification Professional Cloud DevOps Engineer](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
+
+Ce guide couvre la section 3 de l'examen à l'aide des modules socles RAD. La *théorie* des SLO et des budgets d'erreur relève ici uniquement des concepts (les modules émettent les métriques à partir desquelles les SLI sont construits, mais ne créent aucun objet SLO), tandis que la gestion du cycle de vie des services et la gestion des incidents sont abordées de manière entièrement pratique via les contrôles de mise à l'échelle `App_CloudRun`, la pile HPA/VPA/PDB `App_GKE` et le retour arrière instantané basé sur le trafic. Déployez le profil **GKE release engineer** ainsi qu'un service Cloud Run (n'importe quel profil) à partir de la [carte des labs](PDE_Certification_Guide.md).
 
 ---
 

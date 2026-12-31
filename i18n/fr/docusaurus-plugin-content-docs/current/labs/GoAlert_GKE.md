@@ -3,7 +3,7 @@ title: "GoAlert sur GKE Autopilot — Guide de lab"
 description: "Lab pratique : déployez GoAlert sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/GoAlert_GKE.md @ d8297b62 sha256:f9e90ebdc7d9 -->
+<!-- translated-from: docs/labs/GoAlert_GKE.md @ 12d6f1a9 sha256:8b8a8e7432a1 -->
 
 # GoAlert sur GKE Autopilot — Guide de lab {#goalert-on-gke-autopilot--lab-guide}
 
@@ -99,27 +99,26 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que la charge de travail s’exécute et trouvez son adresse externe :
+1. Confirmez que la charge de travail est en cours d'exécution et trouvez son adresse :
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
-2. Vérifiez que le service est en bonne santé. GoAlert expose un point de terminaison public
-   `/health`, sans authentification :
+   Un nouveau certificat peut prendre jusqu'à une heure. D'ici là, `https` ne répond pas ; utilisez `kubectl port-forward` vers le Service si vous ne souhaitez pas attendre.
+
+2. Confirmez que le service est sain. GoAlert expose un endpoint `/health` public et non authentifié :
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" "http://${EXTERNAL_IP}/health"   # expect 200
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/health"   # expect 200
    ```
 
-3. Récupérez les identifiants administrateur créés à l’amorçage. GoAlert n’a **aucun assistant de configuration
-   à la première visite** — le seul compte existant est celui créé par le
-   job d’initialisation `admin-bootstrap` au moment du déploiement :
+3. Récupérez les identifiants administrateur initialisés. GoAlert n'a **pas d'assistant de configuration lors de la première visite** — le seul compte qui existe est celui créé par le job d'initialisation `admin-bootstrap` lors du déploiement :
 
    ```bash
    ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -127,41 +126,26 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"
    ```
 
-4. Ouvrez `http://${EXTERNAL_IP}` dans un navigateur et connectez-vous avec le nom d’utilisateur
-   (`admin` par défaut) et le mot de passe récupéré ci-dessus.
+4. Ouvrez `$URL` dans un navigateur et connectez-vous avec le nom d'utilisateur (`admin` par défaut) et le mot de passe récupéré ci-dessus.
 
-5. **Définissez `public_url`** sur l’IP externe ou le domaine personnalisé, puis appliquez la modification
-   via **Update**. Contrairement à la variante Cloud Run, ce module ne
-   calcule pas automatiquement d’URL de service — si vous ne le définissez pas, `GOALERT_PUBLIC_URL` se rabat
-   sur la valeur propre à GoAlert, `http://localhost:8081`, ce qui casse les rappels OIDC et les
-   liens des e-mails de notification sortants. Réserver une IP statique
-   (`reserve_static_ip = true`, la valeur par défaut) maintient cette adresse stable d’un
-   redéploiement à l’autre.
+5. **`public_url`** peut rester vide : le script de démarrage utilise alors l'adresse du site. Ne le définissez que pour votre propre domaine. Réserver une IP statique (`reserve_static_ip = true`, la valeur par défaut) permet de garder cette adresse stable lors des redéploiements.
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspecter la charge de travail :**
+1. **Inspectez la charge de travail :**
 
    ```bash
    kubectl get deploy,pods -n "$NS"
    kubectl describe deploy -n "$NS"
    ```
 
-2. **Mettre à l’échelle** en modifiant les paramètres de nombre minimal/maximal d’instances puis en cliquant sur **Update** sur la
-   page de détails du déploiement — le module est propriétaire de la spécification de la charge de travail, la mise à l’échelle est donc une
-   modification de configuration, et non un `kubectl scale` manuel (une modification manuelle serait
-   annulée à l’application suivante). Conservez `min_instance_count >= 1` : GoAlert exécute en
-   continu, dans le même processus, un moteur d’escalade qui doit rester actif pour évaluer
-   les plannings et déclencher les vraies alertes.
+2. **Mettez à l'échelle** en modifiant les entrées d'instances min/max et en cliquant sur **Update** sur la page des détails du déploiement — le module gère la spécification de la charge de travail, le passage à l'échelle est donc une modification de configuration et non un `kubectl scale` manuel (une modification manuelle serait annulée lors du prochain apply). Conservez `min_instance_count >= 1` : GoAlert exécute un moteur d'escalade continu en mémoire qui doit continuer à tourner pour évaluer les planifications et déclencher de véritables alertes.
 
-3. **Mettre à jour la version de l’application** en modifiant le paramètre de version dans la plateforme
-   RAD et en l’appliquant via **Update** ; une nouvelle image est construite, une mise à jour
-   progressive remplace le pod, et la chaîne de jobs d’initialisation en 3 étapes s’exécute de nouveau (les trois jobs
-   sont idempotents et peuvent être relancés sans risque).
+3. **Mettez à jour la version de l'application** en modifiant l'entrée de version dans la plateforme RAD et en l'appliquant via **Update** ; une nouvelle image est construite et une mise à jour glissante (rolling update) remplace le pod, et la chaîne de jobs d'initialisation à 3 étapes s'exécute à nouveau (les trois jobs sont idempotents et peuvent être relancés en toute sécurité).
 
-4. **Gérer les secrets et les jobs :**
+4. **Gérez les secrets et les jobs :**
 
    ```bash
    kubectl get secrets -n "$NS"
@@ -169,24 +153,26 @@ export REGION="us-central1"           # the region you deploy into
    kubectl get jobs -n "$NS"
    ```
 
-5. **Ouvrir une session de base de données** pour l’inspection ou la maintenance :
+5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance :
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. goalertdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^goalert" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
-   Notez que l’utilisateur de base de données par défaut de cette variante est `admin`, et non `goalert` — consultez
-   le Guide de configuration au sujet de l’incohérence de nommage entre les variantes CloudRun et
-   GKE.
+   Notez que l'utilisateur de base de données par défaut sur cette variante est `admin` et non `goalert` — consultez le guide de configuration concernant l'incohérence de nommage entre les variantes CloudRun et GKE.
 
-6. **Gérer les plannings d’astreinte et les politiques d’escalade** — des opérations du jour 2 propres à
-   GoAlert, effectuées dans l’interface web (Escalation Policies, Schedules,
-   Rotations, Services) plutôt que via Terraform ; il s’agit de données applicatives GoAlert,
-   et non d’infrastructure.
+6. **Gérez les plannings d'astreinte et les politiques d'escalade** — des opérations de jour 2 spécifiques à GoAlert effectuées dans l'interface web (Escalation Policies, Schedules, Rotations, Services) plutôt que via Terraform ; il s'agit de données applicatives GoAlert, et non d'infrastructure.
 
 ---
 
@@ -208,43 +194,26 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s’agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de GoAlert.
+Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme, qui ne changent pas selon les versions de GoAlert.
 
-- **Pod non Ready / CrashLoopBackOff :** examinez les événements et les journaux. La sonde de démarrage
-  est une sonde TCP sur le port du conteneur, avec un délai initial de 30 secondes et jusqu’à 30
-  tentatives (pour laisser le temps aux migrations du premier démarrage).
+- **Pod non Ready / CrashLoopBackOff :** inspectez les événements et les logs. La sonde de démarrage (startup probe) est de type TCP sur le port du conteneur, avec un délai initial de 30 secondes et jusqu'à 30 nouvelles tentatives (ce qui laisse le temps à la migration au premier démarrage).
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Erreurs de connexion à la base de données :** vérifiez que l’instance Cloud SQL est `RUNNABLE` et que
-  le sidecar cloud-sql-proxy est en bonne santé. Sur GKE, le point d’entrée se connecte en
-  TCP sur l’interface de bouclage (`127.0.0.1`), et non via un socket Unix — vérifiez les valeurs
-  `DB_HOST`/`DB_IP` injectées dans le pod si les connexions échouent.
-- **Échecs de migration — l’étape dont tout dépend.** Si `admin-bootstrap` échoue avec
-  `relation "auth_basic_users" does not exist`, c’est que `db-migrate` ne s’est pas d’abord terminé
-  avec succès. Consultez précisément les journaux de son pod :
+- **Erreurs de connexion à la base de données :** confirmez que l'instance Cloud SQL est `RUNNABLE` et que le sidecar cloud-sql-proxy se porte bien. Sur GKE, le point d'entrée se connecte via TCP sur l'interface de boucle locale (loopback, `127.0.0.1`) et non via un socket Unix ; vérifiez les valeurs `DB_HOST`/`DB_IP` injectées dans le pod en cas d'échec des connexions.
+- **Erreurs de migration — l'étape critique.** Si `admin-bootstrap` échoue avec `relation "auth_basic_users" does not exist`, `db-migrate` ne s'est pas terminé correctement au préalable. Consultez spécifiquement les logs de son pod :
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<db-migrate-job-name>
   ```
-  N’oubliez pas que sur GKE, `execute_on_apply = false` (s’il est défini sur un job personnalisé)
-  n’aurait PAS retardé la planification du pod — seulement l’attente du résultat par Terraform.
-  Si l’ordre semble incorrect, vérifiez la chaîne `depends_on_jobs` de chaque job plutôt que de
-  supposer que le séquencement au moment de l’application vous a protégé.
-- **Erreurs de récupération d’image :** vérifiez que l’image existe dans Artifact Registry et que le
-  compte de service des nœuds peut la récupérer.
-- **Pod en attente / pas d’IP externe :** consultez les événements de `kubectl describe pod` pour repérer des
-  problèmes de ressources ou de quotas, et vérifiez que le Service LoadBalancer a une IP
-  attribuée.
+  N'oubliez pas que sur GKE, `execute_on_apply = false` (si défini sur un job personnalisé) n'aurait PAS retardé la planification du pod ; seule l'attente du résultat par Terraform l'aurait fait. Si l'ordre semble incorrect, vérifiez la chaîne `depends_on_jobs` de chaque job plutôt que de supposer que le séquencier du premier apply vous a protégé.
+- **Erreurs de pull d'image :** confirmez que l'image existe dans Artifact Registry et que le compte de service du nœud peut la récupérer.
+- **Pod en attente / pas d'adresse :** consultez les événements `kubectl describe pod` pour détecter d'éventuels problèmes de ressources ou de quotas, et vérifiez que la Gateway dispose d'une adresse (`kubectl get gateway -n "$NS"`).
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres à chaque
-paramètre (notamment pourquoi `public_url` doit être défini manuellement sur cette variante, et pourquoi
-`min_instance_count` doit conserver sa valeur par défaut pour que le moteur d’escalade de GoAlert
-fonctionne correctement).
+Consultez la section *Pièges de configuration* (Configuration Pitfalls) du guide de configuration pour connaître les subtilités propres à certains paramètres (y compris lorsque `public_url` est nécessaire et pourquoi `min_instance_count` doit rester sur sa valeur par défaut pour que le moteur d'escalade de GoAlert fonctionne correctement).
 
 ---
 
@@ -263,13 +232,13 @@ SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées
 
 ---
 
-## Récapitulatif {#summary}
+## Summary {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module déploie la charge de travail GKE, Cloud SQL (PostgreSQL 17), des secrets, et exécute la chaîne `db-init` → `db-migrate` → `admin-bootstrap` |
-| 2 — Accéder et vérifier | Manuel | Connexion au cluster ; le contrôle de santé réussit sur `/health` ; récupérer les identifiants administrateur créés à l’amorçage et se connecter ; définir `public_url` |
-| 3 — Exploiter | Manuel | Inspecter la charge de travail, mettre à l’échelle, mettre à jour la version, gérer les secrets, accès à la base, gérer plannings/politiques d’escalade |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de pod, de base de données, d’ordre des migrations, de planification et de récupération d’image |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 1 — Déployer | Automatisé | Le module déploie la charge de travail GKE, Cloud SQL (PostgreSQL 17), les secrets et exécute la chaîne `db-init` → `db-migrate` → `admin-bootstrap` |
+| 2 — Accéder et vérifier | Manuel | Connexion au cluster ; la sonde de santé réussit sur `/health` ; récupération des identifiants administrateur initialisés (bootstrapped) et connexion |
+| 3 — Exploiter | Manuel | Inspection de la charge de travail, mise à l'échelle, mise à jour de version, gestion des secrets, accès à la base de données, gestion des plannings et des politiques d'escalade |
+| 4 — Observer | Manuel | Interrogation de Cloud Logging ; examen des métriques Cloud Monitoring et du test de disponibilité |
+| 5 — Dépanner | Manuel | Diagnostic des problèmes de pod, de base de données, d'ordre des migrations, de planification et de récupération d'image |
+| 6 — Nettoyer | Automatisé | La suppression (Trash) supprime toutes les ressources du module |

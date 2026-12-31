@@ -1,16 +1,17 @@
 ---
-title: "Préparation PCNE, section 2 : mise en œuvre d'un réseau VPC"
-description: "Préparez la section 2 de l'examen Professional Cloud Network Engineer (PCNE) — mise en œuvre d'un réseau VPC — avec des labs pratiques RAD sur Google Cloud."
+title: "Préparation PCNE Section 2 : Implémenter un réseau VPC"
+description: "Préparez la section 2 de l'examen Professional Cloud Network Engineer (PCNE) — implémenter un réseau VPC — avec des labs RAD pratiques sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PCNE_Section_2_Exploration_Guide.md @ cb682e8 sha256:48154ceafc21 -->
 
-# Guide de préparation à la certification PCNE : Section 2 — Mise en œuvre d'un réseau VPC (Implementing a VPC network) (~20 % de l'examen) {#pcne-certification-preparation-guide-section-2--implementing-a-vpc-network-20-of-the-exam}
+<!-- translated-from: docs/certification/PCNE_Section_2_Exploration_Guide.md @ 12d6f1a9 sha256:d71f1f4b5d2c -->
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section2.png" alt="Guide de préparation à la certification PCNE : Section 2 — Mise en œuvre d'un réseau VPC (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+# Guide de préparation à la certification PCNE : Section 2 — Implémenter un réseau VPC (~20 % de l'examen) {#pcne-certification-preparation-guide-section-2--implementing-a-vpc-network-20-of-the-exam}
 
-> 📚 **Guide officiel de l'examen :** [Professional Cloud Network Engineer certification](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section2.png" alt="Guide de préparation à la certification PCNE : Section 2 — Implémenter un réseau VPC (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-La section 2 passe de la conception aux automatismes `gcloud compute networks ...` : création de VPC, de sous-réseaux, de règles de pare-feu, de routes et de clusters GKE de VPC natif. Déployez le profil **VPC Foundation** (Services_GCP + App_CloudRun) pour les parties 2.1–2.2 et ajoutez le profil **GKE Network Lab** pour la partie 2.4. Ajoutez le profil **Locked-Down Perimeter** si vous voulez des ressources VPC-SC réelles. Modules mis en pratique : `Services_GCP`, `App_GKE`, `App_Common`.
+> 📚 **Guide d'examen officiel :** [Certification Professional Cloud Network Engineer](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
+
+La section 2 passe de la conception au réflexe pratique `gcloud compute networks ...` : création de VPC, de sous-réseaux, de règles de pare-feu, de routes et de clusters GKE natifs VPC. Déployez le profil **VPC Foundation** (Services_GCP + App_CloudRun) pour les points 2.1 à 2.2, puis ajoutez le profil **GKE Network Lab** pour le point 2.4. Ajoutez le profil **Locked-Down Perimeter** si vous souhaitez disposer de ressources VPC-SC en conditions réelles. Modules exercés : `Services_GCP`, `App_GKE`, `App_Common`.
 
 ---
 

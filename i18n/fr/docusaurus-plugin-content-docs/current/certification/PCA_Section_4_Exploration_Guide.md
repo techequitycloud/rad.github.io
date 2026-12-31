@@ -1,16 +1,17 @@
 ---
-title: "Préparation PCA, section 4 : analyse et optimisation des processus"
-description: "Préparez la section 4 de l'examen PCA — analyse et optimisation des processus techniques et métier — avec des labs pratiques de déploiement RAD sur Google Cloud."
+title: "Préparation à la section 4 du PCA : Analyse et optimisation des processus"
+description: "Préparez-vous à la section 4 de l'examen PCA — analyse et optimisation des processus techniques et commerciaux — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PCA_Section_4_Exploration_Guide.md @ cb682e8 sha256:9739d3041f6e -->
 
-# Guide de préparation à la certification PCA : Section 4 — Analyse et optimisation des processus techniques et métier (Analyzing and optimizing technical and business processes) (~15 % de l'examen) {#pca-certification-preparation-guide-section-4--analyzing-and-optimizing-technical-and-business-processes-15-of-the-exam}
+<!-- translated-from: docs/certification/PCA_Section_4_Exploration_Guide.md @ 12d6f1a9 sha256:048390407853 -->
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section4.png" alt="Guide de préparation à la certification PCA : Section 4 — Analyse et optimisation des processus techniques et métier (~15 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+# Guide de préparation à la certification PCA : Section 4 — Analyser et optimiser les processus techniques et commerciaux (~15 % de l'examen) {#pca-certification-preparation-guide-section-4--analyzing-and-optimizing-technical-and-business-processes-15-of-the-exam}
 
-> 📚 **Guide d'examen officiel :** [Professional Cloud Architect certification](https://cloud.google.com/learn/certification/cloud-architect) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section4.png" alt="Guide de préparation à la certification PCA : Section 4 — Analyser et optimiser les processus techniques et commerciaux (~15 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Cette section porte sur l'architecture des *processus* : cycle de vie de la livraison logicielle, stratégie de test et de mise en production, et les contrôles organisationnels (approbations, gouvernance des coûts, prise de décision) qui les encadrent. La moitié déployable se trouve dans la surface CI/CD d'`App_CloudRun` et dans la couche Cloud Deploy de la plateforme ; la moitié humaine — culture SRE, gestion des parties prenantes, post-mortems — doit être étudiée dans les ouvrages SRE et le Well-Architected Framework. Déployez le profil **Sécurité et livraison** de la [Carte des labs](PCA_Certification_Guide.md) avec `enable_cicd_trigger = true` et `enable_cloud_deploy = true`.
+> 📚 **Guide d'examen officiel :** [Certification Professional Cloud Architect](https://cloud.google.com/learn/certification/cloud-architect) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
+
+Cette section est consacrée à l'architecture des *processus* : cycle de vie du développement logiciel, stratégie de test et de version, et contrôles organisationnels (approbations, gouvernance des coûts, prise de décision) qui les encadrent. La moitié déployable réside dans la surface CI/CD de `App_CloudRun` et la couche Cloud Deploy de la plateforme ; la moitié humaine — culture SRE, gestion des parties prenantes, post-mortems — doit être étudiée à partir des ouvrages SRE et du framework Well-Architected. Déployez le profil **Sécurité et livraison** (Security and delivery) à partir de la [carte des labs](PCA_Certification_Guide.md) avec `enable_cicd_trigger = true` et `enable_cloud_deploy = true`.
 
 ---
 

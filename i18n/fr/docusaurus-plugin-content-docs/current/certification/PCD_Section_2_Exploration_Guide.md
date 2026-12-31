@@ -1,16 +1,17 @@
 ---
-title: "Préparation PCD, section 2 : création et test d'applications"
-description: "Préparez la section 2 de l'examen Professional Cloud Developer (PCD) — création et test d'applications — avec des labs RAD pratiques sur Google Cloud."
+title: "Préparation PCD Section 2 : Building & Testing Applications"
+description: "Préparez la section 2 de l'examen Professional Cloud Developer (PCD) — building and testing applications — grâce aux labs pratiques RAD sur Google Cloud."
 ---
-<!-- translated-from: docs/certification/PCD_Section_2_Exploration_Guide.md @ cb682e8 sha256:a0ab6442717a -->
 
-# Guide de préparation à la certification PCD : Section 2 — Création et test d'applications (Building and testing applications) (~23 % de l'examen) {#pcd-certification-preparation-guide-section-2--building-and-testing-applications-23-of-the-exam}
+<!-- translated-from: docs/certification/PCD_Section_2_Exploration_Guide.md @ 12d6f1a9 sha256:a59bff021010 -->
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section2.png" alt="Guide de préparation à la certification PCD : Section 2 — Création et test d'applications (~23 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+# Guide de préparation à la certification PCD : Section 2 — Building and testing applications (~23 % de l'examen) {#pcd-certification-preparation-guide-section-2--building-and-testing-applications-23-of-the-exam}
 
-> 📚 **Guide d'examen officiel :** [Professional Cloud Developer certification](https://cloud.google.com/learn/certification/cloud-developer) — vérifiez toujours la pondération des sections dans le guide d'examen Google Cloud en vigueur.
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section2.png" alt="Guide de préparation à la certification PCD : Section 2 — Building and testing applications (~23 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Cette section correspond à la mécanique de build de la plateforme RAD : les builds de conteneurs Cloud Build de la plateforme, le déclencheur CI Cloud Build (présent dans App_CloudRun comme dans App_GKE), la gestion d'Artifact Registry et la mise en miroir des images. Déployez le profil **Delivery pipeline** (pipeline de livraison) de la [carte des labs](PCD_Certification_Guide.md). Les outils de développement local et le développement assisté par l'IA (2.1), ainsi que l'écriture de tests avec des assistants de codage IA (2.3), relèvent de l'étude seule — des pistes honnêtes sont fournies.
+> 📚 **Guide d'examen officiel :** [Certification Professional Cloud Developer](https://cloud.google.com/learn/certification/cloud-developer) — vérifiez toujours les pondérations des sections par rapport au guide d'examen Google Cloud actuel.
+
+Cette section correspond au mécanisme de build de la plateforme RAD : les builds de conteneurs Cloud Build de la plateforme, le déclencheur CI Cloud Build (présent dans App_CloudRun et App_GKE), la gestion d'Artifact Registry et la mise en miroir des images. Déployez le profil **Delivery pipeline** depuis la [carte des labs](PCD_Certification_Guide.md). L'outillage de développement local et le développement assisté par IA (2.1), ainsi que l'écriture de tests avec des assistants de codage par IA (2.3), relèvent uniquement de l'étude — des indications honnêtes sont fournies.
 
 ---
 

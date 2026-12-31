@@ -3,7 +3,7 @@ title: "Chroma sur GKE Autopilot — Guide de Lab"
 description: "Lab pratique : déployez Chroma sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Chroma_GKE.md @ d8297b62 sha256:257f426ea00e -->
+<!-- translated-from: docs/labs/Chroma_GKE.md @ 12d6f1a9 sha256:e0b487805d57 -->
 
 # Chroma sur GKE Autopilot — Guide de Lab {#chroma-on-gke-autopilot--lab-guide}
 
@@ -123,17 +123,15 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Confirmez que la charge de travail est en cours d'exécution et localisez le
-   service :
+1. Confirmez que la charge de travail est en cours d'exécution et localisez le service :
 
    ```bash
    kubectl get pods,svc -n "$NS"
    ```
 
-   Le service est par défaut à `ClusterIP` (accès interne au cluster
-   uniquement). Si `service_type = "LoadBalancer"` a été défini, récupérez l'IP externe :
+   Par défaut, le service utilise `ClusterIP` (accès interne au cluster uniquement) et ne dispose donc pas d'adresse externe. Uniquement si vous avez défini `service_type = "LoadBalancer"`, récupérez l'IP externe :
 
    ```bash
    EXTERNAL_IP=$(kubectl get svc -n "$NS" \
@@ -141,22 +139,19 @@ export REGION="us-central1"           # the region you deploy into
    echo "External IP: $EXTERNAL_IP"
    ```
 
-2. Vérifiez le heartbeat depuis le cluster (ou via l'IP du LoadBalancer s'il est
-   exposé en externe). Chroma expose un seul endpoint de santé sur le port 8000 :
+2. Vérifiez le heartbeat par le biais d'un port-forward (ou via l'IP du LoadBalancer s'il est exposé en externe). Chroma expose un point de terminaison de santé unique sur le port 8000 :
 
    ```bash
-   # From outside the cluster via LoadBalancer
-   curl -s "http://${EXTERNAL_IP}:8000/api/v2/heartbeat"   # expect {"nanosecond heartbeat": <timestamp>}
-
-   # From inside the cluster via port-forward
+   # Default (ClusterIP): through a port-forward
    kubectl port-forward svc/"$(kubectl get svc -n "$NS" -o jsonpath='{.items[0].metadata.name}')" \
      8000:8000 -n "$NS" &
-   curl -s "http://localhost:8000/api/v2/heartbeat"
+   curl -s "http://localhost:8000/api/v2/heartbeat"   # expect {"nanosecond heartbeat": <timestamp>}
+
+   # Only with service_type = "LoadBalancer"
+   curl -s "http://${EXTERNAL_IP}:8000/api/v2/heartbeat"
    ```
 
-3. Si `enable_auth_token = true` a été défini au moment du déploiement, récupérez le
-   jeton d'authentification de Secret Manager avant d'effectuer d'autres appels
-   API :
+3. Si `enable_auth_token = true` a été défini au moment du déploiement, récupérez le jeton d'authentification depuis Secret Manager avant d'effectuer d'autres appels d'API :
 
    ```bash
    AUTH_SECRET=$(gcloud secrets list --project="$PROJECT" \
@@ -164,7 +159,7 @@ export REGION="us-central1"           # the region you deploy into
    gcloud secrets versions access latest --secret="$AUTH_SECRET" --project="$PROJECT"
    ```
 
-   Passez le jeton comme `Authorization: Bearer <token>` sur chaque requête API.
+   Passez le jeton sous la forme `Authorization: Bearer <token>` à chaque requête d'API.
 
 ---
 
@@ -224,35 +219,22 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Tâche 5 — Dépannage et débogage [Manuel] {#task-5--troubleshoot--debug-manual}
+## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
 
-Techniques durables pour les modes de défaillance que vous êtes le plus
-susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui
-ne changent pas avec les versions de Chroma.
+Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions de Chroma.
 
-- **Pod non prêt / CrashLoopBackOff :** inspectez les événements et les logs. Chroma
-  charge les index HNSW depuis son backend de stockage au démarrage — laissez le
-  temps à la sonde `/api/v2/heartbeat` de passer.
+- **Pod not Ready / CrashLoopBackOff :** inspectez les événements et les logs. Chroma charge les index HNSW depuis son backend de stockage au démarrage — laissez le temps à la sonde de disponibilité (readiness) `/api/v2/heartbeat` de passer.
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **PVC non lié :** confirmez que `stateful_pvc_enabled = true` est défini et que la classe de
-  stockage existe dans le cluster (`kubectl get storageclass`).
-- **Erreurs de montage GCS FUSE (lorsque le PVC n'est pas utilisé) :** vérifiez que
-  le bucket GCS existe et que le compte de service de la charge de travail a
-  `storage.objectAdmin` sur le bucket.
-- **Erreurs de jeton d'authentification (401) :** confirmez que `enable_auth_token = true` a
-  été défini, que le secret existe et que l'en-tête `Authorization: Bearer <token>` est inclus
-  dans chaque requête.
-- **Pod en attente / pas d'IP externe :** vérifiez les événements `kubectl describe pod`
-  pour les problèmes de ressources ou de quota, et confirmez que le service
-  LoadBalancer a une IP attribuée.
-- **Erreurs de pull d'image :** confirmez que l'image existe dans Artifact Registry
-  et que le compte de service du nœud peut la pull.
+- **PVC not Bound :** confirmez que `stateful_pvc_enabled = true` est défini et que la classe de stockage existe dans le cluster (`kubectl get storageclass`).
+- **GCS FUSE mount errors (when PVC is not used) :** vérifiez que le bucket GCS existe et que le compte de service de la charge de travail dispose de `storage.objectAdmin` sur le bucket.
+- **Auth token errors (401) :** confirmez que `enable_auth_token = true` a été défini, que le secret existe et que l'en-tête `Authorization: Bearer <token>` est inclus dans chaque requête.
+- **Pending pod / no external IP :** vérifiez les événements `kubectl describe pod` pour détecter d'éventuels problèmes de ressources ou de quotas, et confirmez avec `service_type = "LoadBalancer"` que le Service possède une IP attribuée.
+- **Image pull errors :** confirmez que l'image existe dans Artifact Registry et que le compte de service du nœud peut la récupérer.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les
-pièges spécifiques aux paramètres.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques à certains paramètres.
 
 ---
 
