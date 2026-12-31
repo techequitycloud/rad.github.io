@@ -425,7 +425,7 @@ function userPrompt(piece, {enRel, label, feedback}) {
     masked.masked,
     '</english>',
   ].filter(Boolean).join('\n\n');
-  return {text, saved: masked.saved, maskedChars: masked.masked.length};
+  return {text, masked: masked.masked, saved: masked.saved, maskedChars: masked.masked.length};
 }
 
 const pieceLabel = (plan, k, n) =>
@@ -487,8 +487,12 @@ function dropExtraKeys(en, fr) {
   return `---\n${kept.join('\n')}\n---\n` + fr.slice(f[0].length);
 }
 
-/** What is wrong with one translated part, compared with its English; empty when it is good. */
-function pieceProblems(en, fr) {
+/**
+ * What is wrong with one translated part, compared with its English; empty when
+ * it is good. Lost or repeated code is reported by its token (sent and answer
+ * are the masked texts), because the model never sees the code itself.
+ */
+function pieceProblems(en, fr, sent, answer) {
   let a, b;
   try {
     a = analyse(en);
@@ -498,9 +502,15 @@ function pieceProblems(en, fr) {
   }
   const out = [];
   const list = (xs) => xs.slice(0, 5).map((x) => JSON.stringify(x).slice(0, 120)).join(', ');
+  const keys = (x) => Object.keys(x.frontmatter).sort().join(', ');
+  if (keys(a) !== keys(b)) out.push(`the frontmatter between the two --- lines must be kept, with exactly these keys: ${keys(a) || 'none'}`);
   if (a.headings.length !== b.headings.length) out.push(`it has ${b.headings.length} headings, the English has ${a.headings.length}`);
   if (a.blocks.join('\n') !== b.blocks.join('\n')) out.push('a code block token is missing, repeated or moved');
   if (a.tableRows !== b.tableRows) out.push(`it has ${b.tableRows} table rows, the English has ${a.tableRows}`);
+  const tokens = (s) => s.match(/⟦[CI]\d+⟧/g) ?? [];
+  const t = multisetDiff(tokens(sent), tokens(answer));
+  if (t.missing.length) out.push(`these tokens are missing: ${t.missing.slice(0, 20).join(' ')}`);
+  if (t.extra.length) out.push(`these tokens are there too often: ${t.extra.slice(0, 20).join(' ')}`);
   for (const [name, x, y] of [['inline code', a.inlineCode, b.inlineCode], ['link targets', a.links, b.links]]) {
     const d = multisetDiff(x, y);
     if (d.missing.length || d.extra.length) out.push(`${name} changed: missing ${list(d.missing)}; extra ${list(d.extra)}`);
@@ -535,8 +545,9 @@ async function translatePlan(enRel, plan, feedback, tally) {
       const u = userPrompt(piece, {enRel, label: pieceLabel(plan, toSend.indexOf(piece), toSend.length), feedback: problems?.join('\n') ?? feedback});
       budget.used++;
       tally.calls++;
-      const got = dropExtraKeys(piece.en, stampIds(unmaskCode((await callModel(u.text)).replace(/\s+$/, ''), u.saved), piece.ids));
-      problems = pieceProblems(piece.en, got);
+      const answer = (await callModel(u.text)).replace(/\s+$/, '');
+      const got = dropExtraKeys(piece.en, stampIds(unmaskCode(answer, u.saved), piece.ids));
+      problems = pieceProblems(piece.en, got, u.masked, answer);
       if (!problems.length) goodParts.set(key, (fr = got));
       else if (n >= PIECE_TRIES) {
         hopeless.add(key);
