@@ -3,7 +3,7 @@ title: "Forgejo on GKE Autopilot"
 description: "Configuration reference for deploying Forgejo on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Forgejo_GKE.md @ 2ea88681 sha256:15db53054b88 -->
+<!-- translated-from: docs/modules/Forgejo_GKE.md @ 06fc2c64 sha256:9bcbdd15b6e7 -->
 
 # Forgejo on GKE Autopilot {#forgejo-on-gke-autopilot}
 
@@ -144,17 +144,13 @@ déploiement associe un ensemble ciblé de services Google Cloud :
   l'assistant d'installation web de Forgejo ; l'image `forgejo/forgejo` crée et migre son
   propre schéma au démarrage du conteneur sur la base de données vide préparée par
   le job `db-init`.
-- **Aucun compte administrateur n'est amorcé par Terraform.** Il n'y a pas de job d'initialisation qui
-  crée un utilisateur administrateur Forgejo — consultez la [Section 3](#3-forgejo-application-behaviour)
-  pour l'étape manuelle.
 - **`SECRET_KEY` et `INTERNAL_TOKEN` sont auto-générés** et stockés dans Secret
   Manager ; sur GKE, ils le sont (ainsi que le mot de passe de la base de données) à partir de fichiers
   secrets montés par le CSI via la convention native Forgejo `GITEA__section__KEY__FILE`.
-- **`public_domain` / `public_url` prennent par défaut la valeur `localhost`.** Bien que
-  `enable_custom_domain = true` auto-provisionne un point de terminaison HTTPS accessible,
-  `GITEA__server__DOMAIN` / `GITEA__server__ROOT_URL` ne sont pas automatiquement
-  synchronisés avec lui — définissez `public_domain` (et éventuellement `public_url`) sur le véritable
-  nom d'hôte externe pour que les URL de clone et les liens se résolvent correctement.
+- **L'adresse du site est définie pour vous.** Tant que `public_domain` et `public_url` gardent
+  leurs valeurs par défaut, le script de démarrage utilise l'adresse du déploiement pour les URL de
+  clone et les liens. Pour votre propre domaine, définissez les deux ; avec `public_domain` seul, les
+  liens commencent par `http://`.
 - **Le premier administrateur est créé avant que le site ne soit public.** Sur un site
   ne comportant aucun compte, `scripts/first-admin.sh` crée `admin_username`
   (par défaut `siteadmin`) avec le mot de passe provenant du secret Secret Manager
@@ -377,8 +373,8 @@ héritée de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs
 | `registration` | `auto` | Qui peut créer un compte. `auto` : fermé sur un nouveau site, inchangé sur un site existant. `closed` : seul un administrateur ajoute des comptes. `open` : toute personne connaissant l'adresse. |
 | `admin_username` | `siteadmin` | Nom du premier administrateur. Utilisé une seule fois, sur un site sans aucun compte. |
 | `admin_email` | `admin@example.com` | Adresse du premier administrateur. Utilisé une seule fois ; définissez la vôtre. |
-| `public_domain` | `localhost` | Définit `GITEA__server__DOMAIN` ; utilisé pour construire les URL de clone et les liens. À remplacer avant/après le premier déploiement. |
-| `public_url` | `""` → `http://<public_domain>/` | Définit `GITEA__server__ROOT_URL`. |
+| `public_domain` | `localhost` | Nom d'hôte pour les URL de clone et les liens. Avec la valeur par défaut, l'adresse du déploiement est utilisée. |
+| `public_url` | `""` | Adresse complète, par exemple `https://git.example.com/`. Vide : `http://<public_domain>/`, ou l'adresse du déploiement tant que `public_domain` vaut `localhost`. |
 
 ### Group 10 — Observability & Health {#group-10--observability--health}
 
@@ -472,9 +468,9 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 | `SECRET_KEY` / `INTERNAL_TOKEN` (générés automatiquement) | Ne jamais modifier | Critique | Leur rotation invalide les données chiffrées de la double authentification (2FA) / OAuth et l'authentification de l'API interne de Forgejo, ce qui perturbe les opérations Git et les appels API. |
 | `enable_nfs` | `true` | Critique | Sa désactivation rend les dépôts, les objets LFS et les pièces jointes éphémères (perdus lors de la recréation d'un pod). |
 | `enable_cloudsql_volume` | `true` | Élevé | Le conteneur auxiliaire (sidecar) du proxy d'authentification sur `127.0.0.1:5432` est obligatoire pour la connectivité à la base de données sur GKE ; la sélection du mode SSL par le point d'entrée en dépend. |
-| `public_domain` / `public_url` | Nom d'hôte externe réel | Élevé | Utilise par défaut `localhost` / `http://localhost/`, ce qui génère des URL de clonage Git incorrectes et des liens brisés tant que la valeur n'est pas remplacée. |
+| `public_domain` / `public_url` | Les deux non définis, ou les deux définis sur votre propre domaine | Moyen | Non définis, l'adresse du déploiement est utilisée. Avec `public_domain` seul, les URL de clone et les liens commencent par `http://`. |
 | `registration` | `closed` sur une forge privée | Élevé | Un site issu d'une version de module antérieure conserve l'inscription ouverte tant que vous ne modifiez pas ce paramètre. Vérifiez d'abord sa liste d'utilisateurs : la première personne inscrite est l'administrateur. |
-| Compte administrateur initial | Créer manuellement après le déploiement | Élevé | Aucun job d'initialisation ne configure d'administrateur ; tant qu'il n'en est pas créé un via l'interface en ligne de commande de Forgejo, l'instance ne dispose d'aucun utilisateur privilégié. |
+| Compte administrateur initial | Se connecter en tant que `admin_username` et changer le mot de passe | Élevé | Le premier mot de passe se trouve dans le secret Secret Manager indiqué par la sortie `admin_password_secret`. Avec `container_image_source = "prebuilt"`, aucun administrateur n'est créé et la première personne à s'inscrire devient administrateur. |
 | `enable_redis` | `true`, mais vérifiez que cela est réellement nécessaire | Moyen | `REDIS_HOST`/`REDIS_PORT` sont injectés sans effet à moins d'ajouter également la configuration `GITEA__cache__*`/`GITEA__session__*` correspondante, ce qui provisionne une capacité Redis inutile. |
 | `max_instance_count` | `3` (par défaut) | Moyen | Les réplicas concurrents partagent le même répertoire de données Git hébergé sur NFS et la base Postgres ; la correction en écriture concurrente pour les réplicas multiples n'est pas documentée ici — traitez le dimensionnement (scaling) comme toute charge de travail sur système de fichiers partagé. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent la planification de tous les pods dans l'espace de noms. |
