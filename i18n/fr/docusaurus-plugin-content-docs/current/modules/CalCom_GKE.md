@@ -15,11 +15,11 @@ Ce guide se concentre sur les services cloud utilisés par Cal.com ainsi que sur
 
 ---
 
-## What Cal.com costs on RAD, and how that compares {#what-calcom-costs-on-rad-and-how-that-compares}
+## Ce que coûte Cal.com sur RAD, et comparaison {#what-calcom-costs-on-rad-and-how-that-compares}
 
 **Cal.com sur le module GKE Autopilot de RAD coûte environ 143 $US par mois dans votre propre projet Google Cloud, sans frais de licence supplémentaires** — Cal.com est open source. Dans un projet géré par RAD pour vous, le même déploiement est facturé **138 crédits par jour** (environ 4 140 par mois, soit environ 414 $US au prix des recharges). Vous pouvez également consulter le [guide Cloud Run](CalCom_CloudRun.md) pour découvrir l'option la moins coûteuse. Si vous n'avez besoin de Cal.com que de manière occasionnelle (études, démo, projet de courte durée), un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, ce qui ramène ce montant mensuel à quelques dollars. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 Cal.com est open source, il n'y a donc pas de frais de licence. Vous payez pour trois éléments :
 
@@ -52,7 +52,7 @@ La tarification de Cloud SQL et des pods Cloud Run/GKE est identique dans la ré
 
 - **GKE Autopilot ne passe pas à zéro.** Au moins un pod s'exécute en permanence, le coût ci-dessus s'applique donc que l'application soit utilisée ou non ; des pods supplémentaires ne sont ajoutés qu'en cas de charge.
 
-### How it compares, for a team of ten {#how-it-compares-for-a-team-of-ten}
+### Comparaison pour une équipe de dix personnes {#how-it-compares-for-a-team-of-ten}
 
 Cal.com, le projet déployé par ce module, vend ses propres offres hébergées par utilisateur :
 
@@ -66,7 +66,7 @@ Cal.com, le projet déployé par ce module, vend ses propres offres hébergées 
 - **Le prix hébergé de Cal.com augmente avec chaque utilisateur ; le coût de RAD correspond à l'infrastructure**, qu'une équipe en croissance n'approche qu'au moment de nécessiter davantage de capacité. Pour dix utilisateurs, le coût de fonctionnement de RAD sur votre propre projet est déjà inférieur à un seul mois de l'offre Teams.
 - **Un serveur bon marché le reste jusqu'à ce qu'un problème survienne.** Sur RAD, la base de données est Cloud SQL avec des sauvegardes automatisées, et les secrets résident dans Secret Manager. Sur votre propre serveur, c'est une tâche de plus à accomplir vous-même.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Cal.com s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve et le rend récupérable pendant 30 jours et, la facturation étant déjà dissociée, aucun frais n'est appliqué pendant cette attente. Contrairement à la suppression d'un module unique, cela ne supprime pas un à un Cloud SQL, une machine virtuelle ou une ressource de calcul : tout le projet s'arrête simplement.
 
@@ -78,7 +78,7 @@ Si Cal.com s'exécute dans **un projet géré par RAD pour vous**, la suppressio
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois la période de restauration de 30 jours écoulée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.
 
@@ -132,7 +132,7 @@ Cal.com s'exécute en tant que charge de travail web Next.js. Le déploiement re
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

@@ -15,11 +15,11 @@ Ce guide se concentre sur les services cloud utilisés par Headscale et sur la m
 
 ---
 
-## What Headscale costs on RAD, and how that compares {#what-headscale-costs-on-rad-and-how-that-compares}
+## Ce que coûte Headscale sur RAD, et comment cela se compare {#what-headscale-costs-on-rad-and-how-that-compares}
 
 **Faire tourner un pod Headscale sur GKE Autopilot dans votre propre projet Google Cloud coûte environ 42,08 $/mois en frais Google Cloud**, en plus d'une redevance de module RAD unique de 75 crédits prélevée une seule fois au moment du déploiement. Headscale est une réimplémentation open-source indépendante d'un serveur de coordination WireGuard privé, compatible avec les clients Tailscale officiels — il ne s'agit pas d'une version hébergée d'un produit commercial, il n'y a donc pas de prix SaaS à comparer. Dans un projet géré par RAD, les frais de module tombent à 67,5 crédits (10 % de moins) et le coût de fonctionnement est comptabilisé à l'heure en crédits au lieu d'être facturé directement par Google — voir [Pause it for free](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) ci-dessous pour le seul avantage géré par RAD qu'un VPS auto-hébergé ne peut égaler — ou consultez le [guide Cloud Run](Headscale_CloudRun.md) pour l'option la moins coûteuse.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
@@ -41,13 +41,13 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 
 *Les frais de gestion du cluster GKE sont exclus du total ci-dessus car ils sont partagés entre toutes les applications GKE du projet — 0 $ s'il s'agit de la seule, sinon environ 73 $/mois répartis sur le nombre d'applications que vous faites tourner.*
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - Une comparaison autogérée : un Hetzner CPX22 (2 vCPU / 4 Go) coûte environ 24 $/mois, un Droplet DigitalOcean 2 vCPU / 4 Go coûte également 24 $/mois, et un GCP Compute Engine e2-standard-2 (2 vCPU / 8 Go) coûte environ 49 $/mois — ce qui est plus que ce dont a besoin ce serveur de coordination léger de 1 vCPU / 1 Go, mais constitue le plus petit point de référence largement cité.
 - Headscale ne nécessite pas de base de données propre dans ce déploiement (il utilise SQLite en interne), de sorte que la majeure partie de son coût de fonctionnement en propre mentionné ci-dessus correspond au petit serveur de fichiers NFS, et non à une instance Postgres gérée.
 - Le compromis d'administration revêt la même forme que partout ici : un VPS moins cher, mis à jour par vos soins, face au serveur de fichiers géré, à Secret Manager et à la surveillance de RAD.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage phare d'un projet géré par RAD, et cela ne coûte rien pendant la mise en pause.
 Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — bénéficiant de la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne détruit **pas** Cloud SQL, une quelconque machine virtuelle ou les ressources de calcul une par une : le tout s'arrête simplement, et rien n'est facturé pendant l'attente, puisque la facturation est déjà dissociée.
@@ -60,7 +60,7 @@ Ce que cela implique : vous devez être propriétaire du projet (et non d'un pro
 
 Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Headscale et souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive, ou un bucket externe au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois les 30 jours écoulés sur un projet géré par RAD, il n'y a pas de pause gratuite — la suppression supprime définitivement les ressources, et ramener Headscale implique de tout redéployer à partir de zéro. Cela coûte 75 crédits (frais de module ; les builds sont inclus).
 
@@ -123,7 +123,7 @@ Headscale s'exécute sous la forme d'un pod binaire Go unique sur GKE Autopilot,
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`

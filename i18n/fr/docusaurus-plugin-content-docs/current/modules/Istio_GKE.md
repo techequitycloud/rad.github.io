@@ -17,11 +17,11 @@ Ce module est destiné à des **fins pédagogiques et d'évaluation**.
 
 ---
 
-## What Istio costs on RAD, and how that compares {#what-istio-costs-on-rad-and-how-that-compares}
+## Ce que coûte Istio sur RAD, et comment cela se compare {#what-istio-costs-on-rad-and-how-that-compares}
 
 **Istio sur RAD coûte environ 24 $ US par mois dans votre propre projet, et RAD ne facture aucuns frais de module pour celui-ci.** Il s'agit d'un service mesh installé sur un cluster, et non d'une application possédant ses propres données ; par conséquent, la plupart des raisons qui incitent à suspendre d'autres modules plutôt qu'à les supprimer ne s'appliquent pas ici. Consultez la section « Comment se positionnent les tarifs » ci-dessous pour savoir ce que cela implique en pratique. Istio n'est proposé sur RAD que sous forme de module GKE ; il n'y a pas de variante Cloud Run, car Istio est une infrastructure pour un cluster Kubernetes.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
@@ -44,13 +44,13 @@ Ce module est destiné à des **fins pédagogiques et d'évaluation**.
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre unique cluster, sinon ~73 |
 | **Total** | **environ 24,04 $ US** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - Istio ne dispose pas de sa propre offre SaaS : c'est le projet open-source qui se cache derrière plusieurs produits de mesh géré de différents éditeurs, et non un produit hébergé en soi. La comparaison commerciale la plus proche serait un module complémentaire de mesh géré par-dessus un cluster que vous exploitez déjà, plutôt qu'un abonnement autonome, et nous n'avons pas pu vérifier de tarif comparable équivalent à citer ici.
 - Le pod de ce module est de petite taille (0,5 vCPU, 0,5 Go) : le plan de contrôle du mesh en lui-même est léger. Ce qui coûte cher, c'est le cluster sous-jacent. Un cluster GKE Autopilot nu de taille similaire, ou un petit cluster Kubernetes sur un droplet Hetzner CPX22 / DigitalOcean 2 vCPU / 4 Go (environ 24 $/mois), fait tourner Istio avec `istioctl` par vos soins — le module de RAD automatise exactement cette installation et vous fournit Prometheus, Jaeger, Grafana et Kiali déjà connectés.
 - Ce module étant explicitement destiné à **des fins d'éducation et d'évaluation** plutôt qu'à une charge de travail de production, l'intérêt de RAD ici réside moins dans l'économie d'argent par rapport à un cluster nu que dans le gain de temps, en évitant d'avoir à installer et configurer manuellement la pile d'observabilité.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Istio s'exécute dans un projet géré par RAD et que vous prévoyez d'y revenir — entre deux cours, pendant une période creuse, ou tout simplement si vous ne savez pas encore si vous en aurez besoin le mois prochain —, c'est la meilleure option, et cela ne coûte presque rien.
 
@@ -64,7 +64,7 @@ Ce que cela implique : vous devez être propriétaire du projet (et non d'un pro
 
 Une lacune notable : les sauvegardes nocturnes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment a la suppression logique (soft-delete) de Cloud Storage explicitement désactivée. Il est donc très probable qu'il disparaisse dès que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Istio ne conserve aucune donnée applicative propre — la configuration du mesh est réappliquée par Terraform lors d'une mise à jour (Update), et non restaurée à partir d'une sauvegarde —, de sorte qu'il n'y a de toute façon rien qui vous appartienne à perdre en supprimant le projet.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Ne payez que pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois le délai de 30 jours mentionné ci-dessus écoulé, la solution de secours consiste à supprimer purement et simplement Istio pour le redéployer ultérieurement.
 
@@ -105,7 +105,7 @@ Dans votre propre projet, ou une fois le délai de 30 jours mentionné ci-dessus
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes `kubectl` / `istioctl` supposent que vous avez préalablement récupéré les identifiants du cluster (la commande exacte est renvoyée dans la sortie `cluster_credentials_cmd` [Sorties](#5-outputs)) :
 

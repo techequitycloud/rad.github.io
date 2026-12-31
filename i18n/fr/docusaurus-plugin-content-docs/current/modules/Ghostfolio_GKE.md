@@ -108,7 +108,7 @@ Ghostfolio s'exécute en tant que charge de travail web NestJS (Prisma ORM). Le 
 
 **Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme attribue la première en tant que `RAD_REDIS_DATABASE`. Jusqu'au 26-12-2026, il utilisait la base de données 0, que tous les autres sites de cette application au sein du tenant utilisaient également, de sorte qu'un site pouvait lire le cache d'un autre et s'emparer de ses jobs en attente. Lors de la première mise à jour (update) après cette date, le site bascule vers ses propres bases de données, et l'ancien contenu est abandonné (une seule fois) : les utilisateurs peuvent devoir se reconnecter, et un job en attente à ce moment-là ne s'exécute pas. Avec `redis_host` défini (un serveur Redis qui vous est propre), rien ne change.
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. Les noms de ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

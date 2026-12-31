@@ -25,13 +25,13 @@ consultez le [guide du module socle App_GKE](App_GKE.md) plutôt que de les rép
 
 ---
 
-## What Forgejo costs on RAD, and how that compares {#what-forgejo-costs-on-rad-and-how-that-compares}
+## Ce que coûte Forgejo sur RAD, et comment cela se compare {#what-forgejo-costs-on-rad-and-how-that-compares}
 
 **Dans un projet Google Cloud qui vous appartient, Forgejo sur le module GKE Autopilot de RAD coûte environ 143 $ par mois, plus 11 $ une fois par déploiement, sans licence par utilisateur.** Pour bénéficier du coût le plus bas, le [module Cloud Run](Forgejo_CloudRun.md) exécute le même Forgejo pour environ 84 $ par mois. Forgejo est une forge Git légère et auto-hébergée, fork communautaire de Gitea, avec hébergement de dépôts, tickets, pull requests et un runner Actions intégré. Chiffres au 8 octobre 2026 ; les sources sont listées à la fin de cette section.
 
 Si cette application s'exécute dans un projet géré par RAD, elle peut être supprimée et restaurée dans un délai de 30 jours sans frais supplémentaires au lieu de tourner continuellement — un déploiement à usage occasionnel ne coûte donc que quelques dollars par mois, au lieu des 414 $ par mois nécessaires pour le laisser actif. Voir **Le mettre en pause gratuitement**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD |
 |---|---|---|
@@ -59,7 +59,7 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 
 Le niveau gratuit (free tier) de GKE couvre les frais de gestion d'un cluster Autopilot ou zonal par compte de facturation, de sorte que le total ci-dessus suppose qu'il s'agit de ce cluster ; sinon, ajoutez environ 73 $ par mois.
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 Nous n'avons pas trouvé d'offre commerciale gérée ou SaaS spécifique pour Forgejo au 8 octobre 2026, la comparaison honnête consiste donc à l'exécuter vous-même :
 
@@ -74,7 +74,7 @@ Nous n'avons pas trouvé d'offre commerciale gérée ou SaaS spécifique pour Fo
 - **RAD n'est généralement pas moins cher en valeur absolue qu'un VPS nu — la différence réside dans ce qui est géré pour vous.** Le prix d'un VPS n'inclut pas le temps passé par l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau du système d'exploitation ; Cloud SQL géré par RAD (où cette application utilise une base de données), Secret Manager et la surveillance prennent le relais.
 - **Forgejo est une forge Git légère et auto-hébergée, fork communautaire de Gitea, avec hébergement de dépôts, tickets, pull requests et un runner Actions intégré.** Cela détermine quelle colonne compte : une exploitation prévisible et sans intervention vaut plus pour la plupart des équipes exécutant ce type d'outil que d'économiser quelques dollars sur la facture mensuelle.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Forgejo s'exécute dans **un projet géré par RAD**, vous disposez d'une option autre que la réduction d'échelle : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour quasi rien.** Cette approche convient bien mieux à un déploiement dont vous n'avez besoin qu'occasionnellement (préparation d'une certification, démo, besoin saisonnier) qu'une exécution continue.
 
@@ -86,7 +86,7 @@ Si Forgejo s'exécute dans **un projet géré par RAD**, vous disposez d'une opt
 - **Prérequis.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est traitée comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours couvrir le plan minimal (les 100 crédits du palier bac à sable utilisés pour la plupart des études ou démos conviennent). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 - **Une lacune notable : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un seau externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE maintient au moins un pod en cours d'exécution, de sorte que Forgejo ne se réduit jamais à zéro de lui-même. L'option ci-dessus s'applique uniquement à un projet géré par RAD ; **dans votre propre projet, ou une période de 30 jours dépassée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -170,7 +170,7 @@ déploiement associe un ensemble ciblé de services Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`

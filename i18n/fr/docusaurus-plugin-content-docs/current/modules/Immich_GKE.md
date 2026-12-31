@@ -113,11 +113,11 @@ Immich s'exécute sous la forme de **deux services** : le serveur Immich (API + 
 
 **Ses propres bases de données Redis.** Sur le Redis partagé du tenant, ce site utilise son propre bloc de dix bases de données ; la plateforme attribue la première en tant que `RAD_REDIS_DATABASE`. Jusqu'au 2026-12-26, il utilisait la base de données 0, que tous les autres sites de cette application au sein du tenant utilisaient également, si bien qu'un site pouvait lire le cache d'un autre et s'emparer de ses tâches en attente. Lors de la première mise à jour suivant cette date, le site bascule vers ses propres bases de données, et le contenu de l'ancienne est abandonné, une seule fois : les utilisateurs peuvent devoir se reconnecter, et une tâche en attente à ce moment-là ne s'exécute pas. Si `redis_host` est défini (un Redis qui vous appartient), rien ne change.
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Immich server and ML workloads {#a-gke-autopilot--the-immich-server-and-ml-workloads}
+### A. GKE Autopilot — le serveur Immich et les charges de travail ML {#a-gke-autopilot--the-immich-server-and-ml-workloads}
 
 Le déploiement du serveur exécute un réplica unique ; le service d'apprentissage automatique s'exécute sous la forme d'un second déploiement dans le même espace de noms, accessible uniquement à l'intérieur du cluster.
 

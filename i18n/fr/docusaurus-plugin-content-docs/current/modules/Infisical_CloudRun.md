@@ -15,11 +15,11 @@ Ce guide se concentre sur les services cloud utilisés par Infisical et sur la m
 
 ---
 
-## What Infisical costs on RAD, and how that compares {#what-infisical-costs-on-rad-and-how-that-compares}
+## Ce que coûte Infisical sur RAD, et comment cela se compare {#what-infisical-costs-on-rad-and-how-that-compares}
 
 **Infisical sur le module Cloud Run de RAD coûte environ 84 $US par mois dans votre propre projet, plus des frais de module de 110 crédits (11 $US) une seule fois par déploiement.** Si vous n'en avez besoin que pour une période limitée, consultez la section « Pause it for free » ci-dessous pour cesser de payer sans perdre vos secrets. Infisical est également proposé sous forme de module GKE, qui coûte plus cher ici (environ 143 $/mois) car son pod s'exécute avec des ressources plus importantes et le cluster ajoute ses propres frais de gestion. Cloud Run est l'option la plus économique, sauf si vous utilisez déjà GKE Autopilot pour d'autres applications.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
@@ -43,13 +43,13 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 | Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $US |
 | **Total** | **environ 83,61 $US** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - L'offre hébergée propre d'Infisical, **Infisical Cloud**, commence à **23 $/mois** sur la formule Pro (20 $ par identité machine/humaine par mois, facturée annuellement) et à **46 $/mois** sur la formule Advanced — un prix qui évolue en fonction du nombre d'identités qui l'utilisent, et non de l'infrastructure sous-jacente ([infisical.com/pricing](https://infisical.com/pricing), 8 octobre 2026).
 - Le coût de fonctionnement sur votre propre projet avec RAD (environ 84 $/mois) est un coût d'infrastructure fixe quelle que soit la taille de l'équipe. Il dépasse donc rapidement la formule d'entrée d'Infisical Cloud, mais reste stable à mesure que d'autres services et collaborateurs commencent à y lire des secrets — c'est l'inverse d'une facture SaaS par identité.
 - Un VPS nu (Hetzner CPX22 ou DigitalOcean 2 vCPU / 4 Go, environ 24 $/mois ; un e2-standard-2 de GCP Compute Engine à environ 49 $/mois) est moins cher en espèces, mais vous devez alors gérer vous-même PostgreSQL, le partage NFS, les sauvegardes, les correctifs de sécurité et les propres mises à jour d'Infisical — c'est précisément le type de coffre-fort d'identifiants où une base de données non corrigée est le pire endroit pour faire des économies.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Infisical s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir — une pause entre deux cours, un ralentissement saisonnier, ou tout simplement si vous ne savez pas encore si vous en aurez besoin le mois prochain —, c'est la meilleure option, et cela ne coûte presque rien.
 
@@ -63,7 +63,7 @@ Ce que cela implique : vous devez être propriétaire du projet (et non d'un pro
 
 Une lacune réelle : les sauvegardes nocturnes sont écrites dans un compartiment (bucket) situé à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. L'exportation nocturne propre d'Infisical (secrets et configuration) est conservée dans ce compartiment. Veillez donc à la copier en amont si vous souhaitez disposer d'un instantané restaurable au-delà des 30 jours du projet.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois la période de 30 jours ci-dessus écoulée, la solution de repli consiste à supprimer purement et simplement Infisical et à le redéployer ultérieurement.
 
@@ -104,7 +104,7 @@ Infisical s'exécute sous la forme d'un conteneur Node.js (une image personnalis
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans la section [Sorties](#5-outputs) du déploiement.
 

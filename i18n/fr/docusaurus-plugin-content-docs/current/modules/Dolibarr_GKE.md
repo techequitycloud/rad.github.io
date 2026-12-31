@@ -15,13 +15,13 @@ Ce guide se concentre sur les services cloud utilisés par Dolibarr et sur la ma
 
 ---
 
-## What Dolibarr costs on RAD, and how that compares {#what-dolibarr-costs-on-rad-and-how-that-compares}
+## Ce que coûte Dolibarr sur RAD, et comment cela se compare {#what-dolibarr-costs-on-rad-and-how-that-compares}
 
 **Dolibarr sur le module GKE Autopilot de RAD coûte environ 110,13 $ US par mois, sans licence par utilisateur.** À titre de comparaison, cela représente environ 140 € par mois (pour 10 utilisateurs) sur le forfait Basic de DoliCloud, ou 180 € par mois sur son forfait Premium. Un serveur autogéré revient moins cher en espèces, mais vous devez alors gérer vous-même la base de données, les sauvegardes, les correctifs de sécurité et les mises à niveau. Pour un coût minimal, le [guide Cloud Run](Dolibarr_CloudRun.md) exécute le même Dolibarr pour environ 83,61 $ US par mois. Les chiffres sont valables au 8 octobre 2026 ; les sources sont listées à la fin de cette section.
 
 Si vous n'en avez besoin que de manière occasionnelle — pour des études, une démo ou une activité saisonnière —, un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, ce qui ramène ces 110,13 $ US à quelques dollars par mois. Voir **Mettre en pause gratuitement**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
@@ -48,7 +48,7 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre seul cluster, sinon ~73 |
 | **Total** | **environ 110,13 $ US** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 | Option | Par mois | Qui l'exécute |
 |---|---|---|
@@ -60,7 +60,7 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 - DoliCloud étant l'hébergeur officiel de Dolibarr, il s'agit de la comparaison la plus proche d'une équivalence dans ce guide — même logiciel, lieu d'exécution différent. Pour dix utilisateurs, RAD coûte moins des deux tiers du forfait Basic de DoliCloud et moins de la moitié du forfait Premium.
 - Le prix de DoliCloud augmente avec chaque utilisateur ajouté ; le coût de RAD correspond à l'infrastructure, qu'une équipe en croissance n'atteint que lorsqu'elle a besoin de plus de capacité.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Dolibarr s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour un coût proche de zéro.** Cette solution convient beaucoup mieux à un Dolibarr dont vous n'avez besoin que occasionnellement (études, démo, activité saisonnière) qu'un fonctionnement en continu.
 
@@ -73,7 +73,7 @@ Si Dolibarr s'exécute dans **un projet géré par RAD**, vous disposez d'une se
 - **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé les données et souhaitez les conserver, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket hors projet) avant la suppression, de la même manière que lors du flux de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE conserve au moins un pod en cours d'exécution, de sorte qu'il ne descend jamais à zéro de lui-même. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la seule façon d'arrêter de payer est de supprimer le déploiement et de le redeployer lorsque vous en avez besoin.**
 
@@ -118,7 +118,7 @@ Dolibarr s'exécute en tant que charge de travail web unique PHP/Apache. Le dép
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

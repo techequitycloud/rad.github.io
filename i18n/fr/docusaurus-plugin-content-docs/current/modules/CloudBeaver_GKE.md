@@ -23,13 +23,13 @@ du déploiement —, reportez-vous au [guide du socle App_GKE](App_GKE.md) plut�
 
 ---
 
-## What CloudBeaver costs on RAD, and how that compares {#what-cloudbeaver-costs-on-rad-and-how-that-compares}
+## Ce que coûte CloudBeaver sur RAD, et comment cela se compare {#what-cloudbeaver-costs-on-rad-and-how-that-compares}
 
 **CloudBeaver sur le module GKE Autopilot de RAD coûte environ 42,08 $ par mois dans un projet Google Cloud dont vous êtes propriétaire, plus des frais de module uniques de 75 crédits (7,50 $).** CloudBeaver est un gestionnaire de bases de données basé sur un navigateur pour PostgreSQL, MySQL, SQL Server, Oracle, SQLite et plus encore. Pour un coût minimal, le [guide Cloud Run](CloudBeaver_CloudRun.md) exécute le même CloudBeaver pour environ 19,14 $ par mois ; ne choisissez GKE ici que si CloudBeaver doit rester opérationnel en continu, s'étendre sur plusieurs réplicas de pods ou s'exécuter aux côtés d'autres charges de travail Kubernetes.
 
 Si CloudBeaver n'est nécessaire qu'occasionnellement — pour une démo, un essai, une charge de travail saisonnière ou d'étude —, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, ramenant ainsi les 42,08 $ à quelques dollars par mois. Voir **Pausez-le gratuitement**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
@@ -54,12 +54,12 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre seul cluster, sinon ~73 $ |
 | **Total** | **environ 42,08 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - Exécutez-le vous-même et un petit VPS exécutant le conteneur propre de CloudBeaver coûte moins cher en espèces : une machine Hetzner CPX22 ou DigitalOcean 2 vCPU / 4 Go coûte environ 24 $ par mois, ou une machine GCP `e2-standard-2` environ 49 par mois — auxquels s'ajoute votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL, Secret Manager et la surveillance gérés par RAD prennent en charge pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes financiers — ce n'est généralement pas le cas. La différence réside dans ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de suspendre CloudBeaver gratuitement plutôt que de payer pour de la capacité inactive (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si CloudBeaver s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'entité du projet et la restaurer dans un délai de 30 jours pour presque rien.** Cette approche convient bien mieux à CloudBeaver dont vous n'avez besoin qu'occasionnellement qu'un fonctionnement en continu.
 
@@ -71,7 +71,7 @@ Si CloudBeaver s'exécute dans **un projet géré par RAD**, vous disposez d'une
 - **Ce dont cela a besoin.** Vous devez être propriétaire du projet (et non d'un projet personnel dont RAD gère uniquement la facturation), et vous le restaurez vous-même dans les 30 jours — après quoi Google supprime définitivement le projet. La restauration est admise de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le plancher du palier (100 crédits pour le palier sandbox que la plupart des études et des démos utilisent conviennent). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
 - **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé CloudBeaver et souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant de supprimer. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE Autopilot maintient au moins un pod en cours d'exécution, il ne passe donc jamais à zéro de lui-même. L'option ci-dessus s'applique uniquement à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la solution pour arrêter de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -128,7 +128,7 @@ de données applicative, le déploiement relie un ensemble volontairement restre
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté
 `gcloud container clusters get-credentials <cluster> --region <region> --project <project>`

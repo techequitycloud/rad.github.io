@@ -13,7 +13,7 @@ Pour l'infrastructure qui provisionne et exécute réellement Infisical, consult
 
 ---
 
-## 1. What this layer provides {#1-what-this-layer-provides}
+## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
 
 | Zone | Fourni par Infisical_Common | Où cela apparaît |
 |---|---|---|

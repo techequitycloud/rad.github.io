@@ -17,12 +17,12 @@ Ce guide se concentre sur les services cloud utilisés par le module ainsi que s
 
 ---
 
-## What EKS costs on RAD, and how that compares {#what-eks-costs-on-rad-and-how-that-compares}
+## Coût d'EKS sur RAD et comparaison {#what-eks-costs-on-rad-and-how-that-compares}
 
 **Du côté de Google Cloud, rattacher un cluster EKS à une Fleet coûte environ 24 $ par mois, et
 RAD ne facture aucun frais de module pour celui-ci.** L'empreinte GCP propre à ce module se résume à un petit agent Connect (Connect Agent) et au réseau qui l'entoure — le coût du cluster EKS lui-même (le plan de contrôle AWS et ses nœuds de travail) vous est facturé par **AWS, séparément**, et n'est ni couvert ici ni modifié par les éléments ci-dessous. Les chiffres sont valables au 8 octobre 2026 ; les sources sont répertoriées à la fin de cette section.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD |
 |---|---|---|
@@ -48,12 +48,12 @@ RAD ne facture aucun frais de module pour celui-ci.** L'empreinte GCP propre à 
 
 Cela ne comprend **pas** le cluster Amazon EKS lui-même — les coûts de son plan de contrôle et de ses nœuds de travail sont déterminés par la grille tarifaire d'AWS et facturés directement sur votre compte AWS.
 
-### How it compares {#how-it-compares}
+### Comparaison {#how-it-compares}
 
 - Il n'existe pas de produit commercial « rattacher EKS à GKE » comparable — il s'agit d'une fonctionnalité de la console Google Cloud (GKE Attached Clusters / Fleet) permettant de gérer un cluster que vous exécutez déjà sur AWS, et non d'une application hébergée dotée d'un prix SaaS concurrent. L'alternative consiste à accéder au même cluster EKS de la même manière que sans ce module : avec vos propres identifiants AWS et votre configuration `kubectl`, sans vue unifiée dans la console, sans intégration Cloud Logging/Monitoring et sans montant mensuel distinct à citer — le coût correspond ici à du temps d'ingénierie, et non à un poste de dépense.
 - Ce que vous obtenez pour environ 24 $ par mois, c'est le Connect Agent, l'adhésion à la Fleet et la vue unifiée dans la console (logs dans Cloud Logging, métriques dans Cloud Monitoring / Managed Service for Prometheus, accès `kubectl` via une identité Google sans nécessiter d'identifiants AWS au quotidien).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si le côté GCP de ce module s'exécute dans **un projet géré par RAD**, la suppression de l'ensemble du projet dissocie d'abord sa facturation, puis demande à Google de le supprimer — récupérable pendant 30 jours, sans aucun frais facturé du côté GCP pendant cette période. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
@@ -63,7 +63,7 @@ Si le côté GCP de ce module s'exécute dans **un projet géré par RAD**, la s
 - **Ce dont cela a besoin.** Vous devez être propriétaire du projet GCP et le restaurer vous-même dans un délai de 30 jours. Votre solde de crédits achetés doit toujours respecter le plancher du palier bac à sable (100 crédits) lors de la restauration, comme pour tout autre projet géré par RAD.
 - **Pas de véritable interruption de sauvegarde ici.** Ce module ne conserve aucune donnée d'application qui lui soit propre du côté GCP — les charges de travail du cluster EKS et leurs données résident sur AWS et ne sont altérées par rien de ce qui est décrit ci-dessus.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Comme il n'y a pas de frais de module, redéployer ce module à partir de zéro ne coûte rien d'autre qu'environ une heure : il n'y a pas de frais de module à payer à nouveau, et les builds sont inclus dans le prix. Cela fait de l'option de mise en pause gratuite ci-dessus principalement une commodité (rien à reconfigurer) plutôt qu'une économie importante du côté GCP en particulier — la véritable somme en jeu est presque toujours le cluster AWS EKS, qu'aucune de ces options ne modifie.
 
@@ -108,7 +108,7 @@ Le module crée deux ensembles de ressources — l'un sur Google Cloud, l'autre 
 
 ---
 
-## 2. Cloud Services & How to Explore Them {#2-cloud-services--how-to-explore-them}
+## 2. Services Cloud et comment les explorer {#2-cloud-services--how-to-explore-them}
 
 Les commandes Google Cloud supposent que `PROJECT`, `GCP_REGION` (l'emplacement de la Fleet) et `CLUSTER_NAME` sont définis (`CLUSTER_NAME` étant la valeur de `cluster_name_prefix`). Les commandes AWS supposent que `AWS_REGION` est défini et que la CLI `aws` est configurée avec les identifiants du même compte.
 

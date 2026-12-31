@@ -15,13 +15,13 @@ Ce guide se concentre sur les services cloud utilisés par Fider ainsi que sur l
 
 ---
 
-## What Fider costs on RAD, and how that compares {#what-fider-costs-on-rad-and-how-that-compares}
+## Ce que coûte Fider sur RAD, et comment cela se compare {#what-fider-costs-on-rad-and-how-that-compares}
 
 **Dans un projet Google Cloud dont vous êtes propriétaire, Fider sur le module GKE Autopilot de RAD coûte environ 136 $ par mois, plus 17,50 $ une seule fois par déploiement et sans licence par utilisateur.** Pour un coût minimal, le [module Cloud Run](Fider_CloudRun.md) exécute le même Fider pour environ 89 $ par mois. Fider est un tableau d'idées et de suggestions open source où les clients suggèrent, discutent et votent sur des idées. Les chiffres sont valables au 8 octobre 2026 ; les sources sont listées à la fin de cette section.
 
 Si cette application s'exécute dans un projet géré par RAD, elle peut être supprimée et restaurée dans un délai de 30 jours sans frais supplémentaires au lieu de tourner en continu : un déploiement à usage occasionnel ne coûte donc que quelques dollars par mois, au lieu des 405 $ par mois nécessaires pour le maintenir en fonctionnement permanent. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
@@ -44,7 +44,7 @@ Si cette application s'exécute dans un projet géré par RAD, elle peut être s
 
 Le niveau gratuit (free tier) de GKE couvre les frais de gestion d'un cluster Autopilot ou zonal par compte de facturation. Le total ci-dessus suppose donc qu'il s'agit de ce cluster ; sinon, ajoutez environ 73 $ par mois.
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 Fider dispose de sa propre formule hébergée officielle, **Fider Pro** : la formule Pro hébergée de Fider est à 25 $/mois (éléments de rétroaction illimités plus modération de contenu, mois par mois) — relevé le 8 octobre 2026.
 
@@ -60,7 +60,7 @@ Le prix de Fider Pro a été relevé sur sa page de tarification officielle le 8
 - **Fider Pro est la référence fixe ; un serveur autogéré est la solution flexible.** Sur votre propre serveur Hetzner ou DigitalOcean (2 vCPU/4 Go, environ 24 $/mois) ou une instance GCP Compute Engine e2-standard-2 (2 vCPU/8 Go, environ 49 $/mois), vous dépenseriez moins en espèces que dans l'une ou l'autre option, mais vous gérez vous-même le système d'exploitation, la base de données, les sauvegardes, les correctifs de sécurité et les mises à niveau — exactement ce que font pour vous les services gérés Cloud SQL, Secret Manager et la surveillance de RAD.
 - **Un serveur bon marché ne l'est plus dès qu'un problème survient.** Sur RAD, les sauvegardes, la récupération à un instant précis (point-in-time recovery), la rotation des mots de passe via Secret Manager, ainsi que les journaux et la surveillance sont pris en charge par défaut par Google Cloud. Sur votre propre serveur, ou sur une formule hébergée à prix fixe sans contrôle de l'infrastructure, chacune de ces tâches reste à la charge de quelqu'un ou correspond à une limite que vous ne pouvez pas modifier.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Fider s'exécute dans **un projet géré par RAD**, vous disposez d'une option supplémentaire par rapport à la réduction d'échelle : **supprimer l'entité projet entière et la restaurer dans les 30 jours pour quasi-gratuitement.** Cette approche convient bien mieux à un déploiement dont vous n'avez besoin que de manière occasionnelle — préparation à une certification, démonstration, besoin saisonnier — que de le faire tourner en continu.
 
@@ -72,7 +72,7 @@ Si Fider s'exécute dans **un projet géré par RAD**, vous disposez d'une optio
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez effectuer la restauration vous-même dans les 30 jours — passé ce délai, Google supprime définitivement le projet. La restauration est admise de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le plancher du palier (100 crédits pour le palier bac à sable utilisé pour la plupart des études/démos). Selon Google, la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 - **Une lacune notable : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un compartiment (bucket) à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (sur Google Drive ou dans un bucket externe) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Ne payez que pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE maintient au moins un pod en cours d'exécution, de sorte que Fider ne passe jamais automatiquement à zéro. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours passée, la seule façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous en avez besoin.**
 
@@ -117,7 +117,7 @@ Fider s'exécute sous la forme d'un unique service web Go. Le déploiement relie
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définies. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

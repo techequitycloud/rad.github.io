@@ -15,13 +15,13 @@ Ce guide se concentre sur les services cloud utilisés par Focalboard ainsi que 
 
 ---
 
-## What Focalboard costs on RAD, and how that compares {#what-focalboard-costs-on-rad-and-how-that-compares}
+## Ce que coûte Focalboard sur RAD, et comment cela se compare {#what-focalboard-costs-on-rad-and-how-that-compares}
 
 **Dans un projet Google Cloud dont vous êtes propriétaire, Focalboard sur le module GKE Autopilot de RAD coûte environ 150 $ par mois, plus 17,50 $ une seule fois par déploiement, sans licence par utilisateur.** Pour bénéficier du coût le plus bas, le [module Cloud Run](Focalboard_CloudRun.md) exécute le même Focalboard pour environ 102 $ par mois. Focalboard est un outil open-source d'auto-hébergement de tableaux Kanban et de gestion de projet (une alternative à Trello/Asana/Notion) proposé par Mattermost. Les chiffres sont valables au 8 octobre 2026 ; les sources sont indiquées à la fin de cette section.
 
 Si cette application s'exécute dans un projet géré par RAD pour vous, elle peut être supprimée et restaurée dans un délai de 30 jours sans frais supplémentaires au lieu de rester active en permanence. Ainsi, un déploiement à usage occasionnel ne coûte que quelques dollars par mois, au lieu des 423 $ par mois nécessaires pour le maintenir en fonctionnement continu. Consultez la section **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
@@ -46,7 +46,7 @@ Si cette application s'exécute dans un projet géré par RAD pour vous, elle pe
 
 Le niveau gratuit (free tier) de GKE couvre les frais de gestion d'un cluster Autopilot ou zonal par compte de facturation ; le total ci-dessus suppose donc qu'il s'agit de ce cluster, sinon ajoutez environ 73 $ par mois.
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 Nous n'avons pas trouvé d'offre managée/SaaS commerciale spécifique pour Focalboard au 8 octobre 2026. La comparaison honnête consiste donc à l'exécuter vous-même :
 
@@ -63,7 +63,7 @@ Nous n'avons pas trouvé d'offre managée/SaaS commerciale spécifique pour Foca
 - **RAD n'est généralement pas moins cher en valeur absolue qu'un VPS nu — la différence réside dans ce qui est géré pour vous.** Le prix d'un VPS n'inclut pas le temps passé par l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau du système d'exploitation ; le service Cloud SQL managé de RAD (où cette application utilise une base de données), Secret Manager et la surveillance prennent le relais.
 - **Focalboard est un outil open-source d'auto-hébergement de tableaux Kanban et de gestion de projet (une alternative à Trello/Asana/Notion) proposé par Mattermost.** Cela détermine quelle colonne importe le plus : pour la plupart des équipes exécutant ce type d'outil, un fonctionnement prévisible et sans intervention vaut bien plus que d'économiser quelques dollars sur la facture mensuelle.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Focalboard s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une autre option que la réduction de voilure : **supprimer l'intégralité du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un déploiement dont vous n'avez besoin que de manière occasionnelle (préparation d'une certification, démonstration, besoin saisonnier) que de le laisser tourner en continu.
 
@@ -75,7 +75,7 @@ Si Focalboard s'exécute dans **un projet géré par RAD pour vous**, vous dispo
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins où RAD gère uniquement la facturation), et vous devez effectuer la restauration vous-même dans les 30 jours (passé ce délai, Google supprime définitivement le projet). La restauration est soumise aux mêmes règles que la création d'un nouveau projet : votre solde de crédits achetés doit toujours respecter le seuil du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 - **Une limite importante : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression logique Cloud Storage, telle que configurée par le module). N'y comptez donc pas une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket hors du projet). Pour une installation par défaut sans élément irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payer uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE maintient au moins un pod en cours d'exécution, de sorte que Focalboard ne descend jamais à zéro de lui-même. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la solution pour stopper les frais consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -122,7 +122,7 @@ Focalboard s'exécute sous la forme d'un unique workload web Go/React. Le déplo
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

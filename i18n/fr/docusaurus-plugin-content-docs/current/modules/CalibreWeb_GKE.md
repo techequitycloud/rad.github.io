@@ -15,11 +15,11 @@ Ce guide se concentre sur les services cloud utilisés par Calibre-Web et sur la
 
 ---
 
-## What Calibre-Web costs on RAD, and how that compares {#what-calibre-web-costs-on-rad-and-how-that-compares}
+## Ce que coûte Calibre-Web sur RAD, et comparaison {#what-calibre-web-costs-on-rad-and-how-that-compares}
 
 **Calibre-Web sur le module GKE Autopilot de RAD coûte environ 42 $ par mois dans votre propre projet Google Cloud, sans frais de licence supplémentaires** — Calibre-Web est open source. Dans un projet géré par RAD pour vous, le même déploiement est facturé **75 crédits par jour** (environ 2 250 par mois, soit environ 225 $ au prix de la recharge). Vous pouvez aussi consulter le [guide Cloud Run](CalibreWeb_CloudRun.md) pour découvrir l'option la plus économique. Si vous n'avez besoin de Calibre-Web que de temps en temps (études, démo, projet de courte durée), un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, ce qui ramène ce montant mensuel à quelques dollars. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 Calibre-Web étant open source, il n'y a pas de frais de licence. Vous payez pour trois éléments :
 
@@ -50,14 +50,14 @@ Ces tarifs sont les mêmes dans la région africa-south1 (Johannesburg).
 
 - **GKE Autopilot ne descend pas à zéro.** Au moins un pod tourne en permanence, le coût ci-dessus s'applique donc que quelqu'un utilise l'application ou non ; des pods supplémentaires ne sont ajoutés qu'en cas de charge.
 
-### How it compares, for a personal or small-library ebook server {#how-it-compares-for-a-personal-or-small-library-ebook-server}
+### Comparaison pour un serveur d'ebooks personnel ou pour petite bibliothèque {#how-it-compares-for-a-personal-or-small-library-ebook-server}
 
 Calibre-Web ne propose pas d'offre hébergée officielle — il est conçu pour fonctionner avec votre propre bibliothèque Calibre existante, la comparaison réaliste est donc un serveur nu :
 
 - Un droplet Hetzner CPX22 ou DigitalOcean (2 vCPU / 4 Go, environ 24 $/mois) ou un e2-standard-2 de GCP (2 vCPU / 8 Go, environ 49 $/mois) le fera tourner confortablement — surdimensionné pour l'empreinte de 1 vCPU / 1 Go de Calibre-Web ici, une classe d'instance plus petite et moins chère conviendrait tout aussi bien.
 - Sur un VPS nu, vous êtes propriétaire du système d'exploitation, des correctifs de sécurité et de votre propre politique de sauvegarde. Le module de RAD vous fournit la puissance de calcul, Secret Manager et Cloud Monitoring déjà connectés, moyennant les frais de module et l'utilisation Google Cloud ci-dessus.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Calibre-Web s'exécute dans **un projet géré par RAD pour vous**, la suppression du projet entier — plutôt que la suppression de ce seul module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est prélevé pendant cette attente. Contrairement à la suppression d'un module unique, cela ne supprime pas Cloud SQL, une machine virtuelle ou la ressource de calcul une par une : c'est le projet tout entier qui s'arrête simplement.
 
@@ -69,7 +69,7 @@ Si Calibre-Web s'exécute dans **un projet géré par RAD pour vous**, la suppre
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois la fenêtre de restauration de 30 jours passée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.
 
@@ -116,7 +116,7 @@ Calibre-Web s'exécute en tant que charge de travail unique avec état. Elle ne 
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

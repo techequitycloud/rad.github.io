@@ -15,11 +15,11 @@ Ce guide se concentre sur les services cloud utilisés par Healthchecks et sur l
 
 ---
 
-## What Healthchecks costs on RAD, and how that compares {#what-healthchecks-costs-on-rad-and-how-that-compares}
+## Ce que coûte Healthchecks sur RAD, et comment cela se compare {#what-healthchecks-costs-on-rad-and-how-that-compares}
 
 **Exécuter Healthchecks sur Cloud Run dans votre propre projet Google Cloud coûte environ 115,17 $/mois en frais Google Cloud**, en plus de frais de module RAD uniques de 75 crédits prélevés une seule fois au moment du déploiement. Healthchecks est l'une des rares applications de cette liste à disposer d'un SaaS hébergé officiel géré par le même projet — Healthchecks.io — ce qui permet une comparaison directe et nominative. Dans un projet géré par RAD, les frais de module tombent à 67,5 crédits (10 % de moins) et le coût de fonctionnement est facturé en crédits à l'heure au lieu d'être facturé directement par Google — voir [Pause it for free](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) ci-dessous pour le seul avantage géré par qu'un VPS auto-hébergé ne peut pas égaler — ou consultez le [guide GKE](Healthchecks_GKE.md) si vous préférez l'exécuter sur Kubernetes.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
@@ -40,13 +40,13 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 | Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $ |
 | **Total** | **115,17 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - **Tarification propre de Healthchecks.io (vérifiée depuis sa page de tarification le 8 octobre 2026) : Hobbyist à 0 $/mois, Supporter à 5 $/mois, Business à 20 $/mois et Business Plus à 80 $/mois** (les deux forfaits payants proposent également une réduction de 20 % en cas de paiement annuel).
 - Le coût de fonctionnement sur votre propre projet avec RAD inclut ici une instance Cloud SQL Postgres dédiée et un petit serveur de fichiers NFS, que les paliers hébergés de Healthchecks.io intègrent dans leur propre infrastructure au lieu de vous les facturer séparément.
 - Une alternative en VPS autogéré : Hetzner CPX22 (2 vCPU / 4 Go) coûte environ 24 $/mois, un Droplet DigitalOcean 2 vCPU / 4 Go est au même tarif de 24 $/mois, et une instance GCP Compute Engine e2-standard-2 (2 vCPU / 8 Go) coûte environ 49 $/mois — moins cher que la pile gérée de RAD et que le palier Business de Healthchecks.io, mais sans aucun des correctifs, sauvegardes gérées ou outils de surveillance inclus dans les deux autres options.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est le principal avantage d'un projet géré par RAD, et cela ne coûte rien lorsqu'il est en pause.
 Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — bénéficiant de la suppression réversible (soft delete) de 30 jours propre à Google. Contrairement à la suppression d'un module unique, cela ne détruit **pas** Cloud SQL, une quelconque VM ou la ressource de calcul une par une : le tout s'arrête simplement et rien n'est facturé pendant l'attente, car la facturation est déjà dissociée.
@@ -59,7 +59,7 @@ Ce que cela nécessite : vous devez être propriétaire du projet (et non d'un p
 
 Un vrai manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Healthchecks et que vous souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un bucket hors du projet) avant la suppression. Pour une installation par défaut sans élément irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois les 30 jours écoulés sur un projet géré par RAD, il n'y a pas de pause gratuite : la suppression supprime définitivement les ressources, et ramener Healthchecks implique de tout redéployer à partir de zéro. Cela coûte 75 crédits (les frais de module ; les builds sont inclus).
 
@@ -101,7 +101,7 @@ Healthchecks s'exécute sous forme de conteneur Django/uWSGI sur Cloud Run v2. L
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

@@ -15,13 +15,13 @@ Ce guide se concentre sur les services cloud utilisés par Cloudreve et sur la m
 
 ---
 
-## What Cloudreve costs on RAD, and how that compares {#what-cloudreve-costs-on-rad-and-how-that-compares}
+## Ce que coûte Cloudreve sur RAD et comment cela se compare {#what-cloudreve-costs-on-rad-and-how-that-compares}
 
 **Cloudreve sur le module GKE Autopilot de RAD coûte environ 42,08 $ par mois dans un projet Google Cloud qui vous appartient, plus des frais de module uniques de 75 crédits (7,50 $).** Cloudreve est une plateforme open source d'hébergement cloud et de partage de fichiers auto-hébergée. Pour un coût minimal, le [guide Cloud Run](Cloudreve_CloudRun.md) exécute le même Cloudreve pour environ 32,57 $ par mois ; ne choisissez GKE ici que si Cloudreve doit rester en permanence, s'étendre sur plusieurs réplicas (pods) ou s'exécuter à côté d'autres charges de travail Kubernetes.
 
 Si Cloudreve n'est nécessaire que de temps en temps — pour une démo, un essai, une charge de travail saisonnière ou d'étude —, un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, ce qui fait tomber ces 42,08 $ à quelques dollars par mois. Voir **Pausez-le gratuitement**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD |
 |---|---|---|
@@ -46,12 +46,12 @@ Votre premier déploiement réussi sur RAD est exempt des frais de module, quel 
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre unique cluster, sinon ~73 $ |
 | **Total** | **environ 42,08 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - Exécutez-le vous-même : un VPS exécutant Cloudreve et son propre back-end de stockage coûte moins cher en espèces : une instance Hetzner CPX22 ou DigitalOcean 2 vCPU / 4 Go revient à environ 24 $ par mois, ou une instance GCP `e2-standard-2` à environ 49 $ par mois — sans compter votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL, Secret Manager et la surveillance gérés par RAD prennent en charge pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure brute en termes financiers — ce n'est généralement pas le cas. La différence réside dans ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de suspendre Cloudreve gratuitement au lieu de payer pour de la capacité inactive (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Cloudreve s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien au-delà de la réduction à zéro (scaling to zero) : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour presque rien.** Cette approche convient beaucoup mieux à un Cloudreve dont vous n'avez besoin que ponctuellement qu'un fonctionnement continu.
 
@@ -63,7 +63,7 @@ Si Cloudreve s'exécute dans **un projet géré par RAD**, vous disposez d'une s
 - **Ce que cela nécessite.** Vous devez posséder le projet (et non un projet importé « bring-your-own » pour lequel RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimum du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 - **Une lacune réelle : le seau (bucket) de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce / soft delete de Cloud Storage, tel que configuré par le module) ; ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Cloudreve et souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un autre bucket) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE Autopilot maintient au moins un pod en cours d'exécution, de sorte qu'il ne descend jamais à zéro de lui-même. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la seule façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous en avez besoin.**
 
@@ -109,7 +109,7 @@ Cloudreve s'exécute sous la forme d'un unique binaire Go servant à la fois l'i
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region $REGION --project $PROJECT` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

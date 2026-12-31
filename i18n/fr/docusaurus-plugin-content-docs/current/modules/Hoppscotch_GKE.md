@@ -15,11 +15,11 @@ Ce guide se concentre sur les services cloud utilisés par Hoppscotch ainsi que 
 
 ---
 
-## What Hoppscotch costs on RAD, and how that compares {#what-hoppscotch-costs-on-rad-and-how-that-compares}
+## Ce que coûte Hoppscotch sur RAD, et comment cela se compare {#what-hoppscotch-costs-on-rad-and-how-that-compares}
 
 **Hoppscotch sur le module GKE de RAD coûte environ 24 $ par mois dans votre propre projet, plus des frais de module de 40 crédits (4 $) par déploiement.** Si vous n'en avez besoin que ponctuellement, consultez la section « Mettre en pause gratuitement » ci-dessous pour cesser de payer sans perdre votre configuration. Hoppscotch est également disponible en tant que module Cloud Run, qui représente l'option la plus économique (environ 17 $/mois) car il passe à zéro entre les requêtes au lieu de mobiliser l'allocation d'un cluster — consultez le guide Cloud Run sauf si vous utilisez déjà GKE Autopilot pour d'autres applications.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
@@ -44,13 +44,13 @@ Votre premier déploiement réussi sur RAD est exonéré des frais de module, qu
 | Frais de gestion du cluster GKE | partagés entre toutes les applications GKE du projet ; 0 $ s'il s'agit de votre unique cluster, sinon ~73 $ |
 | **Total** | **environ 24,04 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - Il n'existe pas de solution SaaS hébergée officielle pour le frontend Hoppscotch auto-hébergé qui permette une comparaison directe — les offres cloud de Postman constituent un produit fermé différent —, la comparaison la plus honnête est donc celle d'un serveur nu (bare metal / VPS).
 - Le frontend de Hoppscotch est léger (1 vCPU, 0,5 Go), de sorte qu'un VPS moins cher ou plus petit que ceux présentés ci-dessous suffit à l'exécuter ; à titre de référence, un droplet Hetzner CPX22 ou DigitalOcean 2 vCPU / 4 Go coûte environ 24 $/mois et une instance GCP Compute Engine e2-standard-2 environ 49 $/mois.
 - Ce que RAD apporte par rapport à un VPS nu inclut la gestion des certificats TLS, un accès délimité par l'IAM, Secret Manager et la surveillance (monitoring) ; ce module ne comportant pas de base de données à administrer, l'écart réside principalement dans l'identité et l'observabilité plutôt que dans l'administration de bases de données.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Hoppscotch s'exécute dans un projet géré par RAD et que vous prévoyez d'y revenir — entre deux cours, lors d'une période creuse ou tout simplement si vous ne savez pas encore si vous en aurez besoin le mois prochain —, c'est la meilleure option, et elle ne coûte presque rien.
 
@@ -64,7 +64,7 @@ Prérequis : vous devez être propriétaire du projet (et non d'un projet dont R
 
 Un point important à noter : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle qu'elle est configurée par le module). Par conséquent, ne comptez pas sur ce bucket une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Hoppscotch ne conservant que très peu d'état côté serveur (les collections et environnements résident principalement dans le navigateur), il y a peu de données à perdre pour une installation par défaut.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois la période de 30 jours susmentionnée écoulée, la solution de repli consiste à supprimer purement et simplement Hoppscotch et à le redéployer ultérieurement.
 
@@ -110,7 +110,7 @@ Services délibérément **non** utilisés : **Cloud SQL** (`database_type = "NO
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 

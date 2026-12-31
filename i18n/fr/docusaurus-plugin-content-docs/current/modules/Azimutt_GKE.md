@@ -15,13 +15,13 @@ Ce guide se concentre sur les services cloud utilisés par Azimutt et sur la man
 
 ---
 
-## What Azimutt costs on RAD, and how that compares {#what-azimutt-costs-on-rad-and-how-that-compares}
+## Ce que coûte Azimutt sur RAD, et comment cela se compare {#what-azimutt-costs-on-rad-and-how-that-compares}
 
 **Azimutt sur le module GKE Autopilot de RAD coûte environ 136 $ par mois dans un projet dont vous êtes propriétaire, sans frais de licence pour le logiciel lui-même.** RAD facture des frais de module uniques de 175 crédits (17,50 $ au prix de la recharge) dans un projet dont vous êtes propriétaire, et de 157,5 crédits (10 % de moins) dans un projet géré par RAD. GKE convient à Azimutt lorsqu'il doit rester opérationnel en continu ou s'adapter à la volée sur plusieurs réplicas ; pour un coût minimal, le [module Cloud Run](Azimutt_CloudRun.md) exécute le même Azimutt pour environ 89 $ par mois. Les chiffres sont valables au 8 octobre 2026 ; les sources sont répertoriées à la fin de cette section.
 
 Si vous n'en avez besoin qu'occasionnellement — préparation d'une certification, démo, besoin saisonnier — un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que ces quelque 136 $ par mois se réduisent presque à néant. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 Vous payez pour trois éléments :
 
@@ -45,13 +45,13 @@ Vous payez pour trois éléments :
 | Frais de gestion du cluster GKE | 0 $ s'il s'agit de votre seul cluster Autopilot/zonal sur le compte de facturation, sinon environ 73 $ (partagé entre toutes les applications GKE du projet) |
 | **Total** | **environ 136 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 - **Aucun concurrent SaaS de grande marque ne correspond exactement à Azimutt, la comparaison honnête est donc un serveur autogéré classique.** En exécutant vous-même le même logiciel open source, un Hetzner CPX22 (2 vCPU / 4 Go, environ 24 $/mois) ou un Droplet DigitalOcean 2 vCPU / 4 Go (également 24 $/mois) offre un format comparable ; un e2-standard-2 de GCP Compute Engine (2 vCPU / 8 Go) coûte environ 49 $/mois.
 - **RAD n'est pas moins cher qu'un VPS nu en termes pécuniaires, et ne cherche pas à l'être.** Ce que RAD ajoute pour un prix similaire, c'est une base de données gérée, Secret Manager pour les identifiants et une surveillance qu'il vous appartiendrait autrement de configurer, de patcher et de sauvegarder vous-même.
 - **Le temps propre de l'administrateur est le coût réel qu'un VPS ne montre pas.** Les correctifs de sécurité, les sauvegardes et les mises à niveau de version sur un serveur nu représentent un travail que quelqu'un doit continuellement effectuer ; les services gérés de RAD absorbent cette charge.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Azimutt s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour presque rien.** Cette approche convient bien mieux à un usage occasionnel — préparation d'une certification, démo, besoin saisonnier — que l'exécution continue d'Azimutt.
 
@@ -62,7 +62,7 @@ Si Azimutt s'exécute dans **un projet géré par RAD pour vous**, vous disposez
 - **Prérequis.** Vous devez posséder le projet (et non un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement —, et la restauration est assimilée à la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimum du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et des démos). Selon Google, la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 - **Une lacune notable : les sauvegardes ne survivent pas.** Tout ce qu'Azimutt écrit dans un compartiment de sauvegarde à l'intérieur du projet ne doit pas être considéré comme garanti une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours — ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde en dehors du projet (vers Google Drive ou un compartiment externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 C'est la solution de repli pour un projet dont vous êtes propriétaire, ou une fois la fenêtre de restauration de 30 jours ci-dessus expirée : **supprimer le déploiement et le déployer à nouveau lorsque vous en aurez besoin.**
 
@@ -108,7 +108,7 @@ Azimutt s'exécute sous la forme d'une unique charge de travail web Elixir/Phoen
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
