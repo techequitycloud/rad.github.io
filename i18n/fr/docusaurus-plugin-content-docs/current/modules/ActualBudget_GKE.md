@@ -3,138 +3,129 @@ title: "ActualBudget sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement d'ActualBudget sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/ActualBudget_GKE.md @ d8297b62 sha256:bcaf5ff8cb07 -->
+<!-- translated-from: docs/modules/ActualBudget_GKE.md @ 2ea88681 sha256:40e9508e171d -->
 
 # ActualBudget sur GKE Autopilot {#actualbudget-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/ActualBudget_GKE.png" alt="ActualBudget sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Actual Budget est une application de finances personnelles axée sur la confidentialité et le local-first, construite autour de la budgétisation par enveloppes à base zéro. Le composant `actual-server` est un serveur de synchronisation Node.js léger qui stocke chaque budget sous forme de fichier SQLite et le synchronise entre l'interface web, les clients de bureau et mobiles. Ce module déploie ActualBudget sur **GKE Autopilot** en tant que **StatefulSet** avec un PVC de bloc par pod, sur la base de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+Actual Budget est une application de finances personnelles axée sur la confidentialité et le mode local d'abord, construite autour de la budgétisation par enveloppes à base zéro. Le composant `actual-server` est un serveur de synchronisation Node.js léger qui stocke chaque budget sous forme de fichier SQLite et le synchronise sur l'interface Web, le bureau et les clients mobiles. Ce module déploie ActualBudget sur **GKE Autopilot** en tant que **StatefulSet** doté d'une PVC de bloc par pod, par-dessus le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud qu'ActualBudget utilise et sur la manière de les explorer et de les opérer depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque application GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par ActualBudget et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — identité de charge de travail (Workload Identity), Ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
-## Ce que coûte ActualBudget sur RAD, et comment cela se compare {#what-actualbudget-costs-on-rad-and-how-that-compares}
+## Ce qu'ActualBudget coûte sur RAD, et comparaison {#what-actualbudget-costs-on-rad-and-how-that-compares}
 
-**Le module GKE Autopilot d'ActualBudget sur RAD coûte environ 42 $ US par mois dans un projet que vous possédez, sans frais de licence pour le logiciel lui-même.** RAD facture des frais de module uniques de 75 crédits (7,50 $ US au prix de la recharge) dans un projet que vous possédez, et de 67,5 crédits (10 % de moins) dans un projet géré par RAD. GKE convient à ActualBudget qui doit rester opérationnel en continu ou s'adapter à travers les pods ; pour le coût le plus bas, le [module Cloud Run](ActualBudget_CloudRun.md) exécute le même ActualBudget pour environ 19 $ US par mois. Les chiffres sont valables au 8 octobre 2026 ; les sources sont listées à la fin de cette section.
+**ActualBudget sur le module GKE Autopilot de RAD coûte environ 42 $ US par mois dans un projet qui vous appartient, sans frais de licence pour le logiciel lui-même.** RAD facture des frais de module uniques de 75 crédits (7,50 $ US au prix de la recharge) dans un projet qui vous appartient, et de 67,5 crédits (10 % de moins) dans un projet géré par RAD. GKE convient à ActualBudget lorsqu'il doit rester opérationnel en continu ou s'étendre sur plusieurs pods ; pour un coût minimal, le [module Cloud Run](ActualBudget_CloudRun.md) exécute le même ActualBudget pour environ 19 $ US par mois. Les chiffres sont valables au 8 octobre 2026 ; les sources sont répertoriées à la fin de cette section.
 
-Si vous n'en avez besoin qu'occasionnellement — pour préparer une certification, une démo, un besoin saisonnier — un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que les quelque 42 $ US par mois deviennent presque rien. Voir **Mettez-le en pause gratuitement**, ci-dessous.
+Si vous n'en avez besoin que de manière occasionnelle — préparation d'une certification, démo, besoin saisonnier —, un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, de sorte que les 42 $ US par mois se réduisent presque à néant. Voir **Mettre en pause gratuitement**, ci-dessous.
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
-Vous payez pour trois choses :
+Vous payez pour trois éléments :
 
-| | Dans un projet Google Cloud que vous possédez | Dans un projet que RAD gère pour vous |
+| | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par vos soins via RAD |
 |---|---|---|
-| Frais de module, une fois par déploiement | 75 crédits (7,50 $ US au prix de la recharge) | 67,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés pour le temps de build à la minute | Idem |
-| Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ 42 $ US par mois pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **75 crédits par jour**, environ 2 250 par mois (environ 225 $ US au prix de la recharge ; estimé à partir des prix catalogue de Google, et incluant les frais de cluster) |
-| Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum acheté est détenu en réserve |
+| Frais de module, uniques par déploiement | 75 crédits (7,50 $ US au prix de la recharge) | 67,5 crédits (10 % de moins) |
+| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Coût de fonctionnement Google Cloud | Facturé par Google sur votre propre compte de facturation, environ 42 $ US par mois pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **75 crédits par jour**, soit environ 2 250 par mois (environ 225 $ US au prix de la recharge ; estimé à partir des prix publics de Google, incluant les frais de cluster) |
+| Propriété | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous bénéficiez d'un accès à la console et un solde minimal acheté est conservé en réserve |
 
-**Pourquoi les deux colonnes diffèrent.** Le chiffre géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ US par mois) et la fondation partagée du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que le chiffre du projet propre suppose. Il est estimé à partir des prix catalogue de Google, car il n'y a pas encore suffisamment d'historique GKE géré par RAD pour le mesurer, de sorte que la confirmation de déploiement ne le cite pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
+**Pourquoi les deux colonnes diffèrent.** Le montant géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ US par mois) et le socle partagé du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que suppose le chiffre pour un projet propre. Ce montant est estimé à partir des prix publics de Google, car l'historique GKE géré par RAD est encore insuffisant pour le mesurer exactement ; la confirmation du déploiement ne l'affiche donc pas. Une seconde application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+Votre premier déploiement réussi sur RAD est exempt des frais de module, quel que soit leur montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
 
-10 crédits coûtent 1 $ US pour une recharge unique, et moins pour un plan mensuel.
+10 crédits coûtent 1 $ US lors d'une recharge ponctuelle, et moins sur un abonnement mensuel.
 
-**Coût d'exécution par défaut dans votre propre projet** (us-central1, prix catalogue Google) :
+**Coût de fonctionnement par défaut dans votre propre projet** (us-central1, prix publics de Google) :
 
-| Ressource (module par défaut) | Par mois |
+| Ressource (par défaut du module) | Par mois |
 |---|---|
-| Pod GKE Autopilot, 1x vCPU / 1 GiB | 36,08 $ US |
+| Pod GKE Autopilot, 1 vCPU / 1 Gio | 36,08 $ US |
 | Cloud NAT et réseau | 5 $ US |
 | Cloud Storage (modules complémentaires, sauvegardes) | 1 $ US |
-| Frais de gestion du cluster GKE | 0 $ US si c'est votre seul cluster Autopilot/zonal sur le compte de facturation, sinon environ 73 $ US (partagés entre toutes les applications GKE du projet) |
+| Frais de gestion du cluster GKE | 0 $ US s'il s'agit de votre seul cluster Autopilot/zonal sur le compte de facturation, sinon environ 73 $ US (partagé entre toutes les applications GKE du projet) |
 | **Total** | **environ 42 $ US** |
 
-### Comment cela se compare {#how-it-compares}
+### Comparaison {#how-it-compares}
 
-- YNAB (You Need A Budget), l'application de budgétisation payante la plus connue dans la même catégorie, facture **14,99 $/mois** (ou 109 $/an, soit environ 9,08 $/mois) par personne — et ce n'est qu'une licence logicielle, sans infrastructure propre derrière.
-- **RAD exécute le projet open-source lui-même, et non une location hébergée par un fournisseur.** Vous obtenez le même logiciel, sous votre propre infrastructure (ou celle de RAD), au lieu d'un abonnement par siège ou par utilisation qui augmente indépendamment de ce que vous utilisez réellement.
-- **Par rapport à un serveur auto-géré nu :** C'est une charge de travail plus petite qu'un VPS standard de 2 vCPU, donc l'exécuter vous-même sur une classe moins chère et plus petite qu'un Hetzner CPX22 ou un DigitalOcean 2 vCPU/4 Go Droplet (tous deux environ 24 $/mois) suffirait, pour nettement moins que cela. RAD n'est pas moins cher en termes d'argent — la différence est la base de données gérée, Secret Manager et la surveillance qui viennent avec le module au lieu d'être votre propre travail.
+- YNAB (You Need A Budget), l'application de budgétisation payante la plus connue dans la même catégorie, facture **14,99 $/mois** (ou 109 $/an, soit environ 9,08 $/mois) par personne — et il ne s'agit que d'une licence logicielle, sans aucune infrastructure sous-jacente qui vous appartienne.
+- **RAD exécute le projet open source lui-même, et non l'environnement hébergé d'un fournisseur.** Vous obtenez le même logiciel, hébergé sur votre propre infrastructure (ou celle de RAD), au lieu d'un abonnement par utilisateur ou basé sur l'utilisation qui augmente indépendamment de votre consommation réelle.
+- **Par rapport à un serveur nu autogéré :** C'est une charge de travail plus légère qu'un VPS standard à 2 vCPU ; l'exécuter vous-même sur une catégorie moins chère et plus petite qu'un Hetzner CPX22 ou qu'un droplet DigitalOcean 2 vCPU / 4 Go (tous deux à environ 24 $/mois) conviendrait parfaitement, pour un coût sensiblement inférieur. RAD n'est pas moins cher en termes monétaires bruts — la différence réside dans la base de données gérée, Secret Manager et la surveillance (monitoring) inclus dans le module au lieu d'être à votre charge.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si ActualBudget s'exécute dans **un projet que RAD gère pour vous**, vous avez une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet, et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à une utilisation occasionnelle — étudier pour une certification, une démo, un besoin saisonnier — que d'exécuter ActualBudget en continu.
+Si ActualBudget s'exécute dans **un projet géré par RAD**, vous disposez d'une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'entiereté du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un usage occasionnel — préparation d'une certification, démonstration, besoin saisonnier — que l'exécution en continu d'ActualBudget.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront exploitables après sa restauration ; on ne peut donc pas compter sur cette méthode pour récupérer un projet supprimé. Avant toute suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si la restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet purement et simplement. Google ne le supprime pas immédiatement : il conserve le projet, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne détruit pas la base de données, aucune VM ou la ressource de calcul une par une — l'ensemble du projet s'arrête simplement, et rien n'est facturé entre-temps.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes ne survivent pas.** Tout ce qu'ActualBudget écrit dans un bucket de sauvegarde à l'intérieur du projet est très probablement perdu dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours — la suppression logicielle de Cloud Storage est explicitement désactivée pour ce bucket. Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google ne le supprime pas immédiatement : le projet est conservé et récupérable pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est engendré pendant cette période d'attente. Contrairement à la suppression d'un module unique, cela ne détruit pas la base de données, les machines virtuelles ou les ressources de calcul une par une : l'ensemble du projet s'arrête simplement et rien n'est facturé entre-temps.
+- **La restauration est une vérification, non un reconstruction.** Dans un délai de 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à lancer un **Update** (Mise à jour) sur chaque déploiement pour confirmer que tout est revenu en place. Rien n'ayant été détruit individuellement, cette mise à jour retrouve les ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte généralement aucun crédit.
+- **Prérequis.** Vous devez posséder le projet (et non un simple projet dont RAD gère la facturation), vous devez effectuer la restauration vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement — et la restauration est assimilée à la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (les 100 crédits du palier bac à sable utilisé pour la plupart des études et démos conviennent). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les sauvegardes ne survivent pas.** Tout ce qu'ActualBudget écrit dans un bucket de sauvegarde à l'intérieur du projet ne doit pas être considéré comme sûr une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours — ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique de Cloud Storage, telle que configurée par le module). Quiconque a personnalisé son déploiement et souhaite conserver ce travail doit copier une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune incidence.
 
-### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Ne payer que pendant l'utilisation, autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-C'est la solution de repli pour un projet que vous possédez, ou une fois que la fenêtre de restauration de 30 jours ci-dessus est passée : **supprimez le déploiement, et redéployez-le lorsque vous en aurez à nouveau besoin.**
+C'est la solution de repli pour un projet qui vous appartient, ou une fois la période de restauration de 30 jours dépassée : **supprimer le déploiement et le redéployer lorsque vous en avez à nouveau besoin.**
 
-- **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont inclus) : 75 crédits (7,50 $ US) dans votre propre projet, ou 67,5 crédits dans un projet géré par RAD, car RAD reconstruit les ressources à partir de zéro. La suppression permet d'économiser de l'argent une fois qu'ActualBudget resterait inutilisé assez longtemps pour compenser ce coût de redéploiement par rapport à son propre coût d'exécution — environ 6 jours ou plus dans votre propre projet (1,40 $ US/jour) ou 1 jour ou plus dans un projet géré par RAD (75 crédits/jour).
-- **Le cluster GKE lui-même est une infrastructure partagée.** Si une autre application utilise le même cluster Autopilot, la suppression d'ActualBudget seule ne sauve que son propre pod ; les frais de gestion du cluster ne diminuent que lorsque rien d'autre dans le projet n'en a besoin.
-- **Conservez d'abord vos données.** Tout ce qu'ActualBudget écrit dans un bucket de sauvegarde à l'intérieur du déploiement est supprimé avec lui — copiez la dernière sauvegarde (vers Google Drive, ou un bucket que vous conservez) avant de supprimer si vous voulez la conserver.
-- **RAD ne recrée pas un déploiement supprimé pour vous.** Vous saisissez à nouveau les paramètres lorsque vous redéployez.
+- **Coût d'un redéploiement.** À nouveau les frais de module (les builds sont inclus) : 75 crédits (7,50 $ US) dans votre propre projet, ou 67,5 crédits dans un projet géré par RAD, car RAD reconstruit les ressources de zéro. La suppression permet de faire des économies dès lors qu'ActualBudget resterait inactif assez longtemps pour amortir ce coût de redéploiement par rapport à ses propres frais de fonctionnement — soit environ 6 jours ou plus dans votre propre projet (1,40 $ US/jour) ou 1 jour ou plus dans un projet géré par RAD (75 crédits/jour).
+- **Le cluster GKE lui-même est une infrastructure partagée.** Si une autre application utilise le même cluster Autopilot, la suppression d'ActualBudget seul n'économise que son propre pod ; les frais de gestion du cluster ne diminuent que lorsque plus rien d'autre dans le projet n'en a besoin.
+- **Conservez vos données au préalable.** Tout ce qu'ActualBudget écrit dans un bucket de sauvegarde au sein du déploiement est supprimé avec lui — copiez la dernière sauvegarde à l'extérieur (sur Google Drive ou un bucket que vous conservez) avant la suppression si vous souhaitez la garder.
+- **RAD ne recrée pas pour vous un déploiement supprimé.** Vous devez saisir à nouveau les paramètres lors du redéploiement.
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
-- **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant dispose d'ActualBudget dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
-- **Environnements gérés, pour les sociétés de conseil.** Un partenaire exécute ActualBudget pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible, la facturation est suspendue et les données sont conservées, afin que personne ne reçoive de frais inattendus. À la fin, le partenaire transfère le projet et les déploiements deviennent la propriété du client.
+- **Sessions de lab (pour la formation).** Un formateur anime une session pour un groupe. Chaque participant dispose d'ActualBudget dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance l'ensemble des places, soit chaque participant paie pour sa propre utilisation. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
+- **Environnements gérés (pour les cabinets de conseil).** Un partenaire exécute ActualBudget pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement ses comptes avec le client. Si le solde du portefeuille s'épuise, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de frais imprévus. À la fin, le partenaire transfère le projet et les déploiements deviennent la propriété exclusive du client.
 
-Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR, par carte, virement bancaire ou argent mobile.
+Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF, le NGN, le GHS, le KES et le ZAR, par carte bancaire, virement ou paiement mobile.
 
-**Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais de RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [Tarification YNAB](https://www.ynab.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
+**Sources (8 octobre 2026) :** Prix publics de Google Cloud issus de l'API Cloud Billing Catalog ; tarifs de RAD et estimation des crédits journaliers issus de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [Tarifs YNAB](https://www.ynab.com/pricing). Les prix sont susceptibles de changer ; vérifiez chaque source avant de vous fier à un montant.
 
 ## 1. Vue d'ensemble {#1-overview}
 
-ActualBudget s'exécute comme une seule charge de travail Node.js `actual-server`. Parce qu'il gère son propre stockage SQLite, le déploiement relie un ensemble délibérément restreint de services Google Cloud :
+ActualBudget s'exécutant sous la forme d'une unique charge de travail Node.js `actual-server`. Comme il gère son propre stockage SQLite, le déploiement associe un ensemble volontairement restreint de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods `actual-server`, 1 vCPU / 1 GiB par défaut, réplica unique (`min = max = 1`) exécuté en tant que **StatefulSet** |
-| Base de données | Aucune | Les budgets sont des fichiers SQLite sous `/data` — `database_type = "NONE"` est fixé par `ActualBudget_Common` ; aucune instance Cloud SQL n'est créée |
-| Stockage persistant | PVC Kubernetes (volume de bloc par pod) | `stateful_pvc_enabled = true` par défaut — un PVC `standard-rwo` de 20 Gi monté à `/data` (SQLite a besoin d'un stockage de bloc, pas de GCS FUSE) |
-| Stockage d'objets | Cloud Storage | Un bucket `storage` est toujours déclaré par `ActualBudget_Common` ; il ne se monte à `/data` (via GCS FUSE) que lorsque le PVC de bloc est désactivé |
-| Secrets | Secret Manager | Optionnel — un jeton API de 32 caractères (`enable_api_key`, par défaut `false`) injecté en tant que `ACTUAL_TOKEN` via un Secret Kubernetes natif |
-| Ingress | Kubernetes Service / Gateway API | Par défaut à `service_type = ClusterIP` avec `enable_custom_domain = true` mais aucun domaine configuré — interne uniquement jusqu'à ce que vous ajoutiez un LoadBalancer ou un domaine |
+| Calcul | GKE Autopilot | Pods `actual-server`, 1 vCPU / 1 Gio par défaut, réplica unique (`min = max = 1`) exécuté en tant que **StatefulSet** |
+| Base de données | Aucune | Les budgets sont des fichiers SQLite sous `/data` — `database_type = "NONE"` est figé par `ActualBudget_Common` ; aucune instance Cloud SQL n'est créée |
+| Stockage persistant | Kubernetes PVC (volume de bloc par pod) | `stateful_pvc_enabled = true` par défaut — une PVC de 20 Gio `standard-rwo` montée sur `/data` (SQLite nécessite un stockage de blocs, et non GCS FUSE) |
+| Stockage d'objets | Cloud Storage | Un bucket `storage` est toujours déclaré par `ActualBudget_Common` ; il ne se monte sur `/data` (via GCS FUSE) que lorsque la PVC de bloc est désactivée |
+| Secrets | Secret Manager | Le mot de passe du serveur généré, et un jeton API optionnel de 32 caractères (`enable_api_key`, par défaut `false`) injecté en tant que `ACTUAL_TOKEN` via un Secret Kubernetes natif |
+| Ingress | Service Kubernetes / API Gateway | Public par défaut via une Gateway avec HTTPS sur `<reserved-ip>.nip.io` ; nom de domaine propre optionnel |
 
-**Valeurs par défaut judicieuses à connaître à l'avance :**
+**Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **StatefulSet + PVC de bloc par défaut.** `stateful_pvc_enabled = true` résout automatiquement `workload_type` en `StatefulSet` (pas besoin de définir les deux) et monte un PVC `standard-rwo` de 20 Gi à `/data` avec `fsGroup = 3000`, correspondant à la convention du graphique Helm d'ActualBudget afin que le conteneur (UID 1000/GID 2000) puisse écrire sur le volume. Ceci est délibérément préféré à GCS FUSE car SQLite ne tolère pas bien un répertoire monté en FUSE.
-- **Pas de base de données du tout.** `database_type` est fixé à `NONE` par `ActualBudget_Common` ; il n'y a pas d'instance Cloud SQL, pas de job `db-init`, et `enable_cloudsql_volume` désactive par défaut `false` (pas de sidecar Cloud SQL Auth Proxy).
-- **Redis est désactivé en dur, pas seulement désactivé par défaut.** La variante `main.tf` transmet `enable_redis = false` à la fondation App_GKE inconditionnellement — elle ne transmet **pas** `var.enable_redis` — donc ActualBudget ne reçoit jamais un `REDIS_HOST` sur GKE, quelle que soit la façon dont cette variable est définie.
-- **Réplica unique par conception.** `min_instance_count = 1` et `max_instance_count = 1` — le serveur suppose un accès exclusif à ses fichiers SQLite sur le PVC partagé.
-- **`container_port` est fixé à `5006`** par `ActualBudget_Common` quelle que soit la valeur propre de la variable `container_port` — cette variable est inerte (son texte de description/validation fait référence à un `6333` obsolète, un artefact de copier-coller inoffensif d'un autre module).
-- **Pas de génération d'administrateur/secret.** Le mot de passe du serveur est défini de manière interactive sur l'écran d'intégration de la première exécution — il n'y a pas de credential pré-rempli à récupérer, sauf si `enable_api_key =
-  true` génère un `ACTUAL_TOKEN`.
-- **Les sondes de santé ciblent `/`** — HTTP `GET /` renvoie 200 dès que le serveur Node écoute, aucune authentification requise.
-- **L'exposition prête à l'emploi est interne uniquement.** `service_type` est par défaut `ClusterIP` (pas `LoadBalancer`, contrairement à la plupart des modules d'application GKE) et `enable_custom_domain` est par défaut `true` mais `application_domains` est par défaut `[]` — donc un nouveau déploiement n'a pas de point de terminaison externe accessible tant que vous ne définissez pas `service_type = LoadBalancer` ou ne fournissez pas `application_domains` (plus DNS).
-
----
-
-## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
-
-Toutes les commandes supposent que vous avez exécuté
-`gcloud container clusters get-credentials <cluster> --region <region> --project <project>`
-et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
-
-### A. GKE Autopilot — le StatefulSet ActualBudget {#a-gke-autopilot--the-actualbudget-statefulset}
-
-ActualBudget s'exécute en tant que StatefulSet à réplica unique, ce qui confère à son pod une identité stable (`<statefulset-name>-0`) et relie le même PVC à travers les redémarrages et les mises à jour.
-
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail ActualBudget pour les pods, les révisions et les événements.
+- **StatefulSet + PVC de bloc par défaut.** `stateful_pvc_enabled = true` résout automatiquement
+  `workload_type` en `StatefulSet` (inutile de configurer les deux) et monte une PVC
+  de 20 Gio `standard-rwo` sur `/data` avec `fsGroup = 3000`, respectant la convention du chart Helm d'ActualBudget pour que le conteneur (UID 1000/GID 2000) puisse écrire sur le volume. Ce choix est délibérément privilégié par rapport à GCS FUSE, car SQLite tolère mal un répertoire monté via FUSE.
+- **Aucune base de données.** `database_type` est figé sur `NONE` par `ActualBudget_Common` ;
+  il n'y a pas d'instance Cloud SQL, pas de job `db-init`, et `enable_cloudsql_volume` a pour valeur par défaut `false` (aucun sidecar Cloud SQL Auth Proxy).
+- **Redis est désactivé au niveau matériel, et pas seulement par défaut.** Le variant passe `main.tf`
+  à `enable_redis = false` vers le socle App_GKE de manière inconditionnelle — il ne transmet **pas**
+  `var.enable_redis` —, de sorte qu'ActualBudget ne reçoit jamais de `REDIS_HOST` sur GKE, quelle que soit la configuration de cette variable.
+- **Réplica unique par conception.** `min_instance_count = 1` et `max_instance_count = 1` — le serveur suppose un accès exclusif à ses fichiers SQLite sur la PVC partagée.
+- **`container_port` est figé à `5006`** par `ActualBudget_Common`, indépendamment de la valeur propre de la variable `container_port` — cette variable est inerte (son texte de description/validation fait référence à un ancien `6333`, un artéfact de copier-coller inoffensif provenant d'un autre module).
+- **Le mot de passe du serveur existe avant que le site ne soit accessible.** Un nouveau site démarre avec un mot de passe généré dans Secret Manager (sortie `admin_password_secret`), afin qu'aucun visiteur ne puisse se l'approprier. Un site possédant déjà un mot de passe conserve le sien ; pour celui-ci, ce secret n'est pas utilisé.
+- **Les sondes de santé ciblent `/`** — HTTP `GET /` renvoie 200 dès que le serveur Node est à l'écoute, sans authentification requise.
+- **Public par défaut.** `enable_custom_domain = true` crée une Gateway publique avec HTTPS. Sans `application_domains`, il utilise l'adresse `<reserved-ip>.nip.io`. Pour garder le site interne, configurez `enable_custom_domain = false` et `service_type = "ClusterIP"` ; `ClusterIP` seul ne suffit pas.
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail ActualBudget pour accéder aux pods, révisions et événements.
 - **CLI :**
   ```bash
   kubectl get statefulset,pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Déploiement vs StatefulSet).
+Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment vs StatefulSet) sont gérés.
 
-### B. Volumes persistants — le PVC de bloc `/data` {#b-persistent-volumes--the-data-block-pvc}
+### B. Persistent Volumes — la PVC de bloc `/data` {#b-persistent-volumes--the-data-block-pvc}
 
-Avec `stateful_pvc_enabled = true` (la valeur par défaut), un PersistentVolumeClaim par pod est provisionné et monté à `/data`, où `actual-server` écrit ses bases de données SQLite de budget, ses fichiers serveur et ses fichiers utilisateur. La StorageClass `standard-rwo` par défaut est basée sur SSD (Balanced PD) et utilise le quota régional `SSD_TOTAL_GB` (souvent limité).
+Avec `stateful_pvc_enabled = true` (valeur par défaut), un PersistentVolumeClaim par pod est provisionné et monté sur `/data`, où `actual-server` écrit ses bases de données SQLite de budget, ses fichiers de serveur et ses fichiers utilisateur. Le StorageClass par défaut `standard-rwo` s'appuie sur des SSD (Balanced PD) et consomme le quota régional (souvent restreint) `SSD_TOTAL_GB`.
 
-- **Console :** Kubernetes Engine → Stockage → PersistentVolumeClaims.
+- **Console :** Kubernetes Engine → Storage (Stockage) → PersistentVolumeClaims.
 - **CLI :**
   ```bash
   kubectl get pvc -n "$NAMESPACE"
@@ -144,7 +135,7 @@ Avec `stateful_pvc_enabled = true` (la valeur par défaut), un PersistentVolumeC
 
 ### C. Cloud Storage — le bucket `storage` (solution de repli GCS FUSE) {#c-cloud-storage--the-storage-bucket-gcs-fuse-fallback}
 
-`ActualBudget_Common` déclare toujours un bucket Cloud Storage (`storage`), mais il n'est monté à `/data` via GCS FUSE que lorsque le PVC de bloc est désactivé (`stateful_pvc_enabled = false`). Avec le PVC StatefulSet par défaut en place, ce bucket existe mais n'est pas monté.
+`ActualBudget_Common` déclare toujours un bucket Cloud Storage (`storage`), mais celui-ci n'est monté sur `/data` via GCS FUSE que lorsque la PVC de bloc est désactivée (`stateful_pvc_enabled = false`). Lorsque la PVC StatefulSet par défaut est en place, ce bucket existe mais n'est pas monté.
 
 - **Console :** Cloud Storage → Buckets.
 - **CLI :**
@@ -152,39 +143,41 @@ Avec `stateful_pvc_enabled = true` (la valeur par défaut), un PersistentVolumeC
   gcloud storage buckets list --project "$PROJECT" --filter="name~actualbudget"
   ```
 
-Voir [App_GKE](App_GKE.md) pour le comportement de montage de GCS Fuse et les options CMEK.
+Consultez [App_GKE](App_GKE.md) pour connaître le comportement des points de montage GCS Fuse et les options CMEK.
 
-### D. Secret Manager — jeton API optionnel {#d-secret-manager--optional-api-token}
+### D. Secret Manager — mot de passe du serveur et jeton API optionnel {#d-secret-manager--server-password-and-optional-api-token}
 
-Par défaut, aucun secret n'est créé. Lorsque `enable_api_key = true`, un jeton aléatoire de 32 caractères est généré, stocké dans Secret Manager sous le nom `secret-<prefix>-<app>-api-key`, et injecté dans le pod en tant que variable d'environnement `ACTUAL_TOKEN` via un Secret Kubernetes natif — utile pour les automatisations qui doivent appeler le serveur avant que l'interface utilisateur ne soit configurée.
+Le mot de passe du serveur généré est stocké sous la forme `secret-<prefix>-<app>-admin-password` ; la sortie `admin_password_secret` indique le nom du secret. Il n'est lu que tant que le serveur n'a pas de mot de passe : un mot de passe modifié ultérieurement dans Actual n'est pas réécrit, et modifier le secret ne modifie pas Actual.
 
-- **Console :** Sécurité → Secret Manager.
+Lorsque `enable_api_key = true`, un jeton aléatoire de 32 caractères est également généré, stocké dans Secret Manager sous la forme `secret-<prefix>-<app>-api-key`, et injecté dans le pod en tant que variable d'environnement `ACTUAL_TOKEN` via un Secret Kubernetes natif — destiné aux automatisations.
+
+- **Console :** Security (Sécurité) → Secret Manager.
 - **CLI :**
   ```bash
-  gcloud secrets list --project "$PROJECT" --filter="name~api-key"
+  gcloud secrets list --project "$PROJECT" --filter="name~actualbudget"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
+Consultez [App_GKE](App_GKE.md) pour l'intégration de Secret Store CSI et la rotation des secrets.
 
-### E. Réseau et ingress {#e-networking--ingress}
+### E. Réseau et Ingress {#e-networking--ingress}
 
-La charge de travail est par défaut `service_type = ClusterIP` — aucune IP externe n'est créée prête à l'emploi. `enable_custom_domain = true` provisionne une ressource Kubernetes Gateway API, mais avec `application_domains = []` par défaut, il n'y a pas de noms d'hôtes à router. Définissez `service_type = LoadBalancer` pour une IP externe directe, ou renseignez `application_domains` (avec DNS pointant vers l'IP résultante) pour une passerelle de domaine personnalisé avec un certificat géré.
+Par défaut, une Gateway publique avec HTTPS sur `<reserved-ip>.nip.io` mène au site (`enable_custom_domain = true`) ; le Service sous-jacent est `ClusterIP`. Définissez `application_domains` pour utiliser votre propre domaine. Pour garder le site interne, configurez `enable_custom_domain = false` et `service_type = "ClusterIP"`.
 
-- **Console :** Kubernetes Engine → Services et Ingress ; Services réseau → Équilibrage de charge.
+- **Console :** Kubernetes Engine → Services & Ingress ; Network services (Services réseau) → Load balancing (Équilibrage de charge).
 - **CLI :**
   ```bash
   kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les détails sur les domaines personnalisés, Cloud CDN et les IP statiques.
+Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
 
-Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les métriques GKE sont acheminées vers Cloud Monitoring. Un test de disponibilité optionnel (`uptime_check_config`, désactivé par défaut) nécessite un point de terminaison accessible publiquement, ce que la valeur par défaut `ClusterIP` ne fournit pas.
+La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring. Un test de disponibilité optionnel (`uptime_check_config`, désactivé par défaut) nécessite un point de terminaison accessible publiquement, ce que fournit la Gateway par défaut.
 
-- **Console :** Logging → Explorateur de journaux ; Monitoring → Tableaux de bord / Alertes.
+- **Console :** Logging → Logs Explorer (Explorateur de journaux) ; Monitoring → Dashboards (Tableaux de bord) / Alerting (Alertes).
 - **CLI :**
   ```bash
   gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace_name="'"$NAMESPACE"'"' \
@@ -195,18 +188,19 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 ## 3. Comportement de l'application ActualBudget {#3-actualbudget-application-behaviour}
 
-- **Pas de job d'initialisation.** Il n'y a pas de base de données à amorcer ; le serveur crée ses fichiers SQLite sous `/data` au premier démarrage. Des `initialization_jobs` personnalisés sont acceptés pour les tâches de chargement ou de migration de données, mais aucun n'est fourni par défaut.
-- **Configuration initiale.** Lors du premier accès, l'interface web affiche un écran d'intégration où vous définissez le **mot de passe du serveur** — il n'y a pas de credentials pré-remplis à récupérer. Faites-le immédiatement après avoir rendu le service accessible ; tant qu'un mot de passe n'est pas défini, toute personne pouvant atteindre l'URL peut s'approprier le serveur.
-- **Disposition des données.** `ACTUAL_SERVER_FILES = /data/server-files` (métadonnées du serveur et base de données du compte) et `ACTUAL_USER_FILES = /data/user-files` (données de synchronisation par budget), tous deux sur le montage persistant `/data` (PVC par défaut).
-- **Modèle de synchronisation local-first.** Les clients (web, bureau, mobile) conservent une copie locale complète du budget et n'utilisent le serveur que pour synchroniser les modifications chiffrées entre les appareils — une brève indisponibilité du serveur ne bloque pas le travail dans un client.
-- **Contrainte d'écriture unique, mises à jour sécurisées de StatefulSet.** Le serveur suppose un accès exclusif à ses fichiers SQLite ; maintenez `max_instance_count = 1`. Étant donné que la charge de travail est un StatefulSet avec une identité stable par pod liée au même PVC, la stratégie `RollingUpdate` par défaut remplace le pod unique en place plutôt que de lancer un deuxième pod contre le volume partagé — contrairement aux combinaisons Déploiement+NFS utilisées par d'autres modules de ce dépôt, il n'y a pas de risque de blocage par double montage ici.
-- **Précédence des sondes.** `startup_probe_config` et `health_check_config` (les variables de sonde génériques de haut niveau App_GKE) sont **inertes** pour ActualBudget — la configuration de sonde effective provient toujours des propres variables `startup_probe` / `liveness_probe` d'ActualBudget (transmises via la sortie `config` de `ActualBudget_Common`), qui ciblent toutes deux HTTP `GET /` non authentifié.
-- **Mises à jour de version.** Modifiez `application_version` et réappliquez — Cloud Build produit une nouvelle image et le StatefulSet déploie la nouvelle révision. `latest` construit le `25.7.1` épinglé via l'ARG de build `ACTUALBUDGET_VERSION` spécifique à l'application (pas le `APP_VERSION` générique que la fondation injecte).
-- **Chemin de santé.** Sonde de démarrage : HTTP `GET /`, délai initial de 15 s, délai d'expiration de 10 s, période de 10 s, 10 échecs autorisés. Sonde de vivacité : HTTP `GET /`, délai initial de 30 s, délai d'expiration de 5 s, période de 30 s, 3 échecs autorisés. Les deux renvoient 200 non authentifiés dès que le serveur HTTP écoute.
+- **Aucun job d'initialisation.** Il n'y a pas de base de données à amorcer ; le serveur crée ses fichiers SQLite sous `/data` lors du premier démarrage. Des `initialization_jobs` personnalisés sont acceptés pour le chargement de données ou les tâches de migration, mais aucun n'est fourni par défaut.
+- **Première connexion.** Aucun écran de configuration initiale (onboarding) à compléter. Actual demande uniquement le **mot de passe du serveur**, sans nom d'utilisateur : récupérez-le dans le secret désigné par la sortie `admin_password_secret`, connectez-vous, puis modifiez-le dans Actual.
+- **Pas de réponse claire, pas de démarrage.** Si le conteneur ne parvient pas à déterminer si le serveur possède un mot de passe, il s'arrête et redémarre au lieu d'ouvrir le site ; les lignes de journal commencent par `[admin-first]`.
+- **Agencement des données.** `ACTUAL_SERVER_FILES = /data/server-files` (métadonnées du serveur et base de données des comptes) et `ACTUAL_USER_FILES = /data/user-files` (données de synchronisation par budget), toutes deux situées sur le point de montage persistant `/data` (PVC par défaut).
+- **Modèle de synchronisation local d'abord (local-first).** Les clients (Web, bureau, mobile) conservent une copie locale complète du budget et n'utilisent le serveur que pour synchroniser les modifications chiffrées entre les appareils — une brève indisponibilité du serveur ne bloque pas le travail sur un client.
+- **Contrainte d'écriture unique (single-writer) et mises à jour sécurisées du StatefulSet.** Le serveur suppose un accès exclusif à ses fichiers SQLite ; conservez `max_instance_count = 1`. Comme la charge de travail est un StatefulSet doté d'une identité stable par pod liée à la même PVC, la stratégie par défaut `RollingUpdate` remplace le réplica unique sur place plutôt que de lancer un second pod en parallèle sur le volume partagé — contrairement aux combinaisons Deployment + NFS utilisées par d'autres modules de ce dépôt, il n'y a ici aucun risque de blocage par double montage.
+- **Priorité des sondes.** `startup_probe_config` et `health_check_config` (les variables génériques de sonde du niveau supérieur d'App_GKE) sont **inertes** pour ActualBudget — la configuration effective des sondes provient toujours des variables propres d'ActualBudget `startup_probe` / `liveness_probe` (transmises via la sortie `config` de `ActualBudget_Common`), qui ciblent toutes deux une URL HTTP non authentifiée `GET /`.
+- **Mises à jour de version.** Modifiez `application_version` et appliquez à nouveau — Cloud Build produit une nouvelle image et le StatefulSet déploie la nouvelle révision. `latest` compile la version épinglée `26.12.0` via l'argument de build spécifique à l'application `ACTUALBUDGET_VERSION` (et non l'argument générique `APP_VERSION` injecté par le socle).
+- **Chemin de santé.** Sonde de démarrage (startup probe) : HTTP `GET /`, délai initial de 15 s, délai d'expiration (timeout) de 10 s, période de 10 s, 55 échecs autorisés. Sonde de vivacité (liveness probe) : HTTP `GET /`, délai initial de 30 s, délai d'expiration de 5 s, période de 30 s, 3 échecs autorisés. Toutes deux renvoient 200 sans authentification dès que le serveur HTTP est à l'écoute.
 - **Vérification :**
   ```bash
   kubectl get statefulset,pods,svc -n "$NAMESPACE"
-  POD=$(kubectl get pods -n "$NAMESPACE" -l app=<service-name> -o jsonpath='{.items[0].metadata.name}')
+  POD=$(kubectl get pods -n "$NAMESPACE" -l app=<application-name> -o jsonpath='{.items[0].metadata.name}')
   kubectl port-forward -n "$NAMESPACE" "$POD" 5006:5006 &
   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:5006/   # expect 200
   ```
@@ -215,90 +209,90 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
-Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour ActualBudget sont listés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standard.
+Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour ActualBudget sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
 ### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `actualbudget` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag de version de l'image ; `latest` construit le `25.7.1` épinglé. |
-| `enable_api_key` | `false` | Génère un jeton API de 32 caractères dans Secret Manager et l'injecte en tant que `ACTUAL_TOKEN`. Recommandé pour tout déploiement accessible en dehors du pod/namespace. |
+| `application_version` | `latest` | Tag de version de l'image ; `latest` compile la version épinglée `26.12.0`. |
+| `enable_api_key` | `false` | Génère un jeton API de 32 caractères dans Secret Manager et l'injecte en tant que `ACTUAL_TOKEN`. Recommandé pour tout déploiement accessible en dehors du pod ou de l'espace de noms. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `cpu_limit` | `1000m` | `actual-server` est un processus Node.js léger ; 1 vCPU suffit. |
-| `memory_limit` | `1Gi` | Une mémoire modeste suffit pour les fichiers de budget typiques. |
-| `min_instance_count` | `1` | Maintient l'instance unique chaude et évite les démarrages à froid. |
-| `max_instance_count` | `1` | **Maintenir à 1** — un volume SQLite partagé, un seul rédacteur. |
-| `container_port` | `5006` | Inerte — `ActualBudget_Common` définit toujours le port du conteneur à `5006`. |
+| `memory_limit` | `1Gi` | Une mémoire modeste suffit pour des fichiers de budget classiques. |
+| `min_instance_count` | `1` | Maintient l'instance unique active et évite les démarrages à froid. |
+| `max_instance_count` | `1` | **Conserver à 1** — un seul volume SQLite partagé, un seul rédacteur. |
+| `container_port` | `5006` | Inerte — `ActualBudget_Common` définit toujours le port du conteneur sur `5006`. |
 | `enable_cloudsql_volume` | `false` | Pas de Cloud SQL — laisser `false`. |
-| `enable_image_mirroring` | `true` | Met en miroir `actualbudget/actual-server` dans Artifact Registry pour éviter les limites de débit de Docker Hub. |
+| `enable_image_mirroring` | `true` | Met en miroir `actualbudget/actual-server` dans Artifact Registry pour éviter les limites de taux (rate limits) de Docker Hub. |
 
-### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Back-end GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Accessible de l'extérieur par défaut, conformément à tous les autres modules d'application GKE orientés navigateur. Définissez `ClusterIP` pour le maintenir interne uniquement. |
+| `service_type` | `LoadBalancer` | Accessible de l'extérieur par défaut, conformément à tous les autres modules d'application GKE exposés au navigateur. Pour le garder interne, configurez `ClusterIP` et `enable_custom_domain = false`. |
 | `workload_type` | `null` → `StatefulSet` | Résolution automatique car `stateful_pvc_enabled = true` par défaut. |
-| `session_affinity` | `None` | Pas de routage persistant configuré (le réplica unique rend cela largement discutable). |
+| `session_affinity` | `None` | Aucun routage persistant (sticky sessions) configuré (le réplica unique rend cette option largement superflue). |
 
 ### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `true` | Activé par défaut — la base de données SQLite de budget et les fichiers utilisateur de `actual-server` nécessitent un stockage de bloc, pas GCS FUSE. |
-| `stateful_pvc_size` | `20Gi` | Taille du PVC par pod ; taille pour les bases de données et les fichiers de budget plus les frais généraux. |
-| `stateful_pvc_mount_path` | `/data` | Où `actual-server` persiste sa base de données SQLite, ses fichiers serveur et ses fichiers utilisateur. |
-| `stateful_pvc_storage_class` | `standard-rwo` | PD équilibré basé sur SSD ; utilise le quota `SSD_TOTAL_GB` — remplacez par `standard` (HDD) si ce quota est limité. |
-| `stateful_fs_group` | `3000` | Correspond à la convention `fsGroup` du graphique Helm d'ActualBudget afin que le conteneur (UID 1000/GID 2000) puisse écrire sur le PVC. |
+| `stateful_pvc_enabled` | `true` | Activé par défaut — la base de données de budget SQLite de `actual-server` et les fichiers utilisateur nécessitent un stockage de blocs, et non GCS FUSE. |
+| `stateful_pvc_size` | `20Gi` | Taille de la PVC par pod ; dimensionnez pour les bases de données de budget et les fichiers ainsi que la marge de sécurité. |
+| `stateful_pvc_mount_path` | `/data` | Emplacement où `actual-server` conserve sa base de données SQLite, ses fichiers de serveur et ses fichiers utilisateur. |
+| `stateful_pvc_storage_class` | `standard-rwo` | Balanced PD sur SSD ; consomme le quota `SSD_TOTAL_GB` — remplacez par `rad-hdd-rwo` (HDD) si ce quota est restreint. |
+| `stateful_fs_group` | `3000` | Correspond à la convention `fsGroup` du chart Helm d'ActualBudget pour que le conteneur (UID 1000/GID 2000) puisse écrire sur la PVC. |
 
 ### Groupe 9 — Politiques de fiabilité {#group-9--reliability-policies}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_pod_disruption_budget` | `true` | Activé par défaut (contrairement à la plupart des modules) — protège le réplica unique du StatefulSet pendant une perturbation volontaire du nœud. |
-| `pdb_min_available` | `1` | Nombre minimal de pods disponibles pendant les perturbations volontaires. |
+| `enable_pod_disruption_budget` | `true` | Activé par défaut (contrairement à la plupart des modules) — protège le réplica unique du StatefulSet lors d'une interruption volontaire de nœud. |
+| `pdb_min_available` | `1` | Nombre minimal de pods disponibles lors des interruptions volontaires. |
 
 ### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/`, délai initial de 15 s, 10 échecs | La sonde de démarrage **effective** (voir §3 "Précédence des sondes"). |
+| `startup_probe` | HTTP `/`, délai initial de 15 s, 55 échecs | La sonde de démarrage **effective** (voir la section 3 « Priorité des sondes »). |
 | `liveness_probe` | HTTP `/`, délai initial de 30 s, 3 échecs | La sonde de vivacité **effective**. |
-| `startup_probe_config` / `health_check_config` | HTTP `/` | Déclaré pour la mise en miroir des variables de fondation mais **inerte** pour ActualBudget — utilisez `startup_probe` / `liveness_probe` ci-dessus à la place. |
-| `uptime_check_config` | désactivé | N'activez qu'une fois le point de terminaison accessible publiquement (`LoadBalancer` ou un domaine personnalisé). |
+| `startup_probe_config` / `health_check_config` | HTTP `/` | Déclarées pour la mise en miroir des variables du socle, mais **inertes** pour ActualBudget — utilisez plutôt `startup_probe` / `liveness_probe` ci-dessus. |
+| `uptime_check_config` | désactivé | À activer uniquement une fois que le point de terminaison est accessible publiquement (`LoadBalancer` ou domaine personnalisé). |
 
 ### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `create_cloud_storage` | `true` | Crée toujours le bucket `storage` que `ActualBudget_Common` déclare. |
-| `gcs_volumes` | `[]` | Montages GCS FUSE supplémentaires ; le bucket `storage` ne se monte automatiquement à `/data` que lorsque `stateful_pvc_enabled = false`. |
+| `create_cloud_storage` | `true` | Crée toujours le bucket `storage` déclaré par `ActualBudget_Common`. |
+| `gcs_volumes` | `[]` | Points de montage GCS FUSE supplémentaires ; le bucket `storage` ne se monte automatiquement sur `/data` que lorsque `stateful_pvc_enabled = false`. |
 
 ### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `true` (valeur par défaut de la variable) | **N'a aucun effet** — `main.tf` code en dur `enable_redis = false` à la fondation quelle que soit la valeur de cette variable. |
+| `enable_redis` | `true` (valeur par défaut de la variable) | **N'a aucun effet** — `main.tf` force en dur `enable_redis = false` au niveau du socle, indépendamment de la valeur de cette variable. |
 | `redis_host` / `redis_port` / `redis_auth` | inerte | Non applicable — ActualBudget n'a pas d'intégration Redis sur GKE. |
 
-### Groupe 16 — Backend de base de données {#group-16--database-backend}
+### Groupe 16 — Back-end de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `NONE` (fixe) | `ActualBudget_Common` fixe ceci à `NONE` ; aucune instance Cloud SQL n'est créée quelle que soit cette variable. |
-| `application_database_name` / `application_database_user` | `actualbudgetdb` / `actualbudgetuser` | Transmis pour la compatibilité de la fondation uniquement — non référencé (aucune base de données n'existe). |
+| `database_type` | `NONE` (fixé) | `ActualBudget_Common` fixe cette valeur à `NONE` ; aucune instance Cloud SQL n'est créée, quelle que soit cette variable. |
+| `application_database_name` / `application_database_user` | `actualbudgetdb` / `actualbudgetuser` | Transmises uniquement pour la compatibilité avec le socle — non référencées (aucune base de données n'existe). |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Activé par défaut, mais avec `application_domains = []` la passerelle n'a pas de noms d'hôtes à router tant que vous n'en fournissez pas un. |
-| `application_domains` | `[]` | Renseignez pour exposer ActualBudget via un domaine personnalisé + certificat géré. |
-| `reserve_static_ip` | `true` | Réserve une IP statique même si `service_type` est par défaut `ClusterIP` (aucune IP de LoadBalancer n'est allouée par défaut). |
+| `enable_custom_domain` | `true` | Activé par défaut, mais sans `application_domains = []`, la Gateway n'a aucun nom d'hôte à router tant que vous n'en fournissez pas un. |
+| `application_domains` | `[]` | À renseigner pour exposer ActualBudget via un domaine personnalisé + un certificat géré. |
+| `reserve_static_ip` | `true` | Réserve une IP externe statique. |
 
 Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE.md).
 
@@ -310,27 +304,28 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 | Sortie | Description |
 |---|---|
-| `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Carte des ClusterIP pour les services spécifiques à l'étape. |
+| `service_name` | Nom du Service Kubernetes. |
+| `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
+| `service_cluster_ip` | ClusterIP interne au cluster. |
+| `stage_service_cluster_ips` | Table de correspondances (map) des adresses ClusterIP pour les services spécifiques à chaque étape. |
 | `service_external_ip` | IP externe du LoadBalancer (lorsque `service_type = LoadBalancer` et qu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre ActualBudget. |
+| `service_url` | URL pour accéder à ActualBudget. |
 | `actualbudget_api_key_secret_id` | ID du secret Secret Manager pour la clé API. Vide lorsque `enable_api_key = false`. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du serveur. |
 | `statefulset_name` | Nom du StatefulSet. |
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `storage`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` | Noms des jobs de configuration personnalisés (vide par défaut). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut de la surveillance et canaux. |
+| `initialization_jobs` | Noms de tous les jobs de configuration personnalisés (vide par défaut). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `cicd_configuration` | Statut et détails de la CI/CD (dépôt, déclencheur, registre). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journaux d'audit et statut CMEK. |
 
 ---
 
@@ -339,34 +334,31 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de fondation [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment de la planification — un `StatefulSet` forcé à côté d'un paramètre sans état, IAP sans identités autorisées, `quota_memory_*` donné comme des entiers bruts, un `container_port`/`backup_retention_days` hors de portée. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au moment de la planification (plan-time).** Ce module transmet sa configuration par l'intermédiaire du moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et leurs combinaisons* au moment de la planification — par exemple un `StatefulSet` imposé en même temps qu'un paramètre sans état, IAP sans identités autorisées, `quota_memory_*` fourni sous forme d'entiers bruts, ou une valeur `container_port`/`backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée ; la plupart des erreurs ci-dessous sont ainsi détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si erroné |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `max_instance_count` | `1` | Critique | Plusieurs pods écrivant les mêmes fichiers SQLite sur un volume partagé risquent une corruption/des conflits d'écriture. |
-| Mot de passe du serveur à la première exécution | définir immédiatement | Critique | Tant qu'un mot de passe n'est pas défini, toute personne pouvant atteindre le service peut s'approprier le serveur et ses données budgétaires. |
-| Contenu du PVC `/data` | ne jamais supprimer manuellement | Critique | Le PVC de bloc est la seule copie des bases de données de budget ; le supprimer efface tous les budgets. |
-| `stateful_pvc_enabled` | `true` | Critique | Le désactiver revient à utiliser GCS FUSE à `/data`, qui ne tolère pas SQLite sous de fortes écritures concurrentes. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pod. |
-| `service_type` / `application_domains` | définir l'un pour exposer à l'extérieur | Élevé | Avec les valeurs par défaut (`ClusterIP` + pas de domaines), le service n'est accessible que depuis l'intérieur du cluster. |
-| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Moyen | Utilise le quota `SSD_TOTAL_GB` limité ; remplacer par `standard` (HDD) sur un projet avec des contraintes de quota — SQLite n'a pas besoin d'IOPS SSD. |
-| `enable_redis` | toute valeur — **inerte** | Faible | Tenter d'activer Redis via cette variable n'a aucun effet sur GKE ; `main.tf` le force toujours à s'éteindre. |
-| `container_port` | `5006` (fixe) | Faible | La variable est inerte ; sa propre description/texte de validation fait référence à un numéro de port obsolète et sans rapport. |
-| `startup_probe_config` / `health_check_config` | toute valeur — **inerte** | Faible | Utilisez `startup_probe` / `liveness_probe` à la place pour modifier le timing de la sonde ; ces deux-là sont ignorés pour ActualBudget. |
-| `enable_api_key` | `true` pour l'automatisation sur un point de terminaison accessible | Moyen | Sans `ACTUAL_TOKEN`, l'accès API programmatique repose uniquement sur le mot de passe du serveur. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `max_instance_count` | `1` | Critique | L'écriture simultanée par plusieurs pods des mêmes fichiers SQLite sur un volume partagé expose à des corruptions ou des conflits d'écriture. |
+| Mot de passe serveur généré | se connecter et le modifier | Moyen | Le mot de passe reste lisible dans Secret Manager pour toute personne ayant accès aux secrets du projet tant qu'il n'a pas été modifié dans Actual. |
+| Contenu de la PVC `/data` | ne jamais supprimer manuellement | Critique | La PVC de bloc contient les bases de données de budget actives ; la supprimer efface tous les budgets, et seule la dernière sauvegarde planifiée pourra être restaurée (dans un nouveau site). |
+| `stateful_pvc_enabled` | `true` | Critique | La désactiver bascule sur GCS FUSE à l'emplacement `/data`, ce qui ne tolère pas SQLite en cas d'écritures concurrentes intenses. |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent la planification de tous les pods. |
+| `enable_custom_domain` | `false`, avec `service_type = "ClusterIP"`, pour un site interne | Élevé | Avec les valeurs par défaut, le site est public. Le mot de passe du serveur assure sa protection. |
+| `stateful_pvc_storage_class` | `standard-rwo` (SSD) | Moyen | Consomme le quota restreint `SSD_TOTAL_GB` ; remplacez par `rad-hdd-rwo` (HDD) sur un projet soumis à des quotas stricts — SQLite n'a pas besoin des IOPS des SSD. |
+| `enable_redis` | toute valeur — **inerte** | Faible | Tenter d'activer Redis via cette variable n'a aucun effet sur GKE ; `main.tf` le force toujours à l'arrêt. |
+| `container_port` | `5006` (fixé) | Faible | La variable est inerte ; son texte de description/validation fait référence à un numéro de port obsolète et sans rapport. |
+| `startup_probe_config` / `health_check_config` | toute valeur — **inerte** | Faible | Utilisez plutôt `startup_probe` / `liveness_probe` pour modifier le minutage des sondes ; ces deux-là sont ignorées pour ActualBudget. |
+| `enable_api_key` | `true` pour l'automatisation sur un point de terminaison accessible | Moyen | Sans `ACTUAL_TOKEN`, l'accès programmatique par API repose uniquement sur le mot de passe du serveur. |
+| `backup_retention_days` | `7` (à augmenter pour la production) | Moyen | Trop court pour répondre aux exigences de rétention de conformité. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La configuration d'application spécifique à ActualBudget partagée avec la variante Cloud Run est décrite dans
-**[ActualBudget_Common](ActualBudget_Common.md)**.
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, Ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images —, consultez **[App_GKE](App_GKE.md)**. La configuration applicative spécifique à ActualBudget et partagée avec le variant Cloud Run est décrite dans **[ActualBudget_Common](ActualBudget_Common.md)**.
 
 <!-- related-guides -->
 
-## Guides connexes {#related-guides}
+## Related guides {#related-guides}
 
-- [Lab pratique : ActualBudget sur GKE Autopilot](../labs/ActualBudget_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
+- [Lab pratique : ActualBudget sur GKE Autopilot](../labs/ActualBudget_GKE.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.
 - [ActualBudget sur Google Cloud Run](ActualBudget_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.
 - [ActualBudget Common — Configuration d'application partagée](ActualBudget_Common.md) — la configuration partagée par les deux cibles de déploiement.

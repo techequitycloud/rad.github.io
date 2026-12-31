@@ -1,9 +1,9 @@
 ---
 title: "Supabase sur GKE Autopilot — Guide de lab"
-description: "Lab pratique : déployez Supabase sur GKE Autopilot dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et suppression."
+description: "Lab pratique : déployez Supabase sur GKE Autopilot dans votre propre projet Google Cloud — installation guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/Supabase_GKE.md @ a7f66b6 sha256:68426675e5b4 -->
+<!-- translated-from: docs/labs/Supabase_GKE.md @ 2ea88681 sha256:548719099b8a -->
 
 # Supabase sur GKE Autopilot — Guide de lab {#supabase-on-gke-autopilot--lab-guide}
 
@@ -11,54 +11,37 @@ description: "Lab pratique : déployez Supabase sur GKE Autopilot dans votre pro
 
 ## Vue d'ensemble {#overview}
 
-**Durée estimée :** 45–90 minutes
+**Temps estimé :** 45 à 90 minutes
 
-Supabase est une alternative open source à Firebase qui fournit PostgreSQL 15, une passerelle
-d'API Kong, l'authentification GoTrue, des API REST PostgREST, des abonnements en temps réel
-et un service de stockage compatible S3 — le tout déployé sous forme de charges de travail Kubernetes derrière une
-unique IP de LoadBalancer externe. Ce lab vous fait parcourir tout le cycle de vie opérationnel
-du module **Supabase on GKE Autopilot** sur Google Cloud : le déployer,
-y accéder et le vérifier, l'exploiter au quotidien, l'observer, diagnostiquer les problèmes courants et
-le supprimer.
+Supabase est une alternative open-source à Firebase qui fournit PostgreSQL 15, une passerelle API Kong, l'authentification GoTrue, des API REST PostgREST, des abonnements en temps réel et un service de stockage compatible S3 — le tout déployé sous forme de charges de travail Kubernetes derrière une adresse externe unique. Ce lab vous guide à travers tout le cycle de vie opérationnel du module **Supabase sur GKE Autopilot** sur Google Cloud : déploiement, accès et vérification, exploitation quotidienne, observation, diagnostic des problèmes courants et suppression.
 
-Le lab porte sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur
-les fonctionnalités de Supabase. Pour la liste complète des services provisionnés et de chaque
-paramètre de configuration (organisés par groupe), consultez le
-[Guide de configuration](https://docs.radmodules.dev/docs/modules/Supabase_GKE) — ce
-lab ne reprend volontairement pas ce détail afin de rester exact dans le temps.
+Le lab se concentre sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Supabase. Pour obtenir la liste complète des services provisionnés et de chaque paramètre de configuration (organisé par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Supabase_GKE). Ce lab évite délibérément de dupliquer ces détails afin de rester exact au fil du temps.
 
-> **GKE uniquement.** Supabase n'est disponible que dans la variante GKE. Son architecture
-> multiservice requiert des connexions persistantes et des primitives Kubernetes que Cloud
-> Run ne prend pas en charge.
+> **GKE uniquement.** Supabase est disponible uniquement dans la variante GKE. Son architecture multi-service nécessite des connexions persistantes et des primitives Kubernetes que Cloud Run ne prend pas en charge.
 
 ## Objectifs {#objectives}
 
-À la fin de ce lab, vous saurez :
+À la fin de ce lab, vous serez capable de :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
 - Vous connecter au cluster GKE et accéder à la charge de travail en cours d'exécution.
-- Récupérer le secret de signature JWT et remplacer les clés d'API provisoires.
-- Effectuer les opérations du jour 2 — inspecter, mettre à l'échelle, mettre à jour, et gérer les secrets et le stockage.
+- Lire les clés API générées par le module.
+- Effectuer des opérations de jour 2 : inspecter, mettre à l'échelle, mettre à jour, et gérer les secrets et le stockage.
 - Observer la charge de travail avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Démanteler proprement le déploiement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
-- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact
-  Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin
-  de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il
-  existe déjà dans le projet cible et, sinon, le provisionne avant ce module
-  (voir la tâche 1).
+- **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer ceci vous-même au préalable — la plateforme détecte automatiquement si le projet cible possède déjà ces éléments et les provisionne avant ce module si ce n'est pas le cas (voir l'étape 1).
 - Un projet Google Cloud avec la **facturation activée**.
-- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et
-  `gcloud auth application-default login` exécutés.
-- Le rôle IAM **Project Owner** (ou équivalent) sur le projet.
-- **Vous utilisez votre propre projet ?** Avant le premier déploiement dans ce projet, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Get verification code**, exécutez les commandes affichées en tant que propriétaire (Owner) du projet, puis **Verify**) et d'attribuer le rôle **Owner** au compte de service de déploiement RAD. Un projet que RAD crée pour vous ne requiert ni l'un ni l'autre.
-- **Le mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version des tâches du jour 2 — se modifient ensuite avec **Update** sur la page du déploiement après avoir coché **Enable advanced mode**, ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
+- **gcloud CLI** et **kubectl** installés ; `gcloud auth login` et `gcloud auth application-default login` effectués.
+- Le rôle IAM **Propriétaire du projet** (Project Owner) ou équivalent sur le projet.
+- **Vous apportez votre propre projet ?** Avant le premier déploiement dans celui-ci, la boîte de dialogue de confirmation du déploiement vous demande de prouver que vous le contrôlez (**Obtenir un code de vérification**, exécutez les commandes affichées en tant que propriétaire du projet, puis **Vérifier**) et d'accorder le rôle de **propriétaire** (Owner) au compte de service de déploiement RAD. Un projet créé par RAD pour vous ne nécessite ni l'un ni l'autre.
+- **Mode avancé pour les modifications ultérieures.** Le formulaire de création ne demande que la première page de paramètres (et, dans un projet créé par RAD pour vous, guère plus que le nom du locataire et la région). Tous les autres paramètres du Guide de configuration — y compris les paramètres de mise à l'échelle et de version dans les tâches de jour 2 — se modifient ensuite à l'aide du bouton **Update** (mettre à jour) sur la page du déploiement après avoir coché la case **Enable advanced mode** (activer le mode avancé), qui est accessible à tous les comptes tant que les builds sont inclus dans le prix (dans un environnement de lab, seul un administrateur peut l'utiliser). Les mises à jour n'entraînent jamais de frais de module.
 - Un **accès à la plateforme RAD** avec l'autorisation de déployer des modules dans le projet.
 
-Définissez une fois ces variables shell ; chaque tâche ci-dessous les réutilise :
+Définissez ces variables de shell une seule fois ; chaque tâche ci-dessous les réutilise :
 
 ```bash
 export PROJECT="<your-gcp-project-id>"
@@ -69,21 +52,12 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Supabase (GKE)** dans la liste **Platform Modules** pour démarrer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou êtes partenaire ou administrateur), définissez `project_id` et passez en revue les paramètres.
-   Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Supabase_GKE)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Supabase (GKE)** dans la liste des **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** (formulaire de configuration) sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id`, et examinez les paramètres.
+   Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Supabase_GKE) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module** (déployer le module), examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** (confirmation du déploiement) lorsqu'elle apparaît et cliquez sur **Submit** (soumettre) (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les logs en temps réel.
 
-2. La plateforme déploie la charge de travail de la passerelle Kong dans le cluster GKE Autopilot,
-   déploie les services backend de Supabase — y compris une **base de données
-   `supabase/postgres` dans l'espace de noms** (`database_type` vaut `NONE`,
-   donc aucune instance Cloud SQL n'est provisionnée pour elle) —
-   crée six secrets Secret Manager (secret JWT, clé anon, clé service role et autres),
-   provisionne un bucket Cloud Storage pour les fichiers téléversés, construit l'image de conteneur
-   et exécute un job ponctuel d'initialisation de la base de données. Les premiers déploiements prennent environ
-   **20–35 minutes**.
+2. La plateforme déploie la charge de travail de la passerelle Kong dans le cluster GKE Autopilot, déploie les services backend de Supabase — y compris une **base de données `supabase/postgres` intégrée à l'espace de noms** (`database_type` est `NONE`, de sorte qu'aucune instance Cloud SQL n'est provisionnée pour elle) —, crée sept secrets dans Secret Manager (secret JWT, clé anon, clé de rôle de service, mot de passe Studio, et autres), provisionne un bucket Cloud Storage pour les téléchargements de fichiers, builde l'image de conteneur et exécute un job unique d'initialisation de la base de données. Les premiers déploiements prennent environ **20 à 35 minutes**.
 
-3. Connectez-vous au cluster et identifiez l'espace de noms avec des filtres indépendants des noms :
+3. Connectez-vous au cluster et découvrez l'espace de noms à l'aide de filtres agnostiques quant aux noms :
 
    ```bash
    CLUSTER=$(gcloud container clusters list --project="$PROJECT" --format="value(name)" --limit=1)
@@ -98,83 +72,58 @@ export REGION="us-central1"           # the region you deploy into
 
 ## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
 
-1. Vérifiez que la passerelle Kong s'exécute et repérez son adresse externe :
+1. Confirmez que la passerelle Kong est en cours d'exécution et trouvez son adresse externe :
 
    ```bash
    kubectl get pods,svc -n "$NS"
-   EXTERNAL_IP=$(kubectl get svc -n "$NS" \
-     -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].ip}')
-   echo "External IP: $EXTERNAL_IP"
+   GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}')
+   URL="https://$(echo "$GW_IP" | tr . -).nip.io"
+   echo "URL: $URL"
    ```
 
-   Si l'IP affiche `<pending>`, attendez que le LoadBalancer soit provisionné :
+   Si l'adresse est vide, attendez que la passerelle en obtienne une :
 
    ```bash
-   kubectl get svc -n "$NS" --watch
+   kubectl get gateway -n "$NS" --watch
    ```
 
-2. Vérifiez que la passerelle Kong achemine les requêtes. `kong.yml` est une configuration
-   déclarative sans base de données (DB-less) sans route `/health` (seulement `/rest/v1`, `/auth/v1`,
-   `/realtime/v1`, `/storage/v1`, `/pg` et `/` pour Studio) ; une requête vers
-   `/health` renvoie donc 404 — utilisez plutôt la route racine de Studio :
+2. Confirmez que la passerelle Kong achemine les requêtes. `kong.yml` est une configuration déclarative sans base de données, sans route `/health` (seulement `/rest/v1`, `/auth/v1`, `/realtime/v1`, `/storage/v1`, `/pg` et `/` pour Studio). Par conséquent, une requête vers `/health` renvoie une erreur 404 — utilisez plutôt la route racine de Studio :
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}" "http://${EXTERNAL_IP}:8000/"
-   # expect 200 (Studio dashboard, no auth required on this route)
+   curl -s -o /dev/null -w "%{http_code}\n" "$URL/"
+   # expect 401: Studio asks for a name and a password
+   DASHBOARD_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~supabase.*dashboard-password" --format="value(name)" --limit=1)
+   DASHBOARD_PASSWORD=$(gcloud secrets versions access latest --secret="$DASHBOARD_SECRET" --project="$PROJECT")
+   curl -s -o /dev/null -w "%{http_code}\n" -L -u "supabase:$DASHBOARD_PASSWORD" "$URL/"   # expect 200
    ```
 
-3. Récupérez le secret de signature JWT dans Secret Manager. La clé anon et la clé service role
-   sont stockées sous forme de valeurs provisoires lors du premier déploiement — elles **doivent être remplacées** par
-   des JWT valides signés avec ce secret avant que les clients Supabase puissent s'authentifier :
+   Pour ouvrir Studio, entrez le nom d'utilisateur `supabase` et ce mot de passe dans le navigateur (`echo "$DASHBOARD_PASSWORD"` l'affiche).
 
-   ```bash
-   JWT_SECRET_NAME=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~supabase.*jwt-secret" --format="value(name)" --limit=1)
-   gcloud secrets versions access latest --secret="$JWT_SECRET_NAME" --project="$PROJECT"
-   ```
-
-   Utilisez la valeur renvoyée avec [jwt.io](https://jwt.io) ou le
-   [générateur JWT de Supabase](https://supabase.com/docs/guides/self-hosting/docker#generate-api-keys)
-   pour générer un JWT anon signé et un JWT service role signé, puis téléversez-les :
+3. Lisez la clé pour les applications et les navigateurs depuis Secret Manager. Le module l'a créée, ainsi que le secret de signature et la clé pour les serveurs :
 
    ```bash
    ANON_SECRET=$(gcloud secrets list --project="$PROJECT" \
      --filter="name~supabase.*anon-key" --format="value(name)" --limit=1)
-   SERVICE_SECRET=$(gcloud secrets list --project="$PROJECT" \
-     --filter="name~supabase.*service-role-key" --format="value(name)" --limit=1)
-
-   echo -n "<signed-anon-jwt>" | gcloud secrets versions add "$ANON_SECRET" \
-     --data-file=- --project="$PROJECT"
-   echo -n "<signed-service-role-jwt>" | gcloud secrets versions add "$SERVICE_SECRET" \
-     --data-file=- --project="$PROJECT"
-   ```
-
-   Redémarrez le pod Kong pour qu'il prenne en compte les secrets mis à jour :
-
-   ```bash
-   kubectl rollout restart deployment -n "$NS"
-   kubectl rollout status deployment -n "$NS"
+   ANON_KEY=$(gcloud secrets versions access latest --secret="$ANON_SECRET" --project="$PROJECT")
    ```
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (Jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez la charge de travail** — les déploiements, les pods et (s'ils sont activés) l'autoscaler
-   horizontal et les volumes persistants :
+1. **Inspecter la charge de travail** — les déploiements, les pods et (si activé) l'autoscaler horizontal et les volumes persistants :
 
    ```bash
    kubectl get deploy,pods,hpa,pvc -n "$NS"
    kubectl describe deploy -n "$NS"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres de nombre minimal/maximal d'instances et en cliquant sur **Update** sur la page de détails du déploiement —
-   le module possède la spécification de la charge de travail, la mise à l'échelle est donc une modification de configuration et non un
-   `kubectl scale` manuel (une modification manuelle serait annulée lors de la prochaine application).
+2. **Mettre à l'échelle** en modifiant les paramètres d'instances min/max et en cliquant sur **Update** sur la page des détails du déploiement — le module détient la spécification de la charge de travail, de sorte que la mise à l'échelle est une modification de configuration et non une modification manuelle `kubectl scale` (une modification manuelle serait annulée lors du prochain apply).
 
-3. **Mettez à jour la version de l'application** en modifiant le paramètre de version via **Update** sur la page de détails du déploiement ; une nouvelle image Kong est construite et une mise à jour progressive remplace les pods.
+3. **Mettre à jour la version de l'application** en modifiant le paramètre de version via **Update** sur la page des détails du déploiement ; une nouvelle image Kong est buildée et une mise à jour propagée (rolling update) remplace les pods.
 
-4. **Gérez les secrets, le stockage et les jobs :**
+4. **Gérer les secrets, le stockage et les jobs :**
 
    ```bash
    kubectl get secrets -n "$NS"
@@ -183,87 +132,66 @@ export REGION="us-central1"           # the region you deploy into
    gcloud storage buckets list --project="$PROJECT"   # gcs-<app><tenant-prefix>-storage bucket
    ```
 
-5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance. La base de données est le
-   Deployment `supabase/postgres` de l'espace de noms (`<service-name>-postgres`), et non
-   Cloud SQL ; connectez-vous donc via le pod :
+5. **Ouvrir une session de base de données** pour inspection ou maintenance. La base de données est le déploiement `supabase/postgres` intégré à l'espace de noms (`<service-name>-db`) et non Cloud SQL. Connectez-vous donc via le pod :
 
    ```bash
-   kubectl exec -n "$NS" -it deploy/<service-name>-postgres -- \
+   kubectl exec -n "$NS" -it deploy/<service-name>-db -- \
      psql -U supabase_admin -d postgres
    ```
 
 ---
 
-## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : Journaux et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
-1. **Journaux** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
+1. **Journaux (Logs)** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
    ```bash
    kubectl logs -n "$NS" deploy/"$(kubectl get deploy -n "$NS" -o jsonpath='{.items[0].metadata.name}')" --tail=50
    ```
 
-   Filtre du Logs Explorer :
+   Filtre de l'explorateur de journaux :
    `resource.type="k8s_container" AND resource.labels.namespace_name="<namespace>"`.
 
-2. **Surveillance** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l'utilisation CPU et mémoire
-   des pods, le nombre de redémarrages et les métriques de requêtes. `uptime_check_config` est
-   désactivé par défaut (`enabled = false`), et son `path` par défaut est `/health` —
-   `kong.yml` ne définit aucune route de ce type ; activer le test de disponibilité sans également
-   remplacer `path` (par ex. par `/`, la route de Studio) produira donc un contrôle
-   en échec permanent. Si vous l'activez, consultez Monitoring → Uptime checks et
-   Alerting → Policies pour vérifier qu'il réussit réellement.
+2. **Surveillance (Monitoring)** — ouvrez les tableaux de bord GKE / Kubernetes et examinez l'utilisation du processeur et de la mémoire des pods, le nombre de redémarrages et les métriques de requêtes. `uptime_check_config` est désactivé par défaut (`enabled = false`), et sa valeur par défaut `path` est `/health` — `kong.yml` ne définit aucune route de ce type. Par conséquent, activer le test de disponibilité sans remplacer également `path` produira un test en échec permanent. `/` n'est pas un bon choix non plus : sans le mot de passe Studio, il répond par une erreur 401. Si vous l'activez, consultez Monitoring → Uptime checks et Alerting → Policies pour confirmer qu'il réussit effectivement.
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le
-plus probablement. Ce sont des diagnostics au niveau de la plateforme, qui ne
-changent pas avec les versions de Supabase.
+Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Supabase.
 
-- **Pod non prêt / CrashLoopBackOff :** inspectez les événements et les journaux :
+- **Pod non Ready / CrashLoopBackOff :** inspectez les événements et les journaux :
   ```bash
   kubectl describe pod -n "$NS" <pod>          # Events section shows scheduling/probe/mount errors
   kubectl logs -n "$NS" <pod> --previous       # logs from the crashed container
   ```
-- **Échec au démarrage de Kong (401 sur toutes les requêtes) :** les secrets de la clé anon ou de la clé service role
-  contiennent encore des valeurs provisoires. Remplacez-les par des JWT signés valides
-  (voir la tâche 2, étape 3) et redémarrez le déploiement.
-- **Erreurs de connexion à la base de données :** vérifiez que le pod `<service-name>-postgres` de l'espace de noms
-  est `Running`, et que le job `db-init` (qui définit les mots de passe des rôles de connexion
-  des services Supabase) s'est terminé avec succès.
+- **401 sur toutes les requêtes :** la clé utilisée dans l'appel n'est pas signée avec la valeur `jwt_secret` du site. Laissez les trois paramètres vides pour que le module les crée, ou définissez-les tous les trois ensemble ; une valeur modifiée dans Secret Manager seule n'atteint pas les services.
+- **Erreurs de connexion à la base de données :** confirmez que le pod `<service-name>-db` intégré à l'espace de noms est `Running` et que le job `db-init` (qui définit les mots de passe sur les rôles de connexion du service Supabase) s'est terminé avec succès.
 - **Échec du job d'initialisation :** inspectez le job et les journaux de son pod :
   ```bash
   kubectl get jobs -n "$NS"
   kubectl logs -n "$NS" job/<service-name>-db-init
   ```
-- **Pod en attente / aucune IP externe :** consultez les événements de `kubectl describe pod` à la recherche de problèmes de ressources
-  ou de quota, et vérifiez que le Service LoadBalancer a reçu une IP.
-- **Erreurs de récupération d'image :** vérifiez que l'image Kong existe dans Artifact Registry (la mise en miroir
-  des images est toujours activée) et que le compte de service des nœuds peut la récupérer.
+- **Pod en attente / pas d'IP externe :** vérifiez les événements `kubectl describe pod` pour détecter des problèmes de ressources ou de quotas, et confirmez que la passerelle dispose d'une adresse (`kubectl get gateway -n "$NS"`).
+- **Erreurs de tirage d'image (image pull) :** confirmez que l'image Kong existe dans Artifact Registry (la mise en miroir des images est toujours activée) et que le compte de service du nœud peut la tirer.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges
-propres à chaque paramètre, notamment l'immuabilité de l'ensemble des secrets JWT et l'exigence
-d'unités binaires pour les valeurs de quota mémoire.
+Consultez la section *Configuration Pitfalls* du Guide de configuration pour connaître les pièges spécifiques aux paramètres, notamment l'immutabilité du jeu de secrets JWT et l'exigence d'unités binaires pour les valeurs de quota de mémoire.
 
 ---
 
-## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
+## Tâche 6 — Supprimer [Automatisé] {#task-6--tear-down-automated}
 
-Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — elle retire le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD oublie simplement le déploiement). La suppression retire tout ce que le module a créé — la charge de travail Kubernetes
-et son espace de noms (avec la base de données qu'il contient), les secrets Secret Manager, le bucket Cloud Storage et
-les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE,
-le registre) sont gérées séparément et ne sont pas supprimées ici.
+Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cette action supprime tout ce que le module a créé — la charge de travail Kubernetes et l'espace de noms (avec la base de données à l'intérieur), les secrets Secret Manager, le bucket Cloud Storage et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Résumé {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module déploie la passerelle Kong, la base de données `supabase/postgres` de l'espace de noms, les secrets et le bucket de stockage, et exécute l'initialisation de la base |
-| 2 — Accéder et vérifier | Manuel | Se connecter au cluster ; le contrôle de santé réussit ; les JWT provisoires sont remplacés par des clés signées |
-| 3 — Exploiter | Manuel | Inspecter la charge de travail, mettre à l'échelle, mettre à jour la version, gérer secrets/stockage/jobs, accès à la base |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; examiner les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de pod, de JWT/authentification, de base de données, de job d'initialisation, de planification et de récupération d'image |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module |
+| 1 — Déployer | Automatisé | Le module déploie la passerelle Kong, la base de données `supabase/postgres` intégrée à l'espace de noms, les secrets, le bucket de stockage, et exécute l'initialisation de la BDD |
+| 2 — Accéder et vérifier | Manuel | Connexion au cluster ; le test de santé réussit ; les clés API sont lues |
+| 3 — Exploiter | Manuel | Inspection de la charge de travail, mise à l'échelle, mise à jour de version, gestion des secrets/stockage/jobs, accès BDD |
+| 4 — Observer | Manuel | Interrogation de Cloud Logging ; examen des métriques de Cloud Monitoring et du test de disponibilité |
+| 5 — Dépanner | Manuel | Diagnostic des problèmes de pod, JWT/authentification, base de données, job d'init, planification et tirage d'image |
+| 6 — Supprimer | Automatisé | La suppression (Delete / Corbeille) retire toutes les ressources du module |

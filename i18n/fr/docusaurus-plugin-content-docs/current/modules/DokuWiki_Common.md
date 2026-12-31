@@ -1,25 +1,15 @@
 ---
-title: "DokuWiki Common — Configuration applicative partagée"
-description: "Référence de la configuration partagée du module DokuWiki — paramètres de la couche applicative utilisés par les déploiements Cloud Run et GKE Autopilot."
+title: "DokuWiki Common — Configuration partagée de l'application"
+description: "Référence de configuration partagée pour le module DokuWiki — paramètres de la couche application consommés par les déploiements Cloud Run et GKE Autopilot."
 ---
 
-<!-- translated-from: docs/modules/DokuWiki_Common.md @ 3055034 sha256:4bc650931786 -->
+<!-- translated-from: docs/modules/DokuWiki_Common.md @ 2ea88681 sha256:73b36f621aa9 -->
 
-# DokuWiki Common — Configuration applicative partagée {#dokuwiki-common--shared-application-configuration}
+# DokuWiki Common — Configuration partagée de l'application {#dokuwiki-common--shared-application-configuration}
 
-`DokuWiki_Common` est la **couche applicative partagée** de DokuWiki. Elle n'est pas
-déployée seule ; elle fournit la configuration propre à DokuWiki sur laquelle
-s'appuient à la fois [DokuWiki_GKE](DokuWiki_GKE.md) et
-[DokuWiki_CloudRun](DokuWiki_CloudRun.md), afin que les deux variantes de plateforme
-se comportent de manière identique là où c'est important. Les utilisateurs finaux ne
-configurent jamais cette couche directement — elle n'a aucune entrée propre dans
-l'interface de déploiement — mais comprendre ce qu'elle fournit explique les valeurs
-par défaut que vous voyez dans la documentation des plateformes.
+`DokuWiki_Common` est la **couche application partagée** pour DokuWiki. Elle n'est pas déployée seule ; elle fournit plutôt la configuration spécifique à DokuWiki sur laquelle s'appuient à la fois [DokuWiki_GKE](DokuWiki_GKE.md) et [DokuWiki_CloudRun](DokuWiki_CloudRun.md), afin que les deux variantes de plateformes se comportent de manière identique là où c'est nécessaire. Les utilisateurs finaux ne configurent jamais cette couche directement — elle n'a pas d'entrées d'UI de déploiement qui lui soient propres —, mais comprendre ce qu'elle fournit permet d'expliquer les valeurs par défaut que vous voyez dans la documentation de la plateforme.
 
-Pour l'infrastructure qui provisionne et exécute effectivement DokuWiki, consultez
-les guides des plateformes ([DokuWiki_GKE](DokuWiki_GKE.md),
-[DokuWiki_CloudRun](DokuWiki_CloudRun.md)) et les guides des socles
-([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
+Pour l'infrastructure qui provisionne et exécute réellement DokuWiki, consultez les guides de plateforme ([DokuWiki_GKE](DokuWiki_GKE.md), [DokuWiki_CloudRun](DokuWiki_CloudRun.md)) et les guides de socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md), [App_Common](App_Common.md)).
 
 ---
 
@@ -27,43 +17,31 @@ les guides des plateformes ([DokuWiki_GKE](DokuWiki_GKE.md),
 
 | Domaine | Fourni par DokuWiki_Common | Où cela apparaît |
 |---|---|---|
-| Secrets cryptographiques | **Aucun.** DokuWiki stocke les identifiants administrateur dans le répertoire de données à fichiers plats (créés via `/install.php`), et non dans une variable d'environnement secrète d'exécution — `secret_ids` est une table vide | n/a |
-| Image de conteneur | Build personnalisé léger **FROM `dokuwiki/dokuwiki`** avec un point d'entrée enveloppe ; construit via Cloud Build (Kaniko) | Sortie `container_image` du déploiement de la plateforme |
-| Moteur de base de données | **Aucun** (`database_type = "NONE"`). DokuWiki est un wiki à fichiers plats — ni Cloud SQL, ni MySQL, ni PostgreSQL | Section Base de données des guides des plateformes |
-| Initialisation de la base | **Aucune.** `initialization_jobs = []` — il n'y a aucun schéma à créer | n/a |
-| Stockage persistant | Déclare le bucket de données **Cloud Storage** qui adosse `/storage` (montage gcsfuse sur Cloud Run). GKE le remplace par un PVC bloc | `storage_buckets` / `gcs_volumes` dans les guides des plateformes |
-| Paramètres essentiels | Fixe le port du conteneur (`8080`), la source de l'image (`custom`) et le tag de version DokuWiki épinglé | Comportement de l'application dans les guides des plateformes |
-| Contrôles de santé | Fournit les sondes par défaut de démarrage / vivacité / disponibilité ciblant `/` | Section Observabilité des guides des plateformes |
+| Secrets cryptographiques | Génère le mot de passe du premier administrateur (`admin`) dans **Secret Manager** ; le compte est créé avant qu'un nouveau wiki ne soit accessible | Sortie `admin_password_secret` du déploiement de la plateforme |
+| Image de conteneur | Build personnalisé léger **FROM `dokuwiki/dokuwiki`** avec un entrypoint enveloppe (wrapper) ; construit via Cloud Build (Kaniko) | Sortie `container_image` du déploiement de la plateforme |
+| Moteur de base de données | **Aucun** (`database_type = "NONE"`). DokuWiki est un wiki basé sur des fichiers plats — pas de Cloud SQL, pas de MySQL, pas de PostgreSQL | §Database dans les guides de plateforme |
+| Amorçage de la base de données | **Aucun.** `initialization_jobs = []` — il n'y a pas de schéma à créer | n/a |
+| Stockage persistant | Déclare le compartiment de données **Cloud Storage** prenant en charge `/storage` (montage gcsfuse pour Cloud Run). GKE remplace cela par un PVC de type bloc à la place | `storage_buckets` / `gcs_volumes` dans les guides de plateforme |
+| Paramètres principaux | Fixe le port du conteneur (`8080`), la source de l'image (`custom`) et le tag de version épinglé de DokuWiki | Comportement de l'application dans les guides de plateforme |
+| Contrôles de santé | Fournit les sondes de démarrage/vivacité/disponibilité par défaut ciblant `/` | §Observability dans les guides de plateforme |
 
 ---
 
-## 2. Aucun secret cryptographique, aucune base de données {#2-no-cryptographic-secrets-no-database}
+## 2. Un secret, pas de base de données {#2-one-secret-no-database}
 
-DokuWiki est un **wiki léger à fichiers plats** : il stocke *tout* son état — pages,
-médias, plugins, utilisateurs et configuration — dans un unique répertoire persistant
-(`/storage` dans l'image `dokuwiki/dokuwiki`). Il n'y a :
+DokuWiki est un **wiki léger basé sur des fichiers plats** : il stocke *l'intégralité* de son état — pages, médias, plugins, utilisateurs et configuration — dans un répertoire persistant unique (`/storage` dans l'image `dokuwiki/dokuwiki`). Il n'y a :
 
-- **Aucune base de données externe.** `database_type = "NONE"`,
-  `enable_cloudsql_volume = false`, `initialization_jobs = []`. Aucune instance
-  Cloud SQL n'est provisionnée. Les deux variantes de plateforme comportent une garde
-  de validation au moment du plan qui rejette tout `database_type` différent de
-  `NONE`.
-- **Aucun Redis ni cache en mémoire.**
-- **Aucune variable d'environnement secrète d'exécution.** `secret_ids` et
-  `secret_values` sont deux tables vides. Le compte administrateur n'est **pas**
-  injecté depuis Secret Manager — il est créé de manière interactive lors de la
-  première visite de `/install.php` (voir §5).
+- **Pas de base de données externe.** `database_type = "NONE"`, `enable_cloudsql_volume = false`, `initialization_jobs = []`. Aucune instance Cloud SQL n'est provisionnée. Les deux variantes de plateforme comportent une règle de validation au moment du plan qui rejette tout `NONE` non `database_type`.
+- **Pas de Redis ou de cache en mémoire.**
+- **Un seul secret.** `RAD_ADMIN_PASSWORD`, le mot de passe généré du premier administrateur, stocké sous la forme `secret-<prefix>-<app>-admin-password`. L'entrypoint le lit uniquement tant que le wiki n'a pas d'administrateur (voir §5).
 
-Comme il n'y a ni secrets générés ni mots de passe de base de données, le flux
-habituel de récupération via `gcloud secrets` ne s'applique pas à DokuWiki. Tout
-l'état durable réside dans le seul volume `/storage`.
+Tout l'état durable réside dans le volume `/storage`.
 
 ---
 
-## 3. Image de conteneur et point d'entrée {#3-container-image-and-entrypoint}
+## 3. Image de conteneur et entrypoint {#3-container-image-and-entrypoint}
 
-L'image personnalisée est une **enveloppe légère** autour de l'image officielle
-amont :
+L'image personnalisée est un **enveloppe légère** (thin wrapper) autour de l'image officielle amont :
 
 ```dockerfile
 ARG DOKUWIKI_VERSION=2024-02-06b
@@ -75,77 +53,36 @@ EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/dokuwiki-entrypoint.sh"]
 ```
 
-- **Image de base :** `dokuwiki/dokuwiki` (construite sur l'image officielle
-  `php:apache`), qui sert Apache sur le **port 8080**.
-- **Version épinglée :** `dokuwiki/dokuwiki` publie des tags de version datés (p. ex.
-  `2024-02-06b`) ainsi que les alias mobiles `stable`/`latest`. `DokuWiki_Common`
-  associe la valeur par défaut de la campagne `application_version = "latest"` à un
-  **tag daté épinglé** (`2024-02-06b`) afin que le build ne dépende jamais d'un alias
-  mobile. L'ARG de build est `DOKUWIKI_VERSION`, propre à l'application (et non le
-  générique `APP_VERSION`, que le socle injecte dans `build_args` et qui serait sinon
-  écrasé par `latest`).
-- **Point d'entrée enveloppe (`dokuwiki-entrypoint.sh`) :** il ne remplace *pas* le
-  point d'entrée amont. Il se contente de s'assurer que le répertoire de données monté
-  (`/storage`) existe et est accessible en écriture — des volumes fraîchement
-  provisionnés peuvent être vides ou appartenir à root — puis passe la main, sans
-  modification, au `/dokuwiki-entrypoint.sh` d'origine, qui amorce `/storage` avec le
-  contenu du wiki par défaut au premier lancement et démarre Apache sur 8080. Si le
-  point d'entrée d'origine est absent, il se replie sur
-  `docker-php-entrypoint apache2-foreground`.
+- **Image de base :** `dokuwiki/dokuwiki` (construite sur l'image officielle `php:apache`), servant Apache sur le **port 8080**.
+- **Version épinglée :** `dokuwiki/dokuwiki` publie des tags de version datés (par ex. `2024-02-06b`) ainsi que les alias mobiles `stable`/`latest`. `DokuWiki_Common` associe la valeur par défaut de la campagne `application_version = "latest"` à un **tag daté et épinglé** (`2024-02-06b`) afin que le build ne dépende jamais d'un alias mobile. L'ARG de build est le paramètre `DOKUWIKI_VERSION` spécifique à l'application (et non le paramètre générique `APP_VERSION`, que le socle injecte dans `build_args` et qui écraserait sinon avec `latest`).
+- **Entrypoint enveloppe (`dokuwiki-entrypoint.sh`) :** ne remplace *pas* l'entrypoint amont. Il s'assure que le répertoire de données monté (`/storage`) existe et dispose des droits d'écriture — les volumes fraîchement provisionnés peuvent être vides ou appartenir à root —, crée l'administrateur d'un nouveau wiki (voir §5), puis passe la main sans modification à l'entrypoint standard `/dokuwiki-entrypoint.sh`, qui initialise `/storage` avec le contenu de wiki par défaut au premier lancement et démarre Apache sur le port 8080. Si l'entrypoint standard est absent, il se replie sur `docker-php-entrypoint apache2-foreground`.
 
-L'image est construite avec Cloud Build à l'aide de Kaniko (voir
-`scripts/cloudbuild.yaml`) et, par défaut, mise en miroir dans Artifact Registry
-(`enable_image_mirroring = true`).
+L'image est construite avec Cloud Build en utilisant Kaniko (voir `scripts/cloudbuild.yaml`) et, par défaut, mise en miroir dans Artifact Registry (`enable_image_mirroring = true`).
 
 ---
 
 ## 4. Stockage persistant {#4-persistent-storage}
 
-DokuWiki a besoin d'un **répertoire de données durable** sur `/storage` qui survive
-aux redémarrages du conteneur. Les deux variantes de plateforme l'adossent
-différemment :
+DokuWiki a besoin d'un **répertoire de données durable** à l'emplacement `/storage` qui survit aux redémarrages de conteneurs. Les deux variantes de plateforme le prennent en charge différemment :
 
-- **Cloud Run** — `DokuWiki_Common` déclare un unique bucket de données
-  **Cloud Storage** et le monte sur `/storage` en tant que gcs_volume nommé `dokuwiki-data` via **gcsfuse** (`implicit-dirs`,
-  `stat-cache-ttl=60s`, `type-cache-ttl=60s`). Le nom du bucket correspond à celui
-  que le socle crée effectivement : `gcs-${application_name}${tenant_resource_prefix}-data`
-  (propre à l'application). Listez-le avec :
+- **Cloud Run** — `DokuWiki_Common` déclare un unique compartiment de données **Cloud Storage** et le monte sur `/storage` en tant que volume gcs_volume nommé `dokuwiki-data` via **gcsfuse** (`implicit-dirs`, `stat-cache-ttl=60s`, `type-cache-ttl=60s`). Le nom du compartiment correspond au compartiment réellement créé par le socle : `gcs-${application_name}${tenant_resource_prefix}-data` (portée application). Listez-le avec :
   ```bash
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<data-bucket>/       # bucket name is in the platform Outputs
   ```
-- **GKE** — la variante GKE remplace `gcs_volumes = []` et monte à la place un
-  **PersistentVolumeClaim bloc** sur `/storage` (`stateful_pvc_enabled = true`,
-  `stateful_pvc_mount_path = "/storage"`). Un PVC bloc gère bien mieux que gcsfuse le
-  verrouillage de fichiers plats de DokuWiki ; `module_storage_buckets` est donc vide
-  sur GKE.
+- **GKE** — la variante GKE remplace `gcs_volumes = []` et monte à la place un **PersistentVolumeClaim de type bloc** sur `/storage` (`stateful_pvc_enabled = true`, `stateful_pvc_mount_path = "/storage"`). Un PVC de type bloc gère le verrouillage des fichiers plats de DokuWiki bien mieux que gcsfuse, de sorte que `module_storage_buckets` est vide sur GKE.
 
 ---
 
-## 5. Configuration au premier lancement et sondes de santé {#5-first-run-setup-and-health-probes}
+## 5. Premier administrateur et sondes de santé {#5-first-administrator-and-health-probes}
 
-- **Installateur du premier lancement.** Lors de la première visite, ouvrez
-  `/install.php` pour créer le compte administrateur, définir le titre du wiki et
-  choisir la politique d'ACL. Une fois le compte administrateur créé, **supprimez ou
-  désactivez `install.php`** (DokuWiki refuse de relancer l'installateur dès qu'une
-  configuration existe, mais le supprimer reste une bonne pratique). Tout cela est
-  écrit dans `/storage` et persiste donc pendant toute la durée de vie du volume.
-- **Pas de migrations automatiques.** Il n'y a ni base de données ni job de
-  migration ; la mise à niveau de l'image livre simplement un nouveau code PHP / de
-  moteur de wiki qui lit les mêmes données `/storage`.
-- **Sondes de santé.** Les sondes par défaut de démarrage, de vivacité et de
-  disponibilité sont toutes des requêtes HTTP sur le chemin racine `/` — DokuWiki y
-  sert sa page d'accueil sans authentification, si bien que la sonde réussit dès
-  qu'Apache est prêt et que `/storage` est amorcé. Le démarrage prévoit une fenêtre
-  modeste (délai initial de 10 s) ; DokuWiki démarre en quelques secondes, puisqu'il
-  n'y a aucune base de données à migrer.
+- **Premier administrateur.** Sur un wiki sans configuration ni utilisateurs, l'entrypoint exécute le programme d'installation de DokuWiki uniquement sur `127.0.0.1` : l'administrateur `admin` avec le mot de passe généré, lecture autorisée pour tout le monde, écriture autorisée pour les utilisateurs connectés, pas d'auto-inscription. Le résultat est écrit dans `/storage`, de sorte qu'il persiste pendant toute la durée de vie du volume. `/install.php` n'est pas nécessaire. Si le programme d'installation échoue, le conteneur s'arrête et est redémarré. Avec `container_image_source = "prebuilt"` et l'image standard, cette étape ne s'exécute pas et `/install.php` reste ouvert jusqu'à ce que vous l'ayez configuré.
+- **Pas de migrations automatiques.** Il n'y a pas de base de données ni de job de migration ; la mise à niveau de l'image déploie simplement le nouveau code du moteur PHP/wiki qui lit les mêmes données `/storage`.
+- **Sondes de santé.** Les sondes de démarrage, de vivacité (liveness) et de disponibilité (readiness) par défaut sont toutes des requêtes HTTP ciblant le chemin racine `/` — DokuWiki y sert sa page d'accueil sans authentification, de sorte que la sonde réussit dès qu'Apache est opérationnel et que `/storage` est amorcé. Le démarrage autorise une fenêtre modeste (délai initial de 10s) ; DokuWiki démarre en quelques secondes car il n'y a pas de base de données à migrer.
 
 ---
 
-Pour la configuration propre à DokuWiki destinée aux utilisateurs (variables par
-groupe, outputs et exploration de chaque service depuis la console et la CLI),
-consultez les guides des plateformes : **[DokuWiki_GKE](DokuWiki_GKE.md)** et
-**[DokuWiki_CloudRun](DokuWiki_CloudRun.md)**.
+Pour la configuration spécifique à DokuWiki et orientée utilisateur (variables par groupe, sorties et méthode d'exploration de chaque service depuis la console et la CLI), consultez les guides de plateforme : **[DokuWiki_GKE](DokuWiki_GKE.md)** et **[DokuWiki_CloudRun](DokuWiki_CloudRun.md)**.
 
 <!-- related-guides -->
 
