@@ -380,8 +380,6 @@ specific to or notable for PocketBase are listed; every other input is inherited
 | `enable_nfs` | `false` | NFS is off — PocketBase persists everything to the `/pb_data` bucket. |
 | `gcs_volumes` | `[]` | Extra GCS FUSE volumes (the `/pb_data` volume is added automatically). |
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) or switch `enable_nfs` while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 ### Group 12 — Database Backend
 
 | Variable | Default | Description |

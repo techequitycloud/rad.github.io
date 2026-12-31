@@ -373,8 +373,6 @@ Leave at defaults.
 | `gcs_volumes` | `[]` | Extra GCS FUSE mounts. The `uploads` bucket is added automatically. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | CMEK options. |
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 ### Group 12 — Database Backend
 
 Not applicable — Wallos has no SQL database. `database_type` is fixed to `NONE`

@@ -183,8 +183,6 @@ together a focused set of Google Cloud services:
   the extra container. With `min_instance_count = 0` the site can take up to about 4 minutes to answer
   after a wake-up, about 1 in 3 times; see the App_CloudRun guide.
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 > **Cloud Run vs GKE — pick the right home for your library.**
 > **Cloud Run (this module)** mounts `/data` from the shared NFS volume. It is
 > simple, runs a single warm instance, and suits a demo or a small personal library;
@@ -425,7 +423,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — Custom Initialization & SQL
 

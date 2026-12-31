@@ -487,7 +487,7 @@ to locate and explore the running resources.
 | `container_image_source` | `custom` | High | With `prebuilt`, the first visitor of a new site becomes its administrator. |
 | First administrator | Sign in as `admin_email` and change the generated password | Medium | The password stays readable in Secret Manager for everybody with access to the project's secrets until it is changed in Appsmith. |
 | `enable_redis` | `false` | Medium | Appsmith CE bundles Redis internally and does not read the generic `REDIS_HOST`/`REDIS_URL` env vars this injects — turning it on adds inert environment variables and, if misread as a real dependency, false confidence in an external cache that isn't used. |
-| `stateful_pvc_size` | `20Gi` (raise as needed) | Medium | Undersizing forces manual PVC expansion later; the embedded Mongo and uploaded assets share this one volume. |
+| `stateful_pvc_size` | `20Gi` (raise as needed) | Medium | A full disk stops the application. An update with a larger value grows it, and it cannot shrink; the embedded Mongo and uploaded assets share this one volume. |
 | `startup_probe_config` timing | `initial_delay_seconds=120`, `failure_threshold=40` | Medium | The fat container (Mongo + Redis + Java) boots slowly; a shorter window can flag a healthy-but-still-booting pod as failed and trigger a restart loop. |
 | `reserve_static_ip` | `true` | Medium | Without it, the external IP can change across redeploys, breaking DNS and any configured custom domain. |
 | `stateful_pvc_storage_class` | `""` (SSD) or `rad-hdd-rwo` (HDD) | Low–Medium | SSD (`standard-rwo`) draws the tighter regional `SSD_TOTAL_GB` quota; override to HDD `rad-hdd-rwo` on quota-constrained projects — a single-pod app has no IOPS requirement that demands SSD. |

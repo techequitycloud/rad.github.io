@@ -397,7 +397,7 @@ Only relevant when `workload_type = "StatefulSet"` or `stateful_pvc_enabled = tr
 | Variable | Default | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `null` | Enable a PVC per pod for local plugin storage or temporary execution files. |
-| `stateful_pvc_size` | `10Gi` | Storage size for each PVC. Immutable after creation — plan capacity in advance. |
+| `stateful_pvc_size` | `10Gi` | Storage size for each PVC. An update with a larger value grows the disk; it cannot shrink. |
 | `stateful_pvc_mount_path` | `/app/storage` | Container path where the PVC is mounted. |
 | `stateful_pvc_storage_class` | `""` | Kubernetes StorageClass; empty uses cluster default. |
 
@@ -434,7 +434,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 `enable_binary_authorization`. `binauthz_evaluation_mode` is declared for convention parity
 but not referenced — only `enable_binary_authorization` is forwarded.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — Filesystem (NFS)
 

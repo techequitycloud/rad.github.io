@@ -144,17 +144,13 @@ focused set of Google Cloud services:
   Forgejo's web installer; the `forgejo/forgejo` image creates and migrates its
   own schema on container start against the empty database the `db-init` job
   prepared.
-- **No admin account is bootstrapped by Terraform.** There is no init job that
-  creates a Forgejo admin user — see [Section 3](#3-forgejo-application-behaviour)
-  for the manual step.
 - **`SECRET_KEY` and `INTERNAL_TOKEN` are auto-generated** and stored in Secret
   Manager; on GKE they (and the DB password) are read from CSI-mounted secret
   files via Forgejo's native `GITEA__section__KEY__FILE` convention.
-- **`public_domain` / `public_url` default to `localhost`.** Even though
-  `enable_custom_domain = true` auto-provisions a reachable HTTPS endpoint,
-  `GITEA__server__DOMAIN` / `GITEA__server__ROOT_URL` are not automatically
-  synced to it — set `public_domain` (and optionally `public_url`) to the real
-  external hostname so clone URLs and links resolve correctly.
+- **The site's address is set for you.** While `public_domain` and `public_url` keep
+  their defaults, the start script uses the address of the deployment for clone URLs and
+  links. For a domain of your own set both; with `public_domain` alone the links begin
+  with `http://`.
 - **The first administrator is created before the site is public.** On a site
   without any account, `scripts/first-admin.sh` creates `admin_username`
   (default `siteadmin`) with the password from the Secret Manager secret that
@@ -380,8 +376,8 @@ inherited from [App_GKE](App_GKE.md) with its standard behaviour and defaults.
 | `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: only an administrator adds accounts. `open`: everybody who knows the address. |
 | `admin_username` | `siteadmin` | Name of the first administrator. Used once, on a site without any account. |
 | `admin_email` | `admin@example.com` | Address of the first administrator. Used once; set your own. |
-| `public_domain` | `localhost` | Sets `GITEA__server__DOMAIN`; used to build clone URLs and links. Override before/after first deploy. |
-| `public_url` | `""` → `http://<public_domain>/` | Sets `GITEA__server__ROOT_URL`. |
+| `public_domain` | `localhost` | Host name for clone URLs and links. With the default the address of the deployment is used. |
+| `public_url` | `""` | Full address, for example `https://git.example.com/`. Empty: `http://<public_domain>/`, or the address of the deployment while `public_domain` is `localhost`. |
 
 ### Group 10 — Observability & Health
 
@@ -477,9 +473,9 @@ locate and explore the running resources.
 | `SECRET_KEY` / `INTERNAL_TOKEN` (auto-generated) | Never change | Critical | Rotating these invalidates 2FA/OAuth-encrypted data and Forgejo's own internal API auth, breaking Git and API operations. |
 | `enable_nfs` | `true` | Critical | Disabling it makes repositories, LFS objects, and attachments ephemeral — lost on pod recreation. |
 | `enable_cloudsql_volume` | `true` | High | The Auth Proxy sidecar on `127.0.0.1:5432` is required for DB connectivity on GKE; the entrypoint's SSL-mode selection assumes it. |
-| `public_domain` / `public_url` | Real external hostname | High | Defaults to `localhost` / `http://localhost/`, producing wrong Git clone URLs and broken links until overridden. |
+| `public_domain` / `public_url` | Both unset, or both set to your own domain | Medium | Unset, the address of the deployment is used. With `public_domain` alone, clone URLs and links begin with `http://`. |
 | `registration` | `closed` on a private forge | High | A site from an older module version keeps open registration until you set this. Check its user list first: the first person who registered is administrator. |
-| Initial admin account | Create manually post-deploy | High | No init job bootstraps an admin; until one is created via the Forgejo CLI, the instance has no privileged user. |
+| Initial admin account | Sign in as `admin_username` and change the password | High | The first password is in the Secret Manager secret named by the output `admin_password_secret`. With `container_image_source = "prebuilt"` no administrator is created, and the first person to register becomes administrator. |
 | `enable_redis` | `true`, but confirm it is actually needed | Medium | `REDIS_HOST`/`REDIS_PORT` are injected with no effect unless you also add the matching `GITEA__cache__*`/`GITEA__session__*` config — provisioning Redis capacity for no benefit otherwise. |
 | `max_instance_count` | `3` (default) | Medium | Concurrent replicas share the same NFS-backed Git data directory and Postgres DB; multi-replica correctness for concurrent writes is not documented here — treat scaling like any shared-filesystem workload. |
 | `quota_memory_requests` / `_limits` | binary units (`4Gi`, `8192Mi`) | Critical | Bare integers are treated as bytes and block all pod scheduling in the namespace. |

@@ -216,8 +216,6 @@ A dedicated **Cloud Storage** `storage` bucket is provisioned automatically, but
 default it is **not** used to back `/config` — that mount goes through NFS instead
 (see §4). It remains available for any custom `gcs_volumes` an operator adds.
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 - **Console:** Cloud Storage → Buckets.
 - **CLI:**
   ```bash

@@ -345,7 +345,7 @@ All other inputs follow standard App_CloudRun behaviour.
 
 Standard App_CloudRun behaviour — see [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`, `enable_cloud_deploy`, `enable_binary_authorization`, `enable_custom_sql_scripts`, `application_domains`, `enable_cdn`, `enable_cloud_armor`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 11 — Storage & Filesystem
 

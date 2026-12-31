@@ -101,8 +101,10 @@ application comes up correctly on first boot:
 - **`ROOT_URL`** — how the browser reaches Rocket.Chat; defaults to the computed
   Cloud Run / GKE service URL. Operators override it with a custom domain.
 - **`PORT = 3000`** — Rocket.Chat listens on port 3000.
-- **`OVERWRITE_SETTING_Show_Setup_Wizard = "pending"`** — keeps the first-run setup
-  wizard available on a clean headless boot.
+- **`ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASS`** — the first administrator, created at the
+  first start while no administrator exists. The password is in Secret Manager.
+- **`OVERWRITE_SETTING_Show_Setup_Wizard = "completed"`** — the setup wizard stays closed, so a
+  visitor cannot make themselves administrator.
 
 No cryptographic application secrets are generated here — unlike database-backed apps,
 Rocket.Chat mints its own keys during first-run setup and stores them in its own

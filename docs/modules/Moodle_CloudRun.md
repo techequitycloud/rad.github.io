@@ -316,8 +316,9 @@ available.
   enables the `pg_trgm` extension, and grants privileges (idempotent, safe to
   re-run). The `nfs-init` job creates the required Moodle subdirectories (`filedir`,
   `temp`, `cache`, `localcache`) on the NFS share and sets `www-data` ownership.
-- **Automatic cron scheduling.** A Cloud Scheduler job fires every minute targeting
-  `/admin/cron.php?password=<MOODLE_CRON_PASSWORD>`. This drives all Moodle
+- **Automatic cron scheduling.** A Cloud Scheduler job calls `/admin/cron.php` every
+  minute. It sends the cron password in the body of a POST request, not in the address,
+  because addresses are written to the request logs. This drives all Moodle
   scheduled tasks: course backups, email notifications, badge processing, and
   activity completions. The job is always created and cannot be disabled.
 - **Health path.** Startup and liveness probes use HTTP `/health.php`, which returns
@@ -417,7 +418,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 [App_CloudRun](App_CloudRun.md). Key inputs: `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — Custom SQL Scripts
 

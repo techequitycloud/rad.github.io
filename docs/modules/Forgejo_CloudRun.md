@@ -144,18 +144,14 @@ wires together a focused set of Google Cloud services:
   Forgejo's web installer; the `forgejo/forgejo` image creates and migrates its
   own schema on container start against the empty database the `db-init` job
   prepared.
-- **No admin account is bootstrapped by Terraform.** There is no init job that
-  creates a Forgejo admin user — see [Section 3](#3-forgejo-application-behaviour)
-  for the operator-side options.
 - **`SECRET_KEY` and `INTERNAL_TOKEN` are auto-generated** and stored in Secret
   Manager. On Cloud Run there is no SecretSync CRD restriction (that only
   applies to GKE), so they are injected directly as the `GITEA__security__` env
   vars — no CSI-mounted file indirection is needed.
-- **`public_domain` / `public_url` default to `localhost`.** Even though the
-  service gets a real `run.app` URL at deploy time, `GITEA__server__DOMAIN` /
-  `GITEA__server__ROOT_URL` are not automatically synced to it — set
-  `public_domain` (and optionally `public_url`) to the real external hostname so
-  clone URLs and links resolve correctly.
+- **The site's address is set for you.** While `public_domain` and `public_url` keep
+  their defaults, the start script uses the address of the deployment for clone URLs and
+  links. For a domain of your own set both; with `public_domain` alone the links begin
+  with `http://`.
 - **The first administrator is created before the site is public.** On a site
   without any account, `scripts/first-admin.sh` creates `admin_username`
   (default `siteadmin`) with the password from the Secret Manager secret that
@@ -448,8 +444,8 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `registration` | `auto` | Who can create an account. `auto`: closed on a new site, unchanged on an existing one. `closed`: only an administrator adds accounts. `open`: everybody who knows the address. |
 | `admin_username` | `siteadmin` | Name of the first administrator. Used once, on a site without any account. |
 | `admin_email` | `admin@example.com` | Address of the first administrator. Used once; set your own. |
-| `public_domain` | `localhost` | Sets `GITEA__server__DOMAIN`; used to build clone URLs and links. Override in production. |
-| `public_url` | `""` → `http://<public_domain>/` | Sets `GITEA__server__ROOT_URL`. |
+| `public_domain` | `localhost` | Host name for clone URLs and links. With the default the address of the deployment is used. |
+| `public_url` | `""` | Full address, for example `https://git.example.com/`. Empty: `http://<public_domain>/`, or the address of the deployment while `public_domain` is `localhost`. |
 
 ### Group 7 — Backup & Restore
 
@@ -469,7 +465,7 @@ Standard App_CloudRun Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 9 — Custom Initialization & SQL
 
@@ -600,9 +596,9 @@ the running resources.
 | `enable_nfs` | `true` | Critical | Disabling it makes repositories, LFS objects, and attachments ephemeral — lost when the container instance is replaced. |
 | `enable_backup_import` | `false` unless restoring | Critical | Enabling without a valid `backup_file` fails the import job. |
 | `enable_cloudsql_volume` | `false` (default) or `true` | High | Default connects over direct private-IP TCP requiring SSL — make sure `vpc_egress_setting` and firewall rules allow it. Setting `true` switches to the Unix socket; the entrypoint's SSL-mode selection assumes whichever mode is actually active. |
-| `public_domain` / `public_url` | Real external hostname | High | Defaults to `localhost` / `http://localhost/`, producing wrong Git clone URLs and broken links until overridden. |
+| `public_domain` / `public_url` | Both unset, or both set to your own domain | Medium | Unset, the address of the deployment is used. With `public_domain` alone, clone URLs and links begin with `http://`. |
 | `registration` | `closed` on a private forge | High | A site from an older module version keeps open registration until you set this. Check its user list first: the first person who registered is administrator. |
-| Initial admin account | Create manually post-deploy | High | No init job bootstraps an admin; Cloud Run has no `kubectl exec` equivalent, so recovery requires a one-off `initialization_jobs` entry or the CLI run against the same DB. |
+| Initial admin account | Sign in as `admin_username` and change the password | High | The first password is in the Secret Manager secret named by the output `admin_password_secret`. With `container_image_source = "prebuilt"` no administrator is created, and the first person to register becomes administrator. |
 | `enable_iap` | only when Git CLI access is not needed | High | IAP requires an interactive Google sign-in that the `git` CLI cannot complete — clone/push over HTTPS breaks for all non-browser clients. |
 | `ingress_settings` | `all` | High | Setting to `internal` blocks all external Git clone/push and web access. |
 | `enable_redis` | `true`, but confirm it is actually needed | Medium | `REDIS_HOST`/`REDIS_PORT` are injected with no effect unless you also add the matching `GITEA__cache__*`/`GITEA__session__*` config — provisioning Redis capacity for no benefit otherwise. |

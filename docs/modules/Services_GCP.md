@@ -511,7 +511,23 @@ gcloud container binauthz attestations list \
 
 ## CMEK Encryption
 
-Optionally replaces Google-managed encryption with customer-managed keys via Cloud KMS. A key ring and symmetric encryption key are provisioned in the primary region, and supported resources (Cloud SQL, Cloud Storage, Artifact Registry, GKE) are configured to use them for at-rest encryption. The key rotates automatically on a configurable schedule, with older versions retained for decryption. Plan CMEK at initial deployment — enabling it after resources are provisioned with Google-managed keys requires data migration, and service accounts must hold the KMS encrypter/decrypter role or resource creation fails.
+Optionally replaces Google-managed encryption with customer-managed keys via Cloud KMS. A key ring and symmetric encryption key are provisioned in the primary region, and the Cloud SQL and AlloyDB databases and the shared image repository use them for at-rest encryption. Not covered: the shared disk, Redis and GKE, which stay on Google's own encryption; the storage buckets of an application have a setting of their own, `manage_storage_kms_iam`. The key rotates automatically on a configurable schedule, with older versions retained for decryption. Plan CMEK at initial deployment — enabling it after resources are provisioned with Google-managed keys requires data migration, and service accounts must hold the KMS encrypter/decrypter role or resource creation fails.
+
+**If `enable_cmek` was switched off with a release before 13.20:** the databases stop about ten minutes later (`SUSPENDED`, reason `KMS_KEY_ISSUE`) and the applications answer with an error. The data can be saved for 30 days, until Google deletes the key versions for good. Bring the versions back, and give Cloud SQL its right again:
+
+```bash
+RING=cmek-<tenant prefix>      # gcloud kms keyrings list --location=$REGION --project=$PROJECT
+KEY=cloudsql-<tenant prefix>-key
+gcloud kms keys versions list --key=$KEY --keyring=$RING --location=$REGION --project=$PROJECT
+# for each version with the state DESTROY_SCHEDULED:
+gcloud kms keys versions restore <version> --key=$KEY --keyring=$RING --location=$REGION --project=$PROJECT
+gcloud kms keys versions enable <version> --key=$KEY --keyring=$RING --location=$REGION --project=$PROJECT
+gcloud kms keys add-iam-policy-binding $KEY --keyring=$RING --location=$REGION --project=$PROJECT \
+  --member=serviceAccount:service-<project number>@gcp-sa-cloud-sql.iam.gserviceaccount.com \
+  --role=roles/cloudkms.cryptoKeyEncrypterDecrypter
+```
+
+Google starts the databases again by itself; in our test that took nine minutes. Only then update the shared services with `enable_cmek = true`, on release 13.20 or later: earlier releases cannot take over keys that exist. The image store was emptied by the update that switched the key off, so the jobs of every application (setup, backup, restore) now fail with `Image ... not found`. Update every application once: from release 13.21 on, an update sees which of its own images are gone and builds or copies them again.
 
 **Console:** Security → Key Management → confirm the key ring and key in the primary region; verify rotation period and primary key version state. On a Cloud SQL instance Overview, confirm encryption shows `Customer-managed`.
 
@@ -804,11 +820,11 @@ Variables are organised into groups that correspond to the sections shown in the
 
 ### Group 14 — Customer-Managed Encryption Keys (CMEK)
 
-> **Choosing CMEK configuration — decide at day zero.** CMEK gives you control over the at-rest encryption key lifecycle for Cloud SQL, Cloud Storage, Artifact Registry, and GKE. The critical point is timing: enabling it on a *fresh* deployment is seamless, but enabling it *after* resources already exist with Google-managed keys requires a data migration. It is a compliance/governance feature — enable it only if key custody is a genuine requirement, and if so, enable it from the first deployment. `cmek_key_rotation_period` trades crypto-hygiene against operational churn; the 90-day default is a sensible balance.
+> **Choosing CMEK configuration — decide at day zero.** CMEK gives you control over the at-rest encryption key lifecycle for the Cloud SQL and AlloyDB databases and the shared image repository. The critical point is timing: enabling it on a *fresh* deployment is seamless, but enabling it *after* resources already exist with Google-managed keys requires a data migration. It is a compliance/governance feature — enable it only if key custody is a genuine requirement, and if so, enable it from the first deployment. `cmek_key_rotation_period` trades crypto-hygiene against operational churn; the 90-day default is a sensible balance.
 
 | Variable | Default | Description |
 |---|---|---|
-| `enable_cmek` | `false` | Provision Cloud KMS keys for customer-managed encryption of Cloud SQL, Cloud Storage, Artifact Registry, and GKE. Decide at initial deployment — retrofitting requires data migration. |
+| `enable_cmek` | `false` | Encrypt the Cloud SQL and AlloyDB databases and the shared image repository with your own Cloud KMS keys. Not covered: the shared disk, Redis and GKE, which stay on Google's own encryption; the storage buckets of an application have a setting of their own, `manage_storage_kms_iam`. Decide at the first deployment. An update that changes it is refused: switched off, the databases could not be read any more, and switched on later, they would be replaced by empty ones. |
 | `cmek_key_rotation_period` | `"7776000s"` | KMS key auto-rotation period as a duration in seconds with an `s` suffix (default 90 days). |
 
 ### Group 16 — Workload Identity Federation
@@ -901,7 +917,7 @@ After a successful deployment, the following values are available in the platfor
 | `artifact_registry_repository_name` | Name of the shared Artifact Registry repository. |
 | `artifact_registry_repository_location` | Region of the Artifact Registry repository. |
 | `artifact_registry_repository_project` | Project ID of the Artifact Registry repository. |
-| `storage_kms_key_name` | Cloud KMS key resource name used for Cloud Storage encryption (when `enable_cmek = true`). |
+| `storage_kms_key_name` | Cloud KMS key made for Cloud Storage (when `enable_cmek = true`). No bucket uses it by itself. |
 | `binauthz_attestor_name` | Name of the Binary Authorization attestor (when `enable_binary_authorization = true`). |
 | `binauthz_kms_key_id` | KMS key ID used for attestation signing (when `enable_binary_authorization = true`). |
 | `binauthz_note_id` | Container Analysis note ID for Binary Authorization (when `enable_binary_authorization = true`). |
@@ -934,15 +950,15 @@ Because `Services GCP` is the platform layer that every application module depen
 | `enable_binary_authorization` | `false`; the default mode (`ALWAYS_ALLOW`) blocks nothing | **Critical** | `REQUIRE_ATTESTATION` without a functioning attestation pipeline blocks every image deployment across the project. **Reverting `binauthz_evaluation_mode` does not undo it** — the policy update is additive and escalate-only, so a downgrade is ignored (the apply still succeeds, logging a WARNING). Recovery is out-of-band: `gcloud container binauthz policy import <file>`. |
 | `subnet_cidr_range` | `["10.0.0.0/22"]` — must not overlap GKE pod/service CIDRs | **High** | Overlap with `gke_pod_base_cidr` or `gke_service_base_cidr` fails GKE cluster creation with a CIDR conflict, blocking all GKE application modules. |
 | `gke_pod_base_cidr` | `"10.64.0.0/10"` — large enough for pod density | **High** | Too small for the expected pod count: GKE cannot schedule new pods once the pod CIDR is exhausted (`no available IP addresses`). |
-| `postgres_database_availability_type` | `"ZONAL"`; use `"REGIONAL"` for production | **High** | `"ZONAL"` in production has no hot standby — a zone outage causes complete database unavailability for all dependent application modules. |
+| `postgres_database_availability_type` | `"ZONAL"`; use `"REGIONAL"` for production | **High** | `"ZONAL"` in production has no hot standby — a zone outage causes complete database unavailability for all dependent application modules. Changing it on a running server interrupts every application that uses the server, for minutes: do it when nobody works with them. |
 | `postgres_tier` / `mysql_tier` | `"db-g1-small"` / `"db-custom-1-3840"` | **High** (partly 🛡 plan-time) | Under-provisioned: CPU throttling causes slow queries, connection queue buildup, and application timeouts. Upgrade when sustained CPU exceeds 70% — but in a RAD-managed project (`gcp-rad-*`) the upgrade is bounded at **2 vCPU** by a plan-time precondition, so anything larger fails the plan with a named error rather than provisioning. This replaced the `custom.radSqlTierCeiling` org policy on 2026-08-19, which probing showed denied nothing. Sizing beyond that cap means deploying into your own project. |
 | `postgres_database_flags` | `max_connections = "200"` | **High** | Too low for the number of replicas: connection-pool exhaustion (`FATAL: sorry, too many clients already`) across all modules. |
-| `mysql_database_availability_type` | `"ZONAL"`; use `"REGIONAL"` for production | **High** | Same single-zone failure risk as PostgreSQL for MySQL-backed apps (WordPress, Moodle, OpenEMR). |
+| `mysql_database_availability_type` | `"ZONAL"`; use `"REGIONAL"` for production | **High** | Same single-zone failure risk as PostgreSQL for MySQL-backed apps (WordPress, Moodle, OpenEMR). The same interruption when it is changed. |
 | `network_filesystem_capacity` | `10` GB | **High** | Too small: the NFS disk fills and applications fail to write (`ENOSPC`). Capacity can only be increased — provision generously. |
 | `filestore_capacity_gb` | `1024` GB (BASIC_HDD minimum) | **High** 🛡 plan-time | Below the tier minimum, Filestore provisioning would fail at the API; the per-tier minimum (1024 GB BASIC_HDD/ENTERPRISE, 2560 GB BASIC_SSD) is now enforced at plan time. |
 | `redis_tier` | `"BASIC"` | **High** | `"BASIC"` for production session storage: a node failure or maintenance event loses all Redis data and logs out all users. Use `"STANDARD_HA"`. |
 | `redis_persistence_mode` | `"DISABLED"`; use `"RDB"`/`"AOF"` for production `STANDARD_HA` | **High** (partly 🛡 plan-time) | `"DISABLED"` with `STANDARD_HA` in production flushes all Redis data on failover (enforced for `environment = production`). Setting `RDB`/`AOF` on `BASIC` is rejected at plan time, since the tier ignores persistence. |
-| `enable_cmek` | `false` | **High** | Enabling after resources are provisioned with Google-managed keys requires data migration; service accounts must hold the KMS encrypter/decrypter role or resource creation fails. |
+| `enable_cmek` | `false` | **High** | Decide at the first deployment: an update that changes it is refused, in both directions; service accounts must hold the KMS encrypter/decrypter role or resource creation fails. |
 | `create_google_kubernetes_engine` | `true` before any GKE application module | **High** | `false` when a GKE application module is deployed: the cluster does not exist and all GKE deployments fail. |
 | `create_network_filesystem` + `create_filestore_nfs` | Use one or the other | **Medium** | Both `true` creates two independent NFS infrastructures, leading to split-brain file storage where writes to one share are invisible to clients of the other. |
 | `network_filesystem_machine` | `"e2-small"` | **Medium** | Under-provisioned for high-throughput NFS or large Redis datasets. Upgrade to `e2-medium` or `n2-standard-2` for production. |
@@ -976,6 +992,36 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
 
 **If you are about to remove one of two tenants,** update that tenant first, then remove it. Without that update its removal still
 takes the roles away, because the deployment's own list still names them.
+
+### An image build fails because a permission is missing
+
+**How to recognise it.** The update of an application stops while it builds an image, and the build log names `checking push permission` or
+`Permission denied`. A role of the tenant's shared accounts was taken away, by hand or by the removal of another application.
+
+**What to do.** Update the application once more: every update looks whether the shared accounts are there and have their roles, gives
+back what is missing, and waits two minutes before it builds the image. An application installed with a version before 13.22 does not do
+this. There, update this module first: it gives its accounts their roles again. Then update the application.
+
+### Accounts that stay after the last application was removed
+
+An application that was installed without this module makes the shared accounts of its tenant itself, and its removal leaves them in the
+project, because it cannot know whether another application still uses them. They cost nothing, but they keep their roles in the project, and those of
+`cloudbuild-sa` are wide. To remove them, first make sure that nothing of the tenant is left. The first command lists the accounts, the second one shows the Cloud Run services that still use one of them:
+
+```bash
+export PROJECT_ID="your-project-id"
+export TENANT="your-tenant-prefix"   # the last part of the account names, for example demo1a2b3c4d
+gcloud iam service-accounts list --project="$PROJECT_ID" \
+  --filter="email~'^(cloudrun|cloudbuild|jobs|gke|nfs)-sa-${TENANT}@'" --format="value(email)"
+gcloud run services list --project="$PROJECT_ID" \
+  --format="table(metadata.name,spec.template.spec.serviceAccountName)"
+```
+
+If the tenant has a GKE cluster, or this module is still installed for it, keep the accounts. Otherwise delete each account from the list:
+
+```bash
+gcloud iam service-accounts delete "ACCOUNT_EMAIL" --project="$PROJECT_ID"
+```
 
 <!-- related-guides -->
 

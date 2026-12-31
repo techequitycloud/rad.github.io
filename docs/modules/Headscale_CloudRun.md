@@ -343,8 +343,6 @@ inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
 | `gcs_volumes` | `[]` | Additional GCS Fuse mounts. The `storage` bucket is added automatically only when `enable_nfs = false`. |
 | `enable_redis` | `true` (declared) | Not referenced — hardcoded `false` in `main.tf`; Headscale has no use for Redis. |
 
-On Cloud Run, do not add or remove an own bucket (`gcs_volumes`) while the site is in use: the old and the new version can then write to the data at the same time and damage it. Until a later release, make this choice when the site is first installed.
-
 ### Group 12 — Database Backend
 
 | Variable | Default | Description |
