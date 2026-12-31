@@ -5,8 +5,6 @@ description: "Référence de configuration partagée pour le module Planka — p
 
 <!-- translated-from: docs/modules/Planka_Common.md @ 2ea88681 sha256:1225590da708 -->
 
-<!-- translated-from: docs/modules/Planka_Common.md @ commit sha256:hash -->
-
 # Planka Common — Configuration partagée de l'application {#planka-common--shared-application-configuration}
 
 `Planka_Common` est la **couche application partagée** pour Planka. Elle n'est pas déployée seule ; elle fournit plutôt la configuration spécifique à Planka sur laquelle s'appuient à la fois [Planka_GKE](Planka_GKE.md) et [Planka_CloudRun](Planka_CloudRun.md), afin que les deux variantes de plateforme se comportent de manière identique là où cela compte. Les utilisateurs finaux ne configurent jamais directement cette couche — elle n'a pas ses propres entrées d'UI de déploiement —, mais comprendre ce qu'elle fournit explique les valeurs par défaut que vous voyez dans la documentation de la plateforme.

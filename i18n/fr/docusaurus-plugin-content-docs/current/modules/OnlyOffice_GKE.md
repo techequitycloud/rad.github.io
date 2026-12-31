@@ -5,8 +5,6 @@ description: "Configuration reference for deploying OnlyOffice on GKE Autopilot 
 
 <!-- translated-from: docs/modules/OnlyOffice_GKE.md @ 2ea88681 sha256:74ab0f7545ee -->
 
-<!-- translated-from: docs/modules/OnlyOffice_GKE.md @ main sha256:abcd1234 -->
-
 # OnlyOffice on GKE Autopilot {#onlyoffice-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/OnlyOffice_GKE.png" alt="OnlyOffice on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />

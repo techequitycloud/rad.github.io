@@ -1,194 +1,185 @@
 ---
-title: "Medusa on Google Cloud Run"
-description: "Configuration reference for deploying Medusa on Google Cloud Run with the RAD module — variables, architecture, networking, and operations."
+title: "Medusa sur Google Cloud Run"
+description: "Référence de configuration pour le déploiement de Medusa sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Medusa_CloudRun.md @ 2ea88681 sha256:aef55007c811 -->
+<!-- translated-from: docs/modules/Medusa_CloudRun.md @ d8297b62 sha256:ca72973e4173 -->
 
-# Medusa on Google Cloud Run {#medusa-on-google-cloud-run}
+# Medusa sur Google Cloud Run {#medusa-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Medusa_CloudRun.png" alt="Medusa on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Medusa_CloudRun.png" alt="Medusa sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 ## 1. Introduction {#1-introduction}
 
-**The single most important thing to know about this module: Medusa has no
-official Docker image, so `Medusa_CloudRun` builds one from source on every
-deploy.** Every other application module in this catalogue wraps a prebuilt
-upstream image; this one instead has Cloud Build clone the
-`medusajs/dtc-starter` monorepo template (only `apps/backend` — the Medusa
-server plus its built-in Admin UI, same process and port — is built; the
-separate Next.js `apps/storefront` is explicitly out of scope) and run `medusa
-build` inside a multi-stage Dockerfile. Expect a real `git clone` + `pnpm
-install` + `medusa build` on every image build — budget roughly 10 minutes for
-the build step alone, separate from Cloud SQL provisioning and init-job
-execution time.
+**La chose la plus importante à savoir sur ce module : Medusa n'a pas
+d'image Docker officielle, donc `Medusa_CloudRun` en construit une à partir des sources à chaque
+déploiement.** Tous les autres modules d'application de ce catalogue encapsulent une image
+pré-construite en amont ; celui-ci fait en sorte que Cloud Build clone le
+modèle de monorepo `medusajs/dtc-starter` (seul `apps/backend` — le serveur Medusa
+plus son interface d'administration intégrée, même processus et port — est construit ; le
+Next.js `apps/storefront` séparé est explicitement hors de portée) et exécute `medusa
+build` à l'intérieur d'un Dockerfile multi-étapes. Attendez-vous à un vrai `git clone` + `pnpm
+install` + `medusa build` à chaque construction d'image — prévoyez environ 10 minutes pour
+l'étape de construction seule, en dehors du provisionnement Cloud SQL et du temps d'exécution du job d'initialisation.
 
-Medusa itself is an open-source, headless e-commerce platform — an API-first
-alternative to Shopify Plus/Saleor with full programmatic control over
-products, carts, orders, customers, and payments, plus a built-in Admin UI
-served by the same server process. This module deploys Medusa on **Cloud Run
-v2** on top of the [App_CloudRun](App_CloudRun.md) foundation, which
-provisions and manages the shared Google Cloud infrastructure.
+Medusa est une plateforme e-commerce open-source, headless — une alternative API-first
+à Shopify Plus/Saleor avec un contrôle programmatique complet sur les
+produits, paniers, commandes, clients et paiements, plus une interface d'administration intégrée
+servie par le même processus serveur. Ce module déploie Medusa sur **Cloud Run
+v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui
+provisionne et gère l'infrastructure Google Cloud partagée.
 
-This guide focuses on the cloud services Medusa uses and how to explore and
-operate them from the Google Cloud Console and the command line. For the
-mechanics common to every Cloud Run application — service identity, ingress
-and load balancing, scaling and concurrency, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, backups, and the deployment lifecycle —
-refer to the [App_CloudRun foundation guide](App_CloudRun.md) rather than
-repeating them here.
+Ce guide se concentre sur les services cloud que Medusa utilise et comment les explorer et
+les opérer depuis la console Google Cloud et la ligne de commande. Pour les
+mécaniques communes à chaque application Cloud Run — identité de service, ingress
+et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary
+Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —
+référez-vous au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que
+de les répéter ici.
 
 ---
 
-## What Medusa costs on RAD, and how that compares {#what-medusa-costs-on-rad-and-how-that-compares}
+## Ce que Medusa coûte sur RAD, et comment cela se compare {#what-medusa-costs-on-rad-and-how-that-compares}
 
-**Running Medusa in your own GCP project costs about $90.17/month in Google Cloud charges; RAD's module fee is a one-time 175 credits (or 157.5 credits in a RAD-managed project), covering setup and support -- not the ongoing cloud bill, which Google bills you directly in your own project or RAD meters hourly in credits in a RAD-managed one.**
-Or see the GKE guide for the alternative deployment target; either way, if you deploy into a RAD-managed project you can pause the whole thing for free when you are not using it -- see [Pause it for free](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) below.
+**L'exécution de Medusa dans votre propre projet GCP coûte environ 90,17 $/mois en frais Google Cloud ; les frais de module de RAD sont de 175 crédits uniques (ou 157,5 crédits dans un projet géré par RAD), couvrant la configuration et le support — pas la facture cloud continue, que Google vous facture directement dans votre propre projet ou que RAD facture à l'heure en crédits dans un projet géré par RAD.**
+Ou consultez le guide GKE pour la cible de déploiement alternative ; dans tous les cas, si vous déployez dans un projet géré par RAD, vous pouvez tout mettre en pause gratuitement lorsque vous ne l'utilisez pas — voir [Mettez-le en pause gratuitement](#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it) ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
-| | Your own project | RAD-managed project |
+| | Votre propre projet | Projet géré par RAD |
 |---|---|---|
-| Module fee | 175 credits, once | 157.5 credits, once (10% lower) |
-| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
-| Google Cloud running cost | ~$90.17/month, billed to your own billing account at Google's list price | ~71 credits/day, metered hourly by RAD at list price plus margin |
+| Frais de module | 175 crédits, une fois | 157,5 crédits, une fois (10 % de moins) |
+| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés pour le temps de build à la minute | Idem |
+| Coût d'exécution Google Cloud | ~90,17 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~71 crédits/jour, mesuré à l'heure par RAD au prix catalogue plus marge |
 
-**Default running cost in your own project**
+**Coût d'exécution par défaut dans votre propre projet**
 
-| Resource | US$/month (Google list price, us-central1) |
+| Ressource | US$/mois (prix catalogue Google, us-central1) |
 |---|---|
-| Cloud Run, 1x vCPU / 2 GiB (warm) | $19.72 |
-| Cloud SQL for PostgreSQL, 1 vCPU / 3.75 GB, zonal, 10 GB SSD | $51.02 |
-| NFS/cache file server (small VM) | $13.43 |
-| Cloud NAT and networking | $5.00 |
-| Cloud Storage (add-ons, backups) | $1.00 |
-| **Total** | **$90.17** |
+| Cloud Run, 1x vCPU / 2 GiB (chaud) | 19,72 $ |
+| Cloud SQL pour PostgreSQL, 1 vCPU / 3,75 Go, zonal, 10 Go SSD | 51,02 $ |
+| Serveur de fichiers NFS/cache (petite VM) | 13,43 $ |
+| Cloud NAT et réseau | 5,00 $ |
+| Cloud Storage (modules complémentaires, sauvegardes) | 1,00 $ |
+| **Total** | **90,17 $** |
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
-- Medusa's own official managed cloud (Medusa Cloud) starts at **$29/month** for its entry Develop plan, rising to $99/month (Launch, adds autoscaling and backups) and $299/month (Scale) (source: https://medusajs.com/pricing/), run by the project itself with no infrastructure to operate -- the comparison that matters here is less the sticker price and more whether you want the vendor's own cloud or your own GCP project with RAD managing it.
-- Running it yourself on a bare VPS is still the cheapest cash option -- Hetzner CPX22 (2 vCPU/4GB) runs about **$24/month**, a DigitalOcean 2 vCPU/4GB Droplet is also **$24/month**, and a GCP Compute Engine e2-standard-2 (2 vCPU/8GB) is about **$49/month** -- plus the admin's own time for backups, security patches and upgrades, which RAD's managed Cloud SQL, Secret Manager and monitoring cover for you -- but RAD's price is never meant to beat a VPS, only to replace the admin time a VPS still needs.
-- Either way, this is a production storefront backend, so the running cost above is what actually drives the bill, not the module fee -- and that running cost is the one you can pause (see below).
+- Le cloud géré officiel de Medusa (Medusa Cloud) commence à **29 $/mois** pour son plan d'entrée Develop, passant à 99 $/mois (Launch, ajoute l'autoscaling et les sauvegardes) et 299 $/mois (Scale) (source : https://medusajs.com/pricing/), géré par le projet lui-même sans infrastructure à opérer — la comparaison qui importe ici est moins le prix affiché que de savoir si vous voulez le cloud du fournisseur ou votre propre projet GCP avec RAD le gérant.
+- L'exécuter vous-même sur un VPS nu reste l'option la moins chère en espèces — Hetzner CPX22 (2 vCPU/4 Go) coûte environ **24 $/mois**, un Droplet DigitalOcean 2 vCPU/4 Go est également à **24 $/mois**, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) est à environ **49 $/mois** — plus le temps de l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL, Secret Manager et la surveillance gérés par RAD couvrent pour vous — mais le prix de RAD n'est jamais destiné à battre un VPS, seulement à remplacer le temps d'administration qu'un VPS nécessite encore.
+- Dans tous les cas, il s'agit d'un backend de vitrine de production, donc le coût d'exécution ci-dessus est ce qui génère réellement la facture, pas les frais de module — et ce coût d'exécution est celui que vous pouvez mettre en pause (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-**This is the headline for a RAD-managed project.** Deleting a RAD-managed project first unlinks
-its billing, then asks Google to delete the project outright -- Google's own 30-day recoverable
-soft delete. Unlike deleting one module, this does not tear down Cloud SQL, any VM or the
-compute resource one by one: the whole project simply stops, and nothing is charged while it
-waits, because billing is already unlinked.
+**C'est le titre pour un projet géré par RAD.** La suppression d'un projet géré par RAD
+délie d'abord sa facturation, puis demande à Google de supprimer le projet purement et simplement —
+la suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression d'un module,
+cela ne détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une :
+l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il
+attend, car la facturation est déjà déliée.
 
-> **A restore is not guaranteed — keep your own backups.** Google Cloud's terms do not guarantee that a restored project, or the resources in it, will be usable after it is restored, so restoring cannot be relied on as a way to recover a deleted project. Before you delete, make sure you have taken appropriate backups of the application's data and configuration and stored them outside the project. If a restore fails, or the restored project does not work, the fall-back is to redeploy the application (see the next section) and restore its configuration and data from those backups.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-Restoring, within 30 days and only by the project's owner, asks Google to undelete the project
-and reattaches its billing account, then asks you to run Update on each deployment to confirm
-everything came back. Because nothing was individually destroyed, that Update finds the same
-resources already there -- it is a check, not a rebuild, and an Update never charges the module
-fee again. Updates are included in the price (5 a month for each deployment), so a restore normally costs no credits.
+La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet
+et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour confirmer
+que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes
+ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module
+à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
 
-What this needs: you must own the project (not one RAD only manages billing for), you must
-restore it yourself within 30 days -- after that Google deletes it for good -- and restoring is
-admitted like creating a new project, so your purchased credit balance must still clear the
-tier's floor (100 credits for the sandbox tier most study/demo use fits). Google says most
-services are fully working again within 36 hours of a restore.
+Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez
+le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est
+admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le
+seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google affirme que la plupart des
+services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
 
-**One real gap:** nightly backups are written to a bucket inside the project, and that bucket keeps
-deleted objects for only 7 days (Cloud Storage soft delete, as the module sets it), so do not count
-on it once you delete the project -- even though the project itself is recoverable for 30 days. If
-you have customised the app and want to keep that work, copy a backup out (to Google Drive, or a
-bucket outside the project) before deleting. The bucket that holds uploaded product pictures
-(`gcs-<service-name>-storage`) is in the project too and keeps deleted objects for only 7 days as
-well, so copy the pictures out too. For a default install with nothing irreplaceable in it, this
-does not matter.
+**Un véritable manque :** les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
+la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez
+le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé
+l'application et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du
+projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas
+d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-In your own project (or once you are past the 30-day restore window above), the alternative is
-to delete Medusa outright and redeploy it later. A redeploy costs the module fee again (builds are included) -- 175 credits.
+Dans votre propre projet (ou une fois que vous avez dépassé la fenêtre de restauration de 30 jours ci-dessus), l'alternative est
+de supprimer Medusa purement et simplement et de le redéployer plus tard. Un redéploiement coûte à nouveau les frais de module (les builds sont inclus) — 175 crédits.
 
-Deleting saves money only once Medusa would otherwise sit unused long enough to clear that
-redeploy cost against its own daily running cost -- against the own-project total above, that
-works out to about 6 days or more. Most of the running cost here is usually the database and the shared file/cache VM; they stop only when nothing else in the project uses them, so deleting this app while something else shares the project saves only this app's own compute part.
+La suppression ne permet d'économiser de l'argent que si Medusa reste inutilisé suffisamment longtemps pour compenser ce
+coût de redéploiement par rapport à son propre coût d'exécution quotidien — par rapport au total du projet ci-dessus, cela
+représente environ 6 jours ou plus. La majeure partie du coût d'exécution ici est généralement la base de données et la VM de fichier/cache partagée ; ils ne s'arrêtent que si rien d'autre dans le projet ne les utilise, donc la suppression de cette application pendant que quelque chose d'autre partage le projet n'économise que la partie calcul de cette application.
 
-**Keep data first:** nightly backups go to a bucket inside the deployment and are deleted with
-it, so copy the latest backup out before deleting if you want to keep it. Uploaded product
-pictures are in the bucket `gcs-<service-name>-storage`, which is deleted with the deployment
-as well; copy them out too.
+**Conservez les données d'abord :** les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec
+celui-ci, alors copiez la dernière sauvegarde avant de supprimer si vous voulez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
-- **Lab sessions, for training:** a trainer runs a session for a class. Each participant gets the
-  app in their own Google Cloud project for 15 minutes to 24 hours, within an allowance the
-  trainer sets. Alternatively, the trainer builds one shared environment for the whole class, and everyone uses the same application and its data. Either the trainer funds every place, or each participant pays for their own.
-  Everything is deleted when the session ends and unused credits go back to the trainer.
-- **Managed Environments, for consultancies:** a partner runs the app for a client from a
-  ring-fenced wallet it funds, and settles with the client directly. If the wallet runs low,
-  billing pauses and the data is kept, so nobody receives an unexpected charge. At the end the
-  partner hands the project over and the deployments become the client's own.
-- Credits can be bought in more than 20 currencies, including XAF, XOF, NGN, GHS, KES and ZAR,
-  by card, bank transfer or mobile money.
+- **Sessions de lab, pour la formation :** un formateur anime une session pour une classe. Chaque participant dispose de
+  l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'une allocation définie par
+  le formateur. Le formateur peut aussi créer un seul environnement partagé pour toute la classe, et chacun utilise alors la même application et ses données. Soit le formateur finance toutes les places, soit chaque participant paie la sienne.
+  Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
+- **Environnements gérés, pour les sociétés de conseil :** un partenaire exécute l'application pour un client à partir d'un
+  portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille est faible,
+  la facturation est suspendue et les données sont conservées, afin que personne ne reçoive de frais inattendus. À la fin, le
+  partenaire transfère le projet et les déploiements deviennent la propriété du client.
+- Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF, NGN, GHS, KES et ZAR,
+  par carte, virement bancaire ou argent mobile.
 
-**Sources (8 October 2026):** Google Cloud Billing Catalog API list prices; radmodules.dev/pricing for RAD's own fees and daily-credit estimates; https://cloud.google.com/resource-manager/docs/delete-restore-projects for the pause/restore mechanics; https://medusajs.com/pricing/ for the named competitor's price.
+**Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits quotidiens ; https://cloud.google.com/resource-manager/docs/delete-restore-projects pour les mécanismes de pause/restauration ; https://medusajs.com/pricing/ pour le prix du concurrent nommé.
 
-## 2. Overview {#2-overview}
+## 2. Vue d'ensemble {#2-overview}
 
-| Capability | Google Cloud service | Notes |
+| Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Compute | Cloud Run v2 | Node.js service (built from source), 1 vCPU / 2 GiB by default, serverless autoscaling; `min_instance_count = 1` by default |
-| Database | Cloud SQL for PostgreSQL 15 | Required — Medusa does not support MySQL or other engines |
-| Cache & background workflows | Redis (**required**) | Sessions. In this build events, workflows and scheduled jobs stay in the memory of the container, also with Redis |
-| Object storage | Cloud Storage | A bucket is always created and mounted at `/server/static`, where Medusa keeps uploaded product pictures. `enable_gcs_storage = true` only sets the `S3_*` variables and creates an HMAC key; the built image does not use them, so it does not switch Medusa to S3 |
-| Secrets | Secret Manager | Auto-generated `JWT_SECRET`, `COOKIE_SECRET`, admin password; database password |
-| Ingress | Cloud Run URL / Cloud Load Balancing | Default `run.app` URL; optional external HTTPS load balancer + custom domain |
-| Build | Cloud Build | Clones `medusajs/dtc-starter`, runs `medusa build` — no prebuilt image exists to pull instead |
+| Calcul | Cloud Run v2 | Service Node.js (construit à partir des sources), 1 vCPU / 2 GiB par défaut, autoscaling sans serveur ; `min_instance_count = 1` par défaut |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — Medusa ne prend pas en charge MySQL ou d'autres moteurs |
+| Cache et workflows en arrière-plan | Redis (**obligatoire**) | Session/cache/bus d'événements/moteur de workflow/verrouillage ; pas de solution de repli de production prise en charge |
+| Stockage d'objets (optionnel) | Cloud Storage | Désactivé par défaut (`enable_gcs_storage = false`) ; lorsqu'il est activé, un bucket + un compte de service dédié + une clé HMAC auto-générée sont provisionnés |
+| Secrets | Secret Manager | `JWT_SECRET`, `COOKIE_SECRET`, mot de passe administrateur auto-générés ; mot de passe de la base de données |
+| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
+| Build | Cloud Build | Clone `medusajs/dtc-starter`, exécute `medusa build` — aucune image pré-construite n'existe pour être tirée à la place |
 
-**Sensible defaults worth knowing up front:**
+**Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 is mandatory.** The database engine is fixed by the shared
-  application layer; selecting any other engine breaks startup.
-- **Redis is required, not optional, in production.** `enable_redis = true` by
-  default. Medusa logs `"redisUrl not found. A fake redis instance will be
-  used."` and boots anyway if Redis is unreachable — that is a dev/test
-  fallback, not a supported production mode.
-- **`container_port = 9000`** — Medusa's documented default port, serving both
-  the REST API and the Admin UI.
-- **`container_image_source = "custom"` cannot be changed to `"prebuilt"`
-  meaningfully** — there is no prebuilt Medusa image to deploy instead.
-- **Build time is real and separate from deploy time.** The Cloud Build step
-  is allotted up to 30 minutes (`timeout: 1800s` in the reference
-  `cloudbuild.yaml`) though a typical build — clone, `pnpm install`, `medusa
-  build` — completes in roughly 10 minutes. This is on top of normal Cloud SQL
-  provisioning (20–35 minutes on a first deploy) and the four init-job
-  executions that follow.
-- **A four-stage initialization chain runs before the service is considered
-  ready**: `db-init` → `medusa-migrate` → `medusa-verify` →
-  `medusa-admin-create`, each depending on the previous.
-- **`MEDUSA_WORKER_MODE = "shared"`** — a single Cloud Run instance handles
-  both API requests and Medusa's background jobs/subscribers/workflows, since
-  Medusa's officially-recommended split server/worker topology doesn't map
-  onto a single Cloud Run service.
-- **Uploaded files are kept in a bucket.** The bucket
-  `gcs-<service-name>-storage` is always created and mounted at
-  `/server/static`, so product pictures and other uploaded files survive
-  a restart. Your own `gcs_volumes` are added to this mount.
-  `enable_gcs_storage = false` by default; `true` only sets variables and
-  creates a key, and does not switch Medusa to S3 (see section E).
-- **`application_version` does not pin what gets built.** The Dockerfile has
-  no `ARG` consuming it — only `MEDUSA_STARTER_REF` (a fixed commit in
-  `Medusa_Common`) controls which `dtc-starter` branch is cloned.
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche
+  d'application partagée ; la sélection de tout autre moteur interrompt le démarrage.
+- **Redis est requis, et non optionnel, en production.** `enable_redis = true` par
+  défaut. Medusa enregistre `"redisUrl not found. A fake redis instance will be
+  used."` et démarre quand même si Redis est inaccessible — c'est un
+  mécanisme de repli pour le développement/test, pas un mode de production pris en charge.
+- **`container_port = 9000`** — le port par défaut documenté de Medusa, servant à la fois
+  l'API REST et l'interface d'administration.
+- **`container_image_source = "custom"` ne peut pas être changé en `"prebuilt"`
+  de manière significative** — il n'y a pas d'image Medusa pré-construite à déployer à la place.
+- **Le temps de build est réel et distinct du temps de déploiement.** L'étape Cloud Build
+  est allouée jusqu'à 30 minutes (`timeout: 1800s` dans la référence
+  `cloudbuild.yaml`) bien qu'un build typique — clone, `pnpm install`, `medusa
+  build` — se termine en environ 10 minutes. Cela s'ajoute au
+  provisionnement normal de Cloud SQL (20 à 35 minutes lors d'un premier déploiement) et aux quatre
+  exécutions de jobs d'initialisation qui suivent.
+- **Une chaîne d'initialisation en quatre étapes s'exécute avant que le service ne soit considéré
+  prêt** : `db-init` → `medusa-migrate` → `medusa-verify` →
+  `medusa-admin-create`, chacune dépendant de la précédente.
+- **`MEDUSA_WORKER_MODE = "shared"`** — une seule instance Cloud Run gère
+  à la fois les requêtes API et les jobs/abonnés/workflows en arrière-plan de Medusa, car
+  la topologie serveur/worker divisée officiellement recommandée par Medusa ne correspond pas
+  à un seul service Cloud Run.
+- **`enable_gcs_storage = false` par défaut.** Medusa utilise le stockage local,
+  éphémère du système de fichiers du conteneur pour les fichiers téléchargés jusqu'à ce que vous l'activiez.
+- **`application_version` ne fixe pas ce qui est construit.** Le Dockerfile n'a
+  pas de `ARG` le consommant — seul `MEDUSA_STARTER_REF` (codé en dur à `main` dans
+  `Medusa_Common`) contrôle quelle branche `dtc-starter` est clonée.
 
 ---
 
-## 3. Google Cloud Services & How to Explore Them {#3-google-cloud-services--how-to-explore-them}
+## 3. Services Google Cloud et comment les explorer {#3-google-cloud-services--how-to-explore-them}
 
-All commands assume `PROJECT` and `REGION` are set. Service and resource names
-are reported in the deployment [Outputs](#6-outputs).
+Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de services et de ressources
+sont rapportés dans les [Sorties](#6-outputs) du déploiement.
 
-### A. Cloud Run — the Medusa service {#a-cloud-run--the-medusa-service}
+### A. Cloud Run — le service Medusa {#a-cloud-run--the-medusa-service}
 
-Medusa runs as a Cloud Run v2 service that autoscales by request load between
-the minimum and maximum instance counts. Each deployment creates an immutable
-revision.
+Medusa s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement à la charge de requêtes entre
+les nombres minimum et maximum d'instances. Chaque déploiement crée une révision immuable.
 
 ```bash
 gcloud run services list --project "$PROJECT" --region "$REGION"
@@ -196,103 +187,53 @@ gcloud run services describe <service-name> --project "$PROJECT" --region "$REGI
 gcloud run revisions list --service <service-name> --project "$PROJECT" --region "$REGION"
 ```
 
-See [App_CloudRun](App_CloudRun.md) for scaling, concurrency, execution
-environment, and traffic splitting.
+Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud Build — the from-source image build {#b-cloud-build--the-from-source-image-build}
+### B. Cloud Build — la construction d'image à partir des sources {#b-cloud-build--the-from-source-image-build}
 
-Every deploy (and every rebuild triggered by an edit to the Application
-module's build config) runs a real build: `git clone --depth 1 --branch main
+Chaque déploiement (et chaque reconstruction déclenchée par une modification de la configuration de build du module Application) exécute un build réel : `git clone --depth 1 --branch main
 https://github.com/medusajs/dtc-starter.git`, `pnpm install`, `pnpm build`
-inside `apps/backend`, then a second `pnpm install --prod` outside the pnpm
-workspace before the runtime image is assembled.
+à l'intérieur de `apps/backend`, puis un second `pnpm install --prod` en dehors de l'espace de travail pnpm avant que l'image d'exécution ne soit assemblée.
 
 ```bash
 gcloud builds list --project "$PROJECT" --limit 5
 gcloud builds log <build-id> --project "$PROJECT"
 ```
 
-### C. Cloud SQL for PostgreSQL 15 {#c-cloud-sql-for-postgresql-15}
+### C. Cloud SQL pour PostgreSQL 15 {#c-cloud-sql-for-postgresql-15}
 
-Medusa stores all application data (products, orders, customers, carts,
-inventory) in a managed Cloud SQL for PostgreSQL 15 instance. The service
-connects privately through the **Cloud SQL Auth Proxy** over a Unix socket by
-default (`enable_cloudsql_volume = true`); no public IP is exposed.
+Medusa stocke toutes les données de l'application (produits, commandes, clients, paniers,
+inventaire) dans une instance Cloud SQL gérée pour PostgreSQL 15. Le service
+se connecte en privé via le **proxy d'authentification Cloud SQL** sur un socket Unix par
+défaut (`enable_cloudsql_volume = true`) ; aucune IP publique n'est exposée.
 
 ```bash
 gcloud sql instances list --project "$PROJECT"
 gcloud sql instances describe <instance-name> --project "$PROJECT"
-# To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
-# the database has no public address, so "gcloud sql connect" cannot reach it.
+gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
 ```
 
-The instance name, database, user, and password secret are in the
-[Outputs](#6-outputs). See [App_CloudRun](App_CloudRun.md) for the connection
-model, backups, and password rotation.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
+[Sorties](#6-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### D. Redis {#d-redis}
 
-Redis is **enabled by default**. When `redis_host` is left empty, the platform
-NFS VM's IP is used as the Redis host fallback (requires `enable_nfs = true`
-or a discovered `Services_GCP`-managed NFS server); otherwise set `redis_host`
-explicitly.
+Redis est **activé par défaut**. Lorsque `redis_host` est laissé vide, l'IP de la VM NFS de la plateforme est utilisée comme solution de repli pour l'hôte Redis (nécessite `enable_nfs = true`
+ou un serveur NFS géré par `Services_GCP` découvert) ; sinon, définissez `redis_host`
+explicitement.
 
 ```bash
-# From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
 redis-cli -h <redis-host> ping
 # Confirm the resolved REDIS_URL in the running revision's logs (constructed
 # by entrypoint.sh at boot):
 gcloud run services logs read <service-name> --project "$PROJECT" --region "$REGION" --limit 50 | grep -i redis
 ```
 
-### E. Cloud Storage {#e-cloud-storage}
+### E. Cloud Storage (optionnel) {#e-cloud-storage-optional}
 
-The bucket `gcs-<service-name>-storage` is always created (with the default
-`create_cloud_storage = true`) and mounted at `/server/static` through
-Cloud Storage FUSE. Medusa writes product pictures and other uploaded
-files to that folder, so they survive a restart. Each uploaded picture gets
-the site's own address (`<service-url>/static/<file>`); before, Medusa gave it
-`http://localhost:9000/static/...`, which no visitor can open.
-
-Your own `gcs_volumes` are added to this mount; one extra volume does not
-remove it. The default mount is left out only when something else already
-sits at `/server/static`: a `gcs_volumes` entry of yours with that
-`mount_path`, or the shared disk (`enable_nfs` with
-`nfs_mount_path` at that path). Uploaded files then live on that
-mount instead. This rule was checked in a plan, not on a running site.
-
-With `create_cloud_storage = false` the module creates no bucket but still
-mounts one. Create a bucket named `gcs-<service-name>-storage` first, or the
-site does not start (from the code, not tested). The mount needs
-`execution_environment = "gen2"`, which is the default (from the code, not
-tested).
-
-Tested on a real site on 25 December 2026, with the default mount: an uploaded
-picture had the site's address and was still there, identical, after a
-restart and after a second apply.
-
-`enable_gcs_storage = true` does not switch Medusa to S3. It only sets
-`STORAGE_PROVIDER = "s3"` and the `S3_*` variables and creates a dedicated
-service account with an HMAC key. The built image does not use them (read in
-the code and the pinned starter, not tested). Uploaded files go to
-`/server/static` either way. Leave it `false`.
-
-**Before you update an existing site:** until this change uploaded files were
-kept inside the container. The update replaces the container, and files
-uploaded before the update are lost. Nothing copies them into the bucket.
-Download them first and upload them again after the update.
-
-**Known limits:**
-
-- Private files (order and customer exports) are not written to
-  `/server/static` or to the bucket. They stay inside the container and are
-  temporary.
-- **A product list that you upload for an import is stored like a picture**, so
-  anybody who has its address can read it. The address holds the time of the
-  upload in milliseconds, and nobody can list the files. Leave out of the list
-  what a visitor of the shop must not see, or delete the file from the bucket
-  after the import.
-- An export cannot be downloaded from the admin pages at the moment.
+Provisionné uniquement lorsque `enable_gcs_storage = true`. Contrairement à de nombreuses applications de ce
+catalogue, aucune configuration manuelle de clé HMAC n'est requise — `Medusa_Common` génère un
+compte de service dédié et une paire clé d'accès/clé secrète automatiquement.
 
 ```bash
 gcloud storage buckets list --project "$PROJECT"
@@ -301,61 +242,56 @@ gcloud storage ls gs://gcs-<service-name>-storage/
 
 ### F. Secret Manager {#f-secret-manager}
 
-`JWT_SECRET`, `COOKIE_SECRET`, and the bootstrapped admin password are
-generated automatically. The database password is managed separately by the
-foundation.
+`JWT_SECRET`, `COOKIE_SECRET`, et le mot de passe administrateur initialisé sont
+générés automatiquement. Le mot de passe de la base de données est géré séparément par la
+fondation.
 
 ```bash
 gcloud secrets list --project "$PROJECT" --filter="name~medusa"
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 ```bash
 gcloud run services logs read <service-name> --project "$PROJECT" --region "$REGION" --limit 50
 ```
 
-See [App_CloudRun](App_CloudRun.md) for uptime checks and alert policies.
+Voir [App_CloudRun](App_CloudRun.md) pour les tests de disponibilité et les stratégies d'alerte.
 
 ---
 
-## 4. Medusa Application Behaviour {#4-medusa-application-behaviour}
+## 4. Comportement de l'application Medusa {#4-medusa-application-behaviour}
 
-### The four-stage initialization chain {#the-four-stage-initialization-chain}
+### La chaîne d'initialisation en quatre étapes {#the-four-stage-initialization-chain}
 
-1. **`db-init`** (`postgres:15-alpine`) — waits for the database, creates the
-   application role and database, grants privileges on `public`, and
-   best-effort installs the `uuid-ossp`/`postgis` extensions.
-2. **`medusa-migrate`** — runs `npx medusa db:migrate` on the built image (2
-   vCPU / 2Gi, up to 30 minutes, 3 retries).
-3. **`medusa-verify`** — a guard job that connects after `medusa-migrate` and
-   **fails the apply** if the `public` schema has zero tables. This exists
-   because this Foundation does **not** fail the module apply when an init job
-   fails on its own — without `medusa-verify`, a raced or failed migration
-   could silently ship a healthy-looking Cloud Run service pointed at an
-   **empty** database, and every request would then fail against missing
-   tables with no obvious signal at deploy time. Live-verified: logged
-   `"public schema has 146 table(s)"` on a successful deploy.
-4. **`medusa-admin-create`** — runs `npx medusa user -e <email> -p <password>`
-   to create the first admin login, using `admin_email` (default
-   `admin@example.com`) and the auto-generated admin-password secret.
-   Live-verified: logged `"User created successfully."`.
-
-> A site that was first installed before release 13.8 keeps the administrator it was made with. Unless you had
-> entered another address, that is `admin@techequity.cloud`.
+1. **`db-init`** (`postgres:15-alpine`) — attend la base de données, crée le
+   rôle et la base de données de l'application, accorde les privilèges sur `public`, et
+   installe au mieux les extensions `uuid-ossp`/`postgis`.
+2. **`medusa-migrate`** — exécute `npx medusa db:migrate` sur l'image construite (2
+   vCPU / 2Gi, jusqu'à 30 minutes, 3 tentatives).
+3. **`medusa-verify`** — un job de garde qui se connecte après `medusa-migrate` et
+   **échoue l'apply** si le schéma `public` a zéro table. Ceci existe
+   parce que cette Fondation **ne fait pas** échouer l'apply du module lorsqu'un job d'initialisation
+   échoue seul — sans `medusa-verify`, une migration en concurrence ou échouée
+   pourrait silencieusement livrer un service Cloud Run d'apparence saine pointant vers une
+   base de données **vide**, et chaque requête échouerait alors contre des tables manquantes
+   sans signal évident au moment du déploiement. Vérifié en direct : `"public schema has 146 table(s)"` enregistré
+   lors d'un déploiement réussi.
+4. **`medusa-admin-create`** — exécute `npx medusa user -e <email> -p <password>`
+   pour créer la première connexion administrateur, en utilisant `admin_email` (par défaut
+   `admin@techequity.cloud`) et le secret du mot de passe administrateur auto-généré.
+   Vérifié en direct : `"User created successfully."` enregistré.
 
 ```bash
 gcloud run jobs list --project "$PROJECT" --region "$REGION"
 gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
 ```
 
-### Health endpoint {#health-endpoint}
+### Point de terminaison de santé {#health-endpoint}
 
-`/health` is unauthenticated and used by both the startup probe (120-second
-initial delay, 40 × 15-second retries — roughly 12 minutes total) and the
-liveness probe (30-second initial delay, 3 retries). Live-verified: `curl
-/health` returns `OK` with HTTP 200.
+`/health` n'est pas authentifié et est utilisé à la fois par la sonde de démarrage (délai initial de 120 secondes, 40 × 15 secondes de tentatives — environ 12 minutes au total) et la sonde de vivacité (délai initial de 30 secondes, 3 tentatives). Vérifié en direct : `curl
+/health` renvoie `OK` avec HTTP 200.
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"
@@ -363,145 +299,140 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"
 
 ### `MEDUSA_WORKER_MODE = "shared"` {#medusa_worker_mode--shared}
 
-A single Cloud Run instance runs both the API server and Medusa's background
-jobs/subscribers/workflows — Medusa's officially-recommended split
-server/worker topology doesn't map onto a single Cloud Run service, so this
-module always runs shared mode. Practically: every running instance is doing
-both request handling *and* whatever background work Medusa's workflow engine
-schedules. In this build that work is only in the memory of the container: an update
-or a restart loses what is running or waiting.
+Une seule instance Cloud Run exécute à la fois le serveur API et les jobs/abonnés/workflows en arrière-plan de Medusa — la topologie serveur/worker divisée officiellement recommandée par Medusa ne correspond pas à un seul service Cloud Run, donc ce module s'exécute toujours en mode partagé. En pratique : chaque instance en cours d'exécution gère à la fois les requêtes et tout travail en arrière-plan que le moteur de workflow de Medusa planifie.
 
-### Retrieving the first-run admin credentials {#retrieving-the-first-run-admin-credentials}
+### Récupération des identifiants administrateur de première exécution {#retrieving-the-first-run-admin-credentials}
 
 ```bash
 ADMIN_SECRET=$(gcloud secrets list --project "$PROJECT" --filter="name~medusa-admin-password" --format="value(name)")
 gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project "$PROJECT"
 ```
 
-The admin email is whatever `admin_email` was set to at deploy time (default
-`admin@example.com`).
+L'e-mail de l'administrateur est celui qui a été défini pour `admin_email` au moment du déploiement (par défaut
+`admin@techequity.cloud`).
 
-### Accessing the built-in Admin UI {#accessing-the-built-in-admin-ui}
+### Accéder à l'interface d'administration intégrée {#accessing-the-built-in-admin-ui}
 
-Medusa serves its Admin UI from the same process and port as the API — open
-`$SERVICE_URL/app` in a browser and sign in with the email/password retrieved
-above.
-
----
-
-## 5. Configuration Variables {#5-configuration-variables}
-
-Variables are grouped exactly as they appear on the deployment platform. Only
-settings specific to or notable for Medusa are listed; every other input is
-inherited from [App_CloudRun](App_CloudRun.md) with its standard behaviour.
-
-### Group 3 — Application Identity {#group-3--application-identity}
-
-| Variable | Default | Description |
-|---|---|---|
-| `application_name` | `medusa` | Base name for resources. Do not change after first deploy. |
-| `admin_email` | `admin@example.com` | Email for the first admin user created by `medusa-admin-create`. |
-| `application_version` | `latest` | Deployment-tracking tag only. **Does not select what's built** — the Dockerfile has no `ARG` consuming it; only `MEDUSA_STARTER_REF` (a fixed commit) determines the cloned code. |
-
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
-
-| Variable | Default | Description |
-|---|---|---|
-| `cpu_limit` / `memory_limit` | `1000m` / `2Gi` | Per-instance resource limits. |
-| `min_instance_count` / `max_instance_count` | `1` / `3` | Instance bounds. |
-| `container_port` | `9000` | Medusa's documented default port. |
-| `cpu_always_allocated` | `false` | Request-based billing. Consider `true` if you rely on Medusa's own scheduled/event-driven workflows — shared worker mode processes them in the same instance, and request-based billing throttles CPU between inbound requests. |
-| `container_image_source` | `custom` | Always builds from source — there is no `"prebuilt"` Medusa image. |
-| `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy Unix socket. |
-
-### Group 12 — Database {#group-12--database}
-
-| Variable | Default | Description |
-|---|---|---|
-| `database_type` | `POSTGRES_15` | Fixed by `Medusa_Common`; MySQL is not supported. |
-| `db_name` / `db_user` | `medusa` / `medusa` | Database name / application user. |
-
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
-
-| Variable | Default | Description |
-|---|---|---|
-| `gcs_volumes` | `[]` | Extra bucket mounts. They are added to the default mount of the storage bucket at `/server/static`. An entry with that `mount_path` takes its place. |
-| `enable_gcs_storage` | `false` | Only sets `STORAGE_PROVIDER = "s3"` and the `S3_*` variables and creates an HMAC key. The built image does not use them, so this does not switch Medusa to S3 (read in the code, not tested). The bucket is created and mounted at `/server/static` whether this is `true` or `false`. |
-
-### Group 21 — Redis {#group-21--redis}
-
-| Variable | Default | Description |
-|---|---|---|
-| `enable_redis` | `true` | Required in production. |
-| `redis_host` | `""` | Empty uses the platform NFS VM IP as a fallback (requires `enable_nfs = true`); otherwise set explicitly. |
-| `redis_port` / `redis_auth` | `"6379"` / `""` | Redis port / auth password (sensitive). |
-
-### Group 14 — Observability & Health {#group-14--observability--health}
-
-| Variable | Default | Description |
-|---|---|---|
-| `startup_probe` | HTTP `/health`, 120s delay, 40-failure threshold | ~12-minute total window. The first 120s are a fixed wait at every start. |
-| `liveness_probe` | HTTP `/health`, 30s delay, 3-failure threshold | |
-
-For every other group (CI/CD, backup, IAM, VPC-SC, load balancer/CDN, etc.),
-see [App_CloudRun](App_CloudRun.md) — Medusa inherits the Foundation's
-standard behaviour with no application-specific override.
+Medusa sert son interface d'administration à partir du même processus et du même port que l'API — ouvrez
+`$SERVICE_URL/app` dans un navigateur et connectez-vous avec l'e-mail/mot de passe récupérés
+ci-dessus.
 
 ---
 
-## 6. Outputs {#6-outputs}
+## 5. Variables de configuration {#5-configuration-variables}
 
-| Output | Description |
+Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls
+les paramètres spécifiques ou notables pour Medusa sont listés ; toute autre entrée est
+héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
+
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `application_name` | `medusa` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `admin_email` | `admin@techequity.cloud` | E-mail du premier utilisateur administrateur créé par `medusa-admin-create`. |
+| `application_version` | `latest` | Balise de suivi du déploiement uniquement. **Ne sélectionne pas ce qui est construit** — le Dockerfile n'a pas de `ARG` le consommant ; seul `MEDUSA_STARTER_REF` (fixé à `main`) détermine le code cloné. |
+
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `cpu_limit` / `memory_limit` | `1000m` / `2Gi` | Limites de ressources par instance. |
+| `min_instance_count` / `max_instance_count` | `1` / `3` | Bornes d'instance. |
+| `container_port` | `9000` | Port par défaut documenté de Medusa. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Envisagez `true` si vous comptez sur les workflows planifiés/pilotés par événements de Medusa — le mode worker partagé les traite dans la même instance, et la facturation basée sur les requêtes limite le CPU entre les requêtes entrantes. |
+| `container_image_source` | `custom` | Toujours construit à partir des sources — il n'y a pas d'image Medusa `"prebuilt"`. |
+| `enable_cloudsql_volume` | `true` | Socket Unix du proxy d'authentification Cloud SQL. |
+
+### Groupe 12 — Base de données {#group-12--database}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `database_type` | `POSTGRES_15` | Fixé par `Medusa_Common` ; MySQL n'est pas pris en charge. |
+| `db_name` / `db_user` | `medusa` / `medusa` | Nom de la base de données / utilisateur de l'application. |
+
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `enable_gcs_storage` | `false` | Provisionne un bucket GCS + une clé HMAC auto-générée pour le fournisseur de fichiers compatible S3 de Medusa. Lorsque `false`, les téléchargements utilisent le stockage de conteneur local et éphémère. |
+
+### Groupe 21 — Redis {#group-21--redis}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `enable_redis` | `true` | Requis en production. |
+| `redis_host` | `""` | Vide utilise l'IP de la VM NFS de la plateforme comme solution de repli (nécessite `enable_nfs = true`) ; sinon, définissez explicitement. |
+| `redis_port` / `redis_auth` | `"6379"` / `""` | Port Redis / mot de passe d'authentification (sensible). |
+
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
+
+| Variable | Valeur par défaut | Description |
+|---|---|---|
+| `startup_probe` | HTTP `/health`, délai de 120 s, seuil de 40 échecs | Fenêtre totale d'environ 12 minutes. |
+| `liveness_probe` | HTTP `/health`, délai de 30 s, seuil de 3 échecs | |
+
+Pour tous les autres groupes (CI/CD, sauvegarde, IAM, VPC-SC, équilibreur de charge/CDN, etc.),
+voir [App_CloudRun](App_CloudRun.md) — Medusa hérite du comportement standard de la Fondation
+sans aucune surcharge spécifique à l'application.
+
+---
+
+## 6. Sorties {#6-outputs}
+
+| Sortie | Description |
 |---|---|
-| `service_name` | Cloud Run service name. |
-| `service_url` | Default `run.app` URL of the service. |
-| `service_location` | Region the service runs in. |
-| `database_instance_name` / `database_name` / `database_user` | Cloud SQL identifiers. |
-| `database_password_secret` | Secret Manager secret holding the DB password. |
-| `database_host` / `database_port` | DB endpoint (sensitive) / port. |
-| `storage_buckets` | Created Cloud Storage buckets — always includes the `storage` bucket for uploaded files. |
-| `container_image` / `container_registry` | The Cloud-Build-produced Medusa image and its Artifact Registry repo. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Monitoring status, channels, uptime checks. |
-| `initialization_jobs` | Names of the four created init jobs. |
-| `deployment_id` / `tenant_id` / `resource_prefix` | Naming identifiers. |
-| `project_id` / `project_number` | Project identifiers. |
-| `cicd_enabled` / `cicd_configuration` / `artifact_registry_repository` | CI/CD status and details. |
-| `vpc_sc_enabled` / `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Security posture flags. |
-| `admin_password_secret` | Secret Manager secret with the generated first password of the administrator (sign in with admin_email, default admin@example.com). |
+| `service_name` | Nom du service Cloud Run. |
+| `service_url` | URL `run.app` par défaut du service. |
+| `service_location` | Région dans laquelle le service s'exécute. |
+| `database_instance_name` / `database_name` / `database_user` | Identifiants Cloud SQL. |
+| `database_password_secret` | Secret Manager contenant le mot de passe de la base de données. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (sensible) / port. |
+| `storage_buckets` | Buckets Cloud Storage créés — vide sauf si `enable_gcs_storage = true`. |
+| `container_image` / `container_registry` | L'image Medusa produite par Cloud Build et son dépôt Artifact Registry. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des quatre jobs d'initialisation créés. |
+| `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
+| `project_id` / `project_number` | Identifiants de projet. |
+| `cicd_enabled` / `cicd_configuration` / `artifact_registry_repository` | Statut et détails CI/CD. |
+| `vpc_sc_enabled` / `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Indicateurs de posture de sécurité. |
 
 ---
 
-## 7. Configuration Pitfalls & Sensible Defaults {#7-configuration-pitfalls--sensible-defaults}
+## 7. Pièges de configuration et valeurs par défaut judicieuses {#7-configuration-pitfalls--sensible-defaults}
 
-> Risk: **Critique** (data loss / outage / security) — **Élevé** (service
-> degraded) — **Moyen** (cost or partial degradation) — **Faible** (minor).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
+> dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Inherited plan-time validation.** This module passes its configuration
-> through the [App_CloudRun](App_CloudRun.md) foundation engine, which
-> validates values and combinations at plan time. Invalid configuration fails
-> the **plan** with a clear, named error before any resource is created.
+> **Validation héritée au moment de la planification.** Ce module transmet sa configuration
+> au moteur de la fondation [App_CloudRun](App_CloudRun.md), qui
+> valide les valeurs et les combinaisons au moment de la planification. Une configuration invalide fait échouer
+> le **plan** avec une erreur claire et nommée avant la création de toute ressource.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
 |---|---|---|---|
-| From-source build (`container_image_source = "custom"`) | No action needed — it's the only valid mode | Élevé | Any change to the Dockerfile, `entrypoint.sh`, or build args in `Medusa_Common` requires a real Cloud Build rebuild (~10 minutes for the build step alone) before it takes effect — there is no way to "just restart" onto new source, unlike custom-build apps whose base image already exists. Force a rebuild with `tofu taint 'module.medusa_app.module.app_build.null_resource.build_and_push_application_image[0]'` if the content-hash trigger misses an edit. |
-| `enable_redis` | `true` | Critique | Medusa logs `"redisUrl not found. A fake redis instance will be used."` and boots anyway — this graceful-looking log message is a dev/test fallback, not a supported production mode. Without Redis everybody is signed out at every restart; disabling it in a long-running production deployment is unsupported. |
-| `medusa-verify` init job | Leave in the default chain | Critique | This job exists specifically because an init-job failure does **not** fail the module apply in this Foundation. Removing it (with a job of your own named `medusa-verify`) reopens the exact silent-empty-database risk it was added to close — a raced or failed `medusa-migrate` would otherwise ship a "successfully deployed" service against an empty `public` schema, and every request would fail with no obvious signal at deploy time. |
-| pnpm workspace-isolation (lesson for extending this Dockerfile pattern) | N/A — informational | Élevé | If you clone this from-source pattern for another pnpm/npm-workspace-based application, remember that build output produced *inside* a cloned monorepo is still nested under that monorepo's `pnpm-workspace.yaml`. Running `pnpm install --prod` directly on that output silently reinstalls it as part of the outer workspace and can write **zero** `node_modules` — confirmed here as `sh: medusa: not found` at runtime. Always copy standalone build output to a directory with no ancestor `pnpm-workspace.yaml` before installing its production dependencies. |
-| `admin_email` / bootstrapped admin password | Retrieve from Secret Manager after deploy | Élevé | There is no pre-seeded admin credential visible anywhere except Secret Manager (`admin_password_secret_id` output) — losing track of it means recovering access via `npx medusa user` manually against the running database. |
-| `MEDUSA_WORKER_MODE = "shared"` + `cpu_always_allocated = false` (default) | Set `cpu_always_allocated = true` if you rely on scheduled/event-driven workflows | Moyen | Shared worker mode processes background workflows/subscribers in the *same* instance that serves HTTP requests. Request-based billing (the default) throttles CPU to near-zero between inbound requests, which can delay in-process background work — the same class of issue documented fleet-wide for n8n/OpenClaw-style apps in this catalogue. |
-| `application_version` | Understand it's metadata-only | Faible | Changing it does not pin or change what code is built; only `MEDUSA_STARTER_REF` (a fixed commit) controls the cloned `dtc-starter` branch. A fully reproducible pinned build requires overriding `container_build_config.build_args`. |
+| Build à partir des sources (`container_image_source = "custom"`) | Aucune action nécessaire — c'est le seul mode valide | Élevé | Toute modification du Dockerfile, de `entrypoint.sh` ou des arguments de build dans `Medusa_Common` nécessite une reconstruction Cloud Build réelle (environ 10 minutes pour l'étape de build seule) avant de prendre effet — il n'y a aucun moyen de "simplement redémarrer" sur une nouvelle source, contrairement aux applications à build personnalisé dont l'image de base existe déjà. Forcez une reconstruction avec `tofu taint 'module.medusa_app.module.app_build.null_resource.build_and_push_application_image[0]'` si le déclencheur de hachage de contenu manque une modification. |
+| `enable_redis` | `true` | Critique | Medusa enregistre `"redisUrl not found. A fake redis instance will be used."` et démarre quand même — ce message de journal d'apparence gracieuse est un mécanisme de repli pour le développement/test, pas un mode de production pris en charge. Le cache/session/bus d'événements/moteur de workflow/verrouillage dépendent tous de Redis ; le désactiver dans un déploiement de production à long terme n'est pas pris en charge. |
+| Job d'initialisation `medusa-verify` | Laisser dans la chaîne par défaut | Critique | Ce job existe spécifiquement parce qu'un échec de job d'initialisation **ne fait pas** échouer l'apply du module dans cette Fondation. Le supprimer (en surchargeant `initialization_jobs`) rouvre le risque exact de base de données vide silencieuse qu'il a été ajouté pour fermer — une migration `medusa-migrate` en concurrence ou échouée livrerait autrement un service "déployé avec succès" contre un schéma `public` vide, et chaque requête échouerait sans signal évident au moment du déploiement. |
+| Isolation de l'espace de travail pnpm (leçon pour étendre ce modèle de Dockerfile) | N/A — informatif | Élevé | Si vous clonez ce modèle à partir des sources pour une autre application basée sur un espace de travail pnpm/npm, rappelez-vous que la sortie de build produite *à l'intérieur* d'un monorepo cloné est toujours imbriquée sous le `pnpm-workspace.yaml` de ce monorepo. Exécuter `pnpm install --prod` directement sur cette sortie la réinstalle silencieusement dans le cadre de l'espace de travail externe et peut écrire **zéro** `node_modules` — confirmé ici comme `sh: medusa: not found` à l'exécution. Copiez toujours la sortie de build autonome dans un répertoire sans ancêtre `pnpm-workspace.yaml` avant d'installer ses dépendances de production. |
+| `admin_email` / mot de passe administrateur initialisé | Récupérer de Secret Manager après le déploiement | Élevé | Il n'y a pas d'identifiant administrateur pré-rempli visible nulle part sauf dans Secret Manager (sortie `admin_password_secret_id`) — le perdre signifie récupérer l'accès via `npx medusa user` manuellement contre la base de données en cours d'exécution. |
+| `MEDUSA_WORKER_MODE = "shared"` + `cpu_always_allocated = false` (par défaut) | Définir `cpu_always_allocated = true` si vous comptez sur des workflows planifiés/pilotés par événements | Moyen | Le mode worker partagé traite les workflows/abonnés en arrière-plan dans la *même* instance qui sert les requêtes HTTP. La facturation basée sur les requêtes (par défaut) limite le CPU à presque zéro entre les requêtes entrantes, ce qui peut bloquer le travail en arrière-plan en cours — la même classe de problème documentée à l'échelle de la flotte pour les applications de type n8n/OpenClaw dans ce catalogue. |
+| `application_version` | Comprendre que c'est uniquement des métadonnées | Faible | Le modifier ne fixe pas ou ne change pas le code construit ; seul `MEDUSA_STARTER_REF` (fixé à `main`) contrôle la branche `dtc-starter` clonée. Un build épinglé entièrement reproductible nécessite de surcharger `container_build_config.build_args`. |
+| `enable_gcs_storage = false` (par défaut) | L'activer pour tout cas d'utilisation de téléchargement persistant | Moyen | Le stockage local est un système de fichiers de conteneur éphémère — les images/fichiers de produits téléchargés ne survivent pas à un redémarrage, un redéploiement ou un démarrage à froid avec mise à l'échelle à zéro. |
 
 ---
 
-For the foundation behaviour referenced throughout — service identity,
-scaling and concurrency, ingress and load balancing, CI/CD, Cloud Armor, IAP,
-Binary Authorization, VPC-SC, backups, and image mirroring — see
-**[App_CloudRun](App_CloudRun.md)**. Medusa-specific application configuration
-shared with the GKE variant is described in **[Medusa_Common](Medusa_Common.md)**.
+Pour le comportement de la fondation référencé tout au long — identité de service,
+mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP,
+Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
+**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Medusa
+partagée avec la variante GKE est décrite dans **[Medusa_Common](Medusa_Common.md)**.
 
-## Related guides {#related-guides}
+<!-- related-guides -->
+
+## Guides associés {#related-guides}
 
 - [Lab pratique : Medusa sur Cloud Run](../labs/Medusa_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
-- [Medusa sur GKE Autopilot](Medusa_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.
+- [Medusa sur GKE Autopilot](Medusa_GKE.md) — la même application sur Kubernetes, pour quand vous avez besoin de l'autre cible de déploiement.
 - [Medusa Common — Configuration d'application partagée](Medusa_Common.md) — la configuration partagée par les deux cibles de déploiement.
 - Déployé aux côtés de [Payload CMS sur Google Cloud Run](Payload_CloudRun.md), [Matomo sur Google Cloud Run](Matomo_CloudRun.md), [Listmonk sur Google Cloud Run](Listmonk_CloudRun.md) dans la solution **E-commerce Storefront**.
