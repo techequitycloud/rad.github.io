@@ -13,6 +13,11 @@
 //                    keeps its previous French. 0 = no limit.
 //   --max-usd N      stop cleanly once the tokens used cost N dollars (list price
 //                    in PRICES; Vertex only; calls under way still finish).
+//   --units          reuse the French of every paragraph, list item and table row the
+//                    site already has, and send only the others, pages that need
+//                    the fewest first (see units.mjs). Not with --force.
+//   --units-file F   with --units: read and write the units translated so far (JSON),
+//                    so that text paid for is not lost when its page fails.
 //   --model ID       override TRANSLATE_MODEL.
 //   --force          translate an explicitly named page even when its French is
 //                    already up to date (default: skip it, it would cost a call
@@ -53,6 +58,7 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {ROOT, frenchFor, readText, readMarker, sha12, markerLine, writeMarker, headCommit, analyse, englishIds, INLINE_CODE, multisetDiff, leftInEnglish} from './lib.mjs';
 import {checkFile} from './check.mjs';
+import {assemble, batches, buildMemory, joinBatch, splitBatch, unitProblems} from './units.mjs';
 
 const args = process.argv.slice(2);
 const flagValue = (name) => {
@@ -63,6 +69,7 @@ const PROVIDER = process.env.TRANSLATE_PROVIDER || 'vertex';
 const MODEL = flagValue('--model') || process.env.TRANSLATE_MODEL || (PROVIDER === 'vertex' ? 'gemini-3.5-flash-lite' : 'claude-sonnet-5');
 const MAX_CALLS = Number(flagValue('--max-calls') ?? 150);
 const MAX_USD = Number(flagValue('--max-usd') ?? 0);
+const UNITS = args.includes('--units');
 const DRY_RUN = args.includes('--dry-run');
 const FORCE = args.includes('--force');
 /** Share of a page's words that may change before it is cheaper and safer to translate it whole. */
@@ -611,7 +618,7 @@ function upToDate(enRel) {
 }
 
 // ---- arguments ----
-const WITH_VALUE = new Set(['--max', '--max-calls', '--max-usd', '--model']);
+const WITH_VALUE = new Set(['--max', '--max-calls', '--max-usd', '--model', '--units-file']);
 let pages = [];
 for (let i = 0; i < args.length; i++) {
   if (WITH_VALUE.has(args[i])) i++;
@@ -623,6 +630,10 @@ for (const f of ['--max', '--max-calls']) {
     console.error(`${f} needs a whole number`);
     process.exit(2);
   }
+}
+if (UNITS && FORCE) {
+  console.error('--units reuses text, --force translates everything again: choose one');
+  process.exit(2);
 }
 if (!(MAX_USD >= 0) || (MAX_USD > 0 && !(PROVIDER === 'vertex' && PRICES[MODEL]))) {
   console.error(`--max-usd needs a number, and works only for a Vertex model with a price in PRICES (${MODEL})`);
@@ -638,6 +649,126 @@ if (args.includes('--from-stale')) {
 }
 const maxPages = flagValue('--max');
 if (maxPages !== undefined) pages = pages.slice(0, Number(maxPages));
+
+// ---- --units ----
+const enPagesWithFrench = () =>
+  execFileSync('git', ['ls-files', 'docs'], {cwd: ROOT}).toString().split('\n').filter((f) => /\.mdx?$/.test(f));
+const idsOf = (enRel) => englishIds(analyse(readText(enRel)).headings);
+
+/** Send units in batches; what comes back good goes into memory. Smaller batches each round. */
+async function translateUnits(units, memory, fresh) {
+  let left = units;
+  const why = new Map();
+  for (const size of [900, 300, 80]) {
+    const queue = batches(left, size);
+    if (!queue.length) return;
+    await Promise.all(
+      Array.from({length: Math.min(CONCURRENCY, queue.length)}, async () => {
+        while (queue.length) {
+          if ((MAX_USD > 0 && spentUSD() >= MAX_USD) || (MAX_CALLS > 0 && budget.used >= MAX_CALLS)) return;
+          const batch = queue.shift();
+          const m = maskCode(joinBatch(batch));
+          const notes = batch.map((u, i) => (why.has(u) ? `⟪U${i + 1}⟫: ${why.get(u)}` : '')).filter(Boolean);
+          budget.used++;
+          let answer;
+          try {
+            answer = await callModel(
+              [
+                'Translate these pieces of English documentation pages into French, following the rules.',
+                'Each piece begins with a line such as ⟪U3⟫. Copy that line, then give the French of that piece. Give every piece exactly once, in order, and do not join or split pieces. Keep the form of each piece: a heading stays a heading of the same level without an id, a list item keeps its marker and indentation, a table row stays one line with the same cells. The pieces may come from different places, so do not add linking words.',
+                'Tokens like ⟦C3⟧ and ⟦I12⟧ stand for code that is restored after translation: copy every one exactly, once, inside its own piece.',
+                notes.length ? `An earlier translation of some pieces was refused:\n${notes.join('\n')}` : '',
+                '<english>',
+                m.masked,
+                '</english>',
+              ].filter(Boolean).join('\n\n'),
+            );
+          } catch (e) {
+            console.error(`call failed: ${String(e.message || e).split('\n')[0]}`);
+            continue;
+          }
+          const got = splitBatch(unmaskCode(answer.replace(/<\/?english>/g, ''), m.saved));
+          batch.forEach((u, i) => {
+            let f = got.get(i + 1);
+            if (f === undefined) return void why.set(u, 'it was missing');
+            f = u.match(/^\s*/)[0] + f.trimStart();
+            if (/^---\n/.test(u)) f = dropExtraKeys(u + '\n', f + '\n').trimEnd();
+            if (/^#{1,6} /.test(f)) f = f.replace(/\s*\{#[^}]*\}\s*$/, '');
+            const bad = unitProblems(u, f);
+            if (bad.length) return void why.set(u, bad.join('; '));
+            memory.set(u, f);
+            fresh.set(u, f);
+          });
+        }
+      }),
+    );
+    left = left.filter((u) => !memory.has(u));
+  }
+}
+
+if (UNITS) {
+  const {memory, own} = buildMemory(enPagesWithFrench());
+  const file = flagValue('--units-file');
+  const fresh = new Map(file && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []);
+  for (const [u, f] of fresh) if (!unitProblems(u, f).length) memory.set(u, f);
+  const need = (p) => assemble(readText(p), idsOf(p), memory, own.get(p)).missing;
+  const size = new Map(pages.map((p) => [p, wordCount(need(p).join(' '))]));
+  pages.sort((a, b) => size.get(a) - size.get(b));
+  if (DRY_RUN) {
+    const once = new Set(pages.flatMap(need));
+    for (const p of pages) console.log(`${p}: ${size.get(p)} words to send`);
+    console.log(JSON.stringify({pages: pages.length, ready: pages.filter((p) => !size.get(p)).length, unitsKnown: memory.size, unitsToSend: once.size, wordsToSend: wordCount([...once].join(' '))}, null, 2));
+    process.exit(0);
+  }
+  const commit = headCommit();
+  const results = [];
+  let stopped = null;
+  for (let at = 0; at < pages.length && !stopped; at += 25) {
+    const group = pages.slice(at, at + 25);
+    await translateUnits([...new Set(group.flatMap(need))], memory, fresh);
+    if (file) writeFileSync(file, JSON.stringify([...fresh], null, 1));
+    if (MAX_USD > 0 && spentUSD() >= MAX_USD) stopped = 'max-usd';
+    else if (MAX_CALLS > 0 && budget.used >= MAX_CALLS) stopped = 'max-calls';
+    for (const enRel of group) {
+      const en = readText(enRel);
+      const {missing, text} = assemble(en, idsOf(enRel), memory, own.get(enRel));
+      if (missing.length) {
+        if (!stopped) results.push({page: enRel, ok: false, error: `${missing.length} unit(s) without a good translation: ${missing.slice(0, 3).map((u) => JSON.stringify(u.slice(0, 80))).join(', ')}`});
+        continue;
+      }
+      const frAbs = path.join(ROOT, frenchFor(enRel));
+      const previous = existsSync(frAbs) ? readFileSync(frAbs, 'utf8') : null;
+      mkdirSync(path.dirname(frAbs), {recursive: true});
+      writeFileSync(frAbs, writeMarker(text, markerLine(enRel, commit, sha12(en), /\.mdx$/.test(enRel))));
+      const r = checkFile(frenchFor(enRel));
+      results.push(r.errors.length ? restore(enRel, frAbs, previous, r.errors.join('\n')) : {page: enRel, ok: true, warnings: r.warnings});
+    }
+  }
+  for (const r of results) console.error(`${r.ok ? 'ok  ' : 'FAIL'} ${r.page}${r.ok ? '' : ` -- ${r.error.split('\n')[0]}`}`);
+  const done = new Set(results.map((r) => r.page));
+  console.log(
+    JSON.stringify(
+      {
+        provider: PROVIDER,
+        model: MODEL,
+        requested: pages.length,
+        translated: results.filter((r) => r.ok).length,
+        incremental: results.filter((r) => r.ok).length,
+        calls: budget.used,
+        stoppedBy: stopped,
+        inputTokens: spent.input,
+        outputTokens: spent.output,
+        costUSD: spentUSD() === null ? null : Number(spentUSD().toFixed(2)),
+        maxUSD: MAX_USD || null,
+        notTranslated: pages.filter((p) => !done.has(p)),
+        failed: results.filter((r) => !r.ok),
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(results.some((r) => !r.ok) ? 1 : 0);
+}
 
 if (DRY_RUN) {
   // No model calls: the plan for each page, and what running it would cost.

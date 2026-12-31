@@ -67,6 +67,10 @@ on:
       max_usd:
         description: 'Stop cleanly once the tokens used cost this many US dollars at list price (0 = no limit)'
         default: '10'
+      units:
+        description: 'Reuse the French of every paragraph and table row the site already has, and send only the others. Not used with an explicit pages list.'
+        type: boolean
+        default: true
 
 concurrency:
   group: translate-fr-${{ github.event_name == 'pull_request' && github.head_ref || 'sync' }}
@@ -198,12 +202,14 @@ jobs:
           PAGES: ${{ steps.plan.outputs.pages }}
           MAX_CALLS: ${{ inputs.max_calls || '150' }}
           MAX_USD: ${{ inputs.max_usd || '10' }}
+          UNITS: ${{ inputs.units }}
         run: |
           case "$MAX_CALLS" in ''|*[!0-9]*) echo "max_calls must be a whole number"; exit 1;; esac
           case "$MAX_USD" in ''|*[!0-9]*) echo "max_usd must be a whole number"; exit 1;; esac
           flags="--from-stale"
           [ "$INCLUDE_MISSING" = "true" ] && flags="$flags --include-missing"
           # An explicit list is deliberate: --force retranslates even an up-to-date page.
+          [ "$UNITS" = "true" ] && flags="$flags --units --units-file fr-units.json"
           [ -n "$PAGES" ] && flags="--force $PAGES"
           flags="$flags --max-calls $MAX_CALLS --max-usd $MAX_USD"
           # Failed pages are reported, not written; continue so the good ones still ship.
@@ -216,6 +222,16 @@ jobs:
             if (r.failed.length) { lines.push('', 'Failed validation twice, left unchanged:'); for (const f of r.failed) lines.push('- ' + f.page + ': ' + String(f.error).split('\n')[0]); }
             require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
           "
+
+      # The text that was paid for, also when its page was not finished.
+      - name: Keep the translated units
+        if: always() && steps.plan.outputs.go == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: fr-units
+          path: fr-units.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Re-check the French files THIS run wrote, not the whole site. With --all,
       # one stale page anywhere (even one this run never touched) failed the step
@@ -235,7 +251,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          rm -f stale.json result.json
+          rm -f stale.json result.json fr-units.json
           if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard i18n)" ]; then
             echo "Nothing changed."; exit 0
           fi
