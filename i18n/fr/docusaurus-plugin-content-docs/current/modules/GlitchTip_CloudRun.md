@@ -1,27 +1,27 @@
 ---
 title: "GlitchTip sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de GlitchTip sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer GlitchTip sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/GlitchTip_CloudRun.md @ d8297b62 sha256:1b6a24278b0e -->
+<!-- translated-from: docs/modules/GlitchTip_CloudRun.md @ 3ab7d334 sha256:e32c298e9959 -->
 
 # GlitchTip sur Google Cloud Run {#glitchtip-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GlitchTip_CloudRun.png" alt="GlitchTip sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/GlitchTip_CloudRun.png" alt="GlitchTip on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 GlitchTip est une plateforme open source de suivi des erreurs et de surveillance des
-performances compatible Sentry (Django/Python). Vos applications envoient les exceptions
-et les traces au point d'ingestion du protocole Sentry de GlitchTip, et GlitchTip les
-stocke, les déduplique et les alerte. Ce module déploie GlitchTip sur **Cloud Run v2**
-sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée.
+performances (Django/Python) compatible avec Sentry. Vos applications envoient des
+exceptions et des traces au point de terminaison d'ingestion au protocole Sentry de
+GlitchTip, qui les stocke, les déduplique et émet des alertes. Ce module déploie
+GlitchTip sur **Cloud Run v2** par-dessus le socle [App_CloudRun](App_CloudRun.md),
+qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par GlitchTip et sur la manière de
-les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande.
-Pour les mécanismes communs à toutes les applications Cloud Run — identité de service,
-ingestion et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor,
-IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — reportez-vous au [guide de la fondation App_CloudRun](App_CloudRun.md)
+Ce guide se concentre sur les services cloud utilisés par GlitchTip et sur la manière
+de les explorer et de les exploiter depuis la console Google Cloud et la ligne de
+commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité
+de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence,
+CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et
+cycle de vie du déploiement —, reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md)
 plutôt que de les répéter ici.
 
 ---
@@ -57,17 +57,17 @@ plutôt que de les répéter ici.
 - Le véritable compromis ici est le plafond par rapport au contrôle, pas le prix : un plan SaaS géré est moins cher à cette échelle, et le coût d'exécution de RAD est ce que coûtent réellement Cloud SQL, le calcul et le réseau au prix catalogue de Google, sans rien de caché dans un prix de siège groupé.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes monétaires — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si GlitchTip est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le payer entièrement sans le détruire. La suppression de ce projet délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — la suppression logique récupérable de 30 jours de Google. Contrairement à la suppression du module GlitchTip seul, cela ne détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+Si GlitchTip s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression logique (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression du module GlitchTip de manière isolée, cela ne détruit pas Cloud SQL, les machines virtuelles ou la ressource de calcul un par un : le projet entier s'arrête simplement, et rien n'est facturé pendant son attente, car la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir pris des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de recours consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter une mise à jour sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais à nouveau les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Les frais de module de 270 crédits ne sont pas facturés à nouveau.
+La restauration, dans un délai de 30 jours et réalisable uniquement par le propriétaire du projet, demande à Google de rétablir le projet et de rattacher son compte de facturation, puis vous invite à exécuter Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été individuellement détruit, cet Update constate que les mêmes ressources sont déjà présentes : il s'agit d'une vérification, et non d'une reconstruction, et un Update ne facture jamais à nouveau les frais de module. Les Updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit. Les frais de module de 270 crédits ne sont pas facturés à nouveau.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet que RAD gère uniquement pour la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont de nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère seulement la facturation), vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement — et la restauration est traitée comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (les 100 crédits du palier sandbox utilisé pour la plupart des études et démos conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé GlitchTip et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé GlitchTip et souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre façon : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -89,51 +89,54 @@ Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket �
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [tarification de GlitchTip hébergé](https://glitchtip.com/pricing) pour les chiffres de GlitchTip hébergé.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-GlitchTip s'exécute en tant que conteneur Python sur Cloud Run v2, servi par **Granian**
-sur le port 8080. Le rôle de serveur `all_in_one` exécute le serveur web, le worker Celery et
-Celery beat dans un seul conteneur. Le déploiement relie un ensemble ciblé de services
+GlitchTip s'exécute sous forme de conteneur Python sur Cloud Run v2, desservi par **Granian** sur le port
+8080. Le rôle de serveur `all_in_one` exécute le serveur web, le worker de tâches et le
+planificateur de tâches au sein du même conteneur. Le déploiement relie un ensemble ciblé de services
 Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Capacité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Django/Granian, 2 vCPU / 4 Gio par défaut ; `min_instance_count = 1` maintient le worker/beat en vie |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — GlitchTip ne prend pas en charge MySQL ou d'autres moteurs |
-| File d'attente de tâches et cache | Cloud SQL (PostgreSQL) | `VALKEY_URL = ""` achemine la file d'attente Celery, le cache et les sessions via Postgres ; Redis est facultatif |
-| Stockage d'objets / de fichiers | Cloud Storage + NFS | Un bucket de données `storage` ; NFS monté sur `/opt/glitchtip/storage` pour les pièces jointes téléchargées |
-| Secrets | Secret Manager | `SECRET_KEY` Django auto-généré et le mot de passe initial du superutilisateur ; mot de passe de la base de données |
-| Ingress | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Calcul | Cloud Run v2 | Service Django/Granian, 2 vCPU / 4 GiB par défaut ; `min_instance_count = 1` maintient le worker et beat actifs |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — GlitchTip ne prend pas en charge MySQL ou d'autres moteurs |
+| File d'attente et cache | Cloud SQL (PostgreSQL) | `VALKEY_URL = ""` achemine la file d'attente des tâches, le cache et les sessions via Postgres ; Redis est optionnel |
+| Stockage d'objets / fichiers | Cloud Storage + NFS | Un bucket de données `storage` ; NFS monté sur `/opt/glitchtip/storage` pour les source maps importées |
+| Secrets | Secret Manager | `SECRET_KEY` Django généré automatiquement, mot de passe du superutilisateur initial et mot de passe de la base de données |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche
-  d'application partagée ; la sélection de tout autre moteur interrompt le démarrage.
-- **L'image est une build personnalisée légère.** GlitchTip est construit `FROM glitchtip/glitchtip:6.2.0`
-  avec un point d'entrée cloud qui compose `DATABASE_URL` à partir des variables
-  `DB_*` injectées (le mot de passe de la base de données est un secret d'exécution,
-  non interpolable au moment de la planification) et désactive Valkey/Redis avant de
-  passer le contrôle au `./bin/start.sh` de l'image.
-- **Pas de Redis par défaut.** `VALKEY_URL = ""` signifie que la file d'attente Celery,
-  le cache et les sessions utilisent tous PostgreSQL. C'est correct pour une seule
-  instance toujours active ; n'activez Redis que lorsque vous avez besoin de mettre à
-  l'échelle la flotte de workers.
-- **`min_instance_count = 1` et `cpu_always_allocated = true`.** Parce que le worker et le beat Celery
-  s'exécutent en cours de processus (`SERVER_ROLE = all_in_one`), la mise à l'échelle à zéro ou la
-  limitation du CPU entre les requêtes arrêterait le traitement des événements en
-  arrière-plan et le nettoyage planifié.
-- **`SECRET_KEY` et le mot de passe du superutilisateur sont générés
-  automatiquement** et stockés dans Secret Manager. `SECRET_KEY` est injecté dans
-  le conteneur ; le mot de passe du superutilisateur n'est consommé que par le job
-  `glitchtip-migrate`.
-- **Le propriétaire initial est amorcé, non auto-enregistré.** `glitchtip-migrate` crée
-  le superutilisateur `admin@techequity.cloud` ; `ENABLE_OPEN_USER_REGISTRATION` par défaut
-  `false`.
-- **L'ingestion publique est la valeur par défaut** (`ingress_settings = "all"`) afin que les SDK
-  d'application et les navigateurs puissent atteindre le point d'ingestion et le tableau
-  de bord. L'activation de l'IAP bloque l'ingestion d'événements non authentifiés.
-- **La rétention des événements est de 90 jours** (`GLITCHTIP_MAX_EVENT_LIFE_DAYS = 90`) ; les événements
-  stockés plus anciens sont purgés par le worker en arrière-plan.
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est figé par la
+  couche applicative partagée ; la sélection de tout autre moteur provoque l'échec du démarrage.
+- **L'image est un build personnalisé minimal.** GlitchTip est construit `FROM glitchtip/glitchtip:7.0.3`
+  avec un point d'entrée cloud qui compose `DATABASE_URL` à partir des variables `DB_*` injectées
+  (le mot de passe de la base de données est un secret d'exécution, impossible à interpoler au moment du plan) et désactive
+  Valkey/Redis avant de passer le relais au propre `./bin/start.sh` de l'image.
+- **Pas de Redis par défaut.** `VALKEY_URL = ""` signifie que la file d'attente des tâches, le cache et les
+  sessions utilisent tous PostgreSQL. C'est le comportement attendu pour une instance unique toujours active ; n'activez Redis
+  que lorsque vous devez mettre à l'échelle le parc de workers.
+- **`min_instance_count = 1` et `cpu_always_allocated = true`.** Le
+  worker de tâches et beat s'exécutant dans le même processus (`SERVER_ROLE = all_in_one`), une mise à l'échelle à zéro ou
+  une limitation du processeur entre les requêtes arrêterait le traitement des événements en arrière-plan et le nettoyage
+  planifié.
+- **`max_instance_count = 1`.** Chaque conteneur exécute le planificateur de tâches de GlitchTip (beat), de sorte que
+  s'il y en a plus d'un, chaque tâche périodique s'exécute une fois par conteneur. N'augmentez cette valeur que si vous
+  l'acceptez.
+- **`SECRET_KEY`** et le mot de passe du superutilisateur sont générés automatiquement et stockés dans
+  Secret Manager. `SECRET_KEY` est injecté dans le conteneur ; le mot de passe du superutilisateur est
+  utilisé uniquement par le job `glitchtip-migrate`.
+- **Le propriétaire initial est initialisé (seed), il ne s'inscrit pas de lui-même.** `glitchtip-migrate` crée le
+  superutilisateur `admin@example.com` ; `ENABLE_OPEN_USER_REGISTRATION` a pour
+  valeur par défaut `false`.
+- **Le trafic entrant public est activé par défaut** (`ingress_settings = "all"`) afin que les SDK d'application et
+  les navigateurs puissent joindre l'endpoint d'ingestion et le tableau de bord. L'activation d'IAP bloque
+  l'ingestion d'événements non authentifiés.
+- **La rétention des événements est de 90 jours** (`GLITCHTIP_MAX_EVENT_LIFE_DAYS = 90`) ; les événements stockés
+  au-delà de cette période sont purgés par le worker d'arrière-plan.
+
+> Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez
+> saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
 ---
 
@@ -161,33 +164,27 @@ sûrs. Comme le worker/beat sont en cours de processus, le service est maintenu 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-GlitchTip stocke toutes les données d'application (projets, problèmes, événements,
-utilisateurs et la file d'attente Celery) dans une instance gérée Cloud SQL pour
-PostgreSQL 15. Le service se connecte en privé via le **proxy d'authentification Cloud
-SQL** sur un socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement,
-les jobs `db-init` et `glitchtip-migrate` créent la base de données et l'utilisateur,
-exécutent les migrations et créent le superutilisateur.
+GlitchTip stocke toutes les données applicatives (projets, incidents, événements, utilisateurs et file d'attente de tâches) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement, les jobs `db-init` et `glitchtip-migrate` créent la base de données et l'utilisateur, exécutent les migrations et créent le superutilisateur.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les
-  indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se
-trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le
-modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs).
+Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Cloud Storage et NFS {#c-cloud-storage--nfs}
+### C. Cloud Storage & NFS {#c-cloud-storage--nfs}
 
-Un bucket de données **Cloud Storage** dédié (suffixe `storage`) est provisionné
-automatiquement. Les pièces jointes téléchargées et les cartes sources de GlitchTip sont
-stockées sur **NFS** monté sur `/opt/glitchtip/storage` par défaut (`enable_nfs = true`).
+Un bucket de données **Cloud Storage** dédié (suffixe `storage`) est provisionné automatiquement.
+Les source maps importées par GlitchTip sont stockées sur **NFS** monté par défaut à l'emplacement
+`/opt/glitchtip/storage` (`enable_nfs = true`).
 
 - **Console :** Cloud Storage → Buckets ; Filestore/Compute Engine pour le serveur NFS.
 - **CLI :**
@@ -196,18 +193,19 @@ stockées sur **NFS** monté sur `/opt/glitchtip/storage` par défaut (`enable_n
   gcloud storage ls gs://<data-bucket>/          # bucket name is in the Outputs
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse, NFS et CMEK.
+Consultez [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse, NFS et CMEK.
 
-### D. Redis / Valkey (facultatif) {#d-redis--valkey-optional}
+### D. Redis / Valkey (optional) {#d-redis--valkey-optional}
 
-Redis est **désactivé par défaut** (`VALKEY_URL = ""` → file d'attente et cache basés sur
-PostgreSQL). La définition de `enable_redis = true` et la fourniture de `redis_host`
-pointent le broker et le cache Celery de GlitchTip vers Redis/Valkey — utile uniquement
-lorsque vous séparez la flotte de workers du niveau web à des volumes plus élevés.
+GlitchTip utilise PostgreSQL pour sa file d'attente et son cache, et le script de démarrage désactive Redis
+(`VALKEY_URL = ""`). `enable_redis = true` ajoute uniquement des variables `REDIS_*` que GlitchTip ne
+lit pas. Pour utiliser un serveur Redis, définissez `VALKEY_URL` dans `environment_variables` ; utilisez-en un qu'aucune autre
+application ne partage.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   # Confirm the queue backend in the running revision:
   gcloud run services describe <service-name> --region "$REGION" \
@@ -260,34 +258,32 @@ règles d'alerte facultatifs.
 
 ---
 
-## 3. Comportement de l'application GlitchTip {#3-glitchtip-application-behaviour}
+## 3. GlitchTip Application Behaviour {#3-glitchtip-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Le job `db-init`
-  (`postgres:15-alpine`) se connecte via le proxy d'authentification Cloud SQL et crée de
-  manière idempotente la base de données et l'utilisateur de l'application, accorde les
-  privilèges et réattribue le schéma `public`. Il peut être réexécuté en toute
-  sécurité.
-- **Migrations + amorçage du superutilisateur.** Le job `glitchtip-migrate` s'exécute sur
-  l'image GlitchTip construite (`depends_on = ["db-init"]`). Il compose `DATABASE_URL`,
-  exécute `./manage.py migrate --noinput`, puis `createsuperuser --noinput` en utilisant
-  `SUPERUSER_EMAIL` (`admin@techequity.cloud`) et le mot de passe du superutilisateur de Secret
-  Manager. Un compte en double est ignoré, donc les réexécutions sont sûres. Le mot de
-  passe administrateur initial se trouve dans Secret Manager (`secret-<prefix>-<app>-superuser-password`).
+- **Configuration de la base de données au premier déploiement.** Le job `db-init` (`postgres:15-alpine`) se connecte
+  via le Cloud SQL Auth Proxy, crée de manière idempotente la base de données et
+  l'utilisateur de l'application, accorde les privilèges et redéfinit le propriétaire du schéma `public`.
+  Il peut être relancé en toute sécurité.
+- **Migrations + amorçage du super-utilisateur.** Le job `glitchtip-migrate` s'exécute sur l'image
+  GlitchTip construite (`depends_on = ["db-init"]`). Il compose `DATABASE_URL`, exécute
+  `./manage.py migrate --noinput`, puis `createsuperuser --noinput` en utilisant
+  `SUPERUSER_EMAIL` (`admin@example.com`) et le mot de passe du super-utilisateur stocké dans Secret Manager.
+  Un compte en double est ignoré, ce qui rend les réexécutions sûres. Le mot de passe administrateur initial se trouve dans
+  Secret Manager (`secret-<prefix>-<app>-superuser-password`).
 - **Rôle de serveur `all_in_one`.** `SERVER_ROLE = all_in_one` exécute le serveur web, le
-  worker Celery et le beat dans un seul conteneur. Conservez `min_instance_count >= 1` et
-  `cpu_always_allocated = true` — la mise à l'échelle à zéro arrête l'ingestion en arrière-plan et
+  worker de tâches et beat dans un seul conteneur. Conservez `min_instance_count >= 1` et
+  `cpu_always_allocated = true` — un passage à l'échelle à zéro interrompt l'ingestion en arrière-plan et
   la purge quotidienne de rétention des événements.
-- **`SECRET_KEY` ne doit pas être modifié à la légère.** Il signe les
-  sessions/cookies ; le modifier déconnecte tout le monde.
-- **L'ingestion d'événements nécessite une entrée publique.** Les SDK d'application
-  POSTent les événements vers le point d'ingestion (`/api/<project>/store/` et le point
-  d'enveloppe). Conservez `ingress_settings = "all"` ; l'activation de l'IAP bloque l'ingestion
-  SDK (placez l'IAP uniquement devant le tableau de bord si vous séparez les préoccupations).
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/` par
-  défaut. Prévoyez plusieurs minutes au premier démarrage (la sonde de démarrage
-  fournit un délai initial de 60 secondes plus une large fenêtre d'échec de 30 tentatives
-  avec une période de 15 s) pendant l'exécution des migrations.
-- **Inspecter l'exécution des jobs :**
+- **`SECRET_KEY` ne doit pas être permutée à la légère.** Elle signe les sessions/cookies ; la permuter
+  déconnecte tout le monde.
+- **L'ingestion d'événements nécessite un trafic d'entrée public (ingress).** Les SDK d'application envoient des requêtes POST des événements vers l'endpoint d'ingestion
+  (`/api/<project>/store/` et l'endpoint d'enveloppe). Conservez
+  `ingress_settings = "all"` ; l'activation d'IAP bloque l'ingestion par les SDK (ne placez IAP que devant
+  le tableau de bord si vous séparez les responsabilités).
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/` par défaut. Prévoyez jusqu'à
+  plusieurs minutes au premier démarrage (la sonde de démarrage offre un délai initial de 60 secondes
+  ainsi qu'une large fenêtre d'échec de 30 tentatives avec une période de 15 s) pendant que les migrations s'exécutent.
+- **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
@@ -317,29 +313,29 @@ standard.
 | `support_users` | `[]` | Adresses e-mail autorisées à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `glitchtip` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `GlitchTip Error Tracking` | Nom lisible par l'homme affiché dans l'interface utilisateur de la plateforme. |
+| `application_name` | `glitchtip` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
+| `display_name` | `GlitchTip Error Tracking` | Nom explicite affiché dans l'interface utilisateur de la plateforme. |
 | `description` | `GlitchTip - Open-source Sentry-compatible error tracking platform` | Brève description de l'objectif de l'application. |
-| `application_version` | `6.2.0` | Tag d'image GlitchTip ; pilote la build `FROM glitchtip/glitchtip:<tag>`. |
+| `application_version` | `7.0.3` | Tag d'image GlitchTip ; pilote le build `FROM glitchtip/glitchtip:<tag>`. La version 7 nécessite une base de données migrée en version 6.0.9 ou ultérieure ; toutes les versions fournies par ce module sont plus récentes. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
-| `container_image_source` | `custom` | GlitchTip est une build personnalisée légère ; conservez `custom`. |
-| `cpu_limit` | `2000m` | CPU par instance. |
-| `memory_limit` | `4Gi` | Mémoire par instance. |
-| `cpu_always_allocated` | `true` | Requis — le worker/beat Celery en cours de processus doit s'exécuter entre les requêtes. |
-| `min_instance_count` | `1` | Gardez ≥ 1 pour que le worker/beat reste actif. |
-| `max_instance_count` | `5` | Limite supérieure de l'autoscaling. |
+| `container_image_source` | `custom` | GlitchTip est un build personnalisé léger ; conservez `custom`. |
+| `cpu_limit` | `2000m` | CPU par réplica. |
+| `memory_limit` | `4Gi` | Mémoire par réplica. |
+| `cpu_always_allocated` | `true` | Requis — le worker/beat de tâches intégré au processus doit s'exécuter entre les requêtes. |
+| `min_instance_count` | `1` | Maintenez ≥ 1 pour que le worker/beat reste actif. |
+| `max_instance_count` | `1` | Limite supérieure de mise à l'échelle automatique. Par défaut 1 : chaque conteneur exécute le planificateur de tâches (beat) de GlitchTip ; plus d'un conteneur exécuterait chaque tâche périodique une fois par conteneur. |
 | `container_port` | `8080` | GlitchTip est servi par Granian sur le port 8080. |
 | `execution_environment` | `gen2` | Gen2 requis pour les montages NFS et GCS Fuse. |
-| `enable_cloudsql_volume` | `true` | Socket du proxy d'authentification Cloud SQL. |
+| `enable_cloudsql_volume` | `true` | Socket Cloud SQL Auth Proxy. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image de base dans Artifact Registry. |
 
 ### Groupe 5 — Accès et contrôle d'ingress {#group-5--access--ingress-control}
@@ -368,11 +364,14 @@ standard.
 | `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
-[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`,
-`github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+Intégration Cloud Build / Cloud Deploy standard pour App_CloudRun — voir
+[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
+`github_repository_url`, `github_token`, `enable_cloud_deploy`,
+`enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -400,15 +399,15 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — GlitchTip nécessite PostgreSQL 15. |
-| `db_name` | `glitchtip` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `glitchtip` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
-| `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
+| `db_name` | `glitchtip` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `glitchtip` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `database_password_length` | `32` | Longueur du mot de passe généré (16 à 64). |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -427,14 +426,14 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `uptime_check_config` | désactivé (`enabled=false`, chemin `/`) | Test de disponibilité Cloud Monitoring. |
 | `alert_policies` | `[]` | Règles d'alerte métriques. |
 
-### Groupe 21 — Cache et file d'attente Redis {#group-21--redis-cache--queue}
+### Group 21 — Redis Cache & Queue {#group-21--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `false` | Utiliser Redis/Valkey pour la file d'attente et le cache au lieu de PostgreSQL. |
+| `enable_redis` | `false` | Laissez `false` : GlitchTip ne l'utilise pas (voir Redis / Valkey ci-dessus). |
 | `redis_host` | `""` | Point de terminaison Redis. Doit être défini explicitement sur Cloud Run. |
 | `redis_port` | `6379` | Port Redis. |
-| `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). |
+| `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
 
 ### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
@@ -446,75 +445,62 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer
-les ressources en cours d'exécution.
+Obtenues lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `service_location` | Région où le service s'exécute. |
+| `stage_services` | URLs du service spécifiques à l'étape (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager secret contenant le mot de passe de la base de données. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (`db-init`, `glitchtip-migrate`). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation (`db-init`, `glitchtip-migrate`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin@example.com). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé)
-> — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
+> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa
-> configuration au moteur de fondation [App_CloudRun](App_CloudRun.md), qui valide les
-> valeurs *et les combinaisons* au moment de la planification — un réplica en lecture
-> sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des
-> montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un
-> `redis_port`/`backup_retention_days` hors plage. Une configuration invalide échoue la
-> **planification** avec une erreur claire et nommée avant la création de toute
-> ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont
-> plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — une réplique de lecture sans sa principale, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un `redis_port`/`backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les événements et projets stockés. |
-| `SECRET_KEY` (auto-généré) | Ne jamais faire pivoter à la légère | Élevé | Le faire pivoter invalide toutes les sessions, déconnectant tous les utilisateurs. |
-| `min_instance_count` | `1` | Élevé | La mise à l'échelle à zéro arrête le worker/beat Celery en cours de processus — les files d'attente d'ingestion d'événements bloquent et la purge de rétention ne s'exécute jamais. |
-| `cpu_always_allocated` | `true` | Élevé | La facturation basée sur les requêtes limite le CPU à ~0 entre les requêtes, affamant le worker/beat. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans fichier de sauvegarde valide échoue le job d'importation. |
-| `ingress_settings` | `all` | Élevé | La définition à `internal` bloque l'ingestion d'événements SDK externes. |
-| `enable_iap` | uniquement pour un déploiement de tableau de bord uniquement | Élevé | IAP bloque toutes les requêtes non authentifiées, y compris les POST d'événements SDK. |
-| `ENABLE_OPEN_USER_REGISTRATION` (fixé `false`) | n/a | Élevé | Non exposé comme variable sur cette variante — `GlitchTip_Common` le définit toujours `false`, de sorte que l'inscription reste uniquement sur invitation d'administrateur. |
-| `database_type` | `POSTGRES_15` | Élevé | GlitchTip nécessite PostgreSQL ; tout autre moteur interrompt le démarrage (fixé par `GlitchTip_Common`). |
-| `memory_limit` | `4Gi` | Moyen | En dessous de ~1 Gio, les processus Django + worker + beat risquent un OOM lors des pics d'événements. |
-| `container_port` | valeur par défaut du module | Moyen | GlitchTip sert sur `8080` ; la surcharge du port sans correspondre à la liaison de Granian interrompt les sondes de santé. |
-| `GLITCHTIP_MAX_EVENT_LIFE_DAYS` (fixé `90`) | n/a | Faible | Non exposé comme variable sur cette variante ; trop élevé ferait croître la base de données de manière illimitée, trop faible supprimerait des événements dont vous pourriez encore avoir besoin. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `SECRET_KEY` (généré automatiquement) | Ne jamais faire pivoter à la légère | Élevé | Le faire pivoter invalide toutes les sessions et déconnecte tous les utilisateurs. |
+| `min_instance_count` | `1` | Élevé | Un scaling à zéro arrête le worker/beat de tâches intégré au processus — les files d'attente d'ingestion d'événements se bloquent et la purge de rétention ne s'exécute jamais. |
+| `cpu_always_allocated` | `true` | Élevé | La facturation basée sur les requêtes bride le processeur (vCPU) à ~0 entre les requêtes, privant de ressources le worker/beat. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans fichier de sauvegarde valide fait échouer le job d'importation. |
+| `ingress_settings` | `all` | Élevé | Définir sur `internal` bloque l'ingestion d'événements par le SDK externe. |
+| `enable_iap` | uniquement pour un déploiement axé sur le tableau de bord | Élevé | IAP bloque toutes les requêtes non authentifiées, y compris les requêtes POST d'événements du SDK. |
+| `ENABLE_OPEN_USER_REGISTRATION` (fixe `false`) | n/a | Élevé | Non exposé en tant que variable sur cette variante — `GlitchTip_Common` la définit toujours sur `false`, de sorte que l'inscription reste réservée aux invitations administrateur. |
+| `database_type` | `POSTGRES_15` | Élevé | GlitchTip nécessite PostgreSQL ; tout autre moteur provoque un échec au démarrage (corrigé par `GlitchTip_Common`). |
+| `memory_limit` | `4Gi` | Moyen | En dessous d'environ 1 GiB, les processus Django + worker + beat risquent une erreur OOM en cas de rafales d'événements. |
+| `container_port` | valeur par défaut du module | Moyen | GlitchTip écoute sur `8080` ; remplacer le port sans l'aligner sur la liaison (bind) de Granian rompt les sondes de santé. |
+| `GLITCHTIP_MAX_EVENT_LIFE_DAYS` (fixe `90`) | n/a | Faible | Non exposé en tant que variable sur cette variante ; une valeur trop élevée ferait croître la base de données indéfiniment, une valeur trop faible supprimerait des événements dont vous pourriez encore avoir besoin. |
+| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la conformité en matière de rétention. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à
-l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP,
-Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à
-GlitchTip partagée avec la variante GKE est décrite dans
-**[GlitchTip_Common](GlitchTip_Common.md)**.
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant (ingress) et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à GlitchTip partagée avec la variante GKE est décrite dans **[GlitchTip_Common](GlitchTip_Common.md)**.
 
 <!-- related-guides -->
 

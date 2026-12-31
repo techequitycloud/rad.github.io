@@ -1,17 +1,17 @@
 ---
-title: "Directus sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Directus sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Directus on GKE Autopilot"
+description: "Configuration reference for deploying Directus on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Directus_GKE.md @ d8297b62 sha256:775ed66ccf61 -->
+<!-- translated-from: docs/modules/Directus_GKE.md @ 3ab7d334 sha256:b058ae47700e -->
 
-# Directus sur GKE Autopilot {#directus-on-gke-autopilot}
+# Directus on GKE Autopilot {#directus-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Directus_GKE.png" alt="Directus sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Directus_GKE.png" alt="Directus on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Directus est une plateforme open source de CMS headless et de Backend-as-a-Service (BaaS) qui enveloppe toute base de données SQL avec des API REST et GraphQL auto-générées et une application d'administration sans code. Ce module déploie Directus sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+Directus est une plateforme open-source de CMS headless et de Backend-as-a-Service (BaaS) qui associe n'importe quelle base de données SQL à des API REST et GraphQL générées automatiquement et à une application d'administration sans code (no-code). Ce module déploie Directus sur **GKE Autopilot** par-dessus le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure Google Cloud et Kubernetes partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Directus et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — veuillez vous référer au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Directus, ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, veuillez vous reporter au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -59,39 +59,18 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le plan Team de Directus Cloud est tarifé par **projet**, et non par siège, et commence à plusieurs fois le coût du propre projet de RAD pour le même Directus Core open source — le niveau Core gratuit de Directus est auto-hébergé, ce que RAD automatise pour vous.
 - Un serveur bon marché est bon marché jusqu'à ce que quelque chose tombe en panne : la base de données de RAD est Cloud SQL avec des sauvegardes quotidiennes et une récupération à un instant précis, et les secrets vivent dans Secret Manager. Sur votre propre serveur, ou un VPS nu, chacun de ces éléments est un travail que vous faites vous-même.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Directus s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien
-au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque
-rien.** Cela convient bien mieux à un Directus dont vous n'avez besoin qu'occasionnellement — pour des études, une démo, une activité saisonnière — que de le faire fonctionner en continu.
+Si Directus s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'intégralité du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un Directus dont vous n'avez besoin qu'occasionnellement (études, démonstration, activité saisonnière) qu'un fonctionnement continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer le projet, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et d'avoir stocké celles-ci en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google
-  de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable,
-  pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement
-  à la suppression d'un module, cela ne supprime pas Cloud SQL, la VM NFS ou le pod GKE un par un — l'ensemble du projet,
-  et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet
-  peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation,
-  puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Parce que
-  rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est
-  une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 426 $ US par mois pour le maintenir en fonctionnement.** Déployez Directus, utilisez-le
-  pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et
-  supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et
-  les heures pendant lesquelles Directus a été réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous avez apporté et dont RAD ne gère
-  que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime
-  définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés
-  doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude et de démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur
-  du projet, et ce bucket **n'est pas** protégé par la suppression logicielle de Cloud Storage, il est donc
-  très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est
-  récupérable pendant 30 jours. Si vous avez personnalisé les données et que vous souhaitez les conserver, copiez une sauvegarde
-  (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer, comme pour le
-  flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela
-  n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, de manière récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est facturé pendant cette période. Contrairement à la suppression d'un seul module, cette opération ne supprime pas Cloud SQL, la VM NFS ou le pod GKE un par un : l'ensemble du projet et tout ce qu'il contient s'arrête simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattache son compte de facturation, puis vous invite à exécuter **Update** (Mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour constate que les mêmes ressources sont déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 426 $ par mois nécessaires pour le maintenir en marche.** Déployez Directus, utilisez-le pendant un certain temps, puis supprimez le projet. Restaurez-le la prochaine fois que vous en aurez besoin, confirmez avec **Update** (Mettre à jour) et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où Directus a réellement été actif.
+- **Prérequis.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins pour lequel RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est soumise aux mêmes conditions que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox, que la plupart des études et des démos utilisent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas sur lui une fois que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé les données et souhaitez les conserver, extrayez une sauvegarde (vers Google Drive ou un bucket situé en dehors du projet) avant de procéder à la suppression, de la même manière que pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -173,45 +152,46 @@ Les pods Directus sont planifiés sur Autopilot, qui facture le CPU/la mémoire 
 
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Directus stocke toutes les données de l'application dans une instance gérée de Cloud SQL pour PostgreSQL 15. Les pods l'atteignent via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix. Lors du premier déploiement, un job `db-init` crée la base de données de l'application, l'utilisateur, accorde les privilèges et installe les extensions `uuid-ossp` et `postgis`.
+Directus stocke toutes les données de l'application dans une instance Cloud SQL for PostgreSQL 15 gérée. Les pods y accèdent via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix. Lors du premier déploiement, un job `db-init` crée la base de données de l'application, l'utilisateur, accorde les privilèges et installe les extensions `uuid-ossp` et `postgis`.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags) et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
+Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous exposés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
-### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
+### C. Filestore (NFS) and Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
-Les actifs téléchargés sont écrits dans un partage **Filestore (NFS)** monté dans chaque pod afin que toutes les répliques voient les mêmes fichiers. Un bucket de téléchargement **Cloud Storage** dédié est également provisionné ; Directus est configuré pour utiliser GCS comme pilote de stockage principal via `STORAGE_GCS_DRIVER = "gcs"`.
+Les fichiers importés sont écrits dans un partage **Filestore (NFS)** monté dans chaque pod afin que tous les réplicas voient les mêmes fichiers. Un compartiment (bucket) **Cloud Storage** dédié aux imports est également provisionné ; Directus est configuré pour utiliser GCS comme pilote de stockage principal via `STORAGE_GCS_DRIVER = "gcs"`.
 
-- **Console :** Filestore → Instances pour le partage NFS ; Cloud Storage → Buckets pour le bucket de téléchargement.
+- **Console :** Filestore → Instances pour le partage NFS ; Cloud Storage → Buckets pour le compartiment des imports.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<uploads-bucket>/          # bucket name is in the Outputs
   # Confirm the NFS share is mounted inside a pod:
   kubectl exec -n "$NAMESPACE" deploy/<service-name> -- df -h | grep -i nfs
   ```
 
-Voir [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options CMEK.
+Consultez [App_GKE](App_GKE.md) pour le provisionnement NFS, GCS Fuse et les options CMEK.
 
-### D. Cache Redis {#d-redis-cache}
+### D. Redis cache {#d-redis-cache}
 
-Redis prend en charge la mise en cache des réponses API et l'état de limitation de débit de Directus. Lorsqu'aucun hôte Redis explicite n'est configuré et que NFS est activé, l'IP de l'hôte NFS est utilisée comme point de terminaison Redis par défaut. L'URL de connexion Redis complète (y compris tout mot de passe d'authentification) est stockée en tant que secret Secret Manager et injectée comme variable d'environnement `REDIS`.
+Redis prend en charge la mise en cache des réponses de l'API de Directus et l'état de limitation du débit (rate-limiting). Lorsqu'aucun hôte Redis explicite n'est configuré et que le NFS est activé, l'IP de l'hôte NFS est utilisée comme point de terminaison Redis par défaut. L'URL de connexion Redis complète (y compris tout mot de passe d'authentification) est stockée en tant que secret Secret Manager et injectée sous forme de variable d'environnement `REDIS`.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
   # From a host with network access:
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm REDIS is injected into the pod:
@@ -236,16 +216,16 @@ Le nom `database_password_secret` se trouve dans les [Sorties](#5-outputs). Voir
 
 ### F. Réseau et ingress {#f-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une IP externe de Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé, et une IP statique peut être réservée afin que l'adresse survive aux redéploiements.
+Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing. Un domaine personnalisé doté d'un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée afin que l'adresse persiste lors des redéploiements.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour plus de détails sur les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
 ### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
@@ -260,14 +240,15 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 ---
 
-## 3. Comportement de l'application Directus {#3-directus-application-behaviour}
+## 3. Directus Application Behaviour {#3-directus-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job `db-init` s'exécute à chaque apply (`execute_on_apply = true`). Il crée l'utilisateur de la base de données Directus avec le mot de passe généré, crée la base de données `directus`, installe les extensions `uuid-ossp` et `postgis` (l'échec de PostGIS n'est pas fatal) et accorde tous les privilèges. Le job est idempotent.
-- **Amorçage au premier démarrage.** `BOOTSTRAP = "true"` initialise l'utilisateur administrateur initial et les collections système Directus au premier démarrage. L'e-mail de l'administrateur est par défaut `admin@example.com` — **remplacez-le via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` avant le premier déploiement.**
-- **Migrations à chaque démarrage.** `AUTO_MIGRATE = "true"` fait en sorte que Directus exécute `database migrate:latest` à chaque démarrage de pod, de sorte que la mise à niveau de `application_version` applique automatiquement les modifications de schéma.
-- **Sonde de santé.** Les sondes de démarrage et de vivacité ciblent `/server/ping`, le point de terminaison de vivacité public et non authentifié de Directus (renvoie `pong`/200 dès que le serveur écoute) — `/server/health` nécessite une authentification administrateur et renverrait 403 à une sonde non authentifiée. La sonde de démarrage autorise jusqu'à 300 secondes (`failure_threshold = 10`, `period_seconds = 30`) pour s'adapter à la configuration de la base de données au premier démarrage.
-- **Rotation de KEY et SECRET.** La rotation du secret `KEY` invalide immédiatement toutes les sessions utilisateur actives. La rotation de `SECRET` invalide tous les JWT émis. Ne faites jamais pivoter l'un ou l'autre sans une fenêtre de maintenance planifiée et une notification client.
-- **Connexion administrateur.** Récupérez le mot de passe administrateur généré à partir de Secret Manager (voir §2.E). L'e-mail administrateur par défaut est `admin@example.com` sauf s'il est remplacé.
+- **Configuration de la base de données au premier déploiement.** Un job `db-init` s'exécute à chaque apply (`execute_on_apply = true`). Il crée l'utilisateur de base de données Directus avec le mot de passe généré, crée la base de données `directus`, installe les extensions `uuid-ossp` et `postgis` (un échec de PostGIS n'est pas bloquant) et accorde l'ensemble des privilèges. Le job est idempotent.
+- **Amorce au premier démarrage.** `BOOTSTRAP = "true"` initialise l'utilisateur administrateur initial et les collections système Directus au premier démarrage. L'e-mail de l'administrateur prend par défaut la valeur `admin@example.com` — **remplacez cette valeur via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` avant le premier déploiement.**
+- **Plusieurs sites peuvent partager un même Redis.** Chaque site utilise ses propres noms de cache. L'exception concerne le limiteur de débit (rate limiter) : si vous définissez `RATE_LIMITER_STORE = "redis"`, les sites partageant le même Redis peuvent comptabiliser les requêtes des uns et des autres. Conservez sa valeur par défaut, `memory`.
+- **Migrations à chaque démarrage.** `AUTO_MIGRATE = "true"` demande à Directus d'exécuter `database migrate:latest` au démarrage de chaque réplica (pod), de sorte que la mise à niveau de `application_version` applique automatiquement les modifications de schéma.
+- **Sonde de santé.** Les sondes de démarrage (startup) et de vivacité ciblent `/server/ping`, l'endpoint de vivacité public et non authentifié de Directus (qui renvoie `pong`/200 dès que le serveur est à l'écoute) — `/server/health` exige une authentification administrateur et renverrait une erreur 403 à une sonde non authentifiée. La sonde de démarrage autorise jusqu'à 300 secondes (`failure_threshold = 10`, `period_seconds = 30`) pour laisser le temps à la base de données de se configurer lors du premier démarrage.
+- **Rotation de KEY et SECRET.** La rotation du secret `KEY` invalide immédiatement toutes les sessions utilisateur actives. La rotation de `SECRET` invalide tous les JWT émis. Ne procédez jamais à une rotation sans une fenêtre de maintenance planifiée et une notification préalable des clients.
+- **Connexion administrateur.** Récupérez le mot de passe administrateur généré dans Secret Manager (voir §2.E). L'e-mail administrateur par défaut est `admin@example.com`, sauf s'il a été remplacé.
 
 ---
 
@@ -290,13 +271,13 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources pour le suivi des coûts/propriétés. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `directus` | Nom de base des ressources. Ne pas modifier après le premier déploiement — intégré dans les ID de secret de Secret Manager. |
-| `application_display_name` | `Directus CMS` | Nom convivial affiché dans la console. |
-| `application_version` | `11.1.0` | Tag de version de l'image Directus ; incrémenter pour déployer une nouvelle version. Épingler à un tag spécifique — éviter `latest` en production. |
+| `application_name` | `directus` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement : il est intégré aux ID de secret Secret Manager. |
+| `application_display_name` | `Directus CMS` | Nom convivial affiché dans la Console. |
+| `application_version` | `latest` | `latest` installe la version avec laquelle ce module a été testé (`11.17.4`). L'ancienne valeur enregistrée `11.1.0` fait de même. Vous pouvez également saisir une version exacte de Directus 10 ou 11 ; avec Redis activé, il doit s'agir de `11.17.0` ou d'une version ultérieure. Directus 12 n'est pas accepté. Il possède une [autre licence](https://github.com/directus/directus/blob/main/license) et, [sans clé de licence](https://directus.com/docs/releases/breaking-changes/version-12), il désactive l'authentification unique (SSO) et les règles de permission personnalisées. |
 | `description` | `Directus - Open Source Headless CMS and Backend-as-a-Service` | Annotation de description de la charge de travail. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
@@ -319,14 +300,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets. Remplacez `ADMIN_EMAIL` ici avant le premier déploiement. |
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. |
 
-### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Comment le service est exposé. |
-| `workload_type` | `Deployment` | `Deployment` (sans état) ou `StatefulSet`. Pour la plupart des déploiements Directus, conservez la valeur par défaut et utilisez `enable_nfs = true` pour les actifs partagés. |
-| `session_affinity` | `ClientIP` | Routage persistant. |
-| `network_tags` | `["nfsserver"]` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du service. |
+| `workload_type` | `Deployment` | `Deployment` (sans état) ou `StatefulSet`. Pour la plupart des déploiements Directus, conservez la valeur par défaut et utilisez `enable_nfs = true` pour les fichiers partagés. |
+| `session_affinity` | `ClientIP` | Routage persistant (sticky routing). |
+| `network_tags` | `["nfsserver"]` | Tags de nœud/pod ; `nfsserver` est requis pour la connectivité NFS. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
 ### Groupe 7 — StatefulSet {#group-7--statefulset}
 
@@ -365,9 +346,11 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `cron_jobs` | `[]` | CronJobs Kubernetes récurrents (par exemple, purge du cache, synchronisation des données). |
 | `additional_services` | `[]` | Services GKE sidecar ou auxiliaires déployés avec Directus. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+Intégration Cloud Build / Cloud Deploy standard pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : le contenu du site jusqu'alors reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -406,13 +389,16 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | `enable_postgres_extensions` | `true` | Installer `uuid-ossp` (et éventuellement `postgis`) via `db-init`. |
 | `postgres_extensions` | `["uuid-ossp"]` | Extensions à installer. Ajoutez `"postgis"` pour le support géospatial. |
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. Définissez `enable_backup_import = false` immédiatement après une restauration réussie. |
+| `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. Définissez `enable_backup_import = false` immédiatement après une restauration réussie. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et conserve dans un secret du site (l'output `data_key_secrets` le nomme) — `SECRET` : les clés des fournisseurs d'IA et les identifiants des déploiements. Elle ne se trouve pas dans une sauvegarde. Chaque sauvegarde l'indique dans son journal. Une restauration ne s'interrompt pas pour cela : avec une autre clé, tout le reste est présent, seule celle-ci manque. Conservez la valeur là où vous gardez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site dans lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { SECRET = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_GKE, section « Clés après une restauration ».
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -426,14 +412,17 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google devant Directus. |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
-| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `enable_iap` | `false` | Exiger une connexion Google en amont de Directus. |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
+| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Obligatoire lorsque l'IAP est activé (sensible). |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée sur une application avec IAP passe également la connexion Google des autres applications avec IAP du même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes sur toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -454,67 +443,70 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à chaque étape (Cloud Deploy). |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Directus. |
+| `service_cluster_ip` | ClusterIP interne au cluster. |
+| `stage_service_cluster_ips` | Table de correspondances des ClusterIP pour les services spécifiques à chaque environnement (Cloud Deploy). |
+| `service_external_ip` | IP du LoadBalancer externe (quand une IP statique est réservée). |
+| `service_url` | URL pour accéder à Directus. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` | Nom de la base de données de l'application. |
 | `database_user` | Utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager secret contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via l'Auth Proxy) / port. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'importation (facultatif). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut de surveillance et canaux. |
+| `initialization_jobs` / `db_import_job` | Noms du job d'installation et du job d'import (optionnel). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants du projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
+| `project_id` / `project_number` | Identifiants de projet. |
+| `cicd_enabled` / `cicd_configuration` | Statut et détails de la CI/CD (dépôt, déclencheur, registre). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journaux d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connexion avec admin@example.com). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Directus nécessite PostgreSQL ; le passage à MySQL ou `NONE` empêche le démarrage et orpheline la base de données existante. |
-| `application_name` | défini une fois | Critique | Intégré dans les ID de secrets Secret Manager (KEY, SECRET, ADMIN_PASSWORD). La modification recrée tous les secrets — toutes les sessions actives et les JWT sont immédiatement invalidés. |
-| `tenant_id` | défini une fois | Critique | La modification après le premier déploiement orpheline l'instance Cloud SQL et génère une nouvelle base de données vide ainsi que de nouvelles KEY/SECRET, invalidant toutes les sessions. |
-| `KEY` / `SECRET` secrets | auto-générés, ne jamais les faire tourner de manière occasionnelle | Critique | La rotation de KEY déconnecte tous les utilisateurs. La rotation de SECRET invalide tous les jetons API. Ne faire tourner que pendant une fenêtre de maintenance planifiée. |
-| `ADMIN_EMAIL` variable d'environnement | une vraie adresse e-mail | Élevé | La valeur par défaut `admin@example.com` crée le compte administrateur avec un e-mail facile à deviner. À remplacer via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` avant le premier déploiement. |
-| `quota_memory_requests` / `quota_memory_limits` | unités binaires (`4Gi`) | Critique | Les entiers bruts (par exemple, `"4"`) sont lus comme des octets — bloque définitivement la planification de tous les pods. |
-| `enable_nfs` | `true` | Élevé | Sans NFS partagé, les actifs téléchargés écrits par un pod sont invisibles pour les autres et perdus au redémarrage (sauf si GCS Fuse est utilisé exclusivement). |
-| `enable_redis` | `true` pour multi-réplica | Élevé | Sans Redis, chaque pod a un cache isolé ; la limitation de débit est par pod et la mise en cache de Directus ne fonctionne pas sur plusieurs réplicas. |
-| `redis_host` | `""` (NFS) ou explicite | Élevé | Pas de point de terminaison Redis valide si Redis est activé, NFS est désactivé et aucun hôte n'est défini. |
-| `startup_probe.failure_threshold` | `10` ou plus élevé lors du premier déploiement | Élevé | Trop faible : les migrations Directus peuvent prendre 1 à 3 minutes sur une base de données fraîche ; le pod est tué avant la fin des migrations, provoquant une boucle de redémarrage. |
-| `enable_backup_import` | `false` après restauration | Élevé | Laisser `true` relance l'importation à chaque apply, écrasant les données en direct avec la sauvegarde obsolète. |
-| `memory_limit` | `2Gi` | Élevé | Trop peu de mémoire provoque des arrêts OOM (Out Of Memory) lors du chargement du schéma ou de la transformation d'image. |
-| `min_instance_count` | `1` pour la production | Moyen | `0` en production provoque des démarrages à froid de 20 à 40 secondes lors de la première requête API après une période d'inactivité. |
-| `enable_pod_disruption_budget` + `pdb_min_available` | laisser de la marge | Moyen | `pdb_min_available = "1"` avec `min_instance_count = 1` bloque définitivement les drainages de nœuds. |
-| `enable_iap` / `enable_cloud_armor` | activer pour l'interface d'administration | Moyen | L'interface utilisateur d'administration est autrement accessible publiquement. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
-| `enable_vpc_sc` + `vpc_sc_dry_run` | commencer avec `vpc_sc_dry_run = true` | Critique | L'activation de l'application sans le compte de service dans le niveau d'accès bloque simultanément Cloud SQL, Secret Manager et Artifact Registry. |
+| `database_type` | `POSTGRES_15` | Critique | Directus nécessite PostgreSQL ; passer à MySQL ou `NONE` empêche le démarrage et isole la base de données existante. |
+| `application_name` | défini une fois | Critique | Intégré aux identifiants des secrets Secret Manager (KEY, SECRET, ADMIN_PASSWORD). Une modification recrée tous les secrets — toutes les sessions actives et les jetons JWT sont immédiatement invalidés. |
+| `tenant_id` | défini une fois | Critique | Une modification après le premier apply isole l'instance Cloud SQL et génère une nouvelle base de données vide ainsi qu'une nouvelle clé (KEY/SECRET), invalidant toutes les sessions. |
+| `KEY` / `SECRET` secrets | générés automatiquement, ne jamais faire de rotation à la légère | Critique | La rotation de KEY déconnecte tous les utilisateurs. La rotation de SECRET invalide tous les jetons API. Effectuez une rotation uniquement pendant une fenêtre de maintenance planifiée. |
+| `ADMIN_EMAIL` env var | une vraie adresse e-mail | Élevé | La valeur par défaut `admin@example.com` crée le compte administrateur avec un e-mail prévisible. Remplacez-la via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` avant le premier déploiement. |
+| `quota_memory_requests` / `quota_memory_limits` | unités binaires (`4Gi`) | Critique | Des nombres entiers bruts (par exemple, `"4"`) sont lus comme des octets — cela bloque définitivement la planification de tout pod. |
+| `enable_nfs` | `true` | Élevé | Sans NFS partagé, les fichiers importés écrits par un pod sont invisibles pour les autres et perdus au redressement (sauf si vous utilisez exclusivement GCS Fuse). |
+| `enable_redis` | `true` pour le mode multi-réplica | Élevé | Sans Redis, chaque pod dispose d'un cache isolé ; la limitation du taux (rate-limiting) s'applique par pod et le cache Directus se désynchronise entre les réplicas. |
+| `redis_host` | `""` (NFS) ou explicite | Élevé | Aucun point de terminaison Redis valide si Redis est activé, que NFS est désactivé et qu'aucun hôte n'est défini. |
+| `startup_probe.failure_threshold` | `10` ou supérieur au premier déploiement | Élevé | Trop court : les migrations Directus peuvent prendre 1 à 3 minutes sur une base de données neuve ; le pod est tué avant la fin des migrations, provoquant une boucle de redémarrage. |
+| `enable_backup_import` | `false` après restauration | Élevé | Ne restaure que dans une base de données vide. Sur un site en cours d'exécution, l'import s'arrête, rien n'est modifié et la mise à jour échoue. Le même fichier n'est pas restauré deux fois. |
+| `memory_limit` | `2Gi` | Élevé | Une mémoire insuffisante provoque des arrêts OOM (OOM kills) lors du chargement du schéma ou de la transformation d'images. |
+| `min_instance_count` | `1` pour la production | Moyen | `0` en production provoque des démarrages à froid de 20 à 40 s sur la première requête API après une période d'inactivité. |
+| `enable_pod_disruption_budget` + `pdb_min_available` | prévoir une marge | Moyen | `pdb_min_available = "1"` avec `min_instance_count = 1` bloque définitivement le vidage des nœuds (node drains). |
+| `enable_iap` / `enable_cloud_armor` | activer pour l'accès administrateur | Moyen | L'interface d'administration est sinon accessible publiquement. |
+| `backup_retention_days` | `7` (à augmenter pour la prod) | Moyen | Trop court pour la conformité en matière de conservation des données. |
+| `enable_vpc_sc` + `vpc_sc_dry_run` | commencer avec `vpc_sc_dry_run = true` | Critique | Activer le mode d'application stricte (enforcement) sans le compte de service (SA) dans le niveau d'accès bloque simultanément Cloud SQL, Secret Manager et Artifact Registry. |
 
 ---
 
-Pour le comportement de base référencé partout — IAM et Workload Identity, autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Directus partagée avec la variante Cloud Run est décrite dans **[Directus_Common](Directus_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique (autoscaling), Ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Directus et partagée avec la variante Cloud Run est décrite dans **[Directus_Common](Directus_Common.md)**.
+
+<!-- related-guides -->
 
 ## Guides associés {#related-guides}
 

@@ -1,28 +1,27 @@
 ---
 title: "Documenso sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Documenso sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour le déploiement de Documenso sur Google Cloud Run avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Documenso_CloudRun.md @ d8297b62 sha256:4a9678b05c91 -->
+<!-- translated-from: docs/modules/Documenso_CloudRun.md @ 3ab7d334 sha256:1ccda9023902 -->
 
 # Documenso sur Google Cloud Run {#documenso-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Documenso_CloudRun.png" alt="Documenso sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Documenso est une alternative open source à DocuSign — une application Next.js
-pour l'envoi, la signature et la gestion de documents à signature électronique
-sur une infrastructure que vous contrôlez. Ce module déploie Documenso sur
-**Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md),
-qui provisionne et gère l'infrastructure Google Cloud partagée.
+Documenso est une alternative open-source à DocuSign — une application Next.js pour
+l'envoi, la signature et la gestion de documents à signature électronique sur une
+infrastructure que vous contrôlez. Ce module déploie Documenso sur **Cloud Run v2**
+au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère
+l'infrastructure Google Cloud partagée.
 
 Ce guide se concentre sur les services cloud utilisés par Documenso et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à toutes les applications
-Cloud Run — identité de service, ingress et équilibrage de charge, mise à
-l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC
-Service Controls, sauvegardes et cycle de vie du déploiement —
-référez-vous au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt
-que de les répéter ici.
+manière de les explorer et de les exploiter depuis la Google Cloud Console et la
+ligne de commande. Pour les mécanismes communs à toute application Cloud Run —
+identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et
+concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
+sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md)
+plutôt que de les répéter ici.
 
 ---
 
@@ -68,39 +67,18 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Les plans hébergés de Documenso facturent par mois, quel que soit le nombre de documents que vous signez réellement ; le coût de RAD est l'infrastructure, qui est la même que vous envoyiez une enveloppe par mois ou cent.
 - Le plan gratuit de Documenso vous limite à 5 documents par mois — le module de RAD exécute le même logiciel open source sans limite de documents.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Documenso s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien
-au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque
-rien.** Cela convient bien mieux à Documenso dont vous n'avez besoin qu'occasionnellement — études, démo, entreprise
-saisonnière — que de le faire fonctionner en continu.
+Si Documenso s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette solution convient beaucoup mieux à Documenso si vous n'en avez besoin qu'occasionnellement (études, démo, activité saisonnière) que de le laisser tourner en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration. La restauration ne peut donc pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; on ne peut donc pas compter sur la restauration comme méthode de récupération d'un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google
-  de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable,
-  pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant cette période d'attente. Contrairement
-  à la suppression d'un seul module, cela ne supprime pas Cloud SQL, la VM NFS ou Cloud Run un par un — l'ensemble du projet,
-  et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet
-  peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation,
-  puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Parce que
-  rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est
-  une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 $ US par mois pour le maintenir en fonctionnement.** Déployez Documenso, utilisez-le
-  pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et
-  supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et
-  les heures pendant lesquelles Documenso était réellement en ligne.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet que vous apportez et dont RAD ne gère
-  que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime
-  définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés
-  doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude et de démo conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur
-  du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc
-  très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est
-  récupérable pendant 30 jours. Si vous avez personnalisé les données et souhaitez les conserver, copiez une sauvegarde
-  (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer, comme pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela
-  n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est facturé pendant cette période d'attente. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, la machine virtuelle NFS ou Cloud Run un par un — l'ensemble du projet et tout ce qu'il contient s'arrête simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter **Update** (Mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné que rien n'a été détruit individuellement, cette mise à jour retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification, pas d'une reconstruction, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 $ US par mois nécessaires pour le maintenir en marche.** Déployez Documenso, utilisez-le pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update (Mettre à jour), et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures pendant lesquelles Documenso a réellement été actif.
+- **Ce dont cela a besoin.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous le restaurez vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimum du palier (100 crédits pour le palier bac à sable [sandbox] que la plupart des études et des démos utilisent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Un vrai manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression logique de Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé les données et que vous souhaitez les conserver, extrayez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant la suppression, de la même manière que pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -225,47 +203,34 @@ révision immuable ; le trafic peut être réparti entre les révisions pour des
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement
 d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Documenso stocke toutes les données d'application (utilisateurs, documents, destinataires, événements d'audit)
-dans une instance gérée de Cloud SQL pour PostgreSQL 15. Le service
-se connecte en privé via le **proxy d'authentification Cloud SQL** sur un socket Unix ; aucune
-adresse IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée le
-rôle d'application et la base de données ; l'image officielle de Documenso exécute ensuite ses propres
-migrations Prisma au démarrage du conteneur.
+Documenso stocke toutes les données de l'application (utilisateurs, documents, destinataires, événements d'audit) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée le rôle et la base de données de l'application ; l'image officielle de Documenso exécute ensuite ses propres migrations Prisma au démarrage du conteneur.
 
 - **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~documenso"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
-[Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
-### C. Cloud Storage et persistance des fichiers {#c-cloud-storage--file-persistence}
+### C. Cloud Storage & file persistence {#c-cloud-storage--file-persistence}
 
-Un bucket **Cloud Storage** dédié (suffixe `uploads`, compatible CORS pour
-un accès direct depuis le navigateur) et un compte de service détenant une **clé HMAC** sont
-provisionnés automatiquement, accordant au SA de stockage `roles/storage.objectAdmin`
-sur le bucket. Il s'agit d'une infrastructure opt-in : Documenso n'y écrit que si
-vous définissez `NEXT_PUBLIC_UPLOAD_TRANSPORT=s3` et connectez les variables d'environnement secrètes `S3_ACCESS_KEY` /
-`S3_SECRET_KEY` — par défaut, les documents sont stockés dans
-PostgreSQL. Séparément, un volume **NFS (Cloud Filestore)** est monté à
-`/mnt/nfs` mais n'est pas écrit par l'application dans sa configuration
-par défaut.
+Un compartiment (**Cloud Storage**) dédié (suffixe `uploads`, avec CORS activé pour l'accès direct depuis le navigateur) et un compte de service disposant d'une **clé HMAC** sont provisionnés automatiquement, accordant au compte de service de stockage `roles/storage.objectAdmin` sur le compartiment. Il s'agit d'une infrastructure optionnelle : Documenso n'y écrit que si vous définissez `NEXT_PUBLIC_UPLOAD_TRANSPORT=s3` et configurez les variables d'environnement secrètes `S3_ACCESS_KEY` / `S3_SECRET_KEY` — par défaut, les documents sont stockés dans PostgreSQL. Par ailleurs, un volume **NFS (Cloud Filestore)** est monté sur `/mnt/nfs` mais n'est pas utilisé en écriture par l'application dans sa configuration par défaut.
 
-- **Console :** Cloud Storage → Buckets ; Filestore → Instances.
+- **Console :** Cloud Storage → Buckets (Compartiments) ; Filestore → Instances.
 - **CLI :**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~documenso"
   gcloud storage ls gs://<uploads-bucket>/        # bucket name is in the Outputs
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
+Consultez [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
 ### D. Secret Manager {#d-secret-manager}
 
@@ -317,49 +282,16 @@ Cloud Monitoring, avec des tests de disponibilité et des politiques d'alerte fa
 
 ## 3. Comportement de l'application Documenso {#3-documenso-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` en utilisant
-  `postgres:15-alpine`. Il attend que Cloud SQL accepte les connexions, puis
-  crée de manière idempotente le rôle d'application et la base de données (privilège `CREATEDB`,
-  propriété définie sur la base de données cible), accorde les privilèges de schéma,
-  et enfin signale le sidecar du proxy d'authentification Cloud SQL (`POST
-  /quitquitquit`) afin que le job puisse se terminer. Le job peut être réexécuté en toute sécurité
-  (`execute_on_apply = true`, `max_retries = 3`).
-- **Les migrations s'exécutent automatiquement, pas de job séparé.** Le `start.sh` de l'image officielle de Documenso
-  exécute les migrations Prisma contre `NEXT_PRIVATE_DATABASE_URL` à chaque démarrage du conteneur, puis lance le
-  serveur autonome Next.js.
-- **`NEXT_PRIVATE_DATABASE_URL` est assemblé au démarrage.** Le point d'entrée personnalisé
-  le construit à partir de `DB_USER`/`DB_PASSWORD`/`DB_HOST`/
-  `DB_NAME`/`DB_PORT` injectés par la plateforme, en se ramifiant selon que `DB_HOST` est un chemin de socket Unix
-  (le cas normal de Cloud Run, `enable_cloudsql_volume = true`), un proxy d'authentification `127.0.0.1`
-  (GKE uniquement), ou une IP directe (auquel cas `sslmode=require` est forcé).
-  `NEXT_PRIVATE_DIRECT_DATABASE_URL` le reflète.
-- **Trois secrets sont immuables en pratique.** `NEXTAUTH_SECRET` et les deux
-  clés de chiffrement sont validées par Zod au démarrage et générées une fois dans Secret
-  Manager. `NEXTAUTH_SECRET` peut être tourné (invalide les sessions) ;
-  `NEXT_PRIVATE_ENCRYPTION_KEY` ne doit jamais être régénéré sur place — ne le tournez
-  que via l'emplacement de la clé secondaire.
-- **Pas de compte administrateur de démarrage.** Ce module ne crée pas d'utilisateur administrateur/propriétaire Documenso.
-  La première personne à s'inscrire via l'interface web de l'application devient le propriétaire du compte —
-  comportement standard de Documenso en amont, non provisionné par ce module.
-- **Le certificat de signature est une étape post-déploiement requise pour la signature réelle.**
-  Sans certificat fourni, le point d'entrée auto-génère un certificat auto-signé jetable
-  `.p12` à `/opt/documenso/cert.p12` afin que l'application démarre et que
-  les fonctionnalités non liées à la signature fonctionnent, en affichant un avertissement sonore. Pour la signature en production,
-  fournissez un vrai certificat via `secret_environment_variables` mappant
-  `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (`.p12` encodé en base64) et
-  `NEXT_PRIVATE_SIGNING_PASSPHRASE`.
-- **Résolution d'URL de l'application web.** `NEXTAUTH_URL` / `NEXT_PUBLIC_WEBAPP_URL` par défaut
-  à `http://localhost:3000`. S'il est toujours à cette valeur par défaut lorsque le conteneur
-  démarre, le point d'entrée écrase les deux avec le
-  `CLOUDRUN_SERVICE_URL` injecté par la plateforme. Définissez `webapp_url` explicitement une fois que l'URL Cloud Run
-  ou un domaine personnalisé est connu afin que les rappels OAuth/e-mail restent stables entre les
-  redéploiements.
-- **Chemin de santé.** La sonde de démarrage est **TCP** sur le port 3000 (délai initial de 30 s,
-  période de 20 s, 10 échecs autorisés) — elle réussit dès que le conteneur
-  lie son port, car l'alternative HTTP nécessiterait une préparation complète de l'application et de la base de données
-  et risquerait de ne jamais passer. La sonde de vivacité est **désactivée** par
-  défaut ; Documenso n'a pas de point de terminaison de santé dédié.
-- **Inspectez le job d'initialisation et la configuration en cours d'exécution :**
+- **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` à l'aide de `postgres:15-alpine`. Il attend que Cloud SQL accepte les connexions, puis crée de manière idempotente le rôle et la base de données de l'application (privilège `CREATEDB`, propriété définie sur la base de données cible), octroie les privilèges sur le schéma et enfin signale au sidecar Cloud SQL Auth Proxy (`POST
+  /quitquitquit`) que le job peut se terminer. Le job peut être relancé en toute sécurité (`execute_on_apply = true`, `max_retries = 3`).
+- **Les migrations s'exécutent automatiquement, aucun job séparé n'est requis.** Le propre `start.sh` de l'image officielle de Documenso exécute les migrations Prisma sur `NEXT_PRIVATE_DATABASE_URL` à chaque démarrage de conteneur, puis lance le serveur autonome Next.js.
+- **`NEXT_PRIVATE_DATABASE_URL` est assemblé au démarrage.** Le point d'entrée personnalisé le construit à partir des variables `DB_USER`/`DB_PASSWORD`/`DB_HOST`/`DB_NAME`/`DB_PORT` injectées par la plateforme, en se ramifiant selon que `DB_HOST` est un chemin de socket Unix (le cas normal sur Cloud Run, `enable_cloudsql_volume = true`), une boucle locale d'Auth Proxy `127.0.0.1` (GKE uniquement) ou une IP directe (auquel cas `sslmode=require` est forcé). `NEXT_PRIVATE_DIRECT_DATABASE_URL` le met en miroir.
+- **Trois secrets sont immuables en pratique.** `NEXTAUTH_SECRET` et les deux clés de chiffrement sont validés par Zod au démarrage et générés une seule fois dans Secret Manager. `NEXTAUTH_SECRET` peut être mis en rotation (ce qui invalide les sessions) ; `NEXT_PRIVATE_ENCRYPTION_KEY` ne doit jamais être régénéré en place — effectuez la rotation uniquement via l'emplacement de clé secondaire.
+- **L'inscription est fermée ; le module crée l'administrateur.** Le job `documenso-first-admin` s'exécute avant que le site ne soit accessible. Sur un site qui ne comporte aucun compte, il permet à Documenso de créer l'administrateur avec l'adresse spécifiée dans `admin_email` ; le mot de passe se trouve dans le secret désigné par la sortie `admin_password_secret`. Un site qui possède déjà un compte n'est pas modifié. Les visiteurs ne peuvent pas créer de compte sauf si vous définissez `registration_open = true`. La signature d'un document qui vous a été envoyé ne nécessite aucun compte.
+- **Le certificat de signature est une étape obligatoire post-déploiement pour une signature réelle.** Si aucun certificat n'est fourni, le point d'entrée génère automatiquement un `.p12` jetable auto-signé sur `/opt/documenso/cert.p12` afin que l'application démarre et que les fonctionnalités autres que la signature fonctionnent, tout en consignant un avertissement explicite. Pour la signature en production, fournissez un certificat réel via `secret_environment_variables` en mappant `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (`.p12` encodé en base64) et `NEXT_PRIVATE_SIGNING_PASSPHRASE`.
+- **Résolution de l'URL de l'application web.** `NEXTAUTH_URL` / `NEXT_PUBLIC_WEBAPP_URL` ont pour valeur par défaut `http://localhost:3000`. Si cette valeur par défaut est toujours présente au démarrage du conteneur, le point d'entrée écrase les deux avec l'URL `CLOUDRUN_SERVICE_URL` injectée par la plateforme. Définissez explicitement `webapp_url` une fois que l'URL Cloud Run ou un domaine personnalisé est connu afin que les liens OAuth/e-mail restent stables d'un redéploiement à l'autre.
+- **Chemin de santé.** La sonde de démarrage est de type **TCP** sur le port 3000 (délai initial de 30 s, période de 20 s, 10 échecs autorisés) — elle réussit dès que le conteneur lie son port, car l'alternative HTTP nécessiterait une disponibilité complète de l'application et de la base de données, avec le risque de ne jamais passer. La sonde de vivacité est **désactivée** par défaut ; Documenso ne possède pas de point de terminaison de santé dédié.
+- **Inspecter le job d'initialisation et la configuration en cours d'exécution :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <db-init-job-name> --project "$PROJECT" --region "$REGION"
@@ -376,20 +308,20 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 les paramètres spécifiques ou notables pour Documenso sont listés ; toute autre entrée est
 héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Groupe 0 — Métadonnées du module {#group-0--module-metadata}
+### Group 0 — Module Metadata {#group-0--module-metadata}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `module_description` / `module_documentation` / `module_dependency` / `module_services` | _(défini)_ | Texte de la liste du catalogue et ordre des dépendances. Lu par la plateforme, non appliqué par Terraform. |
-| `requires_services` | `{ create_postgres = true, create_network_filesystem = true, ... }` | Indique à la plateforme quels commutateurs `Services_GCP` `create_*` activer lors du provisionnement automatique pour ce module. |
+| `module_description` / `module_documentation` / `module_dependency` / `module_services` | _(set)_ | Texte de référencement dans le catalogue et ordre de dépendance. Lu par la plateforme, non appliqué par Terraform. |
+| `requires_services` | `{ create_postgres = true, create_network_filesystem = true, ... }` | Indique à la plateforme quels bascules `Services_GCP` `create_*` activer lors du provisionnement automatique pour ce module. |
 | `credit_cost` / `require_credit_purchases` | `75` / `false` | Métadonnées de facturation de la plateforme. |
-| `enable_purge` | `true` | Permet la suppression complète des ressources lors de la destruction. |
-| `public_access` | `true` | Liste le module dans le catalogue public. |
-| `require_services_gcp_module` | `true` | Une fonctionnalité `App_CloudRun` — fait échouer le plan si aucun VPC `Services_GCP` n'existe — mais cette variable n'est **pas transmise** à `App_CloudRun` ici, elle n'a donc aucun effet au niveau de ce module. |
-| `shared_users` | `[]` | **Activement appliquée par la plateforme** (contrairement à la plupart des variables du groupe 0) : les utilisateurs listés ici ont accès quelle que soit la valeur de `public_access`. |
-| `technical_support_users` | `[]` | Acheminer les demandes de support pour ce module vers ces utilisateurs. |
-| `resource_creator_identity` | `rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com` | SA que Terraform utilise pour créer des ressources ; transmis à `App_CloudRun`. |
-| `impersonation_service_account` / `job_execution_wait_timeout` / `module_writable_secret_ids` | `""` / `900` / `{}` | Déclaré pour la parité de convention ; **non transmis** nulle part dans `main.tf` — la définition de l'une de ces valeurs n'a aucun effet. |
+| `enable_purge` | `true` | N'a aucun effet. La suppression d'un déploiement supprime toujours ses ressources, y compris la base de données et les fichiers. Effectuez d'abord une sauvegarde. |
+| `public_access` | `true` | Référence le module dans le catalogue public. |
+| `require_services_gcp_module` | `true` | Fonctionnalité `App_CloudRun` — fait échouer le plan si aucun VPC `Services_GCP` n'existe —, mais cette variable n'est **pas transmise** à `App_CloudRun` ici, elle n'a donc aucun effet au niveau de ce module. |
+| `shared_users` | `[]` | **Appliqué activement par la plateforme** (contrairement à la plupart des variables du Groupe 0) : les utilisateurs listés ici obtiennent l'accès indépendamment de `public_access`. |
+| `technical_support_users` | `[]` | Achemine les demandes de support pour ce module vers ces utilisateurs. |
+| `resource_creator_identity` | `rad-module-creator@YOUR_PLATFORM_PROJECT.iam.gserviceaccount.com` | Compte de service (SA) Terraform utilisé pour créer les ressources ; transmis à `App_CloudRun`. |
+| `impersonation_service_account` / `job_execution_wait_timeout` / `module_writable_secret_ids` | `""` / `900` / `{}` | Déclaré pour des raisons de parité de convention ; **non transmis** nulle part dans `main.tf` — modifier l'un de ces éléments n'a aucun effet. |
 
 ### Groupe 1 — Projet et identité {#group-1--project--identity}
 
@@ -406,16 +338,18 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `documenso` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `Documenso` | Nom lisible par l'homme affiché dans la console. |
+| `application_name` | `documenso` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `display_name` | `Documenso` | Nom explicite affiché dans la Console. |
 | `description` | `Documenso - The Open Source DocuSign Alternative` | Description du service. |
-| `application_version` | `latest` | Définit l'argument de build `DOCUMENSO_VERSION` pour l'image de base `FROM docker.io/documenso/documenso:${DOCUMENSO_VERSION}` de build personnalisé. |
-| `webapp_url` | `""` | URL publique de l'instance. Définie après le premier déploiement (ou une fois qu'un domaine personnalisé est enregistré) afin que les rappels NextAuth et les liens e-mail soient stables. Jusqu'à ce qu'elle soit définie, le point d'entrée met à jour `localhost:3000` vers le `CLOUDRUN_SERVICE_URL` en direct à chaque démarrage. |
-| `application_display_name` / `application_description` | (Valeurs par défaut de la fondation) | Miroirs de convention de fondation de `display_name`/`description`. **Déclarés mais non transmis** — utilisez `display_name`/`description` à la place. |
+| `application_version` | `latest` | Définit l'argument de build `DOCUMENSO_VERSION` pour l'image de base personnalisée `FROM docker.io/documenso/documenso:${DOCUMENSO_VERSION}`. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de l'administrateur que le module crée sur un site sans compte. |
+| `registration_open` | `false` | Indique si les visiteurs peuvent créer eux-mêmes un compte. Une valeur pour `NEXT_PUBLIC_DISABLE_SIGNUP` que vous écrivez vous-même dans `environment_variables` a la priorité sur ce paramètre. |
+| `webapp_url` | `""` | URL publique de l'instance. À définir après le premier déploiement (ou une fois qu'un domaine personnalisé est enregistré) pour que les rappels NextAuth et les liens e-mail soient stables. Tant qu'elle n'est pas définie, le point d'entrée met à jour `localhost:3000` avec l'URL en direct `CLOUDRUN_SERVICE_URL` à chaque démarrage. |
+| `application_display_name` / `application_description` | (Valeurs par défaut du socle) | Miroirs des variables `display_name`/`description` conformes aux conventions du socle. **Déclarées mais non transmises** — utilisez plutôt `display_name`/`description`. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -457,44 +391,45 @@ héritée de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 | `smtp_password` | `""` | Génère automatiquement une valeur Secret Manager lorsqu'il est laissé vide et que `smtp_host` est défini. |
 | `mail_from` | `""` | Adresse de l'expéditeur ; revient à `noreply@documenso.local` lorsque `smtp_host` est défini mais que cette valeur est vide. |
 
-### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
+### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | Clés de remplacement SMTP (`EMAIL_SMTP_*`) | Ensemble par défaut restant du modèle partagé du module ; Documenso lui-même lit les noms `NEXT_PRIVATE_SMTP_*` assemblés à partir des variables `smtp_*` du groupe 5, et non ces clés `EMAIL_SMTP_*` — la définition directe de celles-ci n'a aucun effet sur le mailer de Documenso. |
-| `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. **C'est ici que vous connectez un vrai certificat de signature** : `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (`.p12` encodé en base64) et `NEXT_PRIVATE_SIGNING_PASSPHRASE`. |
+| `environment_variables` | `{}` | Paramètres en clair supplémentaires. Pour les e-mails, utilisez les entrées `smtp_*` du groupe 5. |
+| `secret_environment_variables` | `{}` | Correspondance entre la variable d'environnement et le nom du secret Secret Manager. **C'est ici que vous connectez un véritable certificat de signature** : `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (en base64 `.p12`) et `NEXT_PRIVATE_SIGNING_PASSPHRASE`. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
-| `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
+| `secret_rotation_period` | `2592000s` | Fréquence des notifications de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
-| `backup_file` | `backup.sql` | Miroir de convention de fondation du nom de fichier de sauvegarde. **Déclaré mais non transmis** — utilisez `backup_uri` à la place. |
+| `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+| `backup_file` | `backup.sql` | Nom du fichier à importer, dans le bucket de sauvegardes ; avec `backup_source = "gdrive"`, l'identifiant du fichier sur Google Drive. Lu uniquement lorsque `enable_backup_import = true`. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous des clés que ce module génère et conserve dans les secrets du site (la sortie `data_key_secrets` les nomme) — `NEXT_PRIVATE_ENCRYPTION_KEY` : les secrets à double facteur des utilisateurs et d'autres valeurs que Documenso stocke de manière chiffrée ; `NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY` : les valeurs que Documenso stocke de manière chiffrée sous sa deuxième clé. Celles-ci ne figurent pas dans une sauvegarde. Chaque sauvegarde consigne l'empreinte de chacune d'elles, et une restauration sur un site possédant d'autres clés s'arrête avant d'effectuer le moindre changement et indique la marche à suivre. Conservez les valeurs là où vous conservez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-les au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { NEXT_PRIVATE_ENCRYPTION_KEY = "...", NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, « Keys after a restore ».
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
-[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
-`github_repository_url`, `github_token`, `github_app_installation_id`,
-`cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`,
-`enable_binary_authorization`.
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-| Variable | Valeur par défaut | Description |
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
+
+| Variable | Default | Description |
 |---|---|---|
-| `binauthz_evaluation_mode` | `ALWAYS_ALLOW` | Mode d'application lorsque `enable_binary_authorization` est vrai et que `Services_GCP` n'a pas préconfiguré une politique. Non référencé — n'a aucun effet sur le déploiement dans ce module. |
+| `binauthz_evaluation_mode` | `ALWAYS_ALLOW` | Mode d'application lorsque `enable_binary_authorization` vaut true et que `Services_GCP` n'a pas préconfiguré de stratégie. Non référencé — n'a aucun effet sur le déploiement dans ce module. |
 
-### Groupe 9 — Scripts SQL personnalisés et ciblage d'instances NFS {#group-9--custom-sql-scripts--nfs-instance-targeting}
+### Group 9 — Custom SQL Scripts & NFS Instance Targeting {#group-9--custom-sql-scripts--nfs-instance-targeting}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | désactivé | Exécuter SQL à partir d'un bucket GCS après le provisionnement. Voir [App_CloudRun](App_CloudRun.md). |
-| `nfs_instance_name` | `""` | Cible une VM NFS GCE existante directement au lieu d'en découvrir une automatiquement. |
-| `nfs_instance_base_name` | `app-nfs` | Nom de base pour une VM NFS intégrée lorsqu'aucune n'est trouvée. |
-| `nfs_volume_name` | `nfs-data-volume` | Nom du volume Kubernetes/Cloud Run pour le montage NFS. Ne remplacer que pour un deuxième partage NFS avec un nom de volume distinct. |
+| `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Exécuter du SQL à partir d'un bucket GCS après le provisionnement. Voir [App_CloudRun](App_CloudRun.md). |
+| `nfs_instance_name` | `""` | Cibler directement une VM GCE NFS existante au lieu d'en découvrir une automatiquement. |
+| `nfs_instance_base_name` | `app-nfs` | Nom de base d'une VM NFS intégrée (inline) lorsqu'aucune n'est trouvée. Non affiché dans le formulaire : ce paramètre n'a aucun effet, le serveur de fichiers est trouvé ou créé par la plateforme. |
+| `nfs_volume_name` | `nfs-data-volume` | Nom de volume Kubernetes / Cloud Run pour le montage NFS. À surcharger uniquement pour un deuxième partage NFS avec un nom de volume distinct. |
 
 ### Groupe 10 — Équilibreur de charge, CDN et rétention d'images {#group-10--load-balancer-cdn--image-retention}
 
@@ -517,21 +452,21 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | **Non validé par le plan à aucun niveau** — le fait de modifier cette valeur pour autre chose que Postgres rompt le schéma Prisma de Documenso au moment de l'exécution plutôt que de faire échouer `tofu plan`. |
-| `db_name` | `documenso` | La base de données réellement créée et injectée sous le nom `DB_NAME`. Immuable après le premier déploiement. |
-| `db_user` | `documenso` | Le rôle réellement créé et injecté sous le nom `DB_USER` ; mot de passe auto-généré dans Secret Manager. |
+| `database_type` | `POSTGRES_15` | **Non validé par les paliers** : modifier cette valeur pour l'éloigner de Postgres casse le schéma Prisma de Documenso à l'exécution plutôt que de faire échouer `tofu plan`. |
+| `db_name` | `documenso` | La base de données réellement créée et injectée sous la forme `DB_NAME`. Non affichée dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `documenso` | Le rôle réellement créé et injecté sous la forme `DB_USER` ; mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
-| `sql_instance_name` / `sql_instance_base_name` | `""` / `app-sql` | Cible une instance Cloud SQL existante ou nomme une instance intégrée. |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
-| `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Déclaré pour la parité de convention mais **non transmis** nulle part dans `main.tf` ou `documenso.tf` — la définition de l'une de ces valeurs n'a aucun effet. |
-| `application_database_name` / `application_database_user` | `crappdb` / `crappuser` | Miroirs de convention de fondation de `db_name`/`db_user`. **Déclarés mais non transmis** — utilisez `db_name`/`db_user` à la place. |
-| `db_password_env_var_name` | `""` | Nom de variable d'environnement supplémentaire pour exposer le mot de passe de la base de données à côté de `DB_PASSWORD`. **Déclaré mais non transmis** — n'a aucun effet. |
-| `enable_mysql_plugins` / `mysql_plugins` | `false` / `[]` | Installer des plugins MySQL après le provisionnement. Documenso est uniquement PostgreSQL et aucune des variables n'est transmise — n'a aucun effet. |
-| `enable_postgres_extensions` / `postgres_extensions` | `false` / `[]` | Installer des extensions PostgreSQL après le provisionnement. **Déclaré mais non transmis** — n'a aucun effet pour ce module. |
+| `sql_instance_name` / `sql_instance_base_name` | `""` / `app-sql` | Cible une instance Cloud SQL existante ou en nomme une intégrée (inline). |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
+| `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Déclarées pour respecter la parité des conventions mais **non transmises** dans `main.tf` ou `documenso.tf` — définir l'une d'entre elles n'a aucun effet. |
+| `application_database_name` / `application_database_user` | `crappdb` / `crappuser` | Miroirs de type convention de socle de `db_name`/`db_user`. **Déclarées mais non transmises** — utilisez plutôt `db_name`/`db_user`. |
+| `db_password_env_var_name` | `""` | Nom de variable d'environnement supplémentaire pour exposer le mot de passe de la base de données aux côtés de `DB_PASSWORD`. **Déclarée mais non transmise** — n'a aucun effet. |
+| `enable_mysql_plugins` / `mysql_plugins` | `false` / `[]` | Installe des plugins MySQL après le provisionnement. Documenso fonctionne exclusivement avec PostgreSQL et aucune des deux variables n'est transmise — n'a aucun effet. |
+| `enable_postgres_extensions` / `postgres_extensions` | `false` / `[]` | Installe des extensions PostgreSQL après le provisionnement. **Déclarées mais non transmises** — n'ont aucun effet pour ce module. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -551,14 +486,14 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring ; désactivé par défaut. |
 | `alert_policies` | `[]` | Politiques d'alerte métrique. |
 
-### Groupe 21 — Redis / File d'attente de jobs {#group-21--redis--job-queue}
+### Group 21 — Redis / Job Queue {#group-21--redis--job-queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_redis` | `false` | **Non transmis à `App_CloudRun`.** Uniquement passé à `Documenso_Common`, qui ne le référence pas non plus — cette variable n'a aucun effet sur le service déployé. Documenso utilise un fournisseur de jobs locaux basé sur PostgreSQL et ne lit jamais `REDIS_HOST`. Le `enable_redis` de la fondation (par défaut `true`, non exposé ici) injecte toujours `REDIS_HOST`/`REDIS_PORT` quoi qu'il arrive — voir [Vue d'ensemble](#1-overview). |
-| `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Même mise en garde — inerte au niveau de ce module. |
-| `cubejs_api_url` | `http://localhost:4000` | Reste inerte du modèle de variable partagé à partir duquel ce module a été cloné (URL de l'API Cube.js — pas un concept Documenso) ; non lu par aucun Dockerfile, point d'entrée ou mappage d'environnement dans ce module. |
-| `hub_api_url` | `http://localhost:8080` | Idem — reste inerte, non lu nulle part dans ce module. |
+| `enable_redis` | `false` | **Non transmis à `App_CloudRun`.** Uniquement passé à `Documenso_Common`, qui ne le référence pas non plus — cette variable n'a aucun effet sur le service déployé. Documenso utilise un fournisseur de jobs local basé sur PostgreSQL et ne lit jamais `REDIS_HOST`. Le `enable_redis` du socle (par défaut `true`, non exposé ici) injecte toujours `REDIS_HOST`/`REDIS_PORT` quoi qu'il en soit — voir [Vue d'ensemble](#1-overview). Non affiché dans le formulaire : ce paramètre est sans effet ; l'application n'utilise pas Redis. |
+| `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Même réserve — inerte au niveau de ce module. Non affiché dans le formulaire : ce paramètre est sans effet ; l'application n'utilise pas Redis. |
+| `cubejs_api_url` | `http://localhost:4000` | Résidu inerte issu du modèle de variables partagé à partir duquel ce module a été cloné (URL de l'API Cube.js — pas un concept Documenso) ; non lu par un quelconque Dockerfile, point d'entrée ou correspondance d'environnement dans ce module. Non affiché dans le formulaire : ce paramètre est sans effet ; il appartient à une autre application. |
+| `hub_api_url` | `http://localhost:8080` | Idem — résidu inerte, non lu nulle part dans ce module. Non affiché dans le formulaire : ce paramètre est sans effet ; il appartient à une autre application. |
 
 ### Groupe 22 — Contrôles de service VPC et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
@@ -570,71 +505,63 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées après un déploiement réussi — le moyen le plus rapide de localiser
-et d'explorer les ressources en cours d'exécution.
+Retournés lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `service_url` | URL par défaut `run.app` du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (si activé). |
+| `admin_password_secret` | Secret contenant le premier mot de passe de l'administrateur. |
+| `service_url` | URL `run.app` par défaut du service. |
+| `service_location` | Région où s'exécute le service. |
+| `stage_services` | URLs du service spécifiques à l'environnement (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (via le socket du proxy d'authentification) / port. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (via le socket Auth Proxy) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés (le bucket `uploads`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (`db-init`). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation (`db-init`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation des audits et état CMEK. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — `min_instance_count > max_instance_count`, IAP activé sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `redis_port`/`backup_retention_days` hors de portée. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource. `Documenso_CloudRun` lui-même n'ajoute pas de `validation.tf` supplémentaire au-delà des vérifications par variable dans `variables.tf` — donc `database_type` loin de Postgres **n'est pas** détecté à quelque niveau que ce soit, seulement à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — `min_instance_count > max_instance_count`, IAP activé sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `redis_port`/`backup_retention_days` hors limites. Une configuration non valide fait échouer le **plan** avec une erreur claire et explicite avant qu'une seule ressource ne soit créée. `Documenso_CloudRun` en soi n'ajoute aucun `validation.tf` supplémentaire au-delà des vérifications par variable dans `variables.tf` — ainsi, un `database_type` s'éloignant de Postgres n'est **intercepté** à aucun niveau, uniquement à l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Non validé au moment du plan par ce module ou le socle — le passage à MySQL/SQL Server rompt Prisma et chaque requête à l'exécution. |
-| Certificat de signature (`NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS`) | Fournir un vrai `.p12` après le déploiement | Critique | Sans cela, le point d'entrée auto-signe un certificat jetable — les documents sont "signés" mais la signature n'est pas fiable pour les lecteurs PDF ; non sûr pour la production. |
-| `NEXT_PRIVATE_ENCRYPTION_KEY` / `_SECONDARY_KEY` (auto-généré) | Ne jamais modifier directement | Critique | Ceux-ci chiffrent les données Documenso ; ne les faire pivoter que via l'emplacement de la clé secondaire, jamais en régénérant la clé primaire sur place. |
-| `enable_cloudsql_volume` | `true` | Critique | Par défaut à `false` dans ce module, mais la branche de connexion DB par défaut du point d'entrée attend le socket Unix du proxy d'authentification Cloud SQL à `/cloudsql`. Laisser ceci `false` tout en s'appuyant sur le chemin de connexion par défaut peut empêcher l'application d'atteindre la base de données via un socket. |
-| `db_name` / `db_user` | Définir une fois | Élevé | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `webapp_url` | Définir une fois que l'URL/le domaine est connu | Élevé | Si non défini, `NEXTAUTH_URL`/`NEXT_PUBLIC_WEBAPP_URL` suivent ce que `CLOUDRUN_SERVICE_URL` résout à chaque démarrage ; une valeur explicite maintient les rappels d'authentification et les liens e-mail stables lors des redéploiements. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
-| `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | Laisser non défini | Faible | Déclarés mais jamais transmis à aucun module — les définir n'a aucun effet. |
-| `enable_redis` / `redis_host` / `redis_port` / `redis_auth` | Laisser tel quel | Faible | Non transmis à `App_CloudRun` ; le propre `enable_redis` du socle (par défaut `true`, non exposé par ce module) injecte `REDIS_HOST`/`REDIS_PORT` de toute façon — Documenso les ignore dans tous les cas, il s'agit donc d'un piège de documentation, pas d'un risque fonctionnel. |
-| `cubejs_api_url` / `hub_api_url` | Laisser par défaut | Faible | Restes inertes du modèle de variable partagé ; Documenso ne les lit jamais. |
-| `environment_variables` par défaut (clés `EMAIL_SMTP_*`) | Utiliser `smtp_host`/`smtp_user`/etc. à la place | Moyen | Les clés `EMAIL_SMTP_*` dans la carte par défaut ne sont pas lues par Documenso — configurer l'e-mail via les variables `smtp_*` du groupe 5, qui sont traduites en `NEXT_PRIVATE_SMTP_*` par `Documenso_Common`. |
-| `min_instance_count` | `1` pour la production | Moyen | La mise à l'échelle à zéro (`0`) ajoute un délai de démarrage à froid sur la première requête après l'inactivité. |
+| `database_type` | `POSTGRES_15` | Critique | Non validé au moment du plan par ce module ou le socle — basculer vers MySQL/SQL Server rompt Prisma et chaque requête à l'exécution. |
+| Certificat de signature (`NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS`) | Fournir un vrai `.p12` après le déploiement | Critique | Sans cela, le point d'entrée auto-génère un certificat jetable — les documents sont « signés » mais la signature n'est pas approuvée par les lecteurs de PDF ; non sécurisé pour la production. |
+| `NEXT_PRIVATE_ENCRYPTION_KEY` / `_SECONDARY_KEY` (générés automatiquement) | Ne jamais modifier directement | Critique | Ceux-ci chiffrent les données Documenso ; effectuez la rotation uniquement via l'emplacement de clé secondaire, jamais en régénérant la clé primaire en place. |
+| `enable_cloudsql_volume` | `true` | Critique | Vaut par défaut `false` dans ce module, mais la branche de connexion à la base de données par défaut du point d'entrée s'attend au socket Unix Cloud SQL Auth Proxy sur `/cloudsql`. Laisser ceci `false` tout en s'appuyant sur le chemin de connexion par défaut peut empêcher l'application d'atteindre la base de données via un socket. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `webapp_url` | À définir une fois l'URL/domaine connu | Élevé | Laissé non défini, `NEXTAUTH_URL`/`NEXT_PUBLIC_WEBAPP_URL` suivent ce que résout `CLOUDRUN_SERVICE_URL` à chaque démarrage ; une valeur explicite maintient la stabilité des rappels d'authentification et des liens e-mail lors des redéploiements. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Activer sans un `backup_file` valide fait échouer le job d'importation. |
+| `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | Laisser non défini | Faible | Déclaré mais jamais transmis à aucun module — définir ces valeurs n'a aucun effet. |
+| `enable_redis` / `redis_host` / `redis_port` / `redis_auth` | Laisser tel quel | Faible | Non transmis à `App_CloudRun` ; le propre `enable_redis` du socle (par défaut `true`, non exposé par ce module) injecte `REDIS_HOST`/`REDIS_PORT` de toute façon — Documenso les ignore dans les deux cas, il s'agit donc d'un piège de documentation, pas d'un risque fonctionnel. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application n'utilise pas Redis. |
+| `cubejs_api_url` / `hub_api_url` | Laisser par défaut | Faible | Restes inactifs du modèle de variables partagées ; Documenso ne les lit jamais. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; il appartient à une autre application. |
+| `min_instance_count` | `1` pour la production | Moyen | Le passage à zéro (`0`) ajoute un délai de démarrage à froid lors de la première requête après une période d'inactivité. |
 | `enable_nfs` | `true` (par défaut) ou `false` si non nécessaire | Moyen | Filestore est facturé que l'application y écrive ou non ; Documenso n'utilise pas le montage NFS dans sa configuration par défaut. |
-| `smtp_host` | Définir pour la production | Moyen | Si vide, aucune variable `NEXT_PRIVATE_SMTP_*` n'est injectée — aucun e-mail d'invitation ou de notification de signature n'est envoyé. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
-| `container_image_source` | `custom` (par défaut) | Élevé | Le passage à `prebuilt` déploie directement l'image officielle, en ignorant le point d'entrée personnalisé qui assemble `NEXT_PRIVATE_DATABASE_URL`, résout l'URL de l'application web et auto-génère un certificat de signature de secours. |
+| `smtp_host` | À définir pour la production | Moyen | Laissé vide, aucune variable `NEXT_PRIVATE_SMTP_*` n'est injectée — aucun e-mail d'invitation ou de notification de signature n'est envoyé. |
+| `backup_retention_days` | `7` (à augmenter pour la prod) | Moyen | Trop court pour la conformité en matière de conservation. |
+| `container_image_source` | `custom` (par défaut) | Élevé | Basculer vers `prebuilt` déploie l'image officielle directement, en contournant le point d'entrée personnalisé qui assemble `NEXT_PRIVATE_DATABASE_URL`, résout l'URL de l'application web et auto-génère un certificat de signature de repli. |
 
 ---
 
-Pour le comportement du socle référencé partout — identité de service, mise à
-l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor,
-IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images —
-voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application
-spécifique à Documenso partagée avec la variante GKE (secrets, le job `db-init`
-et le point d'entrée personnalisé) est définie dans `Documenso_Common` (source du module :
-`modules/Documenso_Common`).
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative spécifique à Documenso partagée avec la variante GKE (les secrets, le job `db-init` et le point d'entrée personnalisé) est définie dans `Documenso_Common` (source du module : `modules/Documenso_Common`).
 
 <!-- related-guides -->
 

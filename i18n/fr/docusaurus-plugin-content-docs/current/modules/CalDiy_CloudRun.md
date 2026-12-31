@@ -1,27 +1,27 @@
 ---
 title: "Cal.diy sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Cal.diy sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Cal.diy sur Google Cloud Run avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/CalDiy_CloudRun.md @ d8297b62 sha256:aff6d08733a4 -->
+<!-- translated-from: docs/modules/CalDiy_CloudRun.md @ 3ab7d334 sha256:b99b7d02da75 -->
 
 # Cal.diy sur Google Cloud Run {#caldiy-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalDiy_CloudRun.png" alt="Cal.diy sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Cal.diy est le fork auto-hébergeable sous licence MIT de Cal.com — la plateforme de
-planification open source utilisée par des millions de personnes dans le monde pour
-éliminer les allers-retours de coordination de réunions. Ce module déploie Cal.diy
-sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui
-provisionne et gère l'infrastructure Google Cloud partagée.
+planification open source utilisée par des millions de personnes à travers le monde
+pour éliminer les allers-retours de coordination de réunions. Ce module déploie
+Cal.diy sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md),
+qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Cal.diy et sur la façon de
-les explorer et de les opérer depuis la console Google Cloud et la ligne de commande.
-Pour les mécanismes communs à chaque application Cloud Run — identité de service,
-entrée et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor,
-IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt
-que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Cal.diy et sur la manière
+de les explorer et de les exploiter depuis la console Google Cloud et la ligne de
+commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité
+de service, trafic entrant et répartition de charge, mise à l'échelle et concurrence,
+CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et
+cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md)
+plutôt que de les répéter ici.
 
 ---
 
@@ -67,13 +67,13 @@ Cal.diy existe spécif'iquement comme un fork auto-hébergeable, il n'y a donc p
 
 ### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Cal.diy s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement.
+Si Cal.diy s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours et, la facturation étant déjà dissociée, aucun frais n'est appliqué pendant cette attente. Contrairement à la suppression d'un module unique, cela ne détruit pas Cloud SQL, les machines virtuelles ou la ressource de calcul une par une : l'ensemble du projet s'arrête tout simplement.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être invoquée comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut demander à Google de récupérer le projet et de rattacher son compte de facturation, puis d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et effacer à nouveau le seuil d'admission du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google affirme que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage désactivée, il est donc très probable qu'il disparaisse dès que le projet est supprimé — même si le projet lui-même est récupérable pendant 30 jours. Copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de la supprimer s'il y a quelque chose à conserver ; pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut demander à Google d'annuler la suppression du projet et de rattacher son compte de facturation, puis d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été individuellement détruit, cet Update retrouve les mêmes ressources déjà présentes, et un Update ne facture plus jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Prérequis.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), le restaurer vous-même dans les 30 jours (passé ce délai, Google le supprime définitivement) et respecter à nouveau le seuil d'admission du palier (100 crédits pour le palier sandbox utilisé dans la plupart des études et démos). Selon Google, la plupart des services sont à nouveau totalement opérationnels dans les 36 heures suivant une restauration.
+- **Une lacune notable : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe au projet) avant la suppression s'il s'y trouve des éléments à conserver. Pour une installation par défaut sans données irremplaçables, cela n'a pas d'importance.
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -94,29 +94,42 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegarde ; les prix changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Cal.diy s'exécute comme un conteneur Next.js (Node.js) sur Cloud Run v2. Le déploiement
-connecte un ensemble ciblé de services Google Cloud :
+Cal.diy s'exécute sous forme de conteneur Next.js (Node.js) sur Cloud Run v2. Le déploiement relie
+un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Next.js, 2 vCPU / 2 Gio par défaut, autoscaling basé sur les requêtes |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Cal.diy utilise Prisma ORM ciblant PostgreSQL |
+| Calcul | Cloud Run v2 | Service Next.js, 2 vCPU / 2 GiB par défaut, mise à l'échelle automatique basée sur les requêtes |
+| Base de données | Cloud SQL for PostgreSQL 15 | Obligatoire — Cal.diy utilise l'ORM Prisma ciblant PostgreSQL |
 | Stockage d'objets | Cloud Storage | Un bucket `data` provisionné par défaut |
-| Secrets | Secret Manager | `NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` auto-générés |
-| Entrée | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut, équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Secrets | Secret Manager | `NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` générés automatiquement |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut, équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** La sélection de MySQL ou `NONE` interrompt le démarrage.
-- **La mise à l'échelle à zéro est la valeur par défaut** (`min_instance_count = 0`). Le premier démarrage de Cal.diy prend 4 à 5 minutes ; définissez `min_instance_count = 1` pour la production afin d'éviter la latence de démarrage à froid.
-- **Une image wrapper personnalisée est construite par défaut.** `CalDiy_Common` définit toujours `image_source = "custom"` et fournit un Dockerfile. Le point d'entrée assemble `DATABASE_URL` à partir des variables d'environnement `DB_*` injectées par la plateforme, rendant la connexion robuste quelle que soit la version de l'image déployée.
-- **Trois jobs d'initialisation s'exécutent lors du premier déploiement :** `db-init` (configuration PostgreSQL), `db-migrate` (migrations de schéma Prisma) et `seed-app-store` (initialise la table du magasin d'applications Cal.diy). Tous sont idempotents.
-- **`NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY`** sont générés automatiquement et stockés dans Secret Manager ; vous ne les définissez jamais en texte clair.
-- **`NEXT_PUBLIC_WEBAPP_URL` et `NEXTAUTH_URL`** sont calculés automatiquement à partir de l'URL de service Cloud Run prédite. Remplacez via `environment_variables` lors de l'utilisation d'un domaine personnalisé.
-- **`calcom/cal.diy` n'a pas de tag `latest`** — épinglez toujours `application_version` à une version (par exemple, `v6.2.0`).
-- **Redis est désactivé par défaut.** Les sessions NextAuth.js sont stockées dans PostgreSQL. Activez Redis pour les déploiements multi-instances à forte concurrence.
+- **PostgreSQL 15 est obligatoire.** Sélectionner MySQL ou `NONE` provoque une erreur au démarrage.
+- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`). Le premier démarrage
+  de Cal.diy prend 4 à 5 minutes ; configurez `min_instance_count = 1` en production pour éviter
+  la latence de démarrage à froid.
+- **Une image de wrapper personnalisée est buildée par défaut.** `CalDiy_Common` définit toujours
+  `image_source = "custom"` et fournit un Dockerfile. Le point d'entrée assemble
+  `DATABASE_URL` à partir des variables d'environnement `DB_*` injectées par la plateforme,
+  rendant la connexion robuste quelle que soit la version d'image déployée.
+- **Quatre jobs d'initialisation s'exécutent au premier déploiement :** `db-init` (configuration de PostgreSQL),
+  `db-migrate` (migrations du schéma Prisma), `seed-app-store` (alimentation de la table
+  de l'app store Cal.diy), et `cal-prepare` (création du premier administrateur avant que le site ne soit
+  public ; il ne fait rien sur un site qui possède déjà des utilisateurs). Tous sont idempotents.
+- **`NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY`** sont générés automatiquement et
+  stockés dans Secret Manager ; vous ne les définissez jamais en clair.
+- **`NEXT_PUBLIC_WEBAPP_URL` et `NEXTAUTH_URL`** sont calculés automatiquement à partir de l'URL
+  prévue du service Cloud Run. Surchargez-les via `environment_variables` en cas d'utilisation d'un domaine
+  personnalisé.
+- **`calcom/cal.diy` n'a pas de tag `latest`** — épinglez toujours `application_version` à une
+  version publiée (par ex., `v6.2.0`).
+- **Redis est désactivé par défaut.** Les sessions NextAuth.js sont stockées dans PostgreSQL.
+  Activez Redis pour les déploiements multi-instances à haute concurrence.
 
 ---
 
@@ -139,21 +152,20 @@ Cal.diy s'exécute comme un service Cloud Run v2 qui s'adapte automatiquement en
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Cal.diy stocke toutes les données de l'application (réservations, utilisateurs, plannings, intégrations) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé via le **proxy d'authentification Cloud SQL** sur un socket Unix (pas d'IP publique). Lors du premier déploiement, une séquence de jobs Cloud Run crée la base de données et l'utilisateur, exécute les migrations de schéma Prisma et initialise le magasin d'applications.
+Cal.diy stocke toutes les données de l'application (réservations, utilisateurs, plannings, intégrations) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'adresse IP publique). Lors du premier déploiement, une séquence de jobs Cloud Run crée la base de données et l'utilisateur, exécute les migrations de schéma Prisma et initialise l'App Store.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags) et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
-[Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le
-modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
@@ -208,18 +220,18 @@ Les journaux de conteneurs sont envoyés à Cloud Logging ; les métriques Cloud
 
 ---
 
-## 3. Comportement de l'application Cal.diy {#3-caldiy-application-behaviour}
+## 3. Cal.diy Application Behaviour {#3-caldiy-application-behaviour}
 
-- **Séquence d'initialisation du premier déploiement.** Trois jobs Cloud Run s'exécutent dans l'ordre
-  avant que le service ne serve le trafic :
+- **Séquence d'initialisation du premier déploiement.** Trois Cloud Run Jobs s'exécutent dans l'ordre
+  avant que le service ne traite le trafic :
 
   | Job | Image | Objectif |
   |---|---|---|
-  | `db-init` | `postgres:15-alpine` | Crée la base de données et l'utilisateur PostgreSQL, accorde les privilèges |
-  | `db-migrate` | Image de l'application Cal.diy | Exécute `prisma migrate deploy` pour appliquer le schéma complet |
-  | `seed-app-store` | Image de l'application Cal.diy | Initialise la table `App` avec les intégrations disponibles |
+  | `db-init` | `postgres:15-alpine` | Crée la base de données PostgreSQL et l'utilisateur, et octroie les privilèges |
+  | `db-migrate` | Image de l'app Cal.diy | Exécute `prisma migrate deploy` pour appliquer le schéma complet |
+  | `seed-app-store` | Image de l'app Cal.diy | Initialise (seed) la table `App` avec les intégrations disponibles |
 
-  Les trois sont idempotents et peuvent être réexécutés sans risque. Inspectez leurs exécutions :
+  Ces trois jobs sont idempotents et peuvent être relancés sans risque. Inspectez leurs exécutions :
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
@@ -227,33 +239,52 @@ Les journaux de conteneurs sont envoyés à Cloud Logging ; les métriques Cloud
 
 - **Assemblage `DATABASE_URL`.** Le script de point d'entrée assemble `DATABASE_URL` et
   `DATABASE_DIRECT_URL` à partir des variables d'environnement `DB_*` au démarrage du conteneur, puis
-  lance le serveur Next.js. Cela rend la connectivité de la base de données indépendante de la variante
+  lance le serveur Next.js. Cela rend la connectivité à la base de données indépendante de la variante
   d'image déployée.
 
-- **Sonde de démarrage.** Les sondes de santé ciblent `/api/auth/session` (HTTP 200 lorsque NextAuth
+- **Sonde de démarrage (startup probe).** Les sondes de santé ciblent `/api/auth/session` (HTTP 200 lorsque NextAuth
   est prêt). `CalDiy_Common` définit une fenêtre de démarrage totale de 6 minutes
-  (`initial_delay=180s`, `failure_threshold=18`, `period=10s`) pour accommoder
+  (`initial_delay=180s`, `failure_threshold=18`, `period=10s`) pour s'adapter à
   `replace-placeholder.sh` (~2,5 min), `db-migrate` (~60s) et `seed-app-store`
-  (~30s) qui s'exécutent au premier démarrage à l'intérieur du `start.sh` du conteneur.
+  (~30s) qui s'exécutent au premier démarrage au sein du `start.sh` du conteneur.
 
-- **Câblage de l'URL publique.** `NEXT_PUBLIC_WEBAPP_URL` et `NEXTAUTH_URL` sont calculés automatiquement
-  à partir de l'URL de service Cloud Run prédite. Remplacez les deux dans `environment_variables`
-  lors de l'utilisation d'un domaine personnalisé afin que les rappels OAuth et les liens de réservation pointent vers le bon
+- **Routage de l'URL publique.** `NEXT_PUBLIC_WEBAPP_URL` et `NEXTAUTH_URL` sont calculés
+  automatiquement à partir de l'URL prédite du service Cloud Run. Surchargez les deux dans `environment_variables`
+  lorsque vous utilisez un domaine personnalisé afin que les redirections OAuth et les liens de réservation pointent vers le bon
   hôte.
 
-- **E-mail (SMTP).** Cal.diy utilise SMTP pour les confirmations de réservation, les avis d'annulation,
-  les rappels et les réinitialisations de mot de passe. Configurez `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-  `EMAIL_FROM` dans `environment_variables` et stockez `SMTP_PASSWORD` comme
-  référence `secret_environment_variables` avant de passer en production.
+- **L'administrateur est créé pour vous.** Sur un nouveau site, le job `cal-prepare` crée le compte
+  à partir de `admin_email` avec un mot de passe généré avant que le site ne soit public. Lisez le mot de passe dans le
+  secret désigné dans la sortie `admin_password_secret` :
 
-- **Les rappels nécessitent un appel cron externe.** Les réservations fonctionnent sans jobs planifiés, mais
-  cal.com envoie des rappels de réservation et de Workflow uniquement lorsque quelque chose appelle ses
-  endpoints `/api/cron/*` avec le `CRON_API_KEY` partagé. Sans clé, ces appels sont
-  rejetés (401) et aucun rappel ne se déclenche, alors que l'application semble par ailleurs saine.
-  Pour activer les rappels, définissez `cron_api_key` (stocké dans Secret Manager) **et** ajoutez une
-  entrée `cron_jobs` qui appelle l'endpoint.
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
 
-- **Lacune de fiabilité du flux planifié (pas de remplacement `cpu_always_allocated`).** L'audit `cpu_always_allocated` à l'échelle du dépôt (CLAUDE.md, 2026-07-10 CAVEAT OUVERT) liste Cal.diy (ainsi qu'Activepieces) comme livrant des composants de planificateur/travailleur/cron/file d'attente qui par défaut utilisent la facturation basée sur les requêtes avec `min_instance_count = 0`, et avertit que si un déploiement active les flux *planifiés* de Cal.diy, ces déclencheurs ne se déclencheront pas silencieusement lorsque le service est mis à l'échelle à zéro — la correction documentée étant un remplacement de `cpu_always_allocated = true` + `min_instance_count = 1` (le même modèle utilisé pour n8n). **`CalDiy_CloudRun` n'a actuellement aucun moyen d'appliquer cette correction** : `cpu_always_allocated` est une variable de la Fondation (`App_CloudRun`) qui n'est pas déclarée dans `CalDiy_CloudRun/variables.tf` et non transmise dans `main.tf`, elle ne peut donc pas être définie via les entrées de ce module. `min_instance_count = 1` seul (déjà exposé) évite la mise à l'échelle à zéro, mais laisse la moitié du problème de la limitation du CPU basée sur les requêtes non résolue pour tout cas d'utilisation de flux planifié.
+  Connectez-vous à l'URL du service avec `admin_email` et ce mot de passe, puis modifiez-le. cal.com n'ouvre ses pages
+  d'administration qu'après l'activation de l'authentification à deux facteurs (**Settings → Security**) et une nouvelle connexion.
+  Un site qui possède déjà des utilisateurs n'est pas modifié. Si un site a été installé avant l'existence de ce job et que
+  personne n'a ouvert sa page de configuration, le job crée l'administrateur lors de la prochaine mise à jour.
+
+- **Les visiteurs ne peuvent pas s'inscrire.** Un nouveau site refuse les inscriptions ; c'est l'administrateur qui invite les utilisateurs.
+  Pour ouvrir les inscriptions, ajoutez `NEXT_PUBLIC_DISABLE_SIGNUP = "false"` à `environment_variables`. Un site existant
+  est fermé de la même manière lors de sa prochaine mise à jour ; les comptes existants demeurent.
+
+- **E-mail (SMTP).** Cal.diy utilise le SMTP pour les confirmations de réservation, les avis d'annulation,
+  les rappels et les réinitialisations de mot de passe. Définissez `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`,
+  `EMAIL_SERVER_USER` et `EMAIL_FROM` dans `environment_variables` et stockez
+  `EMAIL_SERVER_PASSWORD` en tant que référence `secret_environment_variables` avant la mise en production.
+  Les anciens noms `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` et `SMTP_PASSWORD` sont toujours
+  acceptés et transmis sous les nouveaux noms.
+
+- **Rappels et e-mails de flux de travail (workflows).** Deux jobs planifiés appellent les traitements temporels de cal.com avec une
+  clé générée par le module dans Secret Manager : un toutes les 5 minutes (rappels, e-mails de flux de travail, webhooks planifiés,
+  file d'attente des tâches) et un par jour (nettoyage). Un rappel est par conséquent émis avec un retard pouvant aller jusqu'à 5 minutes.
+  Ces traitements nécessitent des paramètres de messagerie fonctionnels. Ne définissez `cron_api_key` que si vous souhaitez utiliser votre propre clé.
+
+- **Processeur entre les requêtes.** Les deux jobs planifiés réveillent le service, de sorte que les traitements temporels ne nécessitent pas de conteneur
+  en cours d'exécution. Si vous ajoutez des traitements qui s'exécutent sans requête, définissez `cpu_always_allocated = true`
+  et `min_instance_count = 1`. Cela augmente les coûts.
 
 ---
 
@@ -312,29 +343,34 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_iap` | `false` | Exiger la connexion Google via Identity-Aware Proxy. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via IAP. |
 
-### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
+### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `environment_variables` | Squelette SMTP | Paramètres en texte clair. Définir `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `EMAIL_FROM` ici. Définir également `NEXT_PUBLIC_WEBAPP_URL` une fois qu'un domaine personnalisé est connu. |
-| `secret_environment_variables` | `{}` | Mappage variable d'environnement → nom de secret Secret Manager. Utiliser pour `SMTP_PASSWORD`. |
-| `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
-| `secret_rotation_period` | `2592000s` | Période de notification de rotation de Secret Manager. |
+| `environment_variables` | SMTP skeleton | Paramètres en clair. Définissez `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_FROM` ici. Définissez également `NEXT_PUBLIC_WEBAPP_URL` dès qu'un domaine personnalisé est connu. |
+| `secret_environment_variables` | `{}` | Correspondance variable d'environnement → nom du secret Secret Manager. À utiliser pour `EMAIL_SERVER_PASSWORD`. |
+| `secret_propagation_delay` | `30` | Nombre de secondes à attendre après la création du secret avant de continuer. |
+| `secret_rotation_period` | `2592000s` | Période de notification de rotation pour Secret Manager. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. Définir `false` après une importation réussie. |
+| `backup_schedule` | `0 2 * * *` | Expression cron pour les sauvegardes automatisées (UTC). |
+| `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restaurer à partir d'une sauvegarde lors du déploiement. Définissez `false` après une importation réussie. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site sur lequel vous restaurez : les clés du site ayant effectué la sauvegarde. Voir ci-dessous. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+**Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé générée par ce module et conservée dans un secret du site (la sortie `data_key_secrets` l'indique) — `CALENDSO_ENCRYPTION_KEY` : les identifiants des calendriers et applications connectés ainsi que les secrets de double authentification des utilisateurs. Cette clé ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne l'empreinte, et une restauration sur un site doté d'une autre clé s'interrompt avant d'effectuer le moindre changement et indique la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { CALENDSO_ENCRYPTION_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, ce paramètre ne modifie rien. Détails : le guide App_CloudRun, section « Clés après une restauration » (Keys after a restore).
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+
+Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : les données actuelles du site restent là où elles sont et ne sont pas copiées.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -362,23 +398,23 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `gcs_volumes` | `[]` | Montages GCS Fuse. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — ne pas modifier. Cal.diy nécessite PostgreSQL. |
-| `db_name` | `calcom` | Nom de la base de données. Immuable après le premier déploiement. |
-| `db_user` | `calcom` | Utilisateur de l'application. Immuable après le premier déploiement. |
-| `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
-| `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Alias des noms de variables d'environnement à côté des variables `DB_*` standard. |
+| `db_name` | `calcom` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `calcom` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `database_password_length` | `32` | Longueur du mot de passe généré (16-64). |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
+| `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | `""` | Noms de variables d'environnement alias en plus des variables standard `DB_*`. |
 
-### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
+### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser les jobs `db-init`, `db-migrate` et `seed-app-store` intégrés. |
-| `cron_jobs` | `[]` | Jobs Cloud Run récurrents déclenchés par Cloud Scheduler. Nécessaire pour les rappels : en ajouter un qui appelle `/api/cron/*` avec `CRON_API_KEY` (voir `cron_api_key`). |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs intégrés `db-init`, `db-migrate` et `seed-app-store`. |
+| `cron_jobs` | `[]` | Jobs Cloud Run récurrents déclenchés par Cloud Scheduler. Ajoutés aux deux jobs de rappel inclus dans le module. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
@@ -408,33 +444,33 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les
-ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
 | `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'activé). |
+| `stage_services` | URLs du service spécifiques à l'étape (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
 | `initialization_jobs` | Noms des jobs de configuration. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager avec le mot de passe généré du premier administrateur (admin_email) |
 
 ---
 
@@ -443,36 +479,32 @@ ressources en cours d'exécution.
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si erroné |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critique | Cal.diy nécessite PostgreSQL avec Prisma ; MySQL ou `NONE` interrompt les migrations de schéma et le démarrage. |
-| `container_port` | `3000` | Critique | Le serveur Next.js de Cal.diy écoute sur 3000 ; toute autre valeur redirige mal les vérifications de santé et le routage du trafic de Cloud Run. |
-| `enable_cloudsql_volume` | `true` | Critique | Cal.diy se connecte via un socket Unix ; la désactivation supprime le socket et toutes les connexions DB échouent. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la DB/l'utilisateur et orpheline les données existantes. |
-| `application_version` | version épinglée | Critique | `calcom/cal.diy` n'a pas de tag `latest` ; une version invalide échoue le pull de l'image. |
-| `NEXT_PUBLIC_WEBAPP_URL` | correspondre à l'URL publique | Critique | Cal.diy l'intègre dans les morceaux statiques de Next.js via `replace-placeholder.sh` ; une non-concordance interrompt les rappels OAuth et les liens de réservation. |
-| `NEXTAUTH_URL` | correspondre à l'URL publique | Critique | NextAuth valide les URI de redirection OAuth par rapport à cela ; une non-concordance bloque toutes les connexions. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide échoue le job d'importation et peut écraser les données en direct lors des applications ultérieures. |
-| `startup_probe.initial_delay_seconds` | `180` (via CalDiy_Common) | Élevé | Cal.diy `start.sh` exécute la réécriture d'URL (~2,5 min) + les migrations Prisma + l'initialisation avant de servir les requêtes ; une fenêtre trop courte provoque une boucle de redémarrage. |
-| `startup_probe.failure_threshold` | `18` à `period=10s` | Élevé | Donne ~6 minutes au total ; réduire en dessous de 12 tue le conteneur avant que l'initialisation ne soit terminée. |
-| `container_image_source` | `custom` | Élevé | Cloud Run nécessite l'image wrapper qui assemble `DATABASE_URL` ; l'utilisation de `prebuilt` sans le point d'entrée du wrapper laisse `DATABASE_URL` non défini et toutes les requêtes DB échouent. |
-| `memory_limit` | `2Gi` minimum | Élevé | Le démarrage de Cal.diy (réécriture d'URL + migrations) nécessite ≥ 2 Gio ; OOM tue avant que l'application ne soit prête. |
-| `enable_redis` | `true` pour multi-instance | Élevé | Sans Redis, les sessions sont par instance ; les utilisateurs sont déconnectés lorsque la mise à l'échelle à zéro ou la rotation d'instance se produit. |
-| `redis_host` | requis lorsque `enable_redis=true` | Élevé | Un `redis_host` vide avec Redis activé injecte une URL mal formée ; les opérations de session échouent au moment de l'exécution. |
-| `min_instance_count` | `1` pour la production | Moyen | La mise à l'échelle à zéro est la valeur par défaut ; le démarrage à froid de 4 à 5 minutes de Cal.diy ajoute une latence inacceptable pour la planification en production. |
-| flux planifiés/déclenchés par cron | non pris en charge sans modification du module | Moyen | Selon l'audit `cpu_always_allocated` de CLAUDE.md (2026-07-10 CAVEAT OUVERT), les composants de planificateur/travailleur/cron/file d'attente de Cal.diy ont besoin de `cpu_always_allocated = true` pour se déclencher de manière fiable lorsqu'ils sont mis à l'échelle à zéro — mais ce module ne déclare ni ne transmet cette variable de la Fondation, elle ne peut donc pas être définie aujourd'hui. |
-| `SMTP_HOST` / `EMAIL_FROM` | configuration SMTP réelle | Moyen | Sans SMTP valide, les confirmations de réservation, les rappels et les réinitialisations de mot de passe ne sont jamais livrés. |
-| `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Moyen | Si vous utilisez Memorystore Redis, son IP privée peut ne pas se trouver dans les plages VPC par défaut ; passez à `ALL_TRAFFIC` ou assurez-vous d'un routage VPC correct. |
-| `organization_id` | défini explicitement pour VPC-SC | Moyen | Le périmètre VPC-SC n'est activé que lorsque `organization_id` est défini ; `enable_vpc_sc = true` seul n'a aucun effet. |
+| `container_port` | `3000` | Critique | Le serveur Next.js de Cal.diy écoute sur le port 3000 ; toute autre valeur perturbe les sondes de santé de Cloud Run et le routage du trafic. |
+| `enable_cloudsql_volume` | `true` | Critique | Cal.diy se connecte via un socket Unix ; la désactivation supprime le socket et toutes les connexions à la base de données échouent. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `application_version` | version épinglée | Critique | `calcom/cal.diy` n'a pas de tag `latest` ; une version invalide fait échouer la récupération de l'image. |
+| `NEXT_PUBLIC_WEBAPP_URL` | correspondre à l'URL publique | Critique | Cal.diy l'intègre dans les blocs statiques Next.js via `replace-placeholder.sh` ; une non-correspondance rompt les callbacks OAuth et les liens de réservation. |
+| `NEXTAUTH_URL` | correspondre à l'URL publique | Critique | NextAuth valide les URI de redirection OAuth par rapport à ceci ; une non-correspondance bloque toutes les connexions. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans `backup_file` valide fait échouer le job d'importation. Ne restaure que dans une base de données vide. Sur un site en cours d'exécution, l'importation s'arrête, rien n'est modifié et la mise à jour échoue. |
+| `startup_probe.initial_delay_seconds` | `180` (via CalDiy_Common) | Élevé | Le `start.sh` de Cal.diy exécute la réécriture d'URL (~2,5 min) + les migrations Prisma + le remplissage (seed) avant de traiter les requêtes ; une fenêtre trop courte provoque une boucle de redémarrage. |
+| `startup_probe.failure_threshold` | `18` à `period=10s` | Élevé | Donne environ 6 minutes au total ; réduire en dessous de 12 tue le conteneur avant la fin de l'initialisation. |
+| `container_image_source` | `custom` | Élevé | Cloud Run nécessite l'image wrapper qui assemble `DATABASE_URL` ; l'utilisation de `prebuilt` sans le point d'entrée du wrapper laisse `DATABASE_URL` non défini et toutes les requêtes de base de données échouent. |
+| `memory_limit` | `2Gi` minimum | Élevé | Le démarrage de Cal.diy (réécriture d'URL + migrations) nécessite ≥ 2 GiB ; des erreurs OOM (Out Of Memory) se produisent avant que l'application ne soit prête. |
+| `enable_redis` | `true` pour le multi-instance | Élevé | Sans Redis, les sessions sont propres à chaque instance ; les utilisateurs sont déconnectés lors de la mise à l'échelle à zéro (scale-to-zero) ou de la rotation des instances. |
+| `redis_host` | requis lorsque `enable_redis=true` | Élevé | Un `redis_host` vide avec Redis activé injecte une URL malformée ; les opérations de session échouent à l'exécution. |
+| `min_instance_count` | `1` pour la production | Moyen | La mise à l'échelle à zéro est activée par défaut ; le démarrage à froid de Cal.diy (4 à 5 minutes) ajoute une latence inacceptable pour la planification en production. |
+| `cpu_always_allocated` | `false` (par défaut) | Faible | Les rappels et les e-mails de workflow sont lancés par des jobs planifiés et n'en ont pas besoin. |
+| `EMAIL_SERVER_HOST` / `EMAIL_FROM` | vraie configuration SMTP | Moyen | Sans SMTP valide, les confirmations de réservation, les rappels et les réinitialisations de mot de passe ne sont jamais envoyés. |
+| `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Moyen | Si vous utilisez Memorystore Redis, son IP privée peut ne pas se trouver dans les plages VPC par défaut ; passez à `ALL_TRAFFIC` ou assurez un routage VPC correct. |
+| `organization_id` | définir explicitement pour VPC-SC | Moyen | Le périmètre VPC-SC n'est activé que lorsque `organization_id` est défini ; `enable_vpc_sc = true` seul n'a aucun effet. |
 | `execution_environment` | `gen2` | Moyen | `gen1` ne prend pas en charge les montages NFS ; si `enable_nfs = true`, `gen2` est requis. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — identité de service, mise à l'échelle et
-concurrence, entrée et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Cal.diy partagée
-avec la variante GKE est décrite dans **[CalDiy_Common](CalDiy_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, dimensionnement et concurrence, trafic entrant (ingress) et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Cal.diy partagée avec la variante GKE est décrite dans **[CalDiy_Common](CalDiy_Common.md)**.
 
 <!-- related-guides -->
 

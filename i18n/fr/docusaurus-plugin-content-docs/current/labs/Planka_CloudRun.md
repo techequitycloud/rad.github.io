@@ -3,7 +3,7 @@ title: "Planka sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployer Planka sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
 ---
 
-<!-- translated-from: docs/labs/Planka_CloudRun.md @ d8297b62 sha256:179fbe19c6f0 -->
+<!-- translated-from: docs/labs/Planka_CloudRun.md @ 3ab7d334 sha256:880b0c18badb -->
 
 # Planka sur Cloud Run — Guide de lab {#planka-on-cloud-run--lab-guide}
 
@@ -116,39 +116,46 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
+## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
 
-1. **Inspectez le service et ses révisions :**
+1. **Inspect the service and its revisions:**
 
    ```bash
    gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION"
    gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
    ```
 
-2. **Mettez à l'échelle** en modifiant les paramètres de nombre minimal/maximal d'instances puis en cliquant sur **Update** sur
-   la page de détails du déploiement — Planka ne pose aucun problème de coordination entre instances
-   (ni cache, ni file d'attente ; les mises à jour en temps réel passent par Socket.io, propre à chaque instance) ;
-   augmenter `max_instance_count` est donc sans risque.
+2. **Scale** by changing the min/max instance inputs and clicking **Update** on
+   the deployment details page — Planka has no cross-instance coordination
+   concern (no cache, no queue; real-time updates ride Socket.io per-instance),
+   so raising `max_instance_count` is safe.
 
-3. **Mettez à jour le tag de version de l'application** via le flux **Update** de la plateforme RAD
-   — cela relance le build de l'image personnalisée avec le nouvel ARG de build
-   `PLANKA_VERSION`.
+3. **Update the application version tag** via the RAD platform's **Update**
+   flow — this re-triggers the custom image build with the new
+   `PLANKA_VERSION` build ARG.
 
-4. **Gérez les secrets et les sauvegardes :**
+4. **Manage secrets and backups:**
 
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~planka"
    gcloud run jobs list --project="$PROJECT" --region="$REGION"
    ```
 
-5. **Ouvrez une session de base de données** pour l'inspection ou la maintenance :
+5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~POSTGRES" | head -1)
    # Role and database are tenant-prefixed (e.g. plankademo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^planka" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---

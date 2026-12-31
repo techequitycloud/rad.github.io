@@ -3,29 +3,28 @@ title: "Gatus sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Gatus sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Gatus_GKE.md @ d8297b62 sha256:fd66468b7a4d -->
+<!-- translated-from: docs/modules/Gatus_GKE.md @ 3ab7d334 sha256:730aa7085ccd -->
 
 # Gatus sur GKE Autopilot {#gatus-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gatus_GKE.png" alt="Gatus sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Gatus est une page de statut et un moniteur de contrôle de santé orientés
-développeur, open source, sous licence Apache 2.0, écrits en Go. Il interroge
-les points de terminaison HTTP, TCP, DNS, ICMP et autres configurés selon des
-planifications indépendantes par point de terminaison, évalue des conditions de
-résultat simples (code de statut, temps de réponse, contenu du corps de la
-réponse, expiration du certificat TLS) et sert une page de statut publique en
-direct ainsi que des alertes — aucune base de données externe n'est requise. Ce
-module déploie Gatus sur **GKE Autopilot** sur la base de la fondation
-[App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de
-Google Cloud et Kubernetes.
+Gatus est une page de statut et un moniteur de santé orienté développeur open-source,
+sous licence Apache 2.0 et écrit en Go. Il interroge des points de terminaison HTTP,
+TCP, DNS, ICMP et autres configurés selon des plannings indépendants par point de
+terminaison, évalue des conditions de résultat simples (code d'état, temps de
+réponse, contenu du corps de la réponse, expiration du certificat TLS) et sert une
+page de statut publique en direct ainsi que des alertes — aucune base de données
+externe requise. Ce module déploie Gatus sur **GKE Autopilot** au-dessus du socle
+[App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google
+Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud que Gatus utilise et sur la façon
-de les explorer et de les exploiter depuis la console Google Cloud et la ligne
-de commande. Pour les mécanismes communs à chaque application GKE — Workload
-Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous
-au [guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Gatus et sur la manière
+de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de
+commande. Pour les mécanismes communs à toute application GKE — Workload Identity,
+ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary
+Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —
+référez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -62,32 +61,17 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce prix inférieur n'inclut pas le temps de l'administrateur : patcher le système d'exploitation, faire tourner les sauvegardes de base de données, renouveler les certificats TLS et surveiller les temps d'arrêt. Les services Cloud SQL, Secret Manager et de surveillance gérés par RAD le font pour vous, ce qui est le véritable compromis, et non le prix affiché.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Gatus est exécuté dans un **projet géré par RAD**, vous pouvez arrêter de le payer entièrement sans le détruire.
-La suppression de ce projet délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet —
-la propre suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression du module Gatus seul, cela ne
-détruit pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement, et rien n'est
-facturé pendant qu'il attend, car la facturation est déjà déliée.
+Si Gatus s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans pour autant le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer définitivement le projet — via la suppression logique récupérable de 30 jours propre à Google. Contrairement à la suppression du module Gatus seul, cette opération ne supprime pas Cloud SQL, les machines virtuelles ni les ressources de calcul une par une : l'ensemble du projet s'arrête simplement et aucun frais n'est facturé pendant cette période, la facturation étant déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera opérationnel après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration ainsi que ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le projet et de rattacher
-son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour confirmer que tout est revenu. Parce que
-rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une
-reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit. Les frais de module de 36 crédits
-ne sont pas facturés à nouveau.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, consiste à demander à Google d'annuler la suppression du projet et de rattacher son compte de facturation, puis à vous inviter à exécuter un Update sur chaque déploiement pour confirmer que tout est revenu en ordre. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update détecte que les ressources sont déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit. Les frais de module de 36 crédits ne sont pas prélevés une seconde fois.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même
-dans les 30 jours — après quoi Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau
-projet, de sorte que votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox
-qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Prérequis : vous devez être propriétaire du projet (et non d'un projet dont RAD gère seulement la facturation), vous devez effectuer vous-même la restauration dans les 30 jours (passé ce délai, Google supprime définitivement le projet), et la restauration est traitée comme la création d'un nouveau projet. Par conséquent, le solde de vos crédits achetés doit toujours respecter le seuil minimal du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos suffisent). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si
-le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Gatus et que vous souhaitez conserver ce travail,
-copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut
-sans rien d'irremplaçable, cela n'a pas d'importance.
+Une limite importante : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (conformément à la suppression logique Cloud Storage configurée par le module). Ne comptez donc pas sur ces sauvegardes une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Gatus et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (sur Google Drive ou dans un autre bucket) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -120,33 +104,30 @@ dernière sauvegarde avant de supprimer si vous voulez la conserver.
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Gatus s'exécute comme une seule charge de travail web Go. Le déploiement relie un ensemble délibérément
-petit de services Google Cloud — Gatus n'a pas de dépendance propre à une base de données, un cache ou un stockage d'objets :
+Gatus s'exécute en tant que charge de travail web Go unique. Le déploiement associe un ensemble délibérément restreint de services Google Cloud — Gatus n'a aucune dépendance propre envers une base de données, un cache ou un stockage d'objets :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Déploiement Go unique, 1 vCPU / 512 Mio par défaut |
-| Base de données | **Aucune** | `database_type = "NONE"` ; le magasin d'historique optionnel est un fichier SQLite local, aucune instance Cloud SQL n'est provisionnée |
-| Persistance | Disque éphémère (par défaut), NFS ou PVC de bloc (StatefulSet) | Historique SQLite à `/data/data.db` ; le PVC de bloc est la seule option vérifiée comme sûre pour le SQLite en mode WAL de Gatus (voir ci-dessous) |
+| Calcul | GKE Autopilot | Déploiement Go unique, 1 vCPU / 512 MiB par défaut |
+| Base de données | **Aucune** | `database_type = "NONE"` ; le magasin d'historique optionnel est un fichier SQLite local, aucun Cloud SQL provisionné |
+| Persistance | Disque dédié (par défaut) | Historique SQLite sur `/data/data.db` ; NFS est possible mais déconseillé pour le mode WAL de SQLite de Gatus (voir ci-dessous) |
 | Stockage d'objets | **Aucun** | Gatus ne stocke rien dans Cloud Storage |
-| Cache / file d'attente | **Aucun** | Pas de Redis ; Gatus n'a pas de dépendance de cache ou de file d'attente |
-| Secrets | Secret Manager | Pas de secrets auto-générés ; seulement `secret_environment_variables` fournis par l'utilisateur |
+| Cache / file d'attente | **Aucun** | Pas de Redis ; Gatus n'a aucune dépendance envers un cache ou une file d'attente |
+| Secrets | Secret Manager | Aucun secret généré automatiquement ; uniquement `secret_environment_variables` fournis par l'utilisateur |
 | Ingress | Cloud Load Balancing | Service LoadBalancer externe ; domaine personnalisé optionnel + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Aucune base de données n'est provisionnée.** `database_type = "NONE"` — le magasin d'historique optionnel de Gatus est un fichier SQLite local. Les variables liées à la base de données existent pour être complètes mais sont inertes à moins que vous n'optiez délibérément pour une base de données externe.
-- **La configuration est entièrement basée sur des fichiers.** Chaque point de terminaison surveillé, intégration d'alerte et paramètre de stockage se trouve dans un fichier YAML intégré à l'image au moment de la compilation — il n'y a pas de convention de variable d'environnement par paramètre ni d'API de rechargement de configuration à l'exécution. Modifiez les points de terminaison surveillés en éditant `modules/Gatus_Common/scripts/config.yaml` et en redéployant.
-- **Déploiement sans état par défaut, avec la SEULE option de durabilité véritablement sûre de ce catalogue.** `workload_type = "Deployment"` avec un magasin d'historique SQLite **éphémère** à `/data/data.db`. Gatus code en dur le mode journal WAL de SQLite (confirmé en direct : aucune option de configuration ne le désactive), et la propre documentation de SQLite indique que WAL n'est pas pris en charge sur les systèmes de fichiers réseau — donc NFS présente un risque réel de corruption ici. Le `stateful_pvc_enabled = true` de GKE (un véritable périphérique de bloc, pas gcsfuse) est le chemin recommandé pour un historique durable : associez-le à `stateful_pvc_storage_class = "standard"` (HDD ; l'historique de Gatus n'a pas besoin d'IOPS SSD, et le HDD évite le quota régional strict `SSD_TOTAL_GB`).
-- **Réplica unique par défaut** (`min_instance_count = 1`, `max_instance_count = 1`). Plusieurs réplicas interrogeraient chacun indépendamment chaque point de terminaison et dupliqueraient les alertes — il n'y a pas de coordination partagée entre les instances Gatus.
-- **Exposé via un service LoadBalancer** (`service_type = "LoadBalancer"`) afin que la page de statut soit accessible depuis l'extérieur du cluster ; `reserve_static_ip` et `enable_custom_domain` sont tous deux par défaut à `false` puisque Gatus n'intègre aucune URL auto-référente dans sa configuration au démarrage — activez l'un ou l'autre uniquement si vous avez besoin d'une IP stable ou d'un nom d'hôte personnalisé.
-- **Le point de terminaison de santé est `/health`**, qui renvoie HTTP 200 dès que le serveur lie son port.
-- **Pour fonctionner aux côtés de `Gatus_CloudRun` sur le même locataire**, définissez `tenant_id = "gke"` (et `"cr"` sur la variante Cloud Run) — voir la recommandation dans `config/deploy.tfvars`. Cela évite une collision de noms sur les noms de secrets partagés, les noms de buckets GCS et les sujets de rotation.
-- **Le contrôle d'accès, le cas échéant, est configuré dans `config.yaml`.** Gatus est livré avec une page de statut ouverte par défaut ; la protection optionnelle par authentification basique ou OIDC est configurée dans le bloc `security` de `config.yaml` et nécessite une reconstruction.
-
----
+- **Aucune base de données n'est provisionnée.** `database_type = "NONE"` — Le magasin d'historique optionnel de Gatus est un fichier SQLite local. Les variables liées aux bases de données existent par souci d'exhaustivité, mais restent inactives sauf si vous optez délibérément pour une base de données externe.
+- **La configuration est entièrement basée sur des fichiers.** Chaque point de terminaison surveillé, intégration d'alerte et paramètre de stockage réside dans un fichier YAML unique intégré à l'image au moment du build — il n'existe aucune convention de variable d'environnement par paramètre ni d'API de rechargement de configuration à chaud. Modifiez les points de terminaison surveillés en éditant `modules/Gatus_Common/scripts/config.yaml` et en redéployant.
+- **Un disque dédié par défaut.** L'historique SQLite sur `/data/data.db` repose sur un disque de 10 GiB et persiste après un redémarrage. Gatus impose en dur le mode de journalisation WAL de SQLite (confirmé en conditions réelles : aucune option de configuration ne le désactive), et la documentation officielle de SQLite indique que le mode WAL n'est pas pris en charge sur les systèmes de fichiers réseau — le NFS comporte donc un réel risque de corruption ici. Le composant `stateful_pvc_enabled = true` de GKE (un véritable périphérique de bloc, et non gcsfuse) constitue par conséquent le choix par défaut, avec `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD ; l'historique de Gatus ne nécessite pas les IOPS d'un SSD, et le HDD évite le quota régional strict de `SSD_TOTAL_GB`).
+- **Réplica unique par défaut** (`min_instance_count = 1`, `max_instance_count = 1`). Plusieurs réplicas interrogeraient chacun indépendamment chaque point de terminaison et dupliqueraient les alertes — il n'existe aucune coordination partagée entre les instances Gatus.
+- **Exposé via un Service LoadBalancer** (`service_type = "LoadBalancer"`) afin que la page d'état soit accessible depuis l'extérieur du cluster ; `reserve_static_ip` et `enable_custom_domain` ont tous deux pour valeur par défaut `false`, dans la mesure où Gatus n'intègre aucune URL auto-réféérente dans sa configuration au démarrage — n'activez l'un ou l'autre que si vous avez besoin d'une IP fixe ou d'un nom d'hôte personnalisé.
+- **Le point de terminaison de santé est `/health`**, qui renvoie le code HTTP 200 dès que le serveur lie son port.
+- **Pour l'exécuter aux côtés de `Gatus_CloudRun` sur le même locataire**, définissez `tenant_id = "gke"` (ainsi que `"cr"` sur la variante Cloud Run) — consultez la recommandation dans `config/deploy.tfvars`. Cela évite les conflits de nommage sur les noms de secrets partagés, les noms de buckets GCS et les topics de rotation.
+- **Le contrôle d'accès, le cas échéant, est configuré dans `config.yaml`.** Gatus est livré par défaut avec une page d'état ouverte ; la protection optionnelle par authentification de base (basic-auth) ou OIDC est configurée dans le bloc `security` de `config.yaml` et nécessite un nouveau build.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -155,37 +136,40 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — la charge de travail Gatus {#a-gke-autopilot--the-gatus-workload}
+### A. GKE Autopilot — the Gatus workload {#a-gke-autopilot--the-gatus-workload}
 
-Les pods Gatus sont planifiés sur Autopilot, qui facture le CPU/la mémoire que les pods
-demandent réellement. Par défaut, la charge de travail est un `Deployment` sans état avec un seul
-réplica ; le passage à un `StatefulSet` provisionne un PVC de bloc par pod pour un historique de vérification durable.
+Les pods Gatus sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement
+demandés par les pods. Par défaut, la charge de travail est un `StatefulSet` avec un seul réplica et
+un disque dédié de 10 Gio pour l'historique des tests.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail Gatus pour voir les pods
-  et les événements. Kubernetes Engine → Services et Ingress affiche l'IP externe.
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail Gatus pour afficher les pods et les événements. Kubernetes Engine → Services & Ingress affiche l'IP externe.
 - **CLI :**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   kubectl get statefulset -n "$NAMESPACE"          # when stateful_pvc_enabled = true
   ```
 
-Voir [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail
-(Deployment vs StatefulSet) sont gérés.
+Consultez [App_GKE](App_GKE.md) pour savoir comment sont gérés Autopilot, la mise à l'échelle et
+le type de charge de travail (Deployment vs StatefulSet).
 
-### B. Persistance — le magasin d'historique SQLite {#b-persistence--the-sqlite-history-store}
+### B. Persistence — the SQLite history store {#b-persistence--the-sqlite-history-store}
 
-Gatus n'a **pas d'instance Cloud SQL**. Son magasin d'historique optionnel est un fichier SQLite local à `/data/data.db`, intégré à la structure de répertoires de l'image. Avec le déploiement sans état par défaut, ce répertoire est **éphémère** — l'historique ne survit pas à un redémarrage de pod.
+Gatus n'a **aucune instance Cloud SQL**. Son magasin d'historique optionnel est un fichier
+SQLite local situé à l'emplacement `/data/data.db`, intégré à la structure de répertoires de l'image.
+Il repose par défaut sur un disque qui lui est propre. Avec `stateful_pvc_enabled = false`, l'historique recommence à
+zéro à chaque redémarrage de pod.
 
-- **PVC de bloc StatefulSet (recommandé pour un historique durable) :**
+- **Bloc PVC du StatefulSet (par défaut) :**
   `stateful_pvc_enabled = true` avec `stateful_pvc_mount_path = "/data"` et
-  `stateful_pvc_storage_class = "standard"` — un périphérique de bloc réel par pod contient la
-  base de données d'historique. C'est la seule option de persistance de ce catalogue vérifiée
-  comme sûre pour le fichier SQLite en mode WAL de Gatus.
-- **NFS (Filestore) — à utiliser avec prudence :** `enable_nfs = true` se monte à `/data`, mais
-  comporte le risque WAL-sur-système-de-fichiers-réseau décrit au §1.
+  `stateful_pvc_storage_class = "rad-hdd-rwo"` — un véritable périphérique de bloc par pod héberge
+  la base de données d'historique. C'est la seule option de persistance de ce catalogue vérifiée
+  et sûre pour le fichier SQLite en mode WAL de Gatus.
+- **NFS (Filestore) — à utiliser avec précaution :** `enable_nfs = true` se monte à l'emplacement `/data`,
+  mais comporte le risque lié à l'utilisation du mode WAL sur un système de fichiers réseau
+  décrit au §1.
 
-- **Console :** Filestore → Instances (NFS) ; Kubernetes Engine → Stockage →
+- **Console :** Filestore → Instances (NFS) ; Kubernetes Engine → Storage (Stockage) →
   PersistentVolumeClaims (PVC de bloc).
 - **CLI :**
   ```bash
@@ -193,7 +177,7 @@ Gatus n'a **pas d'instance Cloud SQL**. Son magasin d'historique optionnel est u
   kubectl exec -n "$NAMESPACE" <pod> -- ls -l /data           # history store location
   ```
 
-Voir [App_GKE](App_GKE.md) pour les modèles NFS et StatefulSet PVC.
+Consultez [App_GKE](App_GKE.md) pour en savoir plus sur les modèles NFS et PVC StatefulSet.
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -211,21 +195,18 @@ la configuration d'alerte de `config.yaml`).
 
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### D. Réseau et ingress {#d-networking--ingress}
+### D. Networking & ingress {#d-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une adresse IP externe de Cloud Load Balancing via un
-service LoadBalancer. Un domaine personnalisé avec un certificat géré par Google et une
-adresse IP statique réservée peuvent tous deux être activés si nécessaire, mais aucun n'est requis pour
-le bon fonctionnement puisque la configuration de Gatus n'intègre aucune URL auto-référente.
+Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing par le biais d'un Service de type LoadBalancer. Un domaine personnalisé doté d'un certificat géré par Google et d'une adresse IP statique réservée peuvent tous deux être activés si nécessaire, mais aucun n'est requis pour le bon fonctionnement, car la configuration de Gatus n'intègre aucune URL d'auto-référence.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour plus de détails sur les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
 ### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
@@ -244,33 +225,22 @@ Des tests de disponibilité et des stratégies d'alerte optionnels sont disponib
 
 ## 3. Comportement de l'application Gatus {#3-gatus-application-behaviour}
 
-- **Pas de configuration de base de données au premier déploiement.** Gatus n'a pas de base de données externe et pas
-  d'étape de migration. Il lit `config.yaml`, initialise son magasin d'historique SQLite (si
-  configuré), et commence à servir immédiatement. Il n'y a pas de job d'initialisation par défaut.
-- **La persistance dépend du type de charge de travail.** Un `Deployment` sans état utilise un
-  magasin d'historique éphémère ; un `StatefulSet` avec un PVC de bloc le rend durable après
-  les redémarrages de pod.
-- **`imagePullPolicy = Always` pour l'image personnalisée.** App_GKE le définit pour
-  les images personnalisées/miroirs afin qu'une reconstruction et un redéploiement sous une balise inchangée tirent
-  les nouvelles couches plutôt que de servir un cache de nœud obsolète.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/health`, qui renvoie HTTP
-  200 dès que le serveur lie le port 8080. Vérifiez depuis l'intérieur du cluster :
+- **Pas de configuration de base de données au premier déploiement.** Gatus ne possède pas de base de données externe ni d'étape de migration. Il lit `config.yaml`, initialise son magasin d'historique SQLite (s'il est configuré) et commence à servir immédiatement. Il n'y a pas de job d'initialisation par défaut.
+- **L'historique survit à un redémarrage** sur le disque que le module crée par défaut.
+- **`imagePullPolicy = Always` pour l'image personnalisée.** App_GKE configure ceci pour les images personnalisées ou mises en miroir, de sorte qu'un re-build et re-déploiement sous un tag inchangé récupère les nouvelles couches plutôt que de servir le cache obsolète d'un nœud.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/health`, qui renvoie un code HTTP 200 dès que le serveur écoute sur le port 8080. Vérifiez depuis l'intérieur du cluster :
   ```bash
   kubectl run curl --rm -it --image=curlimages/curl -n "$NAMESPACE" -- \
     curl -s -o /dev/null -w '%{http_code}\n' http://<service-name>.$NAMESPACE.svc.cluster.local/health
   ```
-- **Afficher la page de statut** (par rapport à l'IP externe) :
+- **Afficher la page d'état** (via l'IP externe) :
   ```bash
   EXTERNAL_IP=$(kubectl get svc <service-name> -n "$NAMESPACE" \
     -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
   curl -s "http://$EXTERNAL_IP/" | head -20
   ```
-- **Les modifications de configuration nécessitent une reconstruction.** Gatus n'a pas d'interface utilisateur ou d'API d'administration pour
-  modifier les points de terminaison surveillés. Modifiez `modules/Gatus_Common/scripts/config.yaml` (ajoutez,
-  supprimez ou modifiez les entrées `endpoints`) et redéployez pour appliquer les modifications.
-- **L'accès est ouvert jusqu'à ce que vous le configuriez.** Par défaut, la page de statut n'a pas
-  d'authentification. Configurez l'authentification basique ou OIDC dans le bloc `security` de `config.yaml`
-  et redéployez pour restreindre la visualisation.
+- **Les modifications de configuration nécessitent un build.** Gatus ne dispose d'aucune interface d'administration ni d'API pour modifier les points de terminaison surveillés. Modifiez `modules/Gatus_Common/scripts/config.yaml` (ajoutez, supprimez ou modifiez les entrées `endpoints`) et redéployez pour appliquer les changements.
+- **L'accès est ouvert tant que vous ne le configurez pas.** Par défaut, la page d'état n'a pas d'authentification. Configurez l'authentification de base (basic-auth) ou l'OIDC dans le bloc `security` de `config.yaml` et redéployez pour restreindre l'affichage.
 
 ---
 
@@ -293,26 +263,29 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `gatus` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Tag de version de l'image ; `latest` correspond à une base `v5.36.0` épinglée. Épinglez `v5.x.y` en production. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
-| `container_image_source` | `custom` | `custom` construit l'image wrapper via Cloud Build ; `prebuilt` déploie une image directement. |
-| `min_instance_count` | `1` | Réplicas minimum (GKE n'a pas de mise à l'échelle à zéro). |
+| `deploy_application` | `true` | Définir sur `false` pour provisionner uniquement l'infrastructure. |
+| `container_image_source` | `custom` | `custom` build l'image enveloppe via Cloud Build ; `prebuilt` déploie une image directement. |
+| `min_instance_count` | `1` | Nombre minimal de réplicas (GKE ne prend pas en charge la mise à l'échelle à zéro). |
 | `max_instance_count` | `1` | **Maintenir à 1** — chaque réplica interrogerait indépendamment chaque point de terminaison et dupliquerait les alertes. |
 | `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | CPU/mémoire par pod. |
 | `container_port` | `8080` | Gatus écoute sur le port 8080. |
 | `container_protocol` | `http1` | HTTP/1.1 par défaut. |
-| `workload_type` | `Deployment` | Par défaut sans état ; `StatefulSet` pour un PVC durable par pod. |
+| `workload_type` | `Deployment` | Avec le disque (par défaut), le module utilise un `StatefulSet`, quelle que soit la valeur définie ici. |
 | `enable_cloudsql_volume` | `false` | Désactivé — Gatus n'a pas de base de données. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Gatus dans Artifact Registry. |
 
-### Groupe 5 — Proxy conscient de l'identité (IAP) {#group-5--identity-aware-proxy-iap}
+### Group 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google. **Bloque la visualisation non authentifiée.** Nécessite `iap_oauth_client_id` / `_secret`. |
+| `enable_iap` | `false` | Exiger la connexion Google. **Bloque la consultation sans authentification.** Nécessite `iap_oauth_client_id` / `_secret`. |
+
+> Une personne autorisée à accéder à une application via IAP passe également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus d'informations dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
@@ -329,14 +302,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `service_type` | `LoadBalancer` | Gatus est une page de statut publique, donc cela est par défaut à `LoadBalancer`. |
 | `session_affinity` | `None` | Définissez `ClientIP` si vous mettez à l'échelle les réplicas et que vous souhaitez un client épinglé. |
 
-### Groupe 7 — StatefulSet (historique de vérification durable) {#group-7--statefulset-durable-check-history}
+### Group 7 — StatefulSet (durable check history) {#group-7--statefulset-durable-check-history}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `null` | Définissez `true` pour un PVC de bloc par pod — la seule option durable vérifiée comme sûre pour l'historique SQLite en mode WAL de Gatus. |
-| `stateful_pvc_size` | `10Gi` | Taille de stockage du PVC par pod. |
-| `stateful_pvc_mount_path` | `/data` | Chemin de montage ; correspond au répertoire `storage.path` intégré à `config.yaml`. |
-| `stateful_pvc_storage_class` | `standard` | HDD par défaut — le magasin d'historique de Gatus n'a pas besoin d'IOPS SSD ; évite le quota strict `SSD_TOTAL_GB`. |
+| `stateful_pvc_enabled` | `true` | Un disque dédié pour l'historique des tests, activé par défaut. Le seul choix durable qui convient à la façon dont Gatus écrit son fichier SQLite. |
+| `stateful_pvc_size` | `10Gi` | Taille du stockage PVC par pod. |
+| `stateful_pvc_mount_path` | `/data` | Chemin de montage ; correspond au répertoire `storage.path` intégré dans `config.yaml`. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | Disque dur (HDD) par défaut, d'une classe compatible avec les instantanés (snapshots) nécessaires à la sauvegarde nocturne (le type `standard` natif de GKE ne l'est pas) — le stockage d'historique de Gatus n'a pas besoin des IOPS d'un SSD, ce qui évite d'épuiser le quota strict `SSD_TOTAL_GB`. |
 
 ### Groupe 9 — Politiques de fiabilité {#group-9--reliability-policies}
 
@@ -417,34 +390,30 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de fondation [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment de la planification — IAP sans identifiants OAuth, `enable_cloudsql_volume = true` avec `database_type = "NONE"`, `min_instance_count > max_instance_count`, `quota_memory_*` sans unités binaires. Le propre `validation.tf` de la variante GKE applique ces protections. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au plan.** Ce module transmet sa configuration au moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* lors du plan — IAP sans identifiants OAuth, `enable_cloudsql_volume = true` avec `database_type = "NONE"`, `min_instance_count > max_instance_count`, `quota_memory_*` sans unités binaires. La variante GKE applique elle-même ces garde-fous via `validation.tf`. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée. La plupart des erreurs ci-dessous sont donc détectées en amont plutôt que lors du apply ou à l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si erreur |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `enable_nfs` (pour l'historique durable) | Préférer `stateful_pvc_enabled` à la place | Critique | Gatus code en dur le mode journal WAL de SQLite, que la propre documentation de SQLite déclare non pris en charge sur les systèmes de fichiers réseau — l'historique basé sur NFS risque une corruption silencieuse au fil du temps. |
-| `stateful_pvc_mount_path` | `/data` | Élevé | Monter le PVC ailleurs que dans le répertoire `storage.path` intégré de Gatus persiste le mauvais chemin et l'historique reste éphémère. |
-| `stateful_pvc_storage_class` | `standard` (HDD) | Moyen | Le défaut basé sur SSD (`standard-rwo`) réduit le quota régional strict `SSD_TOTAL_GB` pour une charge de travail qui n'a pas besoin d'IOPS SSD. |
-| `max_instance_count` | `1` | Élevé | La mise à l'échelle au-delà de 1 fait que chaque réplica interroge indépendamment chaque point de terminaison, dupliquant les notifications d'alerte sans coordination entre les instances. |
-| `enable_cloudsql_volume` | `false` | Élevé | Définir `true` avec `database_type = "NONE"` démarre un sidecar Auth Proxy sans instance à atteindre — rejeté par la protection au moment de la planification. |
-| `enable_iap` | uniquement lorsque l'authentification est activée | Élevé | IAP exige la connexion Google pour chaque requête, bloquant la visualisation non authentifiée de la page de statut. |
-| `min_instance_count` | `1` | Élevé | GKE exige min ≥ 1 ; la protection de validation rejette les valeurs invalides, et 0 ne laisserait aucun pod pour servir la page de statut. |
-| Bloc Gatus `security` dans `config.yaml` | Configurer si la page contient des noms de points de terminaison sensibles | Moyen | Par défaut, la page de statut (y compris tous les noms de points de terminaison configurés et leur historique de disponibilité/indisponibilité) est visible publiquement par toute personne disposant de l'adresse IP externe. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers nus sont des octets et bloquent toute planification de pod dans l'espace de noms. |
+| `enable_nfs` (pour un historique durable) | Préférer plutôt `stateful_pvc_enabled` | Critique | Gatus intègre en dur le mode journal SQLite WAL, que la documentation officielle de SQLite indique comme non pris en charge sur les systèmes de fichiers réseau ; un historique sur NFS risque une corruption silencieuse avec le temps. |
+| `stateful_pvc_mount_path` | `/data` | Élevé | Monter le PVC ailleurs que dans le répertoire `storage.path` intégré de Gatus entraîne la persistance du mauvais chemin et l'historique reste éphémère. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) | Moyen | La valeur par défaut basée sur SSD (`standard-rwo`) consomme le quota `SSD_TOTAL_GB` régional, qui est restreint, pour une charge de travail qui n'a pas besoin d'IOPS SSD. |
+| `max_instance_count` | `1` | Élevé | Un passage à une échelle supérieure à 1 amène chaque réplica à interroger indépendamment chaque point de terminaison, ce qui duplique les notifications d'alerte sans aucune coordination entre les instances. |
+| `enable_cloudsql_volume` | `false` | Élevé | Configurer `true` avec `database_type = "NONE"` lance un sidecar Auth Proxy sans aucune instance à joindre — rejeté par le garde-fous au plan. |
+| `enable_iap` | uniquement si authentification obligatoire | Élevé | IAP exige une connexion Google pour chaque requête, ce qui empêche de consulter la page de statut sans être authentifié. |
+| `min_instance_count` | `1` | Élevé | GKE exige un min ≥ 1 ; le garde-fous de validation rejette les valeurs invalides, et 0 ne laisserait aucun pod pour servir la page de statut. |
+| Bloc Gatus `security` dans `config.yaml` | À configurer si la page comporte des noms de points de terminaison sensibles | Moyen | Si laissé par défaut, la page de statut (y compris tous les noms de points de terminaison configurés et leur historique de disponibilité) est visible publiquement par quiconque dispose de l'IP externe. |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Des entiers bruts sont interprétés comme des octets et bloquent la planification de tous les pods dans l'espace de noms. |
 | `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'expulser tous les pods simultanément pendant la maintenance. |
-| `application_version` | Épinglez `v5.x.y` en production | Faible | `latest` correspond à une base épinglée (`v5.36.0`) ; épinglez explicitement pour contrôler les mises à niveau. |
+| `application_version` | Épingler `v5.x.y` en prod | Faible | `latest` pointe vers une base épinglée (`v5.36.0`) ; épinglez explicitement pour contrôler les mises à niveau. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**.
-La configuration d'application spécifique à Gatus partagée avec la variante Cloud Run est
-décrite dans **[Gatus_Common](Gatus_Common.md)**.
+Pour le comportement du socle référencé tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, Ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Gatus partagée avec la variante Cloud Run est décrite dans **[Gatus_Common](Gatus_Common.md)**.
 
 <!-- related-guides -->
 

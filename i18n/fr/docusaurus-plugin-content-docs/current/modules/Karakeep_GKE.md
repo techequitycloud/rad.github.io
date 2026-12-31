@@ -3,7 +3,7 @@ title: "Karakeep sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Karakeep sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Karakeep_GKE.md @ b1ed9c9 sha256:02866a573823 -->
+<!-- translated-from: docs/modules/Karakeep_GKE.md @ 3ab7d334 sha256:cc3a45923ad3 -->
 
 # Karakeep sur GKE Autopilot {#karakeep-on-gke-autopilot}
 
@@ -91,57 +91,19 @@ catalogue Google) :
   séparé à administrer, donc l'écart ici est principalement le stockage et la
   commodité opérationnelle plutôt que l'entretien de la base de données.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Karakeep s'exécute dans un projet géré par RAD pour vous et que vous comptez
-y revenir — une pause entre deux cours, un creux saisonnier, ou simplement ne
-pas savoir si vous en aurez besoin le mois prochain — c'est la meilleure option,
-et elle ne coûte presque rien.
+Si Karakeep s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir (une pause entre deux cours, un creux saisonnier ou tout simplement l'incertitude quant à votre besoin le mois prochain), c'est la meilleure option, et elle ne coûte presque rien.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, seront utilisables après sa restauration. Par
-> conséquent, la restauration ne peut pas être considérée comme un moyen fiable
-> de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir
-> effectué des sauvegardes appropriées des données et de la configuration de
-> l'application et de les avoir stockées en dehors du projet. Si une
-> restauration échoue, ou si le projet restauré ne fonctionne pas, la solution
-> de repli consiste à redéployer l'application (voir la section suivante) et à
-> restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. En cas d'échec de la restauration, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis
-demande à Google de supprimer purement et simplement le projet : la suppression
-logique récupérable de 30 jours de Google. Contrairement à la suppression de
-Karakeep en tant que module unique, cela ne supprime pas le service Cloud
-Run/GKE, le serveur de fichiers NFS et le réseau un par un — l'ensemble du
-projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la
-facturation est déjà déliée.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet : il s'agit de la suppression logique (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression de Karakeep en tant que module unique, cela ne détruit pas le service Cloud Run/GKE, le serveur de fichiers NFS et la mise en réseau un par un — le projet entier s'arrête tout simplement, et aucun frais n'est facturé pendant cette attente, puisque la facturation est déjà dissociée.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
-demande à Google de restaurer le projet et de rattacher son compte de
-facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement
-pour confirmer que tout est revenu. Comme rien n'a été détruit
-individuellement, cette mise à jour trouve les mêmes ressources déjà présentes —
-c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le
-prix (5 par mois pour chaque déploiement), donc une restauration ne coûte
-normalement aucun crédit.
+La restauration, effectuée dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à exécuter Update (Mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD gère
-uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours
-— après cela, Google le supprime définitivement — et la restauration est admise
-comme la création d'un nouveau projet, donc votre solde de crédits achetés doit
-toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la
-plupart utilisent convient). Google affirme que la plupart des services
-fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours (passé ce délai, Google le supprime définitivement) et la restauration est traitée comme la création d'un nouveau projet. Par conséquent, votre solde de crédits achetés doit toujours dépasser le seuil minimal du palier (100 crédits pour le palier sandbox utilisé par la plupart conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet, même si le projet lui-même est récupérable pendant 30
-jours. L'exportation nocturne de Karakeep de sa base de données SQLite et de ses
-ressources téléchargées est conservée dans ce bucket ; pour une installation par
-défaut, c'est la seule copie de vos favoris qui vaille la peine d'être conservée.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours. L'exportation nocturne propre à Karakeep de sa base de données SQLite et des fichiers téléchargés est conservée dans ce bucket ; pour une installation par défaut, c'est la seule copie de vos favoris qui vaille la peine d'être conservée.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -190,46 +152,28 @@ source avant de vous fier à un chiffre.
 
 ---
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Karakeep fonctionne comme une charge de travail web Next.js, associée à un
-Service sidecar Meilisearch obligatoire pour la recherche. Contrairement à la
-plupart des applications de ce catalogue, il n'utilise **aucune base de données
-relationnelle externe** — tout l'état réside dans une base de données SQLite
-intégrée et des ressources téléchargées sur le volume NFS partagé de la
-plateforme :
+Karakeep s'exécute en tant que charge de travail web Next.js, associée à un Service sidecar Meilisearch obligatoire pour la recherche. Contrairement à la plupart des applications de ce catalogue, elle n'utilise **aucune base de données relationnelle externe** — tout l'état réside dans une base de données SQLite intégrée ainsi que dans les fichiers téléchargés sur le volume NFS partagé de la plateforme :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pod Next.js, 1 vCPU / 512 Mio par défaut, épinglé à un seul réplica |
-| Recherche | GKE Autopilot (Service interne) | Un sidecar Meilisearch requis, déployé automatiquement — non optionnel |
-| Base de données | aucune | L'état réside dans une base de données SQLite intégrée, pas Cloud SQL |
-| Stockage d'objets | aucun (NFS à la place) | Les ressources téléchargées persistent sur le volume NFS partagé de la plateforme, pas GCS |
-| Secrets | Secret Manager | `NEXTAUTH_SECRET` et `MEILI_MASTER_KEY` auto-générés |
-| Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé optionnel + certificat géré |
+| Calcul | GKE Autopilot | Pod Next.js, 1 vCPU / 512 Mo par défaut, épinglé à un unique réplica |
+| Recherche | GKE Autopilot (Service interne) | Un sidecar Meilisearch requis, déployé automatiquement — non facultatif |
+| Base de données | aucun | L'état réside dans une base de données SQLite intégrée, pas de Cloud SQL |
+| Stockage d'objets | aucun (NFS à la place) | Les fichiers téléchargés persistent sur le volume NFS partagé de la plateforme, pas de GCS |
+| Secrets | Secret Manager | Généré automatiquement `NEXTAUTH_SECRET` et `MEILI_MASTER_KEY` |
+| Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de Cloud SQL.** `database_type = "NONE"` — la base de données SQLite intégrée de Karakeep
-  et les ressources téléchargées résident toutes deux sur le volume NFS partagé
-  de la plateforme.
-- **Un seul réplica.** `max_instance_count = 1` — plusieurs pods écrivant le même fichier SQLite
-  sur NFS risquent la corruption même avec le mode WAL désactivé.
-- **Stratégie de déploiement `Recreate` appliquée automatiquement.** Le socle
-  détecte les applications basées sur NFS et utilise `Recreate` au lieu de
-  `RollingUpdate`, évitant ainsi le blocage de deux pods s'exécutant brièvement qu'une
-  mise à jour progressive provoquerait autrement.
-- **Meilisearch est obligatoire, pas optionnel.** Déployé automatiquement en
-  tant que service Kubernetes interne uniquement. Sans lui, `MEILI_ADDR` de Karakeep
-  n'est pas défini et la recherche est silencieusement désactivée.
-- **Pas de build de conteneur personnalisé.** Le mode journal SQLite de Karakeep
-  est déjà par défaut le mode `DELETE` sûr pour NFS — l'image pré-construite
-  officielle est déployée telle quelle.
-- **Pas de credential d'amorçage administrateur.** Le premier compte créé via
-  le formulaire d'inscription de l'interface web devient l'administrateur.
-- **`NEXTAUTH_URL` utilise la substitution native `$(VAR)` de Kubernetes** —
-  `$(GKE_SERVICE_URL)` se résout en la valeur injectée du socle au démarrage du conteneur
-  (contrairement à Cloud Run, où `$(VAR)` est passé littéralement).
+- **Pas de Cloud SQL.** `database_type = "NONE"` — La base de données SQLite intégrée de Karakeep et les fichiers téléchargés résident tous deux sur le volume NFS partagé de la plateforme.
+- **Réplica unique uniquement.** `max_instance_count = 1` — Plusieurs pods écrivant dans le même fichier SQLite via NFS risquent de corrompre les données, même avec le mode WAL désactivé.
+- **Stratégie de déploiement `Recreate` appliquée automatiquement.** Le module socle (Foundation) détecte les applications s'appuyant sur NFS et utilise `Recreate` au lieu de `RollingUpdate`, évitant ainsi le blocage temporaire de deux pods en cours d'exécution qu'une mise à jour propagée (rolling update) provoquerait autrement.
+- **Meilisearch est obligatoire, et non facultatif.** Déployé automatiquement en tant que Service Kubernetes purement interne. Sans lui, `MEILI_ADDR` de Karakeep n'est pas défini et la recherche est silencieusement désactivée.
+- **Aucun build de conteneur personnalisé.** Le mode journal SQLite de Karakeep utilise déjà par défaut le mode `DELETE` compatible avec NFS — l'image officielle préconstruite est déployée telle quelle.
+- **Le premier compte est créé avant que le site ne soit public.** Sur un site ne comportant aucun compte, le script de démarrage crée l'administrateur (`admin_email`, `admin@example.com` par défaut) avec le mot de passe généré issu du secret Secret Manager se terminant par `-admin-password`. Les comptes existants ne sont jamais modifiés ; s'ils ne peuvent pas être lus, le serveur web ne démarre pas. L'inscription est fermée sur un nouveau site ; un site existant conserve son paramètre. L'entrée `registration` décide : `auto`, `open` ou `closed`. L'administrateur ajoute des utilisateurs dans la page d'administration.
+- **`NEXTAUTH_URL` utilise la substitution native Kubernetes `$(VAR)`** — `$(GKE_SERVICE_URL)` se résout en la propre valeur injectée par le module socle (Foundation) au démarrage du conteneur (contrairement à Cloud Run, où `$(VAR)` est transmis littéralement).
 
 ---
 
@@ -252,31 +196,30 @@ Toutes les commandes supposent que vous avez exécuté `gcloud container cluster
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
 et du type de charge de travail.
 
-### B. Meilisearch (sidecar requis) {#b-meilisearch-required-sidecar}
+### B. Meilisearch (required sidecar) {#b-meilisearch-required-sidecar}
 
-Déployé automatiquement en tant que service Kubernetes séparé, interne
-uniquement. Son URL est injectée automatiquement dans `MEILI_ADDR` de l'application
-principale. Son index réside sur le stockage éphémère du sidecar — les services
-supplémentaires ne partagent pas le volume NFS de l'application principale — et
-se reconstruit à partir de zéro à chaque redémarrage. Cela n'affecte que la
-disponibilité de la recherche, pas la sécurité des données ; les favoris
-persistent sur `/data` monté en NFS de l'application principale.
+Déployé automatiquement en tant que Kubernetes Service interne distinct. Son URL
+est injectée automatiquement dans l'élément `MEILI_ADDR` de l'application principale. Son
+index réside sur le stockage éphémère du sidecar (les services supplémentaires ne
+partagent pas le volume NFS de l'application principale) et est reconstruit de
+zéro à chaque redémarrage. Cela n'affecte que la disponibilité de la
+recherche, pas la sécurité des données ; les favoris persistent sur l'élément
+`/data` monté en NFS de l'application principale.
 
 - **CLI :**
   ```bash
-  kubectl get svc -n "$NAMESPACE" -l app=meilisearch
+  kubectl get svc -n "$NAMESPACE" -l component=meilisearch
   kubectl logs -n "$NAMESPACE" deploy/<service>-meilisearch --tail=50
   ```
 
-### C. NFS (Cloud Filestore ou la VM NFS+Redis auto-gérée) {#c-nfs-cloud-filestore-or-the-self-managed-nfsredis-vm}
+### C. NFS (Cloud Filestore or the self-managed NFS+Redis VM) {#c-nfs-cloud-filestore-or-the-self-managed-nfsredis-vm}
 
-La base de données SQLite intégrée de Karakeep et ses ressources téléchargées
-résident toutes deux sur le volume NFS partagé de la plateforme, monté sur
-`/data`.
+La base de données SQLite intégrée de Karakeep et ses assets importés résident
+tous deux sur le volume NFS partagé de la plateforme, monté sur `/data`.
 
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT" 2>/dev/null
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud compute instances list --project "$PROJECT" --filter="name~nfs"
   ```
 
@@ -306,20 +249,11 @@ Deux secrets sont générés automatiquement : `NEXTAUTH_SECRET` et `MEILI_MASTE
 
 ---
 
-## 3. Comportement de l'application Karakeep {#3-karakeep-application-behaviour}
+## 3. Karakeep Application Behaviour {#3-karakeep-application-behaviour}
 
-- **Pas de job de configuration de base de données au premier déploiement.**
-  Karakeep gère son propre schéma SQLite en interne au démarrage.
-- **Pas de credential d'amorçage administrateur à récupérer.** Le premier
-  compte créé via l'interface web devient l'administrateur.
-- **La recherche dépend de l'accessibilité du sidecar.** Si le service
-  Meilisearch ne démarre pas, la recherche cesse silencieusement de fonctionner
-  ; la mise en signet continue.
-- **Chemin de santé.** La sonde de démarrage cible `/` ; la sonde de
-  vivacité (`health_check_config`) cible `/api/health`, qui renvoie un 200 littéral.
-  `/` redirige vers `/signin` (307), et le chemin de vivacité est mis en
-  miroir dans la vérification de santé de la passerelle, qui traite une
-  redirection comme non saine.
+- **Pas de job de configuration de base de données au premier déploiement.** Karakeep gère son propre schéma SQLite en interne au démarrage.
+- **La recherche dépend de l'accessibilité du sidecar.** Si le service Meilisearch ne parvient pas à démarrer, la recherche cesse silencieusement de fonctionner, tandis que l'ajout de favoris continue.
+- **Chemin de santé.** La sonde de démarrage cible `/` ; la sonde de vivacité (`health_check_config`) cible `/api/health`, qui renvoie un 200 littéral. `/` redirige vers `/signin` (307), et le chemin de vivacité est mis en miroir dans le test de disponibilité de la Gateway, qui considère une redirection comme non saine.
 
 ---
 
@@ -330,19 +264,21 @@ plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour
 Karakeep sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec son comportement standard.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `karakeep` | Nom de base des ressources. |
-| `application_version` | `latest` | Correspond au tag `"release"` de Karakeep. |
+| `application_name` | `karakeep` | Nom de base pour les ressources. |
+| `application_version` | `latest` | Version de Karakeep à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `0.36.0`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `release` suit chaque nouvelle version sans test et n'est pas recommandé. |
+| `registration` | `auto` | Qui peut créer un compte. `auto` : fermé sur un nouveau site, inchangé sur un site existant. `closed` : personne ne s'inscrit. `open` : toute personne connaissant l'adresse. |
+| `admin_email` | `admin@example.com` | Adresse du premier compte. Utilisé une seule fois ; définissez la vôtre. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `container_image_source` | `prebuilt` | Pas de build personnalisé nécessaire. |
-| `min_instance_count` / `max_instance_count` | `0` / `1` | Réplica unique épinglé pour la sécurité de SQLite sur NFS. |
+| `container_image_source` | `custom` | `custom` ajoute le script de démarrage qui crée le premier compte d'un nouveau site. `prebuilt` exécute l'image officielle sans ce script : n'importe qui peut alors s'inscrire. |
+| `min_instance_count` / `max_instance_count` | `0` / `1` | Réplica unique épinglé pour des raisons de sécurité avec SQLite sur NFS. |
 | `container_port` | `3000` | Port par défaut natif de Karakeep. |
 
 ### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
@@ -361,43 +297,39 @@ Karakeep sont listés ; toutes les autres entrées sont héritées de
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms Kubernetes. |
-| `service_external_ip` | IP du LoadBalancer externe. |
+| `service_external_ip` | Adresse IP externe du LoadBalancer. |
 | `database_instance_name` / `database_name` / `database_user` / `database_host` / `database_port` | Vide — non applicable. |
-| `storage_buckets` | Vide — Karakeep persiste via NFS. |
-| `kubernetes_ready` | Indique si la charge de travail a atteint l'état Prêt. |
+| `storage_buckets` | Vide — Karakeep persiste ses données via NFS. |
+| `kubernetes_ready` | Indique si la charge de travail a atteint l'état Ready. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (connectez-vous avec admin_email, par défaut admin@example.com). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
+> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si erroné |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `max_instance_count` | `1` (valeur par défaut épinglée) | Critique | Augmenter cela risque une corruption de SQLite due à des écritures NFS concurrentes. |
-| Premier compte créé via l'inscription | Créez-le immédiatement après le déploiement | Critique | Le premier compte à s'inscrire devient administrateur. |
-| `enable_nfs` | `true` (par défaut) | Critique | Le désactiver supprime tout stockage durable. |
-| `container_image_source` | `prebuilt` (par défaut) | Élevé | `"custom"` déclenche un Cloud Build inutile sans Dockerfile dans ce module. |
-| Accessibilité du sidecar Meilisearch | Vérifiez que `MEILI_ADDR` est résolu après le déploiement | Moyen | La recherche cesse silencieusement de fonctionner si le sidecar ne démarre pas. |
-| `NEXTAUTH_SECRET` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter invalide toutes les sessions actives. |
-| Variable d'environnement `DATA_DIR` | Définie explicitement (ce module la définit toujours à `nfs_mount_path`) | Critique | La valeur par défaut de Karakeep est une **chaîne vide**, pas `/data` (cette valeur par défaut n'existe que dans le modèle docker-compose en amont). Si elle n'est pas définie, les migrations et le fichier SQLite se résolvent silencieusement en stockage éphémère au lieu du montage NFS. |
-| Format de la valeur `additional_services[].secret_env_vars` | Nom de clé simple (par exemple `"MEILI_MASTER_KEY"`) | Élevé | Les magasins de secrets K8s consolidés par locataire de GKE stockent les clés nommées d'après la variable d'environnement elle-même — **pas** la chaîne brute `secret_id` de Secret Manager (c'est la convention Cloud Run). L'utilisation du mauvais format provoque `CreateContainerConfigError: couldn't find key <secret_id> in Secret <prefix>-secrets`. |
+| `max_instance_count` | `1` (valeur par défaut figée) | Critique | Augmenter cette valeur risque de corrompre la base de données SQLite en cas d'écritures NFS concurrentes. |
+| `registration` | `closed` | Élevé | Un site provenant d'une version antérieure du module maintient l'inscription ouverte tant que vous ne définissez pas ce paramètre. Vérifiez d'abord ses comptes pour y traquer les inconnus ; le premier compte dispose généralement des droits les plus étendus. |
+| `enable_nfs` | `true` (par défaut) | Critique | Sans cela, Karakeep a besoin de son propre disque (`stateful_pvc_enabled = true`, `workload_type = "StatefulSet"`). Si vous ne configurez ni l'un ni l'autre, le déploiement est refusé. Basculer de l'un à l'autre ne déplace pas vos données. |
+| `container_image_source` | `prebuilt` (par défaut) | Élevé | `"custom"` déclenche un build Cloud Build inutile sans Dockerfile dans ce module. |
+| Accessibilité du sidecar Meilisearch | Vérifier que `MEILI_ADDR` est résolu après le déploiement | Moyen | La recherche cesse silencieusement de fonctionner si le sidecar ne parvient pas à démarrer. |
+| `NEXTAUTH_SECRET` (généré automatiquement) | Ne jamais faire pivoter après le premier démarrage | Critique | Faire pivoter cette valeur invalide toutes les sessions actives. |
+| Variable d'environnement `DATA_DIR` | Définir explicitement (ce module la définit toujours à `nfs_mount_path`) | Critique | La valeur par défaut propre à Karakeep est une **chaîne vide**, et non `/data` (cette valeur par défaut n'existe que dans le modèle docker-compose en amont). Si vous laissez ce paramètre indéfini, les migrations et le fichier SQLite sont redirigés silencieusement vers un stockage éphémère au lieu du montage NFS. |
+| Format de la valeur `additional_services[].secret_env_vars` | Nom de clé simple (par ex. `"MEILI_MASTER_KEY"`) | Élevé | Le Secret K8s consolidé par locataire de GKE stocke des clés nommées d'après la variable d'environnement elle-même — et **non** la chaîne brute du secret Secret Manager `secret_id` (qui relève de la convention Cloud Run). L'utilisation d'un mauvais format provoque `CreateContainerConfigError: couldn't find key <secret_id> in Secret <prefix>-secrets`. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — Workload Identity,
-ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC,
-sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La
-configuration d'application spécifique à Karakeep partagée avec la variante
-Cloud Run est décrite dans **[Karakeep_Common](Karakeep_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Karakeep et partagée avec la variante Cloud Run est décrite dans **[Karakeep_Common](Karakeep_Common.md)**.
 
 <!-- related-guides -->
 

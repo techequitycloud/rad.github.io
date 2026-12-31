@@ -1,26 +1,17 @@
 ---
 title: "AnythingLLM sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement d'AnythingLLM sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour le déploiement d'AnythingLLM sur Google Cloud Run avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/AnythingLLM_CloudRun.md @ d8297b62 sha256:e5e00d3cc7e3 -->
+<!-- translated-from: docs/modules/AnythingLLM_CloudRun.md @ 3ab7d334 sha256:a0187e27ea12 -->
 
 # AnythingLLM sur Google Cloud Run {#anythingllm-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/AnythingLLM_CloudRun.png" alt="AnythingLLM sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-AnythingLLM est un espace de travail d'IA privé et une plateforme de génération augmentée par récupération (RAG)
-qui permet aux équipes de discuter avec des documents, de se connecter à n'importe quel fournisseur de LLM (OpenAI, Anthropic,
-Ollama et autres), et de créer des assistants de connaissances basés sur l'IA — sans envoyer de données à
-des services tiers. Ce module déploie AnythingLLM sur **Cloud Run v2** au-dessus de la
-fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+AnythingLLM est un espace de travail IA privé et une plateforme de génération augmentée par récupération (RAG) qui permet aux équipes de dialoguer avec des documents, de se connecter à n'importe quel fournisseur de LLM (OpenAI, Anthropic, Ollama, entre autres) et de créer des assistants de connaissances alimentés par l'IA — sans envoyer de données à des services tiers. Ce module déploie AnythingLLM sur **Cloud Run v2** au-dessus du module socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud qu'AnythingLLM utilise et sur la manière de les explorer et de les exploiter
-depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque
-application Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes,
-et le cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par AnythingLLM ainsi que sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour ce qui est des mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -62,36 +53,16 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - **RAD exécute le projet open-source lui-même, pas un service hébergé par un fournisseur.** Vous obtenez le même logiciel, sous votre propre infrastructure (ou celle de RAD), au lieu d'un abonnement par utilisateur ou par utilisation qui augmente indépendamment de ce que vous utilisez réellement.
 - **Par rapport à un serveur auto-géré nu :** Exécuter le même logiciel open-source vous-même, un Hetzner CPX22 (2 vCPU/4 Go, environ 24 $/mois) ou un DigitalOcean 2 vCPU/4 Go Droplet (également 24 $/mois) est à peu près la même chose ; un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois. RAD n'est pas moins cher que cela en termes monétaires — la différence est la base de données gérée, Secret Manager et la surveillance qui viennent avec le module au lieu d'être votre propre travail.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si AnythingLLM s'exécute dans **un projet géré par RAD pour vous**, vous avez une option qui va bien au-delà
-de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque
-rien.** Cela convient bien mieux à une utilisation occasionnelle — étudier pour une certification, une démo, un besoin
-saisonnier — que de faire fonctionner AnythingLLM en continu.
+Si AnythingLLM s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un usage occasionnel — préparation à une certification, démo, besoin saisonnier — que de faire tourner AnythingLLM en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. La restauration ne peut donc pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ni les ressources qu'il contient, seront utilisables après sa restauration ; on ne peut donc pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google
-  de supprimer purement et simplement le projet. Google ne le supprime pas immédiatement : il conserve le projet,
-  récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il
-  attend. Contrairement à la suppression d'un module, cela ne détruit pas la base de données, aucune VM ou la
-  ressource de calcul une par une — l'ensemble du projet s'arrête simplement, et rien n'est facturé entre-temps.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, seul le propriétaire du projet
-  peut le restaurer. RAD demande à Google de restaurer le projet et de rattacher son compte de facturation,
-  puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu.
-  Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà
-  présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous
-  devez le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et
-  la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit
-  toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démo
-  conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes ne survivent pas.** Tout ce qu'AnythingLLM écrit dans un bucket de sauvegarde à l'intérieur du
-  projet est très probablement perdu dès que vous supprimez le projet, même si le projet lui-même
-  est récupérable pendant 30 jours — la suppression logicielle de Cloud Storage est explicitement désactivée pour ce bucket.
-  Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une
-  sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une
-  installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google ne le supprime pas immédiatement : il conserve le projet de manière récupérable pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est engendré pendant cette attente. Contrairement à la suppression d'un seul module, cela ne détruit pas la base de données, ni aucune machine virtuelle ou ressource de calcul une par une — tout le projet s'arrête simplement et rien n'est facturé entre-temps.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et de rattaché son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette opération Update retrouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et un Update ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère seulement la facturation), vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement — et la restauration est traitée comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le plancher du palier (100 crédits pour le palier sandbox que la plupart des utilisateurs de tests et de démos utilisent). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune importante : les sauvegardes ne survivent pas.** Tout ce qu'AnythingLLM écrit dans un bucket de sauvegarde à l'intérieur du projet ne doit pas être considéré comme garanti une fois que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours — ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique de Cloud Storage, telle que configurée par le module). Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Ne payez que pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -190,26 +161,20 @@ nécessitent au moins 2 vCPU et 4 Gio de RAM ; le démarrage CPU Boost est activ
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution,
 et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-AnythingLLM stocke toutes les métadonnées de l'espace de travail, les comptes d'utilisateurs et l'historique des conversations dans une
-instance gérée de Cloud SQL pour PostgreSQL 15. Le service se connecte en privé via le
-**Cloud SQL Auth Proxy** via un socket Unix (pas d'IP publique). Lors du premier déploiement, un
-job d'initialisation crée la base de données et l'utilisateur de l'application. La chaîne de connexion Prisma `DATABASE_URL`
-est assemblée par le script de point d'entrée d'AnythingLLM à partir des variables d'environnement `DB_*`
-injectées par la fondation au démarrage du conteneur.
+AnythingLLM stocke toutes les métadonnées d'espace de travail, les comptes d'utilisateurs et l'historique des conversations dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'IP publique). Lors du premier déploiement, un job d'initialisation crée la base de données et l'utilisateur de l'application. La chaîne de connexion Prisma `DATABASE_URL` est assemblée par le script de point d'entrée AnythingLLM à partir des variables d'environnement `DB_*` injectées par le socle au démarrage du conteneur.
 
 - **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
-[Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes
-et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage — bucket de documents {#c-cloud-storage--document-bucket}
 
@@ -227,19 +192,17 @@ automatiquement autorisé et le nom du bucket est injecté en tant que
 
 Voir [App_CloudRun](App_CloudRun.md) pour les montages GCS Fuse et les options CMEK.
 
-### D. Filestore (NFS) — stockage partagé facultatif {#d-filestore-nfs--optional-shared-storage}
+### D. Filestore (NFS) — optional shared storage {#d-filestore-nfs--optional-shared-storage}
 
-Pour les déploiements multi-instances où toutes les instances doivent accéder aux mêmes documents et
-index vectoriels, activez **Filestore (NFS)**. NFS est désactivé par défaut et nécessite
-`execution_environment = gen2`.
+Pour les déploiements multi-instances où toutes les instances ont besoin d'accéder aux mêmes documents et index vectoriels, activez **Filestore (NFS)**. NFS est désactivé par défaut et nécessite `execution_environment = gen2`.
 
 - **Console :** Filestore → Instances.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les options de montage NFS et CMEK.
+Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur les options de montage NFS et de CMEK.
 
 ### E. Secret Manager {#e-secret-manager}
 
@@ -286,41 +249,22 @@ stratégies d'alerte peuvent être activées.
 
 ---
 
-## 3. Comportement de l'application AnythingLLM {#3-anythingllm-application-behaviour}
+## 3. AnythingLLM Application Behaviour {#3-anythingllm-application-behaviour}
 
-- **Configuration de la base de données lors du premier déploiement.** Un job d'initialisation (`db-init`) utilise l'image
-  `postgres:15-alpine` pour créer la base de données et l'utilisateur AnythingLLM avant le
-  démarrage du service. Il est idempotent et peut être réexécuté en toute sécurité.
+- **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`) utilise l'image `postgres:15-alpine` pour créer la base de données et l'utilisateur AnythingLLM avant que le service ne démarre. Il est idempotent et peut être relancé sans risque.
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <job-name> --project "$PROJECT" --region "$REGION"
   ```
-- **Migrations Prisma au démarrage.** Le script de point d'entrée construit la chaîne de connexion `DATABASE_URL`
-  à partir des variables d'environnement `DB_*` injectées par la plateforme et exécute
-  les migrations Prisma, de sorte que les mises à niveau de version appliquent automatiquement les modifications de schéma.
-- **Chargement du modèle d'IA.** AnythingLLM charge les modèles d'intégration en mémoire au premier démarrage. La
-  sonde de démarrage utilise un délai initial de 60 secondes et 30 périodes d'échec (×10 secondes = 5
-  minutes au total) pour s'adapter à cela.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/api/ping` en utilisant HTTP, qui
-  renvoie HTTP 200 uniquement lorsque l'application est entièrement initialisée. Contrairement à Mautic/Apache,
-  AnythingLLM ne redirige pas le trafic HTTP de santé, donc les sondes HTTP fonctionnent sans
-  ajustement sur Cloud Run.
-- **Configuration du fournisseur LLM.** Utilisez `environment_variables` pour les paramètres de fournisseur non sensibles
-  (`LLM_PROVIDER`, `EMBEDDING_ENGINE`, `VECTOR_DB`) et
-  `secret_environment_variables` pour mapper les noms de variables d'environnement aux secrets de Secret Manager pour les clés API
-  (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, etc.).
-- **Cohérence du moteur d'intégration.** La modification de `EMBEDDING_ENGINE` après l'ingestion de documents
-  rend les index vectoriels existants incompatibles. Tous les documents doivent être réingérés
-  après toute modification du moteur d'intégration.
-- **Variables d'environnement fixes.** `SERVER_PORT=3001`, `UID=1000` et `GID=1000` sont définies
-  automatiquement par `AnythingLLM_Common`. Ne les écrasez pas. `AnythingLLM_Common` définit également
-  `STORAGE_DIR=/app/server/storage` comme sa propre valeur par défaut, mais `AnythingLLM_CloudRun`
-  la remplace par le chemin de montage NFS (`nfs_mount_path`, par défaut `/app/server/storage`)
-  chaque fois que `enable_nfs = true` — la valeur par défaut du module — de sorte que l'index vectoriel de la base de connaissances
-  atterrit sur le partage NFS. Avec `enable_nfs = false`, il revient au
-  disque éphémère du conteneur et est perdu à chaque démarrage à froid (voir Groupe 11).
-
----
+- **Migrations au démarrage.** Le point d'entrée construit le `DATABASE_URL` à partir des variables `DB_*` de la plateforme et applique les migrations fournies par AnythingLLM avec cette version. Un site créé par une version antérieure de ce module est pris en charge une seule fois : les tables et colonnes manquantes sont ajoutées en une seule transaction, et en cas de problème, rien n'est modifié et le démarrage s'arrête avec un message. Sauvegardez d'abord : il n'y a pas de retour arrière possible vers une version antérieure, et AnythingLLM 1.21 supprime l'ancienne table `welcome_messages`.
+- **Mise à jour d'un site créé par une version antérieure de ce module :** ces versions perdaient les paramètres configurés dans la page web à chaque redémarrage. Après la mise à jour, choisissez à nouveau le fournisseur d'IA sous *Settings* ; jusque-là, le chat et la recherche répondent par une erreur. Dès lors, les paramètres sont conservés.
+- **Stockage vectoriel.** LanceDB sur le disque partagé est le choix par défaut. Pour conserver les vecteurs dans PostgreSQL à la place, définissez `VECTOR_DB = "pgvector"` dans `environment_variables` ; les documents déjà vectorisés doivent alors être ré-vectorisés. Un choix fait dans la page web est également conservé.
+- **Les paramètres configurés dans la page web** (fournisseur d'IA, clés, modèles) sont conservés dans `.env` dans le dossier de stockage sur le disque partagé. La même variable définie sur le déploiement l'emporte toujours, de sorte qu'un mot de passe de connexion modifié dans la page web revient à la valeur de Secret Manager au redémarrage suivant. Ce fichier est inclus dans la sauvegarde, avec les clés des fournisseurs d'IA en texte clair : restreignez l'accès au sequestre des sauvegardes et à chaque copie d'une sauvegarde.
+- **Chargement du modèle d'IA.** AnythingLLM charge les modèles d'embedding en mémoire au premier démarrage. La sonde de démarrage utilise un délai initial de 60 secondes et 30 périodes d'échec (×10 secondes = 5 minutes au total) pour tenir compte de cela.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux `/api/ping` via HTTP, qui ne renvoie HTTP 200 que lorsque l'application est entièrement initialisée. Contrairement à Mautic/Apache, AnythingLLM ne redirige pas le trafic de santé HTTP, de sorte que les sondes HTTP fonctionnent sans ajustement sur Cloud Run.
+- **Configuration du fournisseur LLM.** Utilisez `environment_variables` pour les paramètres de fournisseur non sensibles (`LLM_PROVIDER`, `EMBEDDING_ENGINE`, `VECTOR_DB`) et `secret_environment_variables` pour associer des noms de variables d'environnement à des secrets Secret Manager pour les clés d'API (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, etc.).
+- **Cohérence du moteur d'embedding.** Modifier `EMBEDDING_ENGINE` après l'ingestion de documents rend les index vectoriels existants incompatibles. Tous les documents doivent être ré-ingérés après toute modification du moteur d'embedding.
+- **Variables d'environnement fixes.** `SERVER_PORT=3001`, `UID=1000` et `GID=1000` sont définies automatiquement par `AnythingLLM_Common`. Ne les surchargez pas. `AnythingLLM_Common` définit également `STORAGE_DIR=/app/server/storage` comme sa propre valeur par défaut, mais `AnythingLLM_CloudRun` la surcharge avec le chemin de montage NFS (`nfs_mount_path`, par défaut `/app/server/storage`) chaque fois que `enable_nfs = true` — la valeur par défaut du module — est utilisé, de sorte que l'index vectoriel de la base de connaissances aboutit sur le partage NFS. Avec `enable_nfs = false`, il revient au disque éphémère du conteneur et est perdu à chaque démarrage à froid (voir le Groupe 11).
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
@@ -343,14 +287,14 @@ spécifiques ou notables pour AnythingLLM sont listés ; toutes les autres entr�
 | `support_users` | `[]` | E-mails autorisés à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `anythingllm` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `application_name` | `anythingllm` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `application_display_name` | `AnythingLLM` | Nom convivial affiché dans la console. |
-| `application_description` | _(défini)_ | Description du service. |
-| `application_version` | `latest` | Tag de version de l'image ; épingler à un tag de version pour la production. |
+| `application_description` | _(set)_ | Description du service. |
+| `application_version` | `1.21.0` | Version d'AnythingLLM, 1.21.0 ou ultérieure. `latest` installe la version avec laquelle ce module a été testé. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -384,20 +328,25 @@ spécifiques ou notables pour AnythingLLM sont listés ; toutes les autres entr�
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager pour les clés API. |
 | `secret_propagation_delay` / `secret_rotation_period` | _(défini)_ | Attente de réplication / cadence de rotation. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisé (UTC). |
+| `backup_retention_days` | `7` | Rétention ; augmentez cette valeur pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site de restauration : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+**Clés après une restauration.** Une partie de ce que cette application conserve dépend de deux clés que ce module génère et stocke dans les secrets du site (l'output `data_key_secrets` les nomme) — `SIG_KEY` et `SIG_SALT` : le jeton du bot Telegram. Il ne figure pas dans une sauvegarde. Chaque sauvegarde l'indique dans ses logs. Une restauration ne s'arrête pas pour cela : avec une autre clé, tout le reste est présent, seul ce point manque. Conservez cette valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site de restauration lors de son premier déploiement : `restore_data_keys = { SIG_KEY = "...", SIG_SALT = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -473,17 +422,17 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
+| `service_location` | Région où s'exécute le service. |
 | `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du répartiteur de charge (load balancer) HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
@@ -491,50 +440,47 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `anythingllm-docs`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, vérifications de disponibilité. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité (uptime checks). |
 | `initialization_jobs` | Noms des jobs de configuration. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du site (il n'y a pas de nom d'utilisateur). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de fondation [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — un réplica en lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, une `database_type` qui ne correspond pas à une extension activée, une `redis_port`/`backup_retention_days` hors plage. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration via le moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan (plan-time) — une réplique de lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un `redis_port`/`backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée. La plupart des erreurs ci-dessous sont donc détectées en amont plutôt que lors de l'apply ou à l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | AnythingLLM nécessite PostgreSQL ; tout autre moteur casse Prisma ORM et provoque un crash au démarrage. |
-| Persistance `STORAGE_DIR` | NFS ou GCS Fuse | Critique | Sans volume persistant, tous les documents de l'espace de travail, les index vectoriels et les données de conversation sont perdus à chaque redémarrage d'instance. |
-| `secret_environment_variables` (clés API) | Utiliser les références Secret Manager | Critique | Les clés API du fournisseur en texte clair `environment_variables` sont visibles dans les métadonnées de révision Cloud Run. |
-| `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_file` valide fait échouer le job d'importation. |
+| `database_type` | `POSTGRES_15` | Critique | AnythingLLM nécessite PostgreSQL ; tout autre moteur casse Prisma ORM et provoque un échec au démarrage. |
+| `STORAGE_DIR` persistence | NFS ou GCS Fuse | Critique | Sans volume persistant, tous les documents d'espace de travail, index vectoriels et données de conversation sont perdus à chaque redémarrage d'instance. |
+| `secret_environment_variables` (clés API) | Utiliser des références Secret Manager | Critique | Les clés API de fournisseur en tant que texte en clair `environment_variables` sont visibles dans les métadonnées de révision Cloud Run. |
+| `application_database_name` / `_user` | à définir une seule fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Activer sans un `backup_file` valide fait échouer le job d'importation. |
 | `enable_cloudsql_volume` | `true` | Critique | La désactivation entraîne l'échec de toutes les connexions à la base de données au démarrage. |
-| `memory_limit` | `4Gi` | Élevé | Le pipeline d'intégration d'AnythingLLM nécessite 3 à 4 Gio de RAM ; les erreurs de mémoire insuffisante corrompent l'ingestion en cours. |
-| `min_instance_count` | `1` | Élevé | La mise à l'échelle à zéro provoque des démarrages à froid de 30 à 60 s ; les opérations d'IA en cours lors de la réduction d'échelle sont perdues. |
-| `timeout_seconds` | `300` (augmenter pour les charges de travail lourdes) | Élevé | L'ingestion de documents longs ou les complétions LLM lentes dépassent le délai d'expiration du backend, renvoyant 504. |
-| `EMBEDDING_ENGINE` | défini une fois | Élevé | La modification du moteur d'intégration après l'ingestion rend les vecteurs existants incompatibles ; tous les documents doivent être réingérés. |
+| `memory_limit` | `4Gi` | Élevé | Le pipeline d'intégration d'AnythingLLM nécessite 3 à 4 Gio de RAM ; les plantages dus à un manque de mémoire (OOM kills) corrompent l'ingestion en cours. |
+| `min_instance_count` | `1` | Élevé | La mise à l'échelle à zéro (scale-to-zero) provoque des démarrages à froid de 30 à 60 s ; les opérations d'IA en cours lors de la réduction sont perdues. |
+| `timeout_seconds` | `300` (augmenter pour les charges de travail lourdes) | Élevé | Une ingestion de documents longue ou des complétions LLM lentes dépassent le délai d'expiration (timeout) du backend, renvoyant 504. |
+| `EMBEDDING_ENGINE` | à définir une seule fois | Élevé | Modifier le moteur d'embedding après l'ingestion rend les vecteurs existants incompatibles ; tous les documents doivent être ré-ingérés. |
 | `ingress_settings` / `enable_iap` | sécurisé pour la production | Élevé | `ingress_settings = "all"` sans IAP expose l'espace de travail publiquement ; seul le formulaire de connexion le protège. |
-| `enable_nfs` / GCS Fuse | activer pour multi-instance | Élevé | Sans stockage partagé, les instances > 1 ont chacune une vue de stockage isolée ; l'accès aux documents inter-instances échoue. |
-| `execution_environment` | `gen2` (par défaut) | Élevé | Les montages NFS et GCS Fuse nécessitent gen2 ; avec gen1, le volume ne se monte pas silencieusement. |
-| `enable_redis` | `false` (ou définir `redis_host`) | Moyen | Si `enable_redis = true` et `redis_host` n'est pas résolvable, le conteneur ne démarre pas. |
-| `application_version` | épingler à un tag de version | Moyen | `latest` risque des mises à niveau cassant le schéma en production. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `enable_nfs` / GCS Fuse | activer pour le multi-instance | Élevé | Sans stockage partagé, les instances > 1 possèdent chacune une vue de stockage isolée ; l'accès inter-instances aux documents échoue. |
+| `execution_environment` | `gen2` (par défaut) | Élevé | Les montages NFS et GCS Fuse nécessitent gen2 ; avec gen1, le montage du volume échoue silencieusement. |
+| `enable_redis` | `false` (ou définir `redis_host`) | Moyen | Si `enable_redis = true` et `redis_host` ne sont pas résolvables, le conteneur ne parvient pas à démarrer. |
+| `application_version` | une version à partir de 1.21.0 | Élevé | Une nouvelle version modifie la base de données à son démarrage ; sans sauvegarde, il n'y a pas de retour arrière possible. |
+| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention exigée par la conformité. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et
-concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à AnythingLLM
-partagée avec la variante GKE est décrite dans
-**[AnythingLLM_Common](AnythingLLM_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité de service, mise à l'échelle et concurrence, trafic entrant et répartition de charge (load balancing), CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à AnythingLLM partagée avec la variante GKE est décrite dans **[AnythingLLM_Common](AnythingLLM_Common.md)**.
 
 <!-- related-guides -->
 

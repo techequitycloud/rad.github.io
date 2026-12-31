@@ -1,31 +1,17 @@
 ---
 title: "Emby sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement d'Emby sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Emby sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Emby_GKE.md @ d8297b62 sha256:f49b6c511cb4 -->
+<!-- translated-from: docs/modules/Emby_GKE.md @ 3ab7d334 sha256:eb6d9328e03f -->
 
 # Emby sur GKE Autopilot {#emby-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Emby_GKE.png" alt="Emby sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Emby_GKE.png" alt="Emby on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Emby est un serveur multimédia auto-hébergé pour organiser et diffuser vos propres films,
-séries télévisées, musiques et photos, avec des applications clientes pour la plupart des téléviseurs, téléphones et navigateurs.
-La lecture de base, la diffusion sans transcodage et l'assistant de configuration sont gratuits — aucune
-clé de licence ou compte emby.media n'est requis pour démarrer ou naviguer. Emby Premiere, un
-module complémentaire payant acheté séparément dans l'application, gère le transcodage accéléré par le matériel,
-les applications mobiles/TV complètes, le DVR/TV en direct et la synchronisation hors ligne ; cela diffère de
-Jellyfin (également dans ce catalogue), un fork communautaire du code source original d'Emby Server
-qui est entièrement open source sans niveau payant équivalent. Ce module
-déploie Emby sur **GKE Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md),
-qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+Emby est un serveur multimédia auto-hébergé permettant d'organiser et de diffuser vos films, séries TV, musiques et photos, avec des applications clientes pour la plupart des téléviseurs, téléphones et navigateurs. La lecture de base, le streaming sans transcodage et l'assistant de configuration sont gratuits — aucune clé de licence ni aucun compte emby.media ne sont nécessaires pour démarrer ou parcourir le contenu. Emby Premiere, un module complémentaire payant acheté séparément dans l'application, restreint le transcodage accéléré par matériel, les applications mobiles/TV complètes, la fonction DVR/TV en direct et la synchronisation hors ligne. Cela diffère de Jellyfin (également présent dans ce catalogue), un fork communautaire du code source d'origine d'Emby Server qui est entièrement open source sans niveau payant équivalent. Ce module déploie Emby sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud qu'Emby utilise et sur la manière de les explorer et de les
-exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes
-communs à toutes les applications GKE — Workload Identity, ingress, autoscaling,
-CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et
-le cycle de vie du déploiement — reportez-vous au [guide de la fondation App_GKE](App_GKE.md)
-plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Emby et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du module socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -132,61 +118,32 @@ frais propres de RAD et estimations de crédits quotidiens de [radmodules.dev/pr
 [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects)
 pour les mécanismes et la fenêtre de pause/restauration. [Tarification Emby Premiere](https://emby.media/premiere.html) pour les chiffres de licence du module complémentaire ;
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Emby fonctionne comme une charge de travail avec état. Sur GKE, c'est l'**emplacement recommandé pour
-une véritable bibliothèque multimédia** : un StatefulSet soutenu par un véritable **PVC de bloc** à `/config`
-donne une sémantique de système de fichiers POSIX correcte pour SQLite et le cache de transcodage. Le
-déploiement relie un ensemble ciblé de services Google Cloud :
+Emby s'exécute en tant que charge de travail avec état (stateful). Sur GKE, c'est **l'emplacement recommandé pour une véritable médiathèque** : un StatefulSet adossé à un véritable **PVC en mode bloc** sur `/config` offre des sémantiques de système de fichiers POSIX correctes pour SQLite et le cache de transcodage. Le déploiement orchestre un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Pod StatefulSet, 1 vCPU / 1 Gio par défaut |
-| Persistance | Persistent Disk (PVC de bloc) | `/config` sur un PVC par pod — le stockage recommandé pour SQLite + cache de transcodage |
-| Base de données | SQLite interne (embarquée) | Pas de Cloud SQL — Emby conserve tout l'état dans des fichiers SQLite sous `/config` |
-| Stockage d'objets / de fichiers | Cloud Storage (GCS FUSE) / Filestore (NFS) | Facultatif, pour les grandes bibliothèques multimédias |
-| Secrets | Secret Manager | Clé API auto-générée facultative ; pas de secrets cryptographiques obligatoires |
-| Ingress | Cloud Load Balancing | `LoadBalancer` par défaut (serveur interactif, orienté client) ; domaine personnalisé facultatif + certificat géré |
+| Calcul | GKE Autopilot | Pod de type StatefulSet, 1 vCPU / 1 Go par défaut |
+| Persistance | Persistent Disk (PVC en mode bloc) | `/config` sur un PVC par pod — le stockage recommandé pour SQLite + le cache de transcodage |
+| Base de données | SQLite interne (intégrée) | Pas de Cloud SQL — Emby conserve tout son état dans des fichiers SQLite sous `/config` |
+| Stockage d'objets / de fichiers | Cloud Storage (GCS FUSE) / Filestore (NFS) | Optionnel, pour les grandes médiathèques |
+| Secrets | Secret Manager | Mot de passe généré du premier administrateur, `admin` ; clé API optionnelle |
+| Ingress | Cloud Load Balancing | `LoadBalancer` par défaut (serveur interactif orienté client) ; domaine personnalisé + certificat géré en option |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Il n'y a pas de base de données externe.** Emby stocke tout son état — la bibliothèque SQLite
-  et les bases de données de lecture, la configuration, les métadonnées et illustrations mises en cache,
-  les plugins, le cache de transcodage et les journaux — sous `/config`. Aucune instance Cloud SQL, aucun
-  job `db-init` et aucun Redis n'est utilisé (`database_type = NONE` ; les variables Redis de la fondation
-  sont inertes pour Emby).
-- **Un PVC de bloc à `/config` est la valeur par défaut et doit rester activé.** `stateful_pvc_enabled = true`
-  (la valeur par défaut) résout la charge de travail en un **StatefulSet** avec un PVC par pod monté à `/config`,
-  et le volume de stockage GCS se désactive automatiquement pour éviter un double montage. Un véritable stockage de blocs
-  donne la sémantique de système de fichiers correcte dont SQLite et le cache de transcodage ont besoin ; GCS FUSE ne peut pas héberger les bases de données SQLite d'Emby.
-- **Le conteneur écoute sur le port 8096.** Le port web/API d'Emby est défini par
-  Emby_Common. L'interface utilisateur web et l'assistant de configuration de première exécution sont servis à `/web` (et
-  `/`). Contrairement à Jellyfin, Emby n'a **pas de point de terminaison de santé HTTP non authentifié confirmé et documenté** — un test de conteneur en direct a révélé que `/health` renvoie `404` tandis que
-  `/` répond `302` à l'assistant de configuration — les deux sondes utilisent donc par défaut une vérification **TCP**
-  sur le port 8096 au lieu d'un chemin HTTP supposé.
-- **Il n'y a pas d'identifiants par défaut.** Lors du premier accès, l'assistant de configuration crée le
-  compte administrateur et ajoute des bibliothèques multimédias. Rien n'est utilisable avant cela.
-- **Réplica unique.** `min_instance_count = 1` / `max_instance_count = 1` — une
-  bibliothèque SQLite partagée sur un volume. **Ne pas exécuter plusieurs réplicas** ; les écritures concurrentes
-  sur un seul fichier SQLite corrompent la bibliothèque.
-- **NFS est facultatif, pour les grandes bibliothèques.** `enable_nfs = false` par défaut. Activez-le
-  pour monter un volume Filestore partagé pour une grande collection multimédia qui dépasse la capacité
-  d'un seul PVC.
-- **L'authentification par clé API est facultative et désactivée par défaut.** `enable_api_key = false`. L'authentification
-  principale est le compte administrateur créé par l'assistant ; les clés API par application sont
-  créées dans l'application sous **Tableau de bord → Clés API**. La valeur générée par Secret Manager
-  est injectée en tant que `EMBY_API_KEY` — pour les opérateurs qui souhaitent un identifiant stable à fournir
-  aux clients API externes, et non quelque chose qu'Emby lui-même lit au démarrage.
-- **Emby Premiere est un niveau payant séparé et facultatif.** Cela n'a aucune incidence sur le déploiement réussi de ce module ou sur le fonctionnement du streaming de base — cela ne fait que restreindre les fonctionnalités facultatives client/DVR/transcodage matériel que l'opérateur peut débloquer ultérieurement.
+- **Il n'y a pas de base de données externe.** Emby stocke la totalité de son état — la bibliothèque SQLite et les bases de données de lecture, la configuration, les métadonnées et illustrations en cache, les plugins, le cache de transcodage et les journaux — sous `/config`. Aucune instance Cloud SQL, aucun job `db-init` et aucun Redis n'est utilisé (`database_type = NONE` ; les variables Redis du socle sont sans effet pour Emby).
+- **Un PVC en mode bloc sur `/config` est configuré par défaut et doit le rester.** `stateful_pvc_enabled = true` (la valeur par défaut) résout la charge de travail en un **StatefulSet** avec un PVC par pod monté sur `/config`, et le volume de stockage GCS se désactive automatiquement pour éviter un double montage. Le stockage par blocs réel offre les sémantiques de système de fichiers correctes dont SQLite et le cache de transcodage ont besoin ; GCS FUSE ne peut pas héberger les bases de données SQLite d'Emby.
+- **Le conteneur écoute sur le port 8096.** Le port web/API d'Emby est défini par Emby_Common. L'interface utilisateur web est exposée sur `/web` (et `/`). Contrairement à Jellyfin, Emby **ne dispose d'aucun point de terminaison de santé HTTP non authentifié confirmé et documenté** — un test de conteneur en cours d'exécution a révélé que `/health` renvoie `404` tandis que `/` répond `302` à l'interface utilisateur web —, de sorte que les deux sondes utilisent par défaut une vérification **TCP** sur le port 8096 au lieu d'un chemin HTTP supposé.
+- **L'administrateur existe avant que le site ne soit accessible.** Un nouveau site démarre avec l'administrateur `admin` et un mot de passe généré dans Secret Manager (sortie `admin_password_secret`), afin qu'aucun visiteur ne puisse se l'approprier. Un site existant conserve ses comptes et ses mots de passe ; pour celui-ci, ce secret n'est pas utilisé. Un serveur existant dont l'installation n'a jamais été finalisée constitue l'exception : ouvrez-le dès maintenant et créez l'administrateur vous-même. Le conteneur journalise un avertissement pour un tel serveur.
+- **Un seul réplica.** `min_instance_count = 1` / `max_instance_count = 1` — une bibliothèque SQLite partagée sur un seul volume. **N'exécutez pas de réplicas multiples** ; des écritures simultanées sur un même fichier SQLite corrompraient la bibliothèque.
+- **NFS est optionnel, pour les grandes bibliothèques.** `enable_nfs = false` par défaut. Activez-le pour monter un volume Filestore partagé pour une collection multimédia volumineuse qui dépasse la capacité d'un seul PVC.
+- **L'authentification par clé API est optionnelle et désactivée par défaut.** `enable_api_key = false`. L'authentification principale s'effectue par compte utilisateur et mot de passe ; les clés API par application se créent dans l'application sous **Dashboard → API Keys** (Tableau de bord → Clés API). La valeur générée dans Secret Manager est injectée en tant que `EMBY_API_KEY` — pour les opérateurs qui souhaitent disposer d'un identifiant stable à transmettre à des clients API externes, et non d'une valeur lue par Emby au démarrage.
+- **Emby Premiere est un palier payant distinct et optionnel.** Il n'a aucune incidence sur la réussite du déploiement de ce module ni sur le bon fonctionnement de la diffusion de flux principale — il sert uniquement à déverrouiller des fonctionnalités optionnelles de client, de DVR ou de transcodage matériel que l'opérateur pourra activer ultérieurement.
 
 > **GKE vs Cloud Run — GKE est le serveur multimédia de production.**
-> **GKE (ce module)** exécute Emby en tant que StatefulSet avec un véritable **PVC de bloc** à
-> `/config`, offrant une véritable sémantique POSIX pour SQLite et le cache de transcodage, plus
-> **NFS** facultatif pour les grandes bibliothèques multimédias — le choix recommandé pour un véritable
-> serveur multimédia multi-utilisateur avec transcodage. **[Emby_CloudRun](Emby_CloudRun.md)**
-> monte `/config` à partir d'un bucket GCS via FUSE ; c'est plus simple et moins cher pour une démo
-> ou une petite bibliothèque personnelle, mais la latence FUSE et le modèle de délai d'attente par requête
-> en font un mauvais choix pour le transcodage en direct ou le streaming intensif.
+> **GKE (ce module)** exécute Emby sous forme de StatefulSet avec un véritable **PVC en mode bloc** sur `/config`, offrant de véritables sémantiques POSIX pour SQLite et le cache de transcodage, ainsi qu'un stockage **NFS** optionnel pour les grandes médiathèques — le choix recommandé pour un véritable serveur multimédia de transcodage multi-utilisateur. **[Emby_CloudRun](Emby_CloudRun.md)** monte `/config` à partir d'un compartiment GCS via FUSE ; cette solution est plus simple et moins coûteuse pour une démo ou une petite bibliothèque personnelle, mais la latence de FUSE et le modèle de délai d'attente par requête en font un choix inadapté pour le transcodage en direct ou la diffusion en continu intensive.
 
 ---
 
@@ -236,78 +193,57 @@ pas fournir.
   kubectl describe pvc -n "$NAMESPACE" <pvc-name>
   ```
 
-### C. Cloud Storage et NFS (facultatif, pour les grandes bibliothèques) {#c-cloud-storage--nfs-optional-for-large-libraries}
+### C. Cloud Storage & NFS (optional, for large libraries) {#c-cloud-storage--nfs-optional-for-large-libraries}
 
-Le bucket **Cloud Storage** auto-provisionné (suffixe de nom `storage`, `STANDARD`,
-`force_destroy = true`, versioning désactivé, `public_access_prevention = enforced`) est
-disponible pour des montages GCS FUSE supplémentaires. Lorsqu'un PVC de bloc est activé, le volume de stockage GCS
-est auto-désactivé pour `/config` afin d'éviter un double montage. Pour les grandes
-collections multimédias, activez **NFS** (`enable_nfs = true`) pour monter un volume Filestore
-partagé.
+Le bucket **Cloud Storage** provisionné automatiquement (suffixe de nom `storage`, `STANDARD`, `force_destroy = true`, versionnement désactivé, `public_access_prevention = enforced`) est disponible pour des montages GCS FUSE supplémentaires. Lorsqu'un PVC de type bloc est activé, le volume de stockage GCS est automatiquement désactivé pour `/config` afin d'éviter un double montage. Pour les grandes collections de médias, activez **NFS** (`enable_nfs = true`) pour monter un volume Filestore partagé.
 
 - **Console :** Cloud Storage → Buckets ; Filestore → Instances.
 - **CLI :**
   ```bash
   gcloud storage buckets list --project "$PROJECT"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   ```
 
-Voir [App_GKE](App_GKE.md) pour les options CMEK et le pilote CSI GCS FUSE.
+Consultez [App_GKE](App_GKE.md) pour les options CMEK et le pilote CSI GCS FUSE.
 
-### D. Configuration initiale et bibliothèque multimédia {#d-first-run-setup--the-media-library}
+### D. First sign-in & the media library {#d-first-sign-in--the-media-library}
 
-Lors du premier accès, Emby sert un **assistant de configuration** interactif à `/web` (et `/`)
-qui crée le compte administrateur, définit la langue préférée et vous permet
-d'ajouter des bibliothèques multimédias (Films, TV, Musique, Photos). Rien n'est authentifié ou utilisable
-tant que vous n'avez pas terminé l'assistant — il n'y a pas d'identifiants par défaut.
+L'assistant de configuration est déjà terminé à l'ouverture d'Emby. Connectez-vous sur `/web` (ou `/`) en tant que `admin` avec le mot de passe provenant du secret nommé dans la sortie `admin_password_secret`, modifiez-le et ajoutez les bibliothèques de médias (Films, Séries, Musique, Photos) dans le **Dashboard** (tableau de bord).
 
-Les bibliothèques multimédias pointent vers des chemins à l'intérieur du conteneur : le PVC de bloc à `/config`, un
-montage NFS facultatif pour les grandes collections, ou des volumes GCS FUSE supplémentaires.
+Les bibliothèques de médias pointent vers des chemins à l'intérieur du conteneur : le PVC de type bloc à `/config`, un montage NFS optionnel pour les grandes collections, ou des volumes GCS FUSE supplémentaires.
 
-- **Accéder à l'assistant / à l'interface utilisateur web :**
+- **Accéder à l'interface Web :**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"      # external IP / hostname
+  kubectl get svc,gateway -n "$NAMESPACE"      # external IP / hostname
   kubectl port-forward -n "$NAMESPACE" statefulset/<service-name> 8096:8096
   # then open http://localhost:8096/web
   ```
 
-### E. Secret Manager et la clé API facultative {#e-secret-manager--the-optional-api-key}
+### E. Secret Manager & the optional API key {#e-secret-manager--the-optional-api-key}
 
-Emby ne nécessite **aucun secret cryptographique obligatoire** — il n'y a pas de clé de chiffrement,
-de JWT ou de mot de passe maître à gérer. Lorsque `enable_api_key = true`, le module
-génère une valeur aléatoire de 32 caractères et la stocke dans Secret Manager sous le nom
-`secret-<prefix>-<app>-api-key` (affichée comme sortie `emby_api_key_secret_id`),
-injectée comme `EMBY_API_KEY` via le chemin normal `module_secret_env_vars`/SecretSync
-(un nom de variable d'environnement avec un seul underscore, valide comme `targetKey` SecretSync). Emby
-lui-même n'a pas de variable d'environnement qui consomme cela au démarrage — la seule façon d'obtenir une
-clé API utilisable dans Emby est dans l'application sous **Tableau de bord → Clés API** ; ce secret existe
-comme un identifiant stable, sauvegardé par Secret Manager, que les opérateurs peuvent référencer en externe.
-L'authentification principale reste le compte administrateur de l'assistant.
+Le module génère toujours un secret : le mot de passe du premier administrateur (`secret-<prefix>-<app>-admin-password`, sortie `admin_password_secret`). Il n'est lu que tant que le site n'a pas d'administrateur : modifier le secret ne modifie pas le mot de passe dans Emby, et un mot de passe modifié dans Emby n'est pas réécrit. Il n'y a pas de clé de chiffrement ni de JWT à gérer. Lorsque `enable_api_key = true`, le module génère une valeur aléatoire de 32 caractères et la stocke dans Secret Manager sous le nom `secret-<prefix>-<app>-api-key` (affichée comme la sortie `emby_api_key_secret_id`), injectée en tant que `EMBY_API_KEY` via le chemin normal `module_secret_env_vars`/SecretSync (un nom de variable d'environnement avec un seul underscore, valide comme `targetKey` SecretSync). Emby lui-même n'a pas de variable d'environnement qui consomme cela au démarrage — la seule façon d'obtenir une clé API utilisable dans Emby se fait dans l'application sous **Dashboard → API Keys** (Tableau de bord → Clés API) ; ce secret existe en tant que valeur d'identification stable adossée à Secret Manager que les opérateurs peuvent référencer en externe. L'authentification principale reste assurée par les comptes d'utilisateurs.
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
+Consultez [App_GKE](App_GKE.md) pour l'intégration CSI Secret Store et la rotation.
 
-### F. Réseau et ingress {#f-networking--ingress}
+### F. Networking & ingress {#f-networking--ingress}
 
-Par défaut `service_type = LoadBalancer` (Emby est un serveur multimédia interactif, orienté client), donnant au service une adresse IP externe. Définissez `service_type = ClusterIP`
-si vous avez l'intention de le garder interne uniquement, ou activez un domaine personnalisé avec un
-certificat géré par Google via l'API Kubernetes Gateway. Une IP statique est
-réservée par défaut afin que l'adresse survive aux redéploiements.
+Par défaut, `service_type = LoadBalancer` (Emby est un serveur multimédia interactif destiné aux clients), ce qui attribue une adresse IP externe au Service. Définissez `service_type = ClusterIP` et `enable_custom_domain = false` si vous prévoyez de le garder strictement en interne, ou activez un domaine personnalisé avec un certificat géré par Google via l'API Kubernetes Gateway. Une adresse IP statique est réservée par défaut afin que l'adresse persiste lors des redéploiements.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les IP statiques.
 
 ### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
@@ -323,35 +259,35 @@ Des tests de disponibilité et des stratégies d'alerte facultatifs sont disponi
 
 ---
 
-## 3. Comportement de l'application Emby {#3-emby-application-behaviour}
+## 3. Emby Application Behaviour {#3-emby-application-behaviour}
 
 - **Pas de job d'initialisation.** Emby n'a pas besoin d'étape `db-init` — il crée et
-  migre ses propres bases de données SQLite sous `/config` la première fois qu'il démarre. Laissez
-  `initialization_jobs` vide, sauf si vous avez des tâches de chargement de données personnalisées.
-- **L'assistant de première exécution crée l'administrateur.** L'assistant de configuration `/web` vous guide
-  pour créer le compte administrateur et ajouter des bibliothèques. Tant qu'il n'est pas terminé, le
-  serveur n'a pas d'utilisateurs ni de contenu.
-- **`/config` est la source unique de vérité — persistez-la.** Tout l'état de la bibliothèque se trouve sur
-  le PVC de bloc. La suppression du PVC efface la bibliothèque, les plugins et les utilisateurs. Le
+  migre ses propres bases de données SQLite sous `/config` lors de son premier démarrage. Laissez
+  `initialization_jobs` vide à moins d'avoir des tâches de chargement de données personnalisées.
+- **Première connexion.** Connectez-vous en tant que `admin` avec le mot de passe généré, modifiez-le et ajoutez
+  les bibliothèques. Si le conteneur ne parvient pas à déterminer s'il existe un administrateur, il s'arrête
+  et redémarre au lieu d'ouvrir le site.
+- **`/config` est la source unique de vérité — persistez-le.** Tout l'état de la bibliothèque se trouve sur le PVC bloc.
+  Supprimer le PVC efface la bibliothèque, les plugins et les utilisateurs. Le
   StatefulSet maintient le PVC lié à l'identité du pod lors des redémarrages.
 - **L'image personnalisée est un wrapper léger.** Le Dockerfile est
-  `ARG EMBY_VERSION=4.10.0.15` / `FROM emby/embyserver:${EMBY_VERSION}`, donc
-  la Fondation le met en miroir dans Artifact Registry (`enable_image_mirroring = true`)
+  `ARG EMBY_VERSION=4.10.0.15` / `FROM emby/embyserver:${EMBY_VERSION}`, plus un script de point d'entrée qui crée l'administrateur d'un nouveau site, de sorte que
+  le module socle (Foundation) la met en miroir dans Artifact Registry (`enable_image_mirroring = true`)
   et définit `imagePullPolicy = Always` pour l'image mise en miroir.
-  `application_version = "latest"` se résout en `4.10.0.15` épinglé via l'argument de build
-  `EMBY_VERSION` spécifique à l'application — il **n'est pas** écrasé par l'injection
-  générique `APP_VERSION` de la Fondation. Une vérification locale `docker build` + `docker
+  `application_version = "latest"` se résout vers l'élément épinglé `4.10.0.15` via l'argument de build
+  spécifique à l'application `EMBY_VERSION` — il n'est **pas** écrasé par
+  l'injection générique `APP_VERSION` du module socle. Une vérification locale `docker build` + `docker
   run` a confirmé que l'image démarre proprement sur seulement `EMBY_CONFIG_DIR`
-  et atteint la logique de démarrage réelle du serveur Emby.
-- **fsGroup pour un PVC inscriptible par le groupe.** Emby s'exécute en tant que UID 1000 / GID 2000 ;
+  et atteint la vraie logique de démarrage d'Emby Server.
+- **fsGroup pour un PVC inscriptible par le groupe.** Emby s'exécute sous l'UID 1000 / GID 2000 ;
   `stateful_fs_group = 3000` garantit que le PVC est inscriptible par le groupe.
 - **Pas de chemin de santé dédié — sondes TCP.** Les sondes de démarrage et de vivacité utilisent toutes deux une
-  vérification **TCP** sur le port 8096, qui passe dès que l'écouteur d'Emby se lie.
-  Un test en direct a confirmé que `/health` renvoie `404` (pas de tel point de terminaison) tandis que `/`
-  répond `302` à l'assistant de configuration — excluant un chemin HTTP comme cible de la sonde,
+  vérification **TCP** sur le port 8096, qui réussit dès que l'écouteur d'Emby se lie.
+  Un test en direct a confirmé que `/health` renvoie `404` (aucun point de terminaison de ce type) tandis que `/`
+  répond `302` à l'interface web — excluant un chemin HTTP comme cible de sonde,
   contrairement à Jellyfin qui documente un `/health` fonctionnel.
-- **Le transcodage est gourmand en CPU et sans GPU.** Les pods Autopilot n'ont pas de GPU, donc préférez
-  les clients de lecture directe. Augmentez la taille de `cpu_limit` pour le transcodage en direct et de `memory_limit`
+- **Le transcodage est gourmand en CPU et sans GPU.** Les pods Autopilot n'ont pas de GPU, préférez donc
+  des clients effectuant une lecture directe (direct-play). Dimensionnez `cpu_limit` à la hausse pour le transcodage en direct et `memory_limit`
   pour les grandes bibliothèques.
 
 ---
@@ -410,30 +346,30 @@ héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par dé
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 6 — Backend et cluster GKE {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Comment le service Kubernetes est exposé ; par défaut externe car Emby est interactif/orienté client. |
-| `workload_type` | `null` → `StatefulSet` | Se résout en StatefulSet lorsque `stateful_pvc_enabled = true`. |
-| `session_affinity` | `None` | Mode d'affinité de session pour le service. |
-| `namespace_name` | `""` | Auto-généré à partir de `application_name` + `tenant_id` lorsqu'il est vide. |
-| `network_tags` | `["nfsserver"]` | `nfsserver` est requis lorsque `enable_nfs = true`. |
-| `termination_grace_period_seconds` | `60` | Secondes après SIGTERM avant SIGKILL — permet aux écritures en cours d'être vidées. |
-| `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du Service Kubernetes ; par défaut externe car Emby est interactif / orienté client. |
+| `workload_type` | `null` → `StatefulSet` | Résout vers StatefulSet lorsque `stateful_pvc_enabled = true`. |
+| `session_affinity` | `None` | Mode d'affinité de session pour le Service. |
+| `namespace_name` | `""` | Généré automatiquement à partir de `application_name` + `tenant_id` si vide. |
+| `network_tags` | `["nfsserver"]` | `nfsserver` est requis lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
+| `termination_grace_period_seconds` | `60` | Secondes après SIGTERM avant SIGKILL — permet l'écriture des données en cours d'acheminement. |
+| `enable_network_segmentation` | `false` | Créer des ressources NetworkPolicy Kubernetes. |
 
-### Groupe 7 — StatefulSet {#group-7--statefulset}
+### Group 7 — StatefulSet {#group-7--statefulset}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `stateful_pvc_enabled` | `true` | Activer le modèle PVC. **Conserver `true`** — les bases de données SQLite d'Emby ne peuvent pas fonctionner sur GCS FUSE ; se résout automatiquement en StatefulSet. |
-| `stateful_pvc_size` | `20Gi` | Taille du PVC par pod ; dimensionner pour contenir `/config` (SQLite, métadonnées, cache de transcodage). |
+| `stateful_pvc_enabled` | `true` | Activer le modèle de PVC. **Conservez `true`** — les bases de données SQLite d'Emby ne peuvent pas s'exécuter sur GCS FUSE ; résolution automatique en StatefulSet. |
+| `stateful_pvc_size` | `20Gi` | Taille de PVC par réplica (pod) ; dimensionner pour contenir `/config` (SQLite, métadonnées, cache de transcodage). |
 | `stateful_pvc_mount_path` | `/config` | Chemin de montage du conteneur pour le PVC (répertoire de configuration/persistance d'Emby). |
-| `stateful_pvc_storage_class` | `standard-rwo` | PD équilibré (SSD) ; utiliser `premium-rwo` pour des IOPS plus élevées, ou `standard` (HDD `pd-standard`) sur un projet avec des quotas limités — voir le tableau des pièges ci-dessous. |
-| `stateful_headless_service` | `null` | Service sans tête pour des noms DNS de pod stables. |
-| `stateful_pod_management_policy` | `null` → `OrderedReady` | Redémarrages ordonnés sécurisés pour Emby. |
+| `stateful_pvc_storage_class` | `standard-rwo` | PD équilibré (SSD) ; utilisez `premium-rwo` pour un plus grand nombre d'IOPS, ou `rad-hdd-rwo` (HDD `pd-standard`) sur un projet aux quotas limités — consultez le tableau des pièges ci-dessous. |
+| `stateful_headless_service` | `null` | Service sans tête (headless) pour des noms DNS de pods stables. |
+| `stateful_pod_management_policy` | `null` → `OrderedReady` | Redémarrages ordonnés et sûrs pour Emby. |
 | `stateful_update_strategy` | `null` → `RollingUpdate` | Stratégie de mise à jour. |
-| `stateful_fs_group` | `3000` | fsGroup du pod pour que le PVC soit inscriptible par le groupe (Emby UID 1000 / GID 2000). |
+| `stateful_fs_group` | `3000` | fsGroup du pod pour que le PVC soit inscriptible par le groupe (UID Emby 1000 / GID 2000). |
 
 ### Groupe 8 — Quota de ressources {#group-8--resource-quota}
 
@@ -469,12 +405,14 @@ les valeurs de mémoire, si utilisées ailleurs, doivent porter des suffixes d'u
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés (par exemple, tâches de maintenance). |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires déployés avec Emby. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
 Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -507,13 +445,13 @@ Emby** (pas de base de données SQL) ; conservés et transmis pour la compatibil
 Emby**, qui n'utilise ni cache ni file d'attente. Transmis à la fondation uniquement pour
 compatibilité ; laisser les valeurs par défaut.
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC) du volume `/config`. |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer un instantané `/config` lors du déploiement (valeur par défaut `tar`). |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (en UTC) du volume `/config`. |
+| `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production. |
+| `enable_backup_import` / `backup_file` / `backup_source` | restore options | Restaurer une archive de la sauvegarde planifiée dans un **nouveau** site : `enable_backup_import = true` avec `backup_file = "backups/backup-<time>.tar.gz"`, depuis le bucket de sauvegardes uniquement (`backup_source = "gcs"`). Voir [App_GKE](App_GKE.md), groupe 17. |
 
 ### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
@@ -524,16 +462,19 @@ compatibilité ; laisser les valeurs par défaut.
 | `reserve_static_ip` | `true` | IP externe stable lors des redéploiements. |
 | `static_ip_name` | `""` | Auto-généré lorsqu'il est vide. |
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-> **Avertissement :** L'activation d'IAP nécessite une authentification d'identité Google pour **toutes**
-> les requêtes entrantes. Nécessite que `enable_custom_domain` ou `enable_cdn` soit vrai.
+> **Attention :** L'activation d'IAP nécessite une authentification par identité Google pour **toutes**
+> les requêtes entrantes. Nécessite que `enable_custom_domain` ou `enable_cdn` soit à true.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google devant Emby. |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
-| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
+| `enable_iap` | `false` | Exiger une connexion Google devant Emby. |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
+| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Obligatoire lorsque IAP est activé (sensible). |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor et CDN {#group-21--cloud-armor--cdn}
 
@@ -554,81 +495,67 @@ compatibilité ; laisser les valeurs par défaut.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen
-le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
+| `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
 | `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à chaque étape. |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Emby. |
-| `emby_api_key_secret_id` | ID du secret Secret Manager pour la clé API (vide lorsque `enable_api_key = false`). |
+| `stage_service_cluster_ips` | Table de correspondances des ClusterIPs pour les services spécifiques à chaque étape. |
+| `service_external_ip` | IP externe du LoadBalancer (quand une IP statique est réservée). |
+| `service_url` | URL pour accéder à Emby. |
+| `emby_api_key_secret_id` | ID du secret Secret Manager pour la clé d'API (vide si `enable_api_key = false`). |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | Statut et canaux de surveillance. |
-| `initialization_jobs` | Noms des jobs de configuration (vide pour un déploiement Emby par défaut). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut de surveillance et canaux. |
+| `initialization_jobs` | Noms de tous les jobs d'installation (vide pour un déploiement Emby par défaut). |
 | `statefulset_name` | Nom du StatefulSet. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants du projet. |
-| `cicd_enabled` / `cicd_configuration` | Statut et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
+| `project_id` / `project_number` | Identifiants de projet. |
+| `cicd_enabled` / `cicd_configuration` | Statut et détails de la CI/CD (dépôt, déclencheur, registre). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails CI/CD GitHub. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (`admin`). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
+> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment du plan.** Ce module transmet sa configuration
-> au moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les
-> combinaisons* au moment du plan — une charge de travail `Deployment` avec `stateful_pvc_enabled = true`,
-> IAP sans identités autorisées, `quota_memory_*` sans suffixes d'unité binaire, un
-> `timeout_seconds`/`backup_retention_days` hors limites. Une configuration invalide fait échouer le
-> **plan** avec une erreur claire et nommée avant la création de toute
-> ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en
-> amont plutôt qu'à l'apply ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration via le moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et leurs combinaisons* au moment du plan — une charge de travail `Deployment` aux côtés de `stateful_pvc_enabled = true`, l'IAP sans identités autorisées, `quota_memory_*` sans suffixes d'unités binaires, un `timeout_seconds`/`backup_retention_days` hors plage. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment du apply ou à l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| PVC `/config` | Ne jamais supprimer | Critique | Le PVC contient la bibliothèque SQLite, les utilisateurs et les métadonnées ; sa suppression efface tout le serveur. |
+| PVC `/config` | Ne jamais supprimer | Critique | Le PVC contient la bibliothèque SQLite, les utilisateurs et les métadonnées ; le supprimer efface l'intégralité du serveur. |
 | `stateful_pvc_enabled` | `true` | Critique | Sans PVC persistant, `/config` est éphémère et la bibliothèque est perdue à chaque redémarrage de pod. |
-| `max_instance_count` | `1` | Critique | Plusieurs réplicas écrivent dans une seule bibliothèque SQLite et la corrompent. |
-| `workload_type` vs `stateful_pvc_enabled` | Laisser `workload_type` non défini | Critique | `Deployment` + `stateful_pvc_enabled = true` échoue au moment du plan ; laisser non défini pour une résolution automatique en StatefulSet. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
-| `stateful_pvc_size` | Taille de la bibliothèque | Élevé | Un PVC sous-dimensionné se remplit pendant la mise en cache des métadonnées/transcodage et bloque le serveur. |
-| `stateful_fs_group` | `3000` | Élevé | Un fsGroup incorrect rend le PVC non inscriptible par Emby (UID 1000 / GID 2000) — le démarrage échoue. |
-| `memory_limit` | `1Gi` (augmenter pour les grandes bibliothèques) | Élevé | Trop peu de mémoire tue le pod par manque de mémoire (OOM) lors de la numérisation ou du transcodage d'une grande bibliothèque. |
-| `cpu_limit` | `1000m` (augmenter pour le transcodage) | Élevé | Le transcodage en direct (pas de GPU) sature le CPU ; préférer les clients en lecture directe. |
-| `min_instance_count` | `1` | Élevé | GKE exige min ≥ 1 ; la garde de validation rejette les valeurs invalides. |
+| `max_instance_count` | `1` | Critique | Plusieurs réplicas écrivent dans la même bibliothèque SQLite et la corrompent. |
+| `workload_type` vs `stateful_pvc_enabled` | Laisser `workload_type` non défini | Critique | `Deployment` + `stateful_pvc_enabled = true` échoue au moment du plan ; laisser non défini pour résoudre automatiquement vers StatefulSet. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Cela ajoute une étape de restauration qui s'exécute avant le démarrage d'Emby. Sans archive nommée par `backup_file`, ou sur un site dont le disque `/config` contient déjà des fichiers, l'étape se solde par une erreur et le pod ne démarre pas. |
+| `stateful_pvc_size` | Dimensionner selon la bibliothèque | Élevé | Un PVC sous-dimensionné se remplit lors de la mise en cache des métadonnées/du transcodage et bloque le serveur. |
+| `stateful_fs_group` | `3000` | Élevé | Un fsGroup erroné rend le PVC inscriptible par Emby (UID 1000 / GID 2000) — l'échec du démarrage se produit. |
+| `memory_limit` | `1Gi` (augmenter pour les grandes bibliothèques) | Élevé | Trop peu de mémoire provoque une erreur OOM-kill du pod lors de l'analyse ou du transcodage d'une grande bibliothèque. |
+| `cpu_limit` | `1000m` (augmenter pour le transcodage) | Élevé | Le transcodage en direct (sans GPU) sature le CPU ; préférez les clients en lecture directe (direct-play). |
+| `min_instance_count` | `1` | Élevé | GKE exige un minimum ≥ 1 ; la règle de validation rejette les valeurs non valides. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod dans l'espace de noms. |
 | Type `startup_probe`/`liveness_probe` | `TCP` (par défaut) | Élevé | Un chemin HTTP `/health` supposé renvoie une erreur 404 sur Emby (vérifié en direct) — une sonde HTTP ici ne passerait jamais. |
-| `service_type` | `LoadBalancer` (par défaut) sauf intentionnellement interne | Moyen | Une surcharge `ClusterIP` injustifiée rend un serveur multimédia interactif inaccessible depuis un navigateur. |
-| `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'expulser le pod unique pendant la maintenance, interrompant les flux. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour récupérer un instantané de bibliothèque plus ancien. |
-| `stateful_pvc_storage_class` | `standard` (HDD) sur les projets soumis à des quotas | Moyen | Emby est une application multimédia/SQLite — le `standard-rwo` par défaut utilise le quota régional strict `SSD_TOTAL_GB`, et la mise à l'échelle à zéro NE libère PAS le PVC. Une campagne de modules avec état peut épuiser le quota SSD ; remplacer par HDD (`stateful_pvc_storage_class=standard`) car le modèle d'écriture d'Emby n'a pas besoin des IOPS du SSD. |
-| `enable_api_key` | Comprendre que c'est réservé à l'opérateur | Faible | Emby lui-même ne lit jamais `EMBY_API_KEY` au démarrage — créez des clés API intégrées à l'application sous Tableau de bord → Clés API pour l'authentification REST réelle d'Emby. |
+| `service_type` | `LoadBalancer` (par défaut) sauf intentionnellement interne | Moyen | Une substitution injustifiée de `ClusterIP` laisse un serveur multimédia interactif inaccessible depuis un navigateur. |
+| `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'évacuer le pod unique pendant la maintenance, interrompant les flux. |
+| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour récupérer un ancien instantané de bibliothèque. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD) sur les projets à quota contraint | Moyen | Emby est une application multimédia/SQLite — le type `standard-rwo` par défaut consomme le quota régional strict `SSD_TOTAL_GB`, et la réduction à zéro (scale-to-zero) ne libère PAS le PVC. Une campagne de modules stateful peut épuiser le quota SSD ; remplacez par HDD (`stateful_pvc_storage_class=rad-hdd-rwo`) car le modèle d'écriture d'Emby ne nécessite pas d'IOPS SSD. |
+| `enable_api_key` | Comprendre qu'il est réservé à l'opérateur | Faible | Emby ne lit jamais `EMBY_API_KEY` au démarrage — créez des clés d'API intégrées dans Dashboard → API Keys pour l'authentification REST réelle d'Emby. |
 
 ---
 
-Pour le comportement du socle référencé partout — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Emby
-partagée avec la variante Cloud Run est décrite dans
-**[Emby_Common](Emby_Common.md)**. Pour une présentation guidée, voir le
-[lab Emby_GKE](../labs/Emby_GKE.md).
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Emby partagée avec la variante Cloud Run est décrite dans **[Emby_Common](Emby_Common.md)**. Pour une visite guidée pas à pas, consultez le [lab Emby_GKE](../labs/Emby_GKE.md).
 
 <!-- related-guides -->
 

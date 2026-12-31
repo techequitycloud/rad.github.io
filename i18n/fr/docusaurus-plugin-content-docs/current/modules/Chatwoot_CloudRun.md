@@ -1,32 +1,19 @@
 ---
 title: "Chatwoot sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Chatwoot sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Chatwoot sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Chatwoot_CloudRun.md @ d8297b62 sha256:d8916c063975 -->
+<!-- translated-from: docs/modules/Chatwoot_CloudRun.md @ 3ab7d334 sha256:16f650e36f07 -->
 
 # Chatwoot sur Google Cloud Run {#chatwoot-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Chatwoot_CloudRun.png" alt="Chatwoot sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Chatwoot est une plateforme open source de service client et d'engagement
-client multicanal (e-mail, chat en direct, réseaux sociaux et boîtes de
-réception de messagerie, suivi des SLA et rapports) qui constitue une
-alternative conforme au RGPD à Zendesk ou Intercom. Ce module déploie Chatwoot
-sur **Cloud Run v2** au-dessus de la fondation
-[App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée.
+Chatwoot est une plateforme open source multicanal de centre d'assistance et d'engagement client (e-mail, chat en direct, réseaux sociaux et boîtes de réception de messagerie, suivi des SLA et rapports) qui constitue une alternative conforme au RGPD à Zendesk ou Intercom. Ce module déploie Chatwoot sur **Cloud Run v2** par-dessus le module socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Chatwoot et sur la
-manière de les explorer et de les exploiter à partir de la console Google Cloud
-et de la ligne de commande. Pour les mécanismes communs à chaque application
-Cloud Run — identité de service, entrée et équilibrage de charge, mise à
-l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC
-Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Chatwoot ainsi que sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité du service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
----
+> **Avec les paramètres par défaut, Chatwoot relève ses e-mails et exécute ses background jobs uniquement I'utilisation du site par quelqu'un.** Cloud Run alloue du CPU au conteneur uniquement lorsqu'il répond à une requête, et l'arrête en l'absence de visiteurs. Le worker Sidekiq de Chatwoot (relevé d'e-mails, règles d'automatisation, notifications, campagnes) s'exécute à l'intérieur du conteneur web et se fige entre-temps. Pour qu'ils continuent à tourner, configurez à la fois `min_instance_count = 1` et `cpu_always_allocated = true`. Une instance s'exécute alors en permanence et est facturée en continu : environ 116 $ par mois pour 2 vCPU et 4 Gio (prix tarifaire, calculé, ne provient pas d'une facture). Cela découle du mode de facturation de Cloud Run et de l'emplacement d'exécution du worker dans ce module ; cela a été mesuré sur Zammad le 25 décembre 2026 (un job prévu toutes les 30 secondes ne s'était pas exécuté pendant 11 minutes), et non sur cette application.
 
 ## Ce que coûte Chatwoot sur RAD, et comparaison {#what-chatwoot-costs-on-rad-and-how-that-compares}
 
@@ -78,15 +65,15 @@ L'équipe de Chatwoot vend **Chatwoot Cloud** hébergé par agent :
 - **Le prix de Chatwoot Cloud augmente avec chaque siège d'agent ; le coût de RAD est celui de l'infrastructure.** Pour dix agents, le coût d'exécution du projet propre à RAD est déjà inférieur même au niveau payant le moins cher de Chatwoot Cloud.
 - **Un serveur bon marché est bon marché jusqu'à ce que quelque chose tombe en panne.** Sur RAD, la base de données est Cloud SQL avec des sauvegardes automatisées, et les secrets vivent dans Secret Manager. Sur votre propre serveur, chacun de ces éléments est un travail que quelqu'un doit faire.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez-le gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Chatwoot s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement à la suppression d'un module, cela ne démantèle pas Cloud SQL, aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête simplement.
+Si Chatwoot s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est facturé pendant cette période. Contrairement à la suppression d'un module, cela ne détruit pas Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : l'ensemble du projet s'arrête tout simplement.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si la restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut demander à Google de récupérer le projet et de rattacher son compte de facturation, puis d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce dont cela a besoin.** Vous devez posséder le projet (pas un projet dont RAD ne gère que la facturation), le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et effacer à nouveau le seuil d'admission du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google affirme que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage désactivée, il est donc très probable qu'il disparaisse dès que le projet est supprimé — même si le projet lui-même est récupérable pendant 30 jours. Copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer s'il y a quelque chose à conserver ; pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **La restauration est une vérification, pas un recompilation.** Dans les 30 jours, le propriétaire du projet peut demander à Google d'annuler la suppression du projet et de réassocier son compte de facturation, puis d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) détecte les mêmes ressources déjà présentes, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ce dont cela a besoin.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement — et respecter à nouveau le seuil minimal du palier (100 crédits pour le palier bac à sable (sandbox) que la plupart des environnements d'étude/démo utilisent). Google indique que la plupart des services refonctionnent pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe au projet) avant la suppression s'il y a des éléments qui valent la peine d'être conservés. Pour une installation par défaut sans données irremplaçables, cela n'a aucune importance.
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -193,29 +180,20 @@ instance si la livraison rapide des messages/notifications est importante.
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Chatwoot stocke toutes les données d'application (conversations, contacts, boîtes de réception,
-agents, rapports) dans une instance Cloud SQL pour PostgreSQL 15 gérée, y compris
-l'extension `vector` utilisée par ses fonctionnalités d'IA/recherche. Le service se connecte
-privatement via le **proxy d'authentification Cloud SQL** sur un socket Unix à
-`/cloudsql/<instance>` ; aucune IP publique n'est exposée. Lors du premier déploiement, le
-job `db-init` crée la base de données de l'application, le rôle et les autorisations (y compris une
-autorisation `cloudsqlsuperuser` pour que les appels de création d'extension de Chatwoot réussissent),
-puis le job `chatwoot-prepare` exécute `rails db:chatwoot_prepare` pour construire le
-schéma.
+Chatwoot stocke toutes les données applicatives (conversations, contacts, boîtes de réception, agents, rapports) dans une instance gérée Cloud SQL for PostgreSQL 15, incluant l'extension `vector` utilisée par ses fonctionnalités d'IA/recherche. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix à l'emplacement `/cloudsql/<instance>` ; aucune IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée la base de données applicative, le rôle et les privilèges (notamment un privilège `cloudsqlsuperuser` pour que les appels de création d'extension de Chatwoot réussissent), puis le job `chatwoot-prepare` exécute `rails db:chatwoot_prepare` pour générer le schéma.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags), les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
-[Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le
-modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
@@ -233,23 +211,16 @@ manière.
 
 Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
-### D. Redis (file d'attente, cache et pub/sub) {#d-redis-queue-cache-and-pubsub}
+### D. Redis (queue, cache, and pub/sub) {#d-redis-queue-cache-and-pubsub}
 
-Sidekiq (la file d'attente de jobs en arrière-plan de Chatwoot) et ActionCable (mises à jour de l'interface utilisateur en temps réel) nécessitent tous deux Redis. `enable_redis = true` par défaut ; lorsque
-`redis_host` est laissé vide, la Fondation injecte l'adresse IP Redis partagée hébergée sur le serveur NFS, et le point d'entrée du conteneur construit `REDIS_URL`
-à partir de `REDIS_HOST`/`REDIS_PORT`/`REDIS_AUTH` au démarrage — ceci est
-auto-réparateur, que `redis_host` ait été défini explicitement ou laissé
-vide.
+Sidekiq (la file d'attente de jobs d'arrière-plan de Chatwoot) et ActionCable (mises à jour de l'interface utilisateur en temps réel) nécessitent tous deux Redis. `enable_redis = true` par défaut ; lorsque `redis_host` est laissé vide, le module socle injecte l'IP du Redis partagé hébergé sur le serveur NFS, et le point d'entrée du conteneur construit `REDIS_URL` à partir de `REDIS_HOST`/`REDIS_PORT`/`REDIS_AUTH` au démarrage – cette configuration est auto-cicatrisante, que `redis_host` ait été défini explicitement ou laissé vide.
 
-> **Sidekiq nécessite Redis 6.2 ou plus récent, et le Redis hébergé sur NFS est 6.0.** Le Redis partagé sur la
-> VM NFS exécute la version 6.0.16, et Sidekiq 7 refuse de démarrer avec elle. L'interface web continue de fonctionner (le
-> point d'entrée met Sidekiq en arrière-plan), de sorte que le déploiement semble sain alors qu'aucun job en arrière-plan ne s'exécute.
-> Pointez `redis_host` vers une instance Redis 6.2+ — par exemple Memorystore, via `create_redis = true`
-> dans Services_GCP, qui provisionne Redis 7.2.
+> **Les jobs d'arrière-plan nécessitent Redis 6.2 ou une version ultérieure.** Le Redis partagé sur la machine virtuelle NFS est en version 7.0 une fois que `Services_GCP` a été mis à jour. Un tenant dont le `Services_GCP` n'a pas été mis à jour exécute toujours la version 6.0.16 : Sidekiq 7 refuse de démarrer avec, l'interface Web continue de répondre et aucun job d'arrière-plan ne s'exécute. Mettez d'abord à jour `Services_GCP`, ou pointez `redis_host` vers une autre instance Redis 6.2+.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance dédiée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
@@ -300,66 +271,66 @@ sont acheminées vers Cloud Monitoring, avec des vérifications de disponibilit�
 
 ---
 
-## 3. Comportement de l'application Chatwoot {#3-chatwoot-application-behaviour}
+## 3. Chatwoot Application Behaviour {#3-chatwoot-application-behaviour}
 
-- **La configuration de la base de données au premier déploiement s'exécute en deux jobs chaînés.** `db-init` (image
-  `postgres:15-alpine`) se connecte via le socket Cloud SQL, crée de manière idempotente
-  le rôle et la base de données, accorde les privilèges, accorde
-  `cloudsqlsuperuser` au rôle de l'application (nécessaire car l'utilisateur de l'application de Cloud SQL n'est
-  pas un véritable superutilisateur Postgres et les appels `db:chatwoot_prepare` de `schema.rb`
+- **First-deploy database setup runs as two chained Jobs.** `db-init` (image
+  `postgres:15-alpine`) se connecte via le socket Cloud SQL, crée de manière
+  idempotente le rôle et la base de données, accorde les privilèges, accorde
+  `cloudsqlsuperuser` au rôle de l'application (requis car l'utilisateur applicatif Cloud SQL n'est
+  pas un superutilisateur Postgres réel et que l'extension `schema.rb` de `db:chatwoot_prepare` appelle
   `enable_extension` pour plusieurs extensions), et pré-crée `vector`,
-  `pg_stat_statements`, `pg_trgm` et `pgcrypto` de manière défensive. `chatwoot-prepare`
+  `pg_stat_statements`, `pg_trgm` et `pgcrypto` par précaution. `chatwoot-prepare`
   dépend de `db-init` (`depends_on_jobs = ["db-init"]`) et exécute `bundle exec
-  rails db:chatwoot_prepare` en utilisant l'image d'application Chatwoot construite, et non une image client générique.
-  Les deux jobs ont `execute_on_apply = true`.
-- **Pas de migrations intra-conteneur.** La création/mise à niveau du schéma est entièrement gérée
-  par le job d'initialisation `chatwoot-prepare` avant que le conteneur d'application ne soit
-  censé servir le trafic — le point d'entrée d'exécution n'exécute pas `rails
+  rails db:chatwoot_prepare` en utilisant l'image de l'application Chatwoot construite, et non une image client générique. Les deux Jobs disposent de `execute_on_apply = true`.
+- **No in-container migrations.** La création et la mise à jour du schéma sont entièrement gérées
+  par le job d'initialisation `chatwoot-prepare` avant que le conteneur de l'application ne soit
+  prêt à traiter du trafic — le point d'entrée du runtime n'exécute pas `rails
   db:migrate`.
-- **`chatwoot-prepare` préfère TCP au socket lorsque les deux sont disponibles.**
-  Son script vérifie explicitement si `DB_HOST` est un chemin de socket (débutant par
-  `/`) ; si c'est le cas **et** si `DB_IP` (l'IP privée de l'instance) est également présent, il
-  se connecte via `DB_IP` avec `PGSSLMODE=require` à la place, car le socket Unix Cloud SQL ne se matérialise pas toujours à temps
-  dans un job Cloud Run. Il ne revient au chemin de socket littéral que lorsque `DB_IP` n'est pas défini. Le
-  point d'entrée du conteneur d'application de longue durée n'a pas de tel mécanisme de repli — il
-  transmet `DB_HOST` directement en tant que `POSTGRES_HOST`, en s'appuyant sur la présence du socket
-  pour le service lui-même.
-- **Alias des variables d'environnement de la base de données.** La plateforme injecte `DB_HOST` (le répertoire du socket Cloud SQL sur Cloud Run), `DB_PORT`, `DB_NAME`, `DB_USER`,
-  `DB_PASSWORD` ; `cloud-entrypoint.sh` (intégré à l'image) mappe ces valeurs sur
-  la convention `POSTGRES_HOST`/`POSTGRES_PORT`/`POSTGRES_DATABASE`/
-  `POSTGRES_USERNAME`/`POSTGRES_PASSWORD` de Chatwoot.
-- **L'URL Redis est auto-réparatrice.** Si `REDIS_URL` n'est pas déjà défini, le
-  point d'entrée le construit à partir des `REDIS_HOST`/`REDIS_PORT`/
-  `REDIS_AUTH` injectés — couvrant à la fois le cas explicite `redis_host` et le cas de
-  repli NFS par défaut.
-- **Sidekiq s'exécute en colocation, en arrière-plan.** `cloud-entrypoint.sh`
-  démarre `bundle exec sidekiq -C config/sidekiq.yml &` avant d'exécuter le
+- **`chatwoot-prepare` prefers TCP over the socket when both are available.**
+  Son script vérifie explicitement si `DB_HOST` est un chemin de socket (commençant par
+  `/`) ; si c'est le cas **et** que `DB_IP` (l'IP privée de l'instance) est également présente, il
+  se connecte plutôt via `DB_IP` avec `PGSSLMODE=require`, car le socket Unix Cloud
+  SQL ne se matérialise pas toujours à temps dans un job Cloud Run.
+  Il ne se rabat sur le chemin de socket littéral que lorsque `DB_IP` n'est pas défini. Le
+  point d'entrée du conteneur d'application persistant ne possède pas un tel mécanisme de secours — il
+  transmet `DB_HOST` tel quel en tant que `POSTGRES_HOST`, en s'appuyant sur la
+  présence du socket pour le service lui-même.
+- **DB env-var aliasing.** La plateforme injecte `DB_HOST` (le répertoire
+  des sockets Cloud SQL sur Cloud Run), `DB_PORT`, `DB_NAME`, `DB_USER`,
+  `DB_PASSWORD` ; `cloud-entrypoint.sh` (intégré dans l'image) mappe ces éléments sur
+  la convention de Chatwoot `POSTGRES_HOST`/`POSTGRES_PORT`/`POSTGRES_DATABASE`/
+  `POSTGRES_USERNAME`/`POSTGRES_PASSWORD`.
+- **Redis URL is self-healing.** Si `REDIS_URL` n'est pas déjà défini, le
+  point d'entrée le construit à partir des variables injectées `REDIS_HOST`/`REDIS_PORT`/
+  `REDIS_AUTH` — couvrant à la fois le cas explicite `redis_host` et le cas par
+  défaut de repli NFS.
+- **Sidekiq runs co-located, in the background.** `cloud-entrypoint.sh`
+  démarre `bundle exec sidekiq -C config/sidekiq.yml &` avant d'exécuter par la commande exec le
   serveur Rails ; un `trap` sur `TERM`/`INT` arrête Sidekiq en même temps que le
-  conteneur. Étant donné que Sidekiq traite les jobs en arrière-plan (livraison de canaux,
-  notifications, rapports) uniquement pendant que le conteneur est en cours d'exécution, conservez
+  conteneur. Étant donné que Sidekiq traite les jobs d'arrière-plan (distribution de canaux,
+  notifications, rapports) uniquement lorsque le conteneur est en cours d'exécution, conservez
   `min_instance_count >= 1` (et envisagez `cpu_always_allocated = true`) si
-  la livraison rapide est plus importante que le coût d'inactivité.
-- **`ENABLE_ACCOUNT_SIGNUP` est désactivé par défaut.** Le module Common injecte
+  la rapidité de livraison importe plus que le coût d'inactivité.
+- **`ENABLE_ACCOUNT_SIGNUP` is off by default.** Le module Common injecte
   `ENABLE_ACCOUNT_SIGNUP = "false"` en même temps que `RAILS_ENV=production`,
-  `RAILS_LOG_TO_STDOUT=true` et `RAILS_MAX_THREADS=5` (dimensionnés au-dessus de la
-  concurrence par défaut de Cloud Run pour éviter "could not obtain a connection from the
-  pool"). L'interface utilisateur d'intégration de Chatwoot crée le premier compte administrateur
-  de manière interactive lors de la première visite — il n'y a pas de secret d'identifiant administrateur auto-généré
-  pour ce module.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité sont **HTTP** `GET /` — la
-  page de connexion/intégration renvoie 200 sans authentification. Le `startup_probe` par défaut
-  permet un délai initial de 60 secondes plus jusqu'à 30 tentatives à une période de 15 secondes
-  (environ 8 minutes) avant d'échouer, pour absorber `chatwoot-prepare` s'exécutant
-  avant le conteneur d'application.
-- **Signal d'arrêt du proxy Cloud SQL.** Les jobs d'initialisation signalent au sidecar du proxy d'authentification Cloud SQL de se terminer à la fin afin que le pod du job se termine au lieu de rester bloqué sur un sidecar actif.
-- **Inspecter l'exécution du job et la configuration en cours :**
+  `RAILS_LOG_TO_STDOUT=true` et `RAILS_MAX_THREADS=5` (dimensionnés au-dessus de la concurrence par
+  défaut de Cloud Run pour éviter l'erreur « could not obtain a connection from the
+  pool »). Pour la connexion, le premier superadministrateur est
+  créé lors du déploiement, avec `admin_email` et un mot de passe généré (Secret Manager, sortie
+  `admin_password_secret`), et la page de configuration publique `/installation/onboarding` est fermée. Un site
+  qui possède déjà un superadministrateur conserve ses utilisateurs et ses mots de passe.
+- **Health path.** Les sondes de démarrage et de vivacité sont des requêtes **HTTP** `GET /` — la
+  page de connexion/d'intégration (onboarding) renvoie 200 sans authentification. La valeur par défaut `startup_probe`
+  permet un délai initial de 60 secondes plus jusqu'à 30 tentatives à un intervalle de 15 secondes
+  (~8 minutes) avant d'échouer, afin d'absorber l'exécution de `chatwoot-prepare`
+  avant le conteneur de l'application.
+- **Cloud SQL proxy shutdown signal.** Les jobs d'initialisation signalent au conteneur secondaire (sidecar) du proxy d'authentification Cloud SQL de s'arrêter à la fin afin que le pod du job se termine au lieu de rester bloqué sur un sidecar actif.
+- **Inspect job execution and running config:**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <db-init-job-name> --project "$PROJECT" --region "$REGION"
   gcloud run jobs executions list --job <chatwoot-prepare-job-name> --project "$PROJECT" --region "$REGION"
   ```
-
----
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
@@ -383,14 +354,15 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `chatwoot` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `Chatwoot Helpdesk` | Nom lisible par l'homme affiché dans la console. |
+| `application_name` | `chatwoot` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `display_name` | `Chatwoot Helpdesk` | Nom explicite affiché dans la Console. |
 | `description` | `Chatwoot - Open-source helpdesk and customer support platform` | Description du service. |
-| `application_version` | `v4.15.1` | Balise d'image `chatwoot/chatwoot` utilisée comme base de build personnalisé. Incrémenter pour déclencher une reconstruction. |
+| `application_version` | `v4.21.0` | Tag de l'image `chatwoot/chatwoot` utilisé comme base du build personnalisé. Incrémentez-le pour déclencher un nouveau build. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de connexion du premier administrateur. Utilisé uniquement tant que le site ne compte aucun super-administrateur. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -427,20 +399,25 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Conservation ; à augmenter pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site sur lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+**Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé que ce module génère et conserve dans un secret du site (l'output `data_key_secrets` la nomme) — `SECRET_KEY_BASE` : les adresses des images dans les articles du centre d'aide sont signées avec celle-ci, de sorte que ces images ne s'affichent pas sous une autre clé. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde la mentionne dans son journal. Une restauration ne s'interrompt pas pour autant : avec une autre clé, tout le reste est présent, seule cette partie manque. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { SECRET_KEY_BASE = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Clés après une restauration ».
 
-Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses buckets et ses fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Initialisation personnalisée et scripts SQL {#group-9--custom-initialization--sql-scripts}
 
@@ -458,27 +435,27 @@ après le provisionnement. Voir [App_CloudRun](App_CloudRun.md).
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'équilibreur de charge HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | _(défini)_ | Politique de nettoyage d'Artifact Registry. |
 
-### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
+### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `create_cloud_storage` | `true` | Créer des buckets GCS définis dans `storage_buckets`. |
-| `storage_buckets` | `[{ name_suffix = "data" }]` | Buckets GCS supplémentaires au-delà du bucket suffixé `storage` auto-provisionné du module Common. |
-| `enable_nfs` | `true` | NFS est activé par défaut afin que les pièces jointes persistent et soient partagées entre les révisions. |
-| `nfs_mount_path` | `/opt/chatwoot/storage` | Où Chatwoot stocke les pièces jointes téléchargées. |
-| `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
+| `create_cloud_storage` | `true` | Crée les buckets GCS définis dans `storage_buckets`. |
+| `storage_buckets` | `[{ name_suffix = "data" }]` | Buckets GCS supplémentaires au-delà du bucket avec le suffixe `storage` provisionné automatiquement par le module Common. |
+| `enable_nfs` | `true` | NFS est activé par défaut afin que les pièces jointes persistent et soient partagées entre les réplicas (revisions). |
+| `nfs_mount_path` | `/opt/chatwoot/storage` | Emplacement où le disque partagé est monté. Les fichiers sont stockés sur le disque partagé ; `entrypoint.sh` lie le dossier propre de Chatwoot `/app/storage` à ce chemin. |
+| `gcs_volumes` | `[]` | Montages de volumes GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Remplacé par une valeur fixe par la sortie `config` du module Common, quelle que soit la valeur définie ici ; Chatwoot nécessite Postgres 15+ avec pgvector. |
-| `db_name` | `chatwoot` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `chatwoot` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
-| `database_password_length` | `32` | Longueur du mot de passe généré (16-64). |
-| `application_database_name` / `application_database_user` | `crappdb` / `crappuser` | Déclarations de miroir de fondation inertes (satisfont uniquement la convention de miroir) — le `chatwoot.tf` de Chatwoot connecte `db_name`/`db_user` à la place, donc celles-ci ne sont jamais transmises à `main.tf`. |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
+| `database_type` | `POSTGRES_15` | Remplacé par une valeur fixe via la sortie `config` du module Common, peu importe ce qui est défini ici ; Chatwoot nécessite PostgreSQL 15+ avec pgvector. |
+| `db_name` | `chatwoot` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `chatwoot` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
+| `application_database_name` / `application_database_user` | `crappdb` / `crappuser` | Déclarations de mise en miroir Foundation inertes (répondent uniquement à la convention de mise en miroir) — le `chatwoot.tf` de Chatwoot connecte plutôt `db_name`/`db_user`, de sorte que celles-ci ne sont jamais transmises à `main.tf`. |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -522,81 +499,79 @@ explicitement câblées — le `chatwoot.tf` de Chatwoot ne les transmet pas.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser
-et d'explorer les ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `service_url` | URL par défaut `run.app` du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
+| `service_url` | URL `run.app` par défaut du service. |
+| `service_location` | Région où s'exécute le service. |
 | `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'activé). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du répartiteur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (répertoire de socket Cloud SQL) / port. |
+| `database_name` / `database_user` | Nom de la base de données / utilisateur de l'application. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (répertoire de sockets Cloud SQL) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (`db-init`, `chatwoot-prepare`). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation (`db-init`, `chatwoot-prepare`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | État de la journalisation d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (admin_email) |
 
 ---
 
 ## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
+> dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration
-> via le moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les
-> valeurs *et les combinaisons* au moment du plan — un runtime `gen1` avec
-> des montages NFS/GCS, un `redis_port`/`backup_retention_days` hors plage, un
-> `database_type` invalide. Une configuration invalide fait échouer le **plan** avec
-> une erreur claire et nommée avant la création de toute ressource, de sorte
-> que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au
-> moment de l'apply ou de l'exécution.
+> au moteur de socle [App_CloudRun](App_CloudRun.md), qui
+> valide les valeurs *et les combinaisons* au moment du plan — un runtime `gen1`
+> avec des montages NFS/GCS, un `redis_port`/`backup_retention_days` hors plage,
+> un `database_type` invalide. Une configuration non valide fait échouer le
+> **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée,
+> de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt
+> qu'au moment du apply ou de l'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` (fixé par Common) | Critique | Le schéma de Chatwoot et la recherche basée sur pgvector nécessitent Postgres 15+ ; tout autre moteur casse `chatwoot-prepare`. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et orpheline toutes les données. |
-| `SECRET_KEY_BASE` (auto-généré) | Ne jamais changer | Critique | Sa rotation invalide chaque session/cookie signé et rend les colonnes chiffrées par ActiveRecord définitivement illisibles ; Sidekiq échouera également à déchiffrer les jobs en cours. |
-| `enable_redis` | `true` (transmis inconditionnellement) | Critique | Sidekiq (jobs en arrière-plan, livraison de canaux) et ActionCable (interface utilisateur en temps réel) nécessitent tous deux Redis ; le désactiver interrompt silencieusement la livraison des messages même si l'interface web se charge. |
-| `container_image_source` | `custom` | Élevé | Chatwoot est une image pré-construite de Docker Hub enveloppée dans un point d'entrée personnalisé (mappage d'environnement + lancement de Sidekiq) ; passer à `prebuilt` ignore ce wrapper et le conteneur ne mappera pas correctement `DB_*`/`REDIS_*`. |
-| Ordre des jobs `chatwoot-prepare` | S'exécute après `db-init` (`depends_on_jobs = ["db-init"]`) | Élevé | L'exécution de la préparation du schéma avant l'existence des octrois de base de données/rôle/extension fait échouer le Job (`must be superuser` sur `CREATE EXTENSION`, ou la base de données/le rôle manquant entièrement). |
-| `enable_cloudsql_volume` | `true` | Élevé | Le socket Unix du proxy d'authentification Cloud SQL est requis pour la connectivité de la base de données du conteneur d'application à longue durée de vie sur Cloud Run. |
-| `enable_nfs` | `true` | Élevé | Le désactiver rend les pièces jointes téléchargées éphémères — perdues lors de la prochaine révision. |
-| `min_instance_count` | `1` pour la production | Élevé | En dessous de 1, le worker Sidekiq co-localisé ne s'exécute pas entre les requêtes, de sorte que les jobs en arrière-plan (interrogation des canaux, notifications, rapports) stagnent. |
-| `cpu_always_allocated` | `true` pour la production (avec `min_instance_count >= 1`) | Moyen/Élevé | La valeur par défaut `false`, axée sur les coûts, n'alloue du CPU que lors du traitement d'une requête ; le travail de Sidekiq et d'ActionCable est mis en pause en dehors de cette fenêtre et de la queue de maintien au chaud. |
-| `ingress_settings` | `all` | Élevé | Le réglage sur `internal` bloque les webhooks de canaux externes et le widget de chat en direct public. |
-| `enable_iap` | uniquement lorsque les canaux publics ne sont pas nécessaires | Élevé | IAP bloque toutes les requêtes non authentifiées, y compris les webhooks de canaux et le widget de chat en direct. |
-| `ENABLE_ACCOUNT_SIGNUP` (par défaut `"false"`) | Laisser `false`, activer brièvement pour le premier administrateur si nécessaire | Moyen | Laisser l'inscription en libre-service publique activée sur un centre d'aide accessible par Internet permet à quiconque d'enregistrer un compte d'agent/administrateur. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité des données de conversation/client. |
-| `enable_cloud_armor` | activer pour la production | Moyen | La console de l'agent et les points de terminaison des canaux publics sont accessibles sans protection WAF. |
+| `database_type` | `POSTGRES_15` (corrigé par Common) | Critique | Le schéma de Chatwoot et la recherche propulsée par pgvector nécessitent Postgres 15+ ; tout autre moteur rend `chatwoot-prepare` inutilisable. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `SECRET_KEY_BASE` (généré automatiquement) | Ne jamais modifier | Critique | Le renouvellement invalide chaque session/cookie signé et rend les colonnes chiffrées par ActiveRecord définitivement illisibles ; Sidekiq ne pourra pas non plus déchiffrer les jobs en cours. |
+| `enable_redis` | `true` (transmis sans condition) | Critique | Sidekiq (jobs d'arrière-plan, distribution des canaux) et ActionCable (UI en temps réel) nécessitent tous deux Redis ; le désactiver interrompt silencieusement la distribution des messages alors que l'interface Web se charge. |
+| `container_image_source` | `custom` | Élevé | Chatwoot est une image pré-construite Docker Hub encapsulée dans un point d'entrée personnalisé (mappage des variables d'environnement + lancement de Sidekiq) ; passer à `prebuilt` ignore ce wrapper et le conteneur ne mappe pas correctement `DB_*`/`REDIS_*`. |
+| Ordre des jobs `chatwoot-prepare` | S'exécute après `db-init` (`depends_on_jobs = ["db-init"]`) | Élevé | Exécuter la préparation du schéma avant l'existence des octrois de base de données, de rôle ou d'extension fait échouer le job (`must be superuser` sur `CREATE EXTENSION`, ou absence totale de la base de données/du rôle). |
+| `enable_cloudsql_volume` | `true` | Élevé | Le socket Unix Cloud SQL Auth Proxy est requis pour la connectivité à la base de données du conteneur d'application longue durée sur Cloud Run. |
+| `enable_nfs` | `true` | Élevé | Le désactiver rend les pièces jointes téléchargées éphémères — perdues lors de la révision suivante. |
+| `min_instance_count` | `1` pour la production | Élevé | En deçà de 1, le worker Sidekiq colocalisé ne s'exécute pas entre les requêtes, de sorte que les jobs d'arrière-plan (interrogation des canaux, notifications, rapports) se bloquent. |
+| `cpu_always_allocated` | `true` pour la production (avec `min_instance_count >= 1`) | Moyen/Élevé | La valeur par défaut axée sur les coûts `false` n'alloue de l'CPU que lors du traitement d'une requête ; le travail de Sidekiq et ActionCable s'interrompt en dehors de cette fenêtre et de la période de maintien à chaud (keep-warm). |
+| `ingress_settings` | `all` | Élevé | Définir sur `internal` bloque les webhooks des canaux externes et le widget de chat en direct public. |
+| `enable_iap` | uniquement lorsque les canaux publics ne sont pas nécessaires | Élevé | IAP bloque toutes les requêtes non authentifiées, y compris les webhooks des canaux et le widget de chat en direct. |
+| `ENABLE_ACCOUNT_SIGNUP` (par défaut `"false"`) | Laisser `false`, activer brièvement pour le premier admin si nécessaire | Moyen | Laisser l'inscription publique en libre-service activée sur un centre d'assistance accessible sur Internet permet à n'importe qui d'enregistrer un compte d'agent/administrateur. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conservation de conformité des données de conversation/client. |
+| `enable_cloud_armor` | activer pour la production | Moyen | La console des agents et les points de terminaison des canaux publics sont accessibles sans protection WAF. |
 
 ---
 
-Pour le comportement du socle référencé partout — identité de service,
-mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud
-Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir
-d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration
-d'application spécifique à Chatwoot partagée avec la variante GKE se trouve
-dans le module `Chatwoot_Common` (`modules/Chatwoot_Common`) ; voir
-**[Chatwoot_Common](Chatwoot_Common.md)** pour les secrets, le bootstrap de la
-base de données, l'image/point d'entrée du conteneur, les sondes de santé et le
-stockage d'objets, et [Chatwoot_GKE](Chatwoot_GKE.md) pour les notes de câblage
-côté GKE parallèles.
+Pour le comportement du socle référencé partout — identité du service,
+mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP,
+Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — voir
+**[App_CloudRun](App_CloudRun.md)**. La configuration de l'application spécifique à Chatwoot
+partagée avec la variante GKE se trouve dans le module `Chatwoot_Common`
+(`modules/Chatwoot_Common`) ; voir
+**[Chatwoot_Common](Chatwoot_Common.md)** pour les secrets, l'amorçage de la base de données,
+l'image/le point d'entrée du conteneur, les sondes de santé et le stockage d'objets, et
+[Chatwoot_GKE](Chatwoot_GKE.md) pour les notes de câblage parallèles côté GKE.
 
 <!-- related-guides -->
 

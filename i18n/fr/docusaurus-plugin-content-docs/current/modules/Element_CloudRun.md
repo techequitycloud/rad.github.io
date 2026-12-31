@@ -1,19 +1,32 @@
 ---
 title: "Element sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement d'Element sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Element sur Google Cloud Run avec le module RAD : variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Element_CloudRun.md @ d8297b62 sha256:2516a9433183 -->
+<!-- translated-from: docs/modules/Element_CloudRun.md @ 3ab7d334 sha256:1f50abe721a9 -->
 
 # Element sur Google Cloud Run {#element-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Element_CloudRun.png" alt="Element sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Element est le principal client web [Matrix](https://matrix.org/) open source (AGPLv3) — une application de messagerie et de collaboration auto-hébergée et chiffrée de bout en bout. Ce module déploie Element sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+Element est le principal client web [Matrix](https://matrix.org/) open-source
+(AGPLv3) : une application de messagerie et de collaboration auto-hébergée avec
+chiffrement de bout en bout. Ce module déploie Element sur **Cloud Run v2** au-dessus
+du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure
+Google Cloud partagée.
 
-Element est une **application monopage (SPA) statique nginx** : le navigateur communique directement avec un serveur Matrix (tel que Synapse ou Dendrite) via HTTPS, de sorte que le conteneur lui-même ne contient aucun état côté serveur — pas de base de données, pas de Redis, pas de stockage persistant et pas de secrets.
+Element est une **application monopage (SPA) statique sous nginx** : le navigateur
+communique directement avec un homeserver Matrix (tel que Synapse ou Dendrite) via
+HTTPS, de sorte que le conteneur lui-même ne conserve aucun état côté serveur (pas
+de base de données, pas de Redis, pas de stockage persistant et aucun secret).
 
-Ce guide se concentre sur les services cloud qu'Element utilise et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque application Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls et cycle de vie du déploiement — reportez-vous au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Element et sur la manière
+de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de
+commande. Pour les mécanismes communs à toutes les applications Cloud Run (identité
+de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence,
+CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls et cycle de vie
+du déploiement), reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md)
+plutôt que de les répéter ici.
 
 ---
 
@@ -80,26 +93,37 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes et la fenêtre de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Element s'exécute comme un conteneur nginx statique sur Cloud Run v2. Le déploiement connecte un ensemble délibérément restreint de services Google Cloud :
+Element s'exécute en tant que conteneur nginx statique sur Cloud Run v2. Le déploiement relie
+un ensemble délibérément restreint de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | SPA statique nginx, 1 vCPU / 512 Mio par défaut, autoscaling sans serveur ; mise à l'échelle à zéro activée |
+| Calcul | Cloud Run v2 | SPA statique nginx, 1 vCPU / 512 Mio par défaut, autoscaling serverless ; scale-to-zero activé |
 | Build de conteneur | Cloud Build + Artifact Registry | Image personnalisée légère `FROM vectorim/element-web` avec un point d'entrée d'exécution `config.json` |
-| Ingress | URL Cloud Run / Cloud Load Balancing | URL par défaut `run.app` ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 | Secrets | — | **Aucun.** Element ne nécessite aucun secret |
-| Base de données | — | **Aucune.** Le serveur domestique Matrix détient tout l'état, pas Element |
+| Base de données | — | **Aucune.** Le homeserver Matrix détient tout l'état, pas Element |
 | Stockage d'objets | — | **Aucun.** Element est sans état |
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Valeurs par défaut judicieuses à connaître dès le départ :**
 
-- **Element est sans état.** Tout l'état de discussion, les clés de chiffrement et les médias résident sur le serveur domestique Matrix et dans le navigateur de l'utilisateur. Element lui-même ne stocke rien côté serveur, il n'y a donc pas de base de données, de Redis, de compartiment GCS ou de secret Secret Manager.
-- **Le serveur domestique est une configuration d'exécution.** `homeserver_url` / `homeserver_name` sont écrits dans `/app/config.json` par le point d'entrée du conteneur à chaque démarrage, de sorte qu'une image peut pointer vers n'importe quel serveur domestique sans reconstruction. Les laisser vides utilise par défaut le public `matrix.org`.
-- **Build personnalisé avec une version épinglée.** `container_image_source = "custom"` construit une image légère sur `vectorim/element-web`. `application_version = "latest"` se résout à la balise épinglée connue et fonctionnelle `v1.11.86` via un ARG de build `ELEMENT_VERSION` spécifique à l'application.
-- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`, `cpu_always_allocated = false`). Un serveur d'actifs statiques ne coûte rien au repos et démarre à froid en moins d'une seconde — les démarrages à froid ne sont pas un problème pour Element.
-- **Ingress public par défaut.** `ingress_settings = "all"` rend l'interface utilisateur client accessible ; Element effectue sa propre connexion au serveur domestique. Ajoutez IAP si vous souhaitez une passerelle d'identité Google devant l'interface utilisateur.
+- **Element est sans état.** Tout l'état du chat, les clés de chiffrement et les médias résident sur le homeserver Matrix et dans le navigateur de l'utilisateur. Element lui-même ne stocke rien côté serveur, il n'y a donc ni base de données, ni Redis, ni bucket GCS, ni secret Secret Manager.
+- **Le homeserver est configuré à l'exécution.** `homeserver_url` / `homeserver_name`
+  sont écrits dans `/app/config.json` par le point d'entrée du conteneur à chaque démarrage, de sorte
+  qu'une seule image peut pointer vers n'importe quel homeserver sans nécessiter de nouveau build. Si vous les laissez vides,
+  la valeur par défaut est le `matrix.org` public.
+- **Build personnalisé avec une version épinglée.** `container_image_source = "custom"` compile
+  une image légère par-dessus `vectorim/element-web`. `application_version = "latest"` se résout
+  vers le tag épinglé et réputé stable `v1.12.38` via un build
+  ARG `ELEMENT_VERSION` spécifique à l'application.
+- **Le scale-to-zero est activé par défaut** (`min_instance_count = 0`,
+  `cpu_always_allocated = false`). Un serveur d'assets statiques ne coûte rien au repos et
+  effectue un démarrage à froid en moins d'une seconde — les démarrages à froid ne posent aucun problème pour Element.
+- **Ingress public par défaut.** `ingress_settings = "all"` rend l'interface
+  utilisateur accessible ; Element effectue sa propre connexion auprès du homeserver. Ajoutez IAP si vous
+  souhaitez une barrière d'authentification Google en amont de l'interface.
 - **Port 80.** nginx sert la SPA sur le port 80 ; les sondes ciblent `/`.
 
 ---
@@ -122,18 +146,18 @@ Element s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Image de conteneur — Cloud Build et Artifact Registry {#b-container-image--cloud-build--artifact-registry}
+### B. Container image — Cloud Build & Artifact Registry {#b-container-image--cloud-build--artifact-registry}
 
-L'image Element est construite par Cloud Build à partir d'un Dockerfile léger qui superpose un point d'entrée générant `config.json` sur `vectorim/element-web`, puis poussée vers Artifact Registry. `application_version = "latest"` construit le `v1.11.86` épinglé.
+L'image Element est construite par Cloud Build à partir d'un Dockerfile léger qui superpose un point d'entrée générant `config.json` au-dessus de `vectorim/element-web`, puis poussée vers Artifact Registry. `application_version = "latest"` construit la version épinglée `v1.12.38`.
 
-- **Console :** Cloud Build → Historique ; Artifact Registry → Dépôts.
+- **Console :** Cloud Build → History ; Artifact Registry → Repositories.
 - **CLI :**
   ```bash
   gcloud builds list --project "$PROJECT" --limit 5
   gcloud artifacts docker images list <region>-docker.pkg.dev/<project>/<repo> --project "$PROJECT"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour le pipeline de build, la mise en miroir d'images et la politique de rétention.
+Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le pipeline de build, la mise en miroir des images et la politique de rétention.
 
 ### C. Réseau et ingress {#c-networking--ingress}
 
@@ -148,17 +172,19 @@ Le service est accessible à son URL `run.app` par défaut. Un équilibreur de c
 
 Voir [App_CloudRun](App_CloudRun.md).
 
-### D. Identity-Aware Proxy (facultatif) {#d-identity-aware-proxy-optional}
+### D. Identity-Aware Proxy (optional) {#d-identity-aware-proxy-optional}
 
-Element est ouvert par défaut afin que les utilisateurs puissent se connecter au serveur domestique. Pour restreindre qui peut même charger l'interface utilisateur client à vos identités Google, activez IAP (`enable_iap = true`).
+Element est configuré comme ouvert par défaut pour permettre aux utilisateurs de se connecter au homeserver. Pour restreindre l'accès à l'interface utilisateur du client aux seules identités Google de votre choix, activez IAP (`enable_iap = true`).
 
-- **Console :** Sécurité → Identity-Aware Proxy.
+- **Console :** Security → Identity-Aware Proxy.
 - **CLI :**
   ```bash
   gcloud iap web get-iam-policy --resource-type=backend-services --project "$PROJECT"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour la configuration IAP et l'écran de consentement OAuth.
+Consultez [App_CloudRun](App_CloudRun.md) pour la configuration d'IAP et l'écran de consentement OAuth.
+
+> Les personnes que vous autorisez n'accèdent qu'à cette application. Lors d'une mise à jour depuis la version 11 ou antérieure, mettez à jour simultanément toutes les applications Cloud Run utilisant IAP dans le projet, sous peine de voir certains utilisateurs temporairement bloqués sur les autres applications. Pour en savoir plus, consultez [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
@@ -208,14 +234,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `element` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `Element` | Nom lisible par l'homme affiché dans la console. Non personnalisé pour Element dans `variables.tf` — à remplacer par ex. `"Element"` pour un nom d'affichage plus clair. |
-| `application_version` | `latest` | Balise d'image Element ; `latest` construit le `v1.11.86` épinglé. Épinglez une balise `element-web` spécifique en production. |
-| `homeserver_url` | `""` | URL de base du serveur domestique Matrix écrite dans `config.json`. Vide → `matrix.org`. |
+| `application_name` | `element` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
+| `application_display_name` | `Element` | Nom lisible affiché dans la Console. N'est pas personnalisé pour Element dans `variables.tf` — surchargez-le avec par exemple `"Element"` pour un nom d'affichage plus clair. |
+| `application_version` | `latest` | Tag d'image Element ; `latest` compile le `v1.12.38` épinglé. Épinglez un tag `element-web` spécifique en production. |
+| `homeserver_url` | `""` | URL de base du homeserver Matrix écrite dans `config.json`. Vide → `matrix.org`. |
 | `homeserver_name` | `""` | Nom du serveur Matrix (identité de délégation) annoncé par Element. Vide → `matrix.org`. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
@@ -253,13 +279,20 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
-Hérité de [App_CloudRun](App_CloudRun.md) et **sans effet pour Element** (rien à sauvegarder). `backup_schedule`, `backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_uri`, `backup_format`.
+Hrité de [App_CloudRun](App_CloudRun.md) et **sans effet pour Element** (rien à
+sauvegarder). `backup_schedule`, `backup_retention_days`, `enable_backup_import`,
+`backup_source`, `backup_file`, `backup_format`.
 
-### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
+[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
+`github_repository_url`, `github_token`, `enable_cloud_deploy`,
+`enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Équilibreur de charge, CDN et rétention d'images {#group-9--load-balancer-cdn--image-retention}
 
@@ -334,27 +367,26 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de la fondation [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — IAP sans identités autorisées, un environnement d'exécution `gen1` avec des montages NFS/GCS, un `timeout_seconds` hors plage. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan (plan-time) — IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, une valeur hors limites pour `timeout_seconds`. Toute configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `homeserver_url` / `homeserver_name` | Votre véritable serveur domestique, ou vide pour matrix.org | Élevé | Un serveur domestique erroné ou inaccessible empêche les utilisateurs de se connecter — l'interface utilisateur se charge mais l'authentification échoue. |
-| `application_version` | Épinglez une véritable balise `element-web` | Élevé | `latest` n'est pas une balise `element-web` valide ; le module épingle `v1.11.86`, mais un `latest` défini manuellement dans un ARG de build brut échouerait avec `MANIFEST_UNKNOWN`. |
-| `ingress_settings` | `all` pour l'interface utilisateur publique | Élevé | `internal` rend l'interface utilisateur client inaccessible depuis les navigateurs extérieurs au VPC. |
-| `container_image_source` | `custom` | Élevé | Passer à `prebuilt` avec une image qui ne contient pas le point d'entrée `config.json` déploie Element pointant vers le mauvais serveur domestique (ou aucun). |
-| `memory_limit` | `512Mi` | Moyen | L'environnement d'exécution gen2 rejette toute valeur inférieure à 512 Mio au moment de la planification, quel que soit le mode de facturation. |
-| `enable_iap` | Activer pour protéger l'interface utilisateur | Moyen | Sans IAP, toute personne ayant l'URL peut charger le client (elle a toujours besoin d'identifiants de serveur domestique pour se connecter). |
-| `enable_cdn` | Activer pour les déploiements publics | Faible | Servir des actifs statiques directement depuis Cloud Run manque un gain facile en latence/egress. |
-| Entrées de base de données / Redis / Sauvegarde | Laisser par défaut | Faible | Inertes pour Element ; les définir n'a aucun effet. |
+| `homeserver_url` / `homeserver_name` | Votre véritable homeserver, ou vide pour matrix.org | Élevé | Un homeserver erroné ou inaccessible empêche les utilisateurs de se connecter : l'interface se charge mais l'authentification échoue. |
+| `application_version` | Épingler un vrai tag `element-web` | Élevé | `latest` n'est pas un tag `element-web` valide ; le module épingle `v1.12.38`, mais un paramètre `latest` défini manuellement dans un ARG de build brut échouerait avec `MANIFEST_UNKNOWN`. |
+| `ingress_settings` | `all` pour une interface publique | Élevé | `internal` rend l'interface client inaccessible depuis les navigateurs situés en dehors du VPC. |
+| `container_image_source` | `custom` | Élevé | Passer à `prebuilt` avec une image dépourvue du point d'entrée `config.json` déploie Element pointant vers le mauvais homeserver (ou aucun). |
+| `memory_limit` | `512Mi` | Moyen | L'environnement d'exécution gen2 rejette toute valeur inférieure à 512 Mio au moment du plan, quel que soit le mode de facturation. |
+| `enable_iap` | Activer pour restreindre l'accès à l'interface | Moyen | Sans IAP, toute personne disposant de l'URL peut charger le client (les identifiants du homeserver restent nécessaires pour se connecter). |
+| `enable_cdn` | Activer pour les déploiements publics | Faible | Servir les ressources statiques directement depuis Cloud Run fait passer à côté d'un gain facile en termes de latence et de trafic sortant. |
+| Entrées Base de données / Redis / Sauvegarde | Laisser par défaut | Faible | Sans effet pour Element ; les configurer n'a aucun impact. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Element partagée avec la variante GKE est décrite dans **[Element_Common](Element_Common.md)**.
+Pour en savoir plus sur le comportement du socle mentionné tout au long de ce guide (identité de service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC et mise en miroir des images), consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative spécifique à Element partagée avec la variante GKE est décrite dans **[Element_Common](Element_Common.md)**.
 
 <!-- related-guides -->
 

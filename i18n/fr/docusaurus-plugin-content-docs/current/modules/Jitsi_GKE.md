@@ -3,7 +3,7 @@ title: "Module Jitsi GKE — Guide de configuration"
 description: "Référence de configuration pour le déploiement de Jitsi sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Jitsi_GKE.md @ d8297b62 sha256:0b2ab638ec7b -->
+<!-- translated-from: docs/modules/Jitsi_GKE.md @ 3ab7d334 sha256:dc26d99c3fb6 -->
 
 # Module Jitsi GKE — Guide de configuration {#jitsi-gke-module--configuration-guide}
 
@@ -59,34 +59,19 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce que RAD ajoute par rapport à un VPS nu : le cluster GKE, le réseau et l'adresse publique fixe dont le
   videobridge a besoin sont provisionnés et câblés pour vous, plutôt que configurés à la main.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Jitsi s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir — une pause
-entre les cours, un creux saisonnier, ou simplement ne sachant pas encore si vous en aurez besoin le mois
-prochain — c'est la meilleure option, et elle ne coûte presque rien.
+Si Jitsi s'exécute dans un projet que RAD gère pour vous et que vous prévoyez d'y revenir (une pause entre deux cours, un creux saisonnier ou simplement l'incertitude quant à votre besoin le mois prochain), c'est la meilleure option, et cela ne coûte presque rien.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration. La restauration ne peut donc pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; on ne peut donc pas compter sur la restauration pour récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir pris des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le
-projet purement et simplement : la suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression de Jitsi en tant que
-module unique, cela ne détruit pas le cluster GKE, le videobridge, le serveur de fichiers NFS et le réseau un par un — l'ensemble du projet
-s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà déliée.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet : c'est la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression de Jitsi en tant que module unique, cela ne détruit pas un à un le cluster GKE, le pont vidéo (videobridge), le serveur de fichiers NFS et la mise en réseau : l'ensemble du projet s'arrête simplement et rien n'est facturé pendant cette attente, puisque la facturation est déjà dissociée.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le
-projet et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement
-pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour
-trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne
-facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+La restauration, dans un délai de 30 jours et effectuée uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à lancer un Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture jamais à nouveau les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez posséder le projet (pas un projet dont RAD gère uniquement la facturation), vous devez
-le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser le
-seuil du niveau (100 crédits pour le niveau sandbox que la plupart utilisent convient). Google indique que la plupart des services sont
-entièrement fonctionnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non un projet dont RAD gère seulement la facturation), vous devez le restaurer vous-même dans les 30 jours (passé ce délai, Google le supprime définitivement) et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours respecter le seuil minimal du palier (100 crédits pour le palier sandbox que la plupart utilisent suffisent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours. Jitsi Meet ne conserve pas de données de réunion durables propres — les salles sont éphémères — il y a donc peu de choses au-delà de la configuration à perdre en supprimant le projet de toute façon.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce de Cloud Storage, telle que le module la configure), alors ne comptez pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Jitsi Meet ne détient pas de données de réunion durables en soi — les salons sont éphémères — il y a donc de toute façon peu de risques de perdre autre chose que la configuration en supprimant le projet.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -117,51 +102,51 @@ Jitsi purement et simplement et à le redéployer plus tard.
 
 ---
 
-## Référence de configuration standard {#standard-configuration-reference}
+## Standard Configuration Reference {#standard-configuration-reference}
 
-Les zones de configuration suivantes sont fournies par le module sous-jacent `App_GKE`. Consultez les sections liées du [Guide de configuration App_GKE](./App_GKE.md) pour une documentation complète.
+Les domaines de configuration suivants sont fournis par le module sous-jacent `App_GKE`. Consultez les sections correspondantes du [Guide de configuration d'App_GKE](./App_GKE.md) pour obtenir la documentation complète.
 
-| Zone de configuration | Section du guide App_GKE | Notes spécifiques à Jitsi |
+| Domaine de configuration | Section du guide App_GKE | Notes spécifiques à Jitsi |
 |---|---|---|
-| Projet et identité | Groupe 1 — Projet et identité | Identique. `region` place également l'IP statique du videobridge. |
-| Identité de l'application | Groupe 3 — Identité de l'application | `application_version` épingle **les quatre** images ; voir [Groupe 3](#group-3-application-identity). |
-| Exécution et mise à l'échelle | Groupe 4 — Exécution et mise à l'échelle | `container_image_source = "prebuilt"`, `container_port = 80` ; voir [Groupe 4](#group-4-runtime--scaling). |
-| Variables d'environnement et secrets | Groupe 5 — Variables d'environnement et secrets | Entrées spécifiques à Jitsi `public_url`, `xmpp_domain`, `enable_auth`, `enable_guests`, `timezone` ; voir [Groupe 5](#group-5-environment-variables--secrets). |
-| Configuration du backend GKE | Groupe 6 — Configuration du backend GKE | `service_type = "ClusterIP"` ; ajoute `jvb_port` ; voir [Groupe 6](#group-6-gke-backend-configuration). |
-| Services supplémentaires | Groupe 11 — Automatisation des charges de travail | prosody, jicofo et jvb sont fournis par `Jitsi Common` ; voir [Groupe 11](#group-11-workload-automation). |
-| Stockage — NFS | Groupe 13 — Stockage NFS | Activé par défaut mais inutilisé par Jitsi ; voir [Groupe 13](#group-13-nfs). |
-| Stockage — GCS | Groupe 14 — Cloud Storage | Un bucket `data` est créé par défaut mais inutilisé par Jitsi ; voir [Groupe 14](#group-14-cloud-storage). |
-| Configuration de la base de données | Groupe 16 — Configuration de la base de données | **Pas de base de données** — moteur fixé à `NONE` ; voir [Groupe 16](#group-16-database). |
-| Planification et rétention des sauvegardes | Groupe 17 — Sauvegarde et maintenance | Non applicable (pas de base de données). |
-| Scripts SQL personnalisés | Groupe 18 — Scripts SQL personnalisés | Non applicable (pas de base de données). |
-| Observabilité et sondes de santé | Groupe 10 — Observabilité | `startup_probe_config` / `health_check_config` **sont** les sondes web déployées ; voir [Groupe 10](#group-10-observability--health). |
-| Cloud Armor WAF | Groupe 21 — Cloud Armor et CDN | Protège uniquement le point d'entrée web — pas l'équilibreur de charge UDP jvb. |
-| Proxy conscient de l'identité | Groupe 20 — Proxy conscient de l'identité | Protège uniquement le point d'entrée web. |
-| Autorisation binaire | Groupe 12 — CI/CD | Identique. |
-| Contrôles de service VPC | Groupe 22 — Contrôles de service VPC et journalisation d'audit | Identique. |
-| Pilote CSI du magasin de secrets | Groupe 5 — Variables d'environnement et secrets | Toujours activé — aucune configuration requise. |
-| Trafic et Ingress | Groupe 19 — Accès et réseau | Web via la passerelle ; média via un équilibreur de charge UDP séparé. |
-| Domaine personnalisé et IP statique | Groupe 19 — Accès et réseau | Définissez `public_url` pour correspondre ; voir [Groupe 19](#group-19-custom-domain--networking). |
-| Déclencheurs Cloud Build | Groupe 12 — CI/CD | Identique. |
-| Pipeline Cloud Deploy | Groupe 12 — CI/CD | Identique. |
-| Mise en miroir des images | Groupe 4 — Exécution et mise à l'échelle | S'applique à l'image web. |
-| Budgets d'interruption de pod | Groupe 9 — Fiabilité | Activé par défaut pour la charge de travail web. |
-| Cache Redis | Groupe 15 — Cache Redis | Non utilisé par aucun composant Jitsi. |
+| Project & Identity | Group 1 — Project & Identity | Identique. `region` définit également l'IP statique du pont vidéo (videobridge). |
+| Application Identity | Group 3 — Application Identity | `application_version` épingle **les quatre** images ; voir [Group 3](#group-3-application-identity). |
+| Runtime & Scaling | Group 4 — Runtime & Scaling | `container_image_source = "prebuilt"`, `container_port = 80` ; voir [Group 4](#group-4-runtime--scaling). |
+| Environment Variables & Secrets | Group 5 — Environment Variables & Secrets | Entrées spécifiques à Jitsi `public_url`, `xmpp_domain`, `enable_auth`, `enable_guests`, `timezone` ; voir [Group 5](#group-5-environment-variables--secrets). |
+| GKE Backend Configuration | Group 6 — GKE Backend Config | `service_type = "ClusterIP"` ; ajoute `jvb_port` ; voir [Group 6](#group-6-gke-backend-configuration). |
+| Additional Services | Group 11 — Workload Automation | prosody, jicofo et jvb sont fournis par `Jitsi Common` ; voir [Group 11](#group-11-workload-automation). |
+| Storage — NFS | Group 13 — NFS Storage | Activé par défaut mais inutilisé par Jitsi ; voir [Group 13](#group-13-nfs). |
+| Storage — GCS | Group 14 — Cloud Storage | Un bucket `data` est créé par défaut mais inutilisé par Jitsi ; voir [Group 14](#group-14-cloud-storage). |
+| Database Configuration | Group 16 — Database Configuration | **Pas de base de données** — moteur fixé à `NONE` ; voir [Group 16](#group-16-database). |
+| Backup Schedule & Retention | Group 17 — Backup & Maintenance | Pas d'export de base de données. La sauvegarde de fichiers conserve les comptes de connexion (`enable_auth`) ; voir les groupes 17 à 18 ci-dessous. |
+| Custom SQL Scripts | Group 18 — Custom SQL Scripts | Non applicable (pas de base de données). |
+| Observability & Health Checks | Group 10 — Observability | `startup_probe_config` / `health_check_config` **sont** les sondes web déployées ; voir [Group 10](#group-10-observability--health). |
+| Cloud Armor WAF | Group 21 — Cloud Armor & CDN | Protège uniquement le point d'entrée web, pas l'équilibreur de charge UDP du jvb. |
+| Identity-Aware Proxy | Group 20 — Identity-Aware Proxy | Protège uniquement le point d'entrée web. |
+| Binary Authorization | Group 12 — CI/CD | Identique. |
+| VPC Service Controls | Group 22 — VPC Service Controls & Audit Logging | Identique. |
+| Secrets Store CSI Driver | Group 5 — Environment Variables & Secrets | Toujours activé — aucune configuration requise. |
+| Traffic & Ingress | Group 19 — Access & Networking | Web via la passerelle (Gateway) ; médias via un LoadBalancer UDP séparé. |
+| Custom Domain & Static IP | Group 19 — Access & Networking | Définissez `public_url` pour faire correspondre ; voir [Group 19](#group-19-custom-domain--networking). |
+| Cloud Build Triggers | Group 12 — CI/CD | Identique. |
+| Cloud Deploy Pipeline | Group 12 — CI/CD | Identique. |
+| Image Mirroring | Group 4 — Runtime & Scaling | S'applique à l'image web. |
+| Pod Disruption Budgets | Group 9 — Reliability | Activé par défaut pour la charge de travail web. |
+| Redis Cache | Group 15 — Redis Cache | Non utilisé par les composants Jitsi. |
 
 ---
 
-## Comment Jitsi GKE est lié à App GKE {#how-jitsi-gke-relates-to-app-gke}
+## How Jitsi GKE Relates to App GKE {#how-jitsi-gke-relates-to-app-gke}
 
 `Jitsi GKE` transmet ses variables à `App GKE` et ajoute un sous-module `Jitsi Common` qui fournit la configuration spécifique à Jitsi. Il crée également une ressource propre. Les principaux effets sont les suivants :
 
-1.  **Quatre images, une étiquette.** `jitsi/web` est le conteneur principal ; `jitsi/prosody`, `jitsi/jicofo` et `jitsi/jvb` sont fournis en tant que `additional_services`. Les quatre utilisent l'étiquette `application_version` (par défaut `stable-11031`). Le mélange de versions n'est pas pris en charge — jicofo et jvb parlent un protocole versionné à prosody — et aucune des images n'a d'étiquette `latest`.
-2.  **Pas de build, pas de base de données.** `container_image_source = "prebuilt"` : les images amont sont configurées entièrement via des variables d'environnement, il n'y a donc pas de Dockerfile. `database_type` est fixé à `NONE` par `Jitsi Common` ; aucune instance Cloud SQL, aucun utilisateur de base de données ou job d'initialisation n'est créé.
-3.  **Une adresse réservée pour le videobridge.** Le wrapper crée une `google_compute_address` externe régionale nommée `<service-name>-jvb` et la transmet à jvb en tant que `JVB_ADVERTISE_IPS` (et `DOCKER_HOST_ADDRESS`). jvb transmet cette adresse aux navigateurs dans les candidats ICE, elle doit donc être connue avant le démarrage de jvb — une IP de LoadBalancer éphémère n'est connue qu'après. `JVB_DISABLE_STUN = "true"` car l'adresse annoncée est déjà publique.
-4.  **Média sur son propre LoadBalancer UDP.** Le Service de jvb est un `LoadBalancer` sur **UDP 10000** épinglé à cette adresse. GCP ne permet pas à un Service LoadBalancer de mélanger TCP et UDP, donc jvb ne peut pas partager le Service web. Il n'y a pas de repli TCP dans cette build.
-5.  **Web derrière la passerelle.** `service_type = "ClusterIP"` ; le navigateur atteint `jitsi/web` sur le port 80 via la passerelle L7, qui termine le TLS. Le conteneur est configuré pour ne pas effectuer le TLS lui-même (`ENABLE_LETSENCRYPT = 0`, `DISABLE_HTTPS = 1`).
-6.  **prosody est trouvé par le nom du Service.** Le docker-compose amont atteint prosody via un alias réseau. Kubernetes n'en a pas, donc le wrapper calcule le nom du Service prosody (`<service-name>-prosody`) à partir du même module `deployment_id` que `App GKE` utilise et le définit comme `XMPP_SERVER`.
-7.  **Mots de passe de composants générés.** `Jitsi Common` génère `JICOFO_AUTH_PASSWORD` et `JVB_AUTH_PASSWORD`, les stocke dans Secret Manager (réplication régionale, gérée par l'utilisateur), et les trois conteneurs backend les lisent à partir du même Secret Kubernetes, de sorte que prosody provisionne les comptes avec exactement les mots de passe utilisés par les composants.
-8.  **Les sondes atteignent le conteneur déployé.** Contrairement à certains wrappers, `Jitsi GKE` transmet `startup_probe_config` et `health_check_config` à `Jitsi Common` en tant que `startup_probe`/`liveness_probe` du conteneur web, de sorte que leur modification modifie les sondes déployées. Les conteneurs backend n'ont pas de sondes.
+1. **Quatre images, un tag.** `jitsi/web` est le conteneur principal ; `jitsi/prosody`, `jitsi/jicofo` et `jitsi/jvb` sont fournis en tant que `additional_services`. Tous quatre utilisent le tag `application_version` (par défaut `stable-11031`). Il n'est pas pris en charge de mélanger les versions — jicofo et jvb utilisent un protocole versionné pour communiquer avec prosody — et aucune des images ne possède de tag `latest`.
+2. **Pas de build, pas de base de données.** `container_image_source = "prebuilt"` : les images amont sont entièrement configurées par le biais de variables d'environnement, il n'y a donc pas de Dockerfile. `database_type` est fixé à `NONE` par `Jitsi Common` ; aucune instance Cloud SQL, utilisateur de base de données ou job d'initialisation n'est créé.
+3. **Une adresse réservée pour le pont vidéo.** Le wrapper crée une adresse IP externe régionale `google_compute_address` nommée `<service-name>-jvb` et la transmet à jvb en tant que `JVB_ADVERTISE_IPS` (et `DOCKER_HOST_ADDRESS`). jvb communique cette adresse aux navigateurs dans les candidats ICE, elle doit donc être connue avant le démarrage de jvb — l'adresse IP d'un LoadBalancer éphémère n'est connue qu'après. `JVB_DISABLE_STUN = "true"` car l'adresse annoncée est déjà publique.
+4. **Médias sur leur propre LoadBalancer UDP.** Le Service de jvb est un `LoadBalancer` sur le **port UDP 10000** épinglé à cette adresse. GCP ne permet pas à un service LoadBalancer de mélanger TCP et UDP, jvb ne peut donc pas partager le Service web. Il n'y a pas de solution de repli (fallback) TCP dans ce build.
+5. **Web derrière la passerelle (Gateway).** `service_type = "ClusterIP"` ; le navigateur atteint `jitsi/web` sur le port 80 via la passerelle L7, qui termine le trafic TLS. Le conteneur a pour instruction de ne pas effectuer lui-même le TLS (`ENABLE_LETSENCRYPT = 0`, `DISABLE_HTTPS = 1`).
+6. **prosody est trouvé par le nom du Service.** Le docker-compose amont accède à prosody via un alias réseau. Kubernetes n'en propose pas, le wrapper calcule donc le nom complet du Service prosody (`<service-name>-prosody.<namespace>.svc.cluster.local`) à partir du même module `deployment_id` que celui utilisé par `App GKE` et le définit comme `XMPP_SERVER`. Le nom court ne suffit pas : nginx du conteneur web ne peut pas le résoudre et aucune réunion ne pourrait démarrer.
+7. **Mots de passe de composants générés.** `Jitsi Common` génère `JICOFO_AUTH_PASSWORD` et `JVB_AUTH_PASSWORD`, les stocke dans Secret Manager (réplication régionale gérée par l'utilisateur), et les trois conteneurs backend les lisent à partir du même Secret Kubernetes, de sorte que prosody provisionne les comptes avec exactement les mots de passe utilisés par les composants.
+8. **Les sondes atteignent le conteneur déployé.** Contrairement à certains wrappers, `Jitsi GKE` transmet `startup_probe_config` et `health_check_config` dans `Jitsi Common` en tant que `startup_probe`/`liveness_probe` du conteneur web, de sorte que leur modification met à jour les sondes déployées. Les conteneurs backend ne comportent aucune sonde.
 
 ---
 
@@ -211,43 +196,56 @@ Les variables d'exécution restantes (`deploy_application`, `container_build_con
 
 ---
 
-## Groupe 5 : Variables d'environnement et secrets {#group-5-environment-variables--secrets}
+## Group 5: Environment Variables & Secrets {#group-5-environment-variables--secrets}
 
 Ces variables spécifiques à Jitsi sont transmises à `Jitsi Common` :
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `public_url` | `""` | URL publique utilisée par les navigateurs, par exemple `"https://meet.example.com"`. Définie comme `PUBLIC_URL` sur le web et prosody et écrite dans la configuration que l'application web sert — une mauvaise valeur donne une page qui se charge mais ne peut pas se connecter. **Non dérivée automatiquement.** |
-| `xmpp_domain` | `"meet.jitsi"` | Racine de la famille de domaines XMPP interne. Les sous-domaines `auth.`, `guest.`, `muc.`, `internal-muc.` et `recorder.` en sont dérivés. Ce sont les hôtes virtuels de prosody, jamais résolus dans le DNS public. Les quatre conteneurs doivent être d'accord — laissez la valeur par défaut à moins que vous ne sachiez pourquoi vous la modifiez. |
-| `enable_auth` | `false` | `ENABLE_AUTH` : exige une authentification pour **créer** une salle. |
-| `enable_guests` | `true` | `ENABLE_GUESTS` : permet aux participants non authentifiés de rejoindre les salles créées par un utilisateur authentifié. |
+| `public_url` | `""` | URL publique utilisée par les navigateurs, par exemple `"https://meet.example.com"`. Définie comme `PUBLIC_URL` sur web et prosody et inscrite dans la configuration servie par l'application web — une valeur incorrecte entraîne le chargement d'une page qui ne parvient ensuite pas à se connecter. Laissez vide pour utiliser l'adresse propre du site (sortie `service_url`). |
+| `xmpp_domain` | `"meet.jitsi"` | Racine de la famille de domaines XMPP internes. Les sous-domaines `auth.`, `guest.`, `muc.`, `internal-muc.` et `recorder.` en découlent. Ce sont les hôtes virtuels de prosody, jamais résolus dans le DNS public. Les quatre conteneurs doivent être en accord — conservez la valeur par défaut sauf si vous savez pourquoi vous la modifiez. |
+| `enable_auth` | `false` | `ENABLE_AUTH` : exiger une authentification pour **créer** une salle. |
+| `enable_guests` | `true` | `ENABLE_GUESTS` : permettre à des participants non authentifiés de rejoindre des salles créées par un utilisateur authentifié. |
 | `timezone` | `"UTC"` | `TZ` sur chaque conteneur. |
+
+**Comptes pour `enable_auth = true` :** personne ne peut ouvrir de salle tant que vous n'avez pas créé de compte. Les utilisateurs se connectent avec leur nom complet, par exemple `ada@meet.jitsi` :
+
+```bash
+PROSODY="kubectl exec -it -n $NAMESPACE deploy/<service-name>-prosody -- prosodyctl --config /config/prosody.cfg.lua"
+$PROSODY adduser ada@meet.jitsi      # asks for the password
+$PROSODY passwd ada@meet.jitsi       # change it
+$PROSODY deluser ada@meet.jitsi
+```
+
+Les comptes se trouvent sur le disque propre de prosody et survivent aux redémarrages et aux mises à jour. Ce disque est supprimé avec le déploiement, et si `xmpp_domain` est modifié, les comptes ne s'appliquent plus. Pendant le remplacement de prosody (moins d'une minute), les réunions en cours sont interrompues.
+
+> **Sites déployés avant le 25-12-2026** conservaient ces comptes uniquement dans le conteneur. Créez-les à nouveau après la mise à jour.
 
 **Variables d'environnement définies par le module sur `jitsi/web` :**
 
 | Variable | Valeur |
 |---|---|
-| `PUBLIC_URL` | `var.public_url` |
-| `XMPP_DOMAIN`, `XMPP_AUTH_DOMAIN`, `XMPP_GUEST_DOMAIN`, `XMPP_MUC_DOMAIN`, `XMPP_INTERNAL_MUC_DOMAIN`, `XMPP_RECORDER_DOMAIN` | Dérivé de `xmpp_domain` |
-| `XMPP_SERVER` | `<service-name>-prosody` |
-| `XMPP_BOSH_URL_BASE` | `http://<service-name>-prosody:5280` |
-| `XMPP_WEBSOCKET` | `/xmpp-websocket` (un chemin sur l'origine publique, proxifié par le web) |
-| `ENABLE_AUTH`, `ENABLE_GUESTS` | `"1"`/`"0"` des variables ci-dessus |
+| `PUBLIC_URL` | `var.public_url`, ou l'adresse propre du site si vide |
+| `XMPP_DOMAIN`, `XMPP_AUTH_DOMAIN`, `XMPP_GUEST_DOMAIN`, `XMPP_MUC_DOMAIN`, `XMPP_INTERNAL_MUC_DOMAIN`, `XMPP_RECORDER_DOMAIN` | Dérivées de `xmpp_domain` |
+| `XMPP_SERVER` | `<service-name>-prosody.<namespace>.svc.cluster.local` |
+| `XMPP_BOSH_URL_BASE` | `http://<service-name>-prosody.<namespace>.svc.cluster.local:5280` |
+| `XMPP_WEBSOCKET` | `/xmpp-websocket` (un chemin sur l'origine publique, proxifié par web) |
+| `ENABLE_AUTH`, `ENABLE_GUESTS` | `"1"`/`"0"` à partir des variables ci-dessus |
 | `ENABLE_LETSENCRYPT` | `"0"` |
 | `DISABLE_HTTPS` | `"1"` |
 
-Les entrées `environment_variables` sont fusionnées **sur** celles-ci sur le conteneur web (elles n'atteignent pas prosody, jicofo ou jvb). `secret_environment_variables` s'ajoute aux deux mots de passe de composants générés.
+Les entrées `environment_variables` sont fusionnées **par-dessus** celles-ci sur le conteneur web (elles n'atteignent pas prosody, jicofo ou jvb). `secret_environment_variables` s'ajoute aux deux mots de passe de composants générés.
 
 **Secrets créés par `Jitsi Common` :**
 
-| Secret | Variable d'environnement | Lu par |
+| Secret | Variable d'env. | Lu par |
 |---|---|---|
 | `secret-<prefix>-jitsi-jicofo-auth` | `JICOFO_AUTH_PASSWORD` | prosody, jicofo |
 | `secret-<prefix>-jitsi-jvb-auth` | `JVB_AUTH_PASSWORD` | prosody, jvb |
 
-Les deux sont des valeurs aléatoires de 32 caractères sans caractères spéciaux, répliquées uniquement dans la région de déploiement (`user_managed`), car la politique d'emplacement de dossier sur les projets gérés par RAD refuse les secrets `global`.
+Tous deux sont des valeurs aléatoires de 32 caractères sans caractères spéciaux, répliquées uniquement dans la région du déploiement (`user_managed`), car la politique d'emplacement des dossiers sur les projets gérés par RAD refuse les secrets `global`.
 
-Les variables restantes (`protect_sensitive_environment_variables`, `secret_propagation_delay`, `secret_rotation_period`) se comportent comme décrit dans [App_GKE](./App_GKE.md#group-5--environment-variables--secrets).
+Les variables restantes (`protect_sensitive_environment_variables`, `secret_propagation_delay`, `secret_rotation_period`) se comportent tel que décrit dans [App_GKE](./App_GKE.md#group-5--environment-variables--secrets).
 
 ---
 
@@ -267,9 +265,9 @@ Les variables restantes (`protect_sensitive_environment_variables`, `secret_prop
 
 ---
 
-## Groupe 7 : Charges de travail avec état {#group-7-stateful-workloads}
+## Group 7: Stateful Workloads {#group-7-stateful-workloads}
 
-Identique à `App_GKE`. Jitsi ne stocke rien sur disque, donc `stateful_pvc_enabled` (par défaut `false`) doit rester désactivé.
+Identique à `App_GKE`. Les seules données stockées sont les comptes de connexion, sur un disque de 1 Go propre à prosody ; par conséquent, `stateful_pvc_enabled` (par défaut `false`) doit rester désactivé.
 
 ---
 
@@ -313,9 +311,11 @@ Chacun exécute un réplica. jicofo rejoint le MUC `jvbbrewery` sur le domaine M
 
 ---
 
-## Groupe 12 : CI/CD et intégration GitHub {#group-12-cicd--github-integration}
+## Group 12: CI/CD & GitHub Integration {#group-12-cicd--github-integration}
 
 Identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-12--cicd). Variables : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses buckets et ses fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ---
 
@@ -348,9 +348,9 @@ Jitsi n'a pas de base de données. `Jitsi Common` définit `database_type = "NON
 
 ---
 
-## Groupes 17-18 : Sauvegarde et maintenance, SQL personnalisé {#groups-1718-backup--maintenance-custom-sql}
+## Groups 17–18: Backup & Maintenance, Custom SQL {#groups-1718-backup--maintenance-custom-sql}
 
-Non applicable. `enable_backup_import` et `enable_custom_sql_scripts` sont rejetés au moment de la planification pendant `database_type = "NONE"`.
+Il n'y a pas d'exportation de base de données ni de SQL personnalisé. Étant donné que le disque partagé (`enable_nfs`) et le bucket `data` sont activés par défaut, le socle crée tout de même le CronJob `SERVICE-files-export` sur `backup_schedule` (voir [App_GKE](App_GKE.md), groupe 17) : il archive le dossier du site sur le disque partagé et copie le bucket `data` (aucun des deux n'est utilisé par Jitsi), puis le disque du service `prosody`, qui héberge les comptes avec lesquels les utilisateurs se connectent (`enable_auth = true`), sous la forme de `disk-backups/prosody/backup-TIME.tar.gz`. `enable_backup_import = true` permet de restaurer les comptes dans un nouveau site ; sans comptes, rien ne vaut la peine d'y être restauré. `enable_custom_sql_scripts` est rejeté au moment du plan tandis que `database_type = "NONE"`. 
 
 ---
 
@@ -368,9 +368,12 @@ Identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-19--access--networking
 
 ---
 
-## Groupes 20-22 : IAP, Cloud Armor, Contrôles de service VPC {#groups-2022-iap-cloud-armor-vpc-service-controls}
+## Groups 20–22: IAP, Cloud Armor, VPC Service Controls {#groups-2022-iap-cloud-armor-vpc-service-controls}
 
-Identique à `App_GKE` — voir [App_GKE](./App_GKE.md#group-20--identity-aware-proxy). IAP et Cloud Armor s'appliquent à la passerelle (le point d'entrée web). Ils ne se trouvent **pas** devant l'équilibreur de charge UDP jvb, qui doit accepter les médias du réseau de chaque participant.
+Identique à `App_GKE` — voir [App_GKE](./App_GKE.md#group-20--identity-aware-proxy). IAP et Cloud Armor s'appliquent à la passerelle (le point d'entrée web). Ils ne se situent **pas** en amont de l'équilibreur de charge UDP jvb, qui doit accepter les flux média en provenance du réseau de chaque participant.
+
+> Une personne autorisée à accéder à une application via IAP valide également la connexion Google des autres applications protégées par IAP dans le même projet :
+> n'en prévoyez qu'une par projet, ou autorisez les mêmes personnes sur l'ensemble des applications. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ---
 
@@ -430,26 +433,27 @@ Les sorties de la base de données sont vides. Il n'y a pas de sortie pour l'adr
 
 ---
 
-## Pièges de configuration et valeurs par défaut judicieuses {#configuration-pitfalls--sensible-defaults}
+## Configuration Pitfalls & Sensible Defaults {#configuration-pitfalls--sensible-defaults}
 
-> Niveaux de risque : **Critique** (perte de données, panne totale, faille de sécurité) — **Élevé** (service indisponible ou dégradation significative) — **Moyen** (fonction dégradée ou coût accru) — **Faible** (impact mineur).
+> Niveaux de risque : **Critique** (perte de données, panne totale, faille de sécurité) — **Élevé** (service indisponible ou dégradation importante) — **Moyen** (fonctionnalité dégradée ou coût accru) — **Faible** (impact mineur).
 
 | Variable / condition | Valeur par défaut judicieuse | Risque | Conséquence d'une valeur incorrecte |
 |---|---|---|---|
-| `project_id` | _(obligatoire)_ | **Critique** | Pas de valeur par défaut — le déploiement échoue immédiatement. |
-| UDP 10000 vers l'IP du jvb bloqué | — | **Critique** | Les appels rejoignent et listent les participants mais ne transmettent ni audio ni vidéo. Il n'y a pas de repli TCP. Vérifiez les réseaux clients et tout pare-feu devant eux. |
-| `application_version` | `"stable-11031"` | **Élevé** | Les quatre images prennent ce tag. Un tag manquant sur l'une des images entraîne l'échec du pull de ce pod ; les versions incompatibles entre les composants ne sont pas prises en charge. |
-| `public_url` | `""` | **Élevé** | Écrit dans la configuration servie. Une valeur qui ne correspond pas à l'URL que les utilisateurs consultent donne une page qui se charge mais ne peut pas se connecter. |
-| `xmpp_domain` | `"meet.jitsi"` | **Élevé** | Chaque conteneur en dérive ses hôtes virtuels XMPP ; le modifier est rarement nécessaire et une incompatibilité empêche les composants de se lier. |
-| `service_type` | `"ClusterIP"` | **Moyen** | `"LoadBalancer"` ajoute une deuxième IP externe pour la surface web et peut épuiser le quota d'adresses externes du projet, laissant le load balancer du jvb `<pending>`. |
-| `jvb_port` | `10000` | **Élevé** | Le modifier modifie le Service et `JVB_PORT` ensemble ; toute liste d'autorisation côté client doit également changer. |
-| `container_image_source` | `"prebuilt"` | **Élevé** | `"custom"` n'a pas de Dockerfile à construire ; le build échoue. |
-| `enable_auth` | `false` | **Moyen** | Avec l'authentification désactivée, toute personne pouvant atteindre l'URL peut créer des salles. |
-| `enable_cloudsql_volume` | `false` | **Faible** | `true` est rejeté au moment de la planification (pas de base de données). |
-| `enable_nfs` / `create_cloud_storage` | `true` / `true` | **Faible** | Provisionné mais inutilisé par Jitsi — un petit coût évitable. |
-| `max_instance_count` | `3` | **Faible** | Ne met à l'échelle que la couche web ; il n'ajoute pas de capacité de pont vidéo. |
-| `enable_pod_disruption_budget` | `true` | **Faible** | Avec un réplica web, les vidanges de nœuds attendent un pod de remplacement. |
-| Premier apply d'un nouveau déploiement (OpenTofu exécuté directement) | — | **Moyen** | Le README `Jitsi_Common` enregistre un échec de planification (`local.additional_services will be known only after apply`) tant que l'adresse jvb n'est pas encore dans l'état ; il a été résolu par `tofu apply -target=google_compute_address.jvb`, puis `tofu apply`. |
+| `project_id` | _(requis)_ | **Critique** | Pas de valeur par défaut — le déploiement échoue immédiatement. |
+| UDP 10000 bloqué vers l'IP du jvb | — | **Critique** | Les appels rejoignent la session et listent les participants mais ne véhiculent ni audio ni vidéo. Il n'y a pas de solution de repli en TCP. Vérifiez les réseaux clients et tout pare-feu placé devant eux. |
+| `application_version` | `"stable-11031"` | **Élevé** | Les quatre images prennent ce tag. Un tag manquant sur une seule image fait échouer le pull de ce pod ; les versions incompatibles entre composants ne sont pas prises en charge. |
+| `public_url` | `""` | **Élevé** | Écrit dans la configuration servie. Une valeur qui ne correspond pas à l'URL visitée par les utilisateurs donne une page qui se charge mais ne parvient pas à se connecter. |
+| `xmpp_domain` | `"meet.jitsi"` | **Élevé** | Chaque conteneur en déduit ses hôtes virtuels XMPP ; sa modification est rarement nécessaire et une incohérance empêche la liaison des composants. |
+| `service_type` | `"ClusterIP"` | **Moyen** | `"LoadBalancer"` ajoute une deuxième IP externe pour la surface web et peut épuiser le quota d'adresses externes du projet, laissant l'équilibreur de charge du jvb `<pending>`. |
+| `jvb_port` | `10000` | **Élevé** | Sa modification modifie conjointement le Service et `JVB_PORT` ; toute liste d'autorisation côté client doit également être mise à jour. |
+| `container_image_source` | `"prebuilt"` | **Élevé** | `"custom"` n'a pas de Dockerfile à builder ; le build échoue. |
+| `enable_auth` | `false` | **Moyen** | Sans authentification, quiconque peut accéder à l'URL peut créer des salons. |
+| `enable_cloudsql_volume` | `false` | **Faible** | `true` est rejeté au moment du plan (pas de base de données). |
+| `enable_nfs` / `create_cloud_storage` | `true` / `true` | **Faible** | Provisionné mais inutilisé par Jitsi — un coût minime et évitable. |
+| `max_instance_count` | `3` | **Faible** | Met à l'échelle uniquement la couche web ; cela n'ajoute pas de capacité de passerelle vidéo. |
+| `enable_pod_disruption_budget` | `true` | **Faible** | Avec un seul réplica web, le drainage des nœuds attend qu'un pod de remplacement soit prêt. |
+
+<!-- related-guides -->
 
 ## Guides associés {#related-guides}
 

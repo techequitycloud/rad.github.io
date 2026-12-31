@@ -1,17 +1,17 @@
 ---
 title: "Audiobookshelf sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement d'Audiobookshelf sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Audiobookshelf sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Audiobookshelf_CloudRun.md @ d8297b62 sha256:4f2c7b1a358a -->
+<!-- translated-from: docs/modules/Audiobookshelf_CloudRun.md @ 3ab7d334 sha256:f448c64fed85 -->
 
 # Audiobookshelf sur Google Cloud Run {#audiobookshelf-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Audiobookshelf_CloudRun.png" alt="Audiobookshelf sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Audiobookshelf est un serveur auto-hébergé de livres audio et de podcasts — il organise votre bibliothèque audio, diffuse vers l'interface web et les applications mobiles officielles, et synchronise la progression d'écoute par utilisateur. Ce module déploie Audiobookshelf sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+Audiobookshelf est un serveur de livres audio et de podcasts auto-hébergé : il organise votre bibliothèque audio, diffuse le contenu vers l'interface web et les applications mobiles officielles, et synchronise la progression d'écoute de chaque utilisateur. Ce module déploie Audiobookshelf sur **Cloud Run v2** au-dessus du module socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud qu'Audiobookshelf utilise et sur la manière de les explorer et de les opérer depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toute application Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Audiobookshelf et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité du service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -51,16 +51,16 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - **RAD n'est pas moins cher qu'un VPS nu en termes d'argent, et n'essaie pas de l'être.** Ce que RAD ajoute pour un prix similaire est une base de données gérée, Secret Manager pour les identifiants, et une surveillance que vous auriez autrement à configurer, patcher et sauvegarder vous-même.
 - **Le temps de l'administrateur est le coût réel qu'un VPS ne montre pas.** Les correctifs de sécurité, les sauvegardes et les mises à niveau de version sur un serveur nu sont un travail que quelqu'un doit continuer à faire ; les services gérés de RAD absorbent cela.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Audiobookshelf fonctionne dans **un projet que RAD gère pour vous**, vous avez une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à une utilisation occasionnelle — étudier pour une certification, une démo, un besoin saisonnier — que de faire fonctionner Audiobookshelf en continu.
+Si Audiobookshelf s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'intégralité du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un usage occasionnel — révision d'une certification, démonstration, besoin saisonnier — que l'exécution en continu d'Audiobookshelf.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant toute suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et d'avoir stocké ces sauvegardes en dehors du projet. Si la restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet purement et simplement. Google ne le supprime pas immédiatement : il conserve le projet, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne détruit pas la base de données, aucune VM ou la ressource de calcul une par une — l'ensemble du projet s'arrête simplement, et rien n'est facturé entre-temps.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes ne survivent pas.** Tout ce qu'Audiobookshelf écrit dans un bucket de sauvegarde à l'intérieur du projet est très probablement perdu dès que vous supprimez le projet, même si le projet lui-même est récupérable pendant 30 jours — la suppression logicielle de Cloud Storage est explicitement désactivée pour ce bucket. Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google ne le supprime pas immédiatement : le projet est conservé et récupérable pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est engendré pendant cette période. Contrairement à la suppression d'un seul module, cette opération ne détruit pas la base de données, les machines virtuelles ou les ressources de calcul une par une : le projet entier est simplement mis en pause, et rien n'est facturé entre-temps.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, seul le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et de réassocier son compte de facturation, puis vous invite à lancer **Update** (Mettre à jour) sur chaque déploiement pour confirmer que tout est revenu en ordre. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour retrouve les mêmes ressources déjà en place : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Prérequis.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez effectuer vous-même la restauration dans les 30 jours (passé ce délai, Google supprime définitivement le projet), et la restauration est traitée comme la création d'un nouveau projet. Votre solde de crédits achetés doit donc toujours respecter le plancher du palier (100 crédits pour le palier bac à sable, que la plupart des utilisateurs emploient pour les études et les démos, suffisent). Selon Google, la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune importante : les sauvegardes ne survivent pas.** Tout ce qu'Audiobookshelf écrit dans un compartiment (bucket) de sauvegarde à l'intérieur du projet ne doit pas être considéré comme garanti une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours — ce compartiment ne conserve les objets supprimés que pendant 7 jours (conformément à la suppression douce de Cloud Storage configurée par le module). Toute personne ayant personnalisé le déploiement et souhaitant conserver son travail doit copier une sauvegarde en lieu sûr (sur Google Drive ou dans un compartiment situé hors du projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -81,29 +81,29 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 ## 1. Vue d'ensemble {#1-overview}
 
-Audiobookshelf fonctionne comme un conteneur Node.js sur Cloud Run v2. Fait inhabituel pour ce catalogue, il ne nécessite **aucune base de données externe, aucun Redis et aucun secret d'application** — l'empreinte du déploiement est délibérément petite :
+Audiobookshelf s'exécute sous la forme d'un conteneur Node.js sur Cloud Run v2. Chose inhabituelle dans ce catalogue, il ne nécessite **aucune base de données externe et aucun Redis**, et son unique secret est le mot de passe du premier administrateur — l'empreinte de déploiement est volontairement réduite :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Node.js, 1 vCPU / 1 GiB par défaut, épinglé à une seule instance |
+| Calcul | Cloud Run v2 | Service Node.js, 1 vCPU / 1 Go par défaut, épinglé à une seule instance |
 | Base de données | Aucune | Audiobookshelf intègre sa propre base de données SQLite sous `/data/config` — pas de Cloud SQL |
-| État persistant | Cloud Storage (GCS FUSE) | Un bucket dédié `storage` monté à `/data` (gen2 requis) |
-| Image de conteneur | Cloud Build + Artifact Registry | Wrapper léger construit `FROM ghcr.io/advplyr/audiobookshelf` et mis en miroir dans votre registre |
-| Secrets | Secret Manager | Pas de secrets d'application — l'utilisateur admin est créé dans l'interface web lors de la première exécution |
-| Ingress | URL Cloud Run / Cloud Load Balancing | **Par défaut à `all`** (internet public) ; équilibreur de charge HTTPS externe facultatif |
+| État persistant | Cloud Storage (GCS FUSE) | Un bucket `storage` dédié monté sur `/data` (gen2 requis) |
+| Image de conteneur | Cloud Build + Artifact Registry | Enveloppe légère construite `FROM ghcr.io/advplyr/audiobookshelf` et mise en miroir dans votre registre |
+| Secrets | Secret Manager | Mot de passe généré du premier administrateur, `admin` |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | **Par défaut sur `all`** (Internet public) ; équilibreur de charge HTTPS externe en option |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données externe.** `database_type = "NONE"` et `enable_cloudsql_volume = false` sont fixés par `Audiobookshelf_Common` ; Audiobookshelf crée et migre sa base de données SQLite interne au premier démarrage. Aucun job `db-init` ne s'exécute.
-- **Un seul montage persistant couvre tout.** `CONFIG_PATH = /data/config` (base de données SQLite + configuration de l'application) et `METADATA_PATH = /data/metadata` (illustrations de couverture, métadonnées mises en cache) sont tous deux redirigés sous `/data`, qui est sauvegardé par un bucket GCS provisionné automatiquement et monté via GCS FUSE. La perte de ce bucket entraîne la perte de tout l'état d'Audiobookshelf.
-- **Instance unique.** `min_instance_count = 1` et `max_instance_count = 1` — une bibliothèque SQLite partagée doit être servie par exactement un rédacteur. N'augmentez pas le maximum.
-- **L'ingress est par défaut `all`.** L'URL `run.app` est publiquement accessible depuis un navigateur dès la sortie de la boîte, correspondant à la valeur par défaut du socle `App_CloudRun`. Définissez `ingress_settings = "internal"` (ou placez le service derrière l'équilibreur de charge) pour le verrouiller à un accès uniquement VPC.
-- **Image personnalisée (wrapper léger).** Cloud Build encapsule l'image amont `ghcr.io/advplyr/audiobookshelf` afin qu'elle soit mise en miroir dans Artifact Registry. Le Dockerfile lit l'ARG de build spécifique à l'application `AUDIOBOOKSHELF_VERSION` ; `application_version = "latest"` se résout en `2.17.0` épinglé.
-- **Pas de secrets générés.** L'utilisateur **root** initial est créé de manière interactive dans l'interface web de première exécution, et les jetons API sont générés dans l'interface utilisateur par la suite — `Audiobookshelf_Common` expose `secret_ids` vide.
-- **Les sondes de santé ciblent `/healthcheck`**, le point de terminaison 200 non authentifié d'Audiobookshelf (démarrage : délai initial de 15 s, 10 échecs autorisés ; vivacité : délai de 30 s, 3 échecs).
-- **Pas de Redis.** `enable_redis` est explicitement forcé à `false` dans l'appel de la fondation.
-
----
+- **Pas de base de données externe.** `database_type = "NONE"` et `enable_cloudsql_volume = false` sont définis par `Audiobookshelf_Common` ; Audiobookshelf crée et migre sa base de données SQLite interne au premier démarrage. Aucun job `db-init` ne s'exécute.
+- **Un seul montage persistant couvre tout.** `CONFIG_PATH = /data/config` (base de données SQLite + configuration de l'application) et `METADATA_PATH = /data/metadata` (illustrations de couverture, métadonnées en cache) sont tous deux redirigés sous `/data`, adossé à un bucket GCS provisionné automatiquement et monté via GCS FUSE. La perte de ce bucket entraîne la perte de tout l'état d'Audiobookshelf.
+- **Où conserver les fichiers audio.** Un nouveau site comporte deux bibliothèques, **Audiobooks** dans `/data/audiobooks` et **Podcasts** dans `/data/podcasts`. Pour une autre bibliothèque, choisissez un dossier sous `/data` ou sur un volume de votre choix. Les fichiers situés ailleurs disparaissent après le redémarrage suivant, bien que les livres restent dans la liste. Les dossiers `/audiobooks` et `/podcasts` du propre guide d'Audiobookshelf sont par conséquent refusés (« Invalid folder directory »), à moins d'y monter un volume.
+- **Instance unique.** `min_instance_count = 1` et `max_instance_count = 1` — une bibliothèque SQLite partagée doit être desservie par un seul rédacteur à la fois. N'augmentez pas le maximum.
+- **Le trafic entrant est configuré par défaut sur `all`.** L'URL `run.app` est accessible publiquement depuis un navigateur dès le départ, ce qui correspond à la valeur par défaut de la fondation `App_CloudRun`. Définissez `ingress_settings = "internal"` (ou placez l'équilibreur de charge en amont du service) pour restreindre l'accès au réseau VPC uniquement.
+- **Image personnalisée (enveloppe légère).** Cloud Build encapsule l'image amont `ghcr.io/advplyr/audiobookshelf` pour la mettre en miroir dans Artifact Registry. Le Dockerfile lit l'argument de build `AUDIOBOOKSHELF_VERSION` spécifique à l'application ; `application_version = "latest"` résout vers le `2.39.0` épinglé.
+- **L'administrateur existe avant que le site ne soit accessible.** Un nouveau site démarre avec l'utilisateur **root** `admin` et un mot de passe généré dans Secret Manager (sortie `admin_password_secret`), afin qu'aucun visiteur ne puisse se l'approprier. Un site existant conserve ses comptes et mots de passe ; pour celui-ci, ce secret n'est pas utilisé.
+- **Les sondes de santé ciblent `/healthcheck`**, l'endpoint 200 non authentifié d'Audiobookshelf (démarrage : délai initial de 15 s, 55 échecs autorisés ; vivacité : délai de 30 s, 3 échecs).
+- **Pas de Redis.** `enable_redis` est explicitement forcé à `false` dans l'appel de fondation.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser en même temps. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site est brièvement inaccessible (environ 20 à 45 secondes pour les applications mesurées). Au plus un conteneur s'exécute, également avec un `max_instance_count` plus élevé. Si une mise à jour échoue, l'ancienne version continue de s'exécuter ou récupère les données. La **première** mise à jour d'un site antérieur à ce changement est plus longue : environ 7 minutes, le site étant inaccessible pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement la mise à l'échelle à plus d'un conteneur, ne répartissez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut prendre jusqu'à environ 4 minutes pour répondre après une sortie de veille, environ 1 fois sur 3 ; consultez le guide App_CloudRun.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -184,13 +184,15 @@ Les logs des conteneurs sont envoyés à Cloud Logging ; les métriques Cloud Ru
 
 ---
 
-## 3. Comportement de l'application Audiobookshelf {#3-audiobookshelf-application-behaviour}
+## 3. Audiobookshelf Application Behaviour {#3-audiobookshelf-application-behaviour}
 
-- **Premier démarrage autonome.** Au premier démarrage, Audiobookshelf crée sa base de données SQLite et sa structure de répertoires sous `CONFIG_PATH`/`METADATA_PATH` — aucun job d'initialisation, job de migration ou provisionnement de base de données n'est impliqué. Comme les deux chemins se trouvent sous le montage persistant `/data`, la base de données survit aux déploiements de révisions, aux mises à niveau de version et aux événements de mise à l'échelle.
-- **Assistant de configuration de première exécution.** Ouvrez l'URL du service (`/`) — Audiobookshelf vous invite à créer l'utilisateur **root** initial de manière interactive. Il n'y a pas de bootstrap administrateur basé sur l'environnement ; les jetons API sont générés dans l'interface web par la suite.
+> **Les derniers changements précédant un plantage peuvent être manquants.** La base de données en direct, avec sa bibliothèque, ses utilisateurs et la progression des écoutes, réside dans un bucket Cloud Storage. De par son format de fichier, elle devrait y enregistrer chaque modification immédiatement, comme le fait Chroma, où huit copies du bucket n'ont rien manqué. Cela n'a pas été mesuré sur cette application. La sauvegarde nocturne récupère toutes les parties de la base de données telles qu'elles se présentaient à un instant donné, puis ouvre et vérifie cette copie (jusqu'à 1 Go de bases de données). Pour un travail que vous ne pouvez pas refaire, utilisez [Audiobookshelf_GKE](Audiobookshelf_GKE.md), qui conserve par défaut la base de données sur son propre disque.
+
+- **Premier démarrage autonome.** Lors de son premier démarrage, Audiobookshelf crée sa base de données SQLite et la structure de ses répertoires sous `CONFIG_PATH`/`METADATA_PATH` — aucun job d'initialisation, job de migration ou provisionnement de base de données n'est impliqué. Étant donné que les deux chemins se trouvent sous le point de montage persistant `/data`, la base de données survit aux déploiements de révisions, aux mises à niveau de versions et aux événements de mise à l'échelle.
+- **Première connexion.** Ouvrez l'URL du service (`/`) et connectez-vous en tant que `admin` avec le mot de passe provenant du secret nommé par la sortie `admin_password_secret`, puis modifiez-le dans l'interface utilisateur. Le secret n'est lu que tant que le site n'a pas d'administrateur : un mot de passe modifié dans l'interface utilisateur n'est pas réécrit, et la modification du secret ne modifie pas l'application. Si le conteneur ne peut pas déterminer s'il y a un administrateur, il s'arrête et redémarre au lieu d'ouvrir le site. Les jetons d'API sont générés dans l'interface web.
 - **Écrivain unique.** SQLite sur un montage FUSE partagé tolère exactement un écrivain. Le module épingle `min_instance_count = 1` / `max_instance_count = 1` ; l'exécution de réplicas sur le même `/data` risque de corrompre la base de données.
-- **Point de terminaison de santé.** `/healthcheck` renvoie HTTP 200 non authentifié une fois le serveur prêt ; il prend en charge la sonde de démarrage (délai initial de 15 s, jusqu'à ~115 s de grâce), la sonde de vivacité et le test de disponibilité facultatif. L'interface web est à `/`.
-- **Mise en garde sur la latence de GCS FUSE.** Un serveur multimédia souhaite idéalement un stockage par blocs pour sa base de données SQLite et ses analyses de bibliothèque. GCS FUSE convient pour une utilisation légère à modérée ; pour les bibliothèques volumineuses ou de production, préférez `Audiobookshelf_GKE`, qui monte un véritable PVC de blocs à `/data`.
+- **Point de terminaison de santé.** `/healthcheck` renvoie le code HTTP 200 sans authentification une fois que le serveur est prêt ; il prend en charge la sonde de démarrage (délai initial de 15 s, jusqu'à environ 565 s de battement), la sonde de vivacité et le test de disponibilité optionnel. L'interface web se trouve à l'adresse `/`.
+- **Avertissement concernant la latence de GCS FUSE.** Un serveur multimédia a idéalement besoin d'un stockage par blocs pour sa base de données SQLite et ses analyses de bibliothèque. GCS FUSE convient pour une utilisation légère à modérée ; pour les bibliothèques volumineuses ou de production, préférez `Audiobookshelf_GKE`, qui monte un véritable PVC de type bloc sur `/data`.
 - **CLI de vérification :**
   ```bash
   SERVICE=$(gcloud run services list --project "$PROJECT" --region "$REGION" \
@@ -224,14 +226,14 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `audiobookshelf` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Tag de l'image ; `latest` construit le `2.17.0` épinglé. Modifier pour déclencher un nouveau build et un nouveau déploiement. |
+| `application_name` | `audiobookshelf` | Nom de base pour les ressources. Ne le modifiez pas après le premier déploiement. |
+| `application_version` | `latest` | Tag d'image ; `latest` compile la version épinglée `2.39.0`. Modifiez cette valeur pour déclencher un nouveau build et un nouveau déploiement. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -266,19 +268,21 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
+### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | off / `gcs` / `""` / `tar` | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). Comme il n'y a pas de base de données, le job `SERVICE-files-export` copie le bucket de données vers `files/storage/` du bucket de sauvegardes. |
+| `backup_retention_days` | `7` | Rétention ; à augmenter pour la production. |
+| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | off / `gcs` / `""` / `tar` | Restauration lors du déploiement, uniquement dans un **nouveau** site : le job `SERVICE-files-import` recopie le bucket de données depuis `files/storage/` du bucket de sauvegardes, et ce uniquement vers un bucket qui ne contient aucun fichier (sur un site en cours d'exécution, il s'arrête avec une erreur et ne modifie rien). Il n'y a pas d'archive, le paramètre du fichier de sauvegarde peut donc rester sur sa valeur par défaut ; copiez d'abord le dossier `files/` de l'ancien site dans le nouveau bucket de sauvegardes. Voir *Un site qui a uniquement des buckets* dans [App_CloudRun](App_CloudRun.md). *Lu à partir du code ; non exécuté en direct.* |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
-### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Inputs clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -314,14 +318,14 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 | `initialization_jobs` | `[]` | Pas de job d'initialisation par défaut — Audiobookshelf s'initialise lui-même. Fournissez des jobs uniquement pour des tâches ponctuelles personnalisées. |
 | `cron_jobs` | `[]` | Jobs récurrents déclenchés par Cloud Scheduler. |
 
-### Groupe 14 — Observabilité et santé {#group-14--observability--health}
+### Group 14 — Observability & Health {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` | HTTP `/healthcheck`, 15 s de délai initial, 10 échecs | Permet ~115 s de grâce au premier démarrage. |
-| `liveness_probe` | HTTP `/healthcheck`, 30 s de délai initial, 3 échecs | Redémarre une instance bloquée. |
-| `uptime_check_config` | désactivé, chemin `/healthcheck` | Activer uniquement lorsque le point de terminaison est publiquement accessible. |
-| `alert_policies` | `[]` | Stratégies d'alerte métrique. |
+| `startup_probe` | HTTP `/healthcheck`, 15 s initial delay, 55 failures | Permet une période de grâce d'environ 565 s au premier démarrage. |
+| `liveness_probe` | HTTP `/healthcheck`, 30 s initial delay, 3 failures | Redémarre une instance bloquée. |
+| `uptime_check_config` | disabled, path `/healthcheck` | À activer uniquement lorsque le point de terminaison est accessible publiquement. |
+| `alert_policies` | `[]` | Stratégies d'alerte sur les métriques. |
 
 ### Groupe 23 — VPC Service Controls et Audit Logging {#group-23--vpc-service-controls--audit-logging}
 
@@ -333,28 +337,29 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Obtenues lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `audiobookshelf_url` | URL de l'interface web / API. Publiquement accessible par défaut (`ingress_settings = "all"`) ; interne au VPC uniquement si `ingress_settings` est changé en `"internal"`. |
-| `service_location` | Région dans laquelle le service s'exécute. |
+| `audiobookshelf_url` | URL de l'interface Web / de l'API. Accessible publiquement par défaut (`ingress_settings = "all"`) ; uniquement en interne dans le VPC si `ingress_settings` est modifié par `"internal"`. |
+| `service_location` | Région d'exécution du service. |
 | `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du load balancer HTTPS externe (lorsqu'il est activé). |
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `/data` `storage`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration personnalisés. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms de tous les jobs de configuration personnalisés. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Audit logging et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (nom d'utilisateur `admin`). |
 
 ---
 
@@ -363,23 +368,23 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `max_instance_count` | `1` | Critique | Plusieurs instances écrivent dans la même base de données SQLite via le montage FUSE partagé — corruption de la base de données. |
-| `create_cloud_storage` / le bucket `storage` | maintenir provisionné | Critique | `/data` contient *tout* l'état (base de données SQLite, configuration, métadonnées). La suppression du bucket entraîne la perte de toute la configuration de la bibliothèque. |
-| `CONFIG_PATH` / `METADATA_PATH` remplacements | laisser les valeurs par défaut | Critique | Les modifier après le premier démarrage orpheline la base de données SQLite existante et les métadonnées mises en cache. |
-| `container_port` | `80` | Critique | Audiobookshelf écoute sur le `$PORT` auto-injecté de Cloud Run, dérivé de `container_port=80` (aucune variable d'environnement `PORT` explicite n'est définie — c'est un nom réservé que Cloud Run rejette) ; une non-concordance `container_port` fait échouer chaque sonde de santé. |
+| `create_cloud_storage` / le bucket `storage` | conserver provisionné | Critique | `/data` contient *tout* l'état (base de données SQLite, configuration, métadonnées). Supprimer le bucket entraîne la perte de toute la configuration de la bibliothèque. |
+| Surcharges `CONFIG_PATH` / `METADATA_PATH` | laisser les valeurs par défaut | Critique | Les modifier après le premier démarrage isole la base de données SQLite existante et les métadonnées mises en cache. |
+| `container_port` | `80` | Critique | Audiobookshelf écoute sur le port `$PORT` injecté automatiquement par Cloud Run, dérivé de `container_port=80` (aucune variable d'environnement explicite `PORT` n'est définie — c'est un nom réservé que Cloud Run rejette) ; une inéquation de `container_port` fait échouer chaque sonde de santé. |
 | `execution_environment` | `gen2` | Élevé | Les montages GCS FUSE nécessitent gen2 ; gen1 ne peut pas monter le bucket `/data`. |
-| `enable_backup_import` | `false` sauf restauration | Élevé | L'activation sans `backup_uri` valide fait échouer le job d'importation. |
-| `ingress_settings` | `all` (par défaut) / `internal` si nécessaire | Moyen | Le `all` par défaut est publiquement accessible ; définissez `internal` (ou ajoutez l'équilibreur de charge) uniquement si vous souhaitez spécifiquement verrouiller le service à un accès uniquement VPC. |
-| `application_version` | tag épinglé | Moyen | `latest` se résout silencieusement en `2.17.0` épinglé ; épinglez explicitement pour contrôler les mises à niveau. |
-| `min_instance_count` | `1` | Moyen | `0` économise des coûts (l'état est sur GCS, donc il est sûr pour les données) mais ajoute un démarrage à froid au premier flux après l'inactivité. |
-| Taille de la bibliothèque sur GCS FUSE | bibliothèques petites/moyennes | Moyen | Les grandes bibliothèques et les analyses fréquentes souffrent de la latence FUSE — utilisez `Audiobookshelf_GKE` (PVC de blocs) pour les bibliothèques à l'échelle de la production. |
-| `enable_cloudsql_volume` | `false` | Faible | Aucune base de données Cloud SQL n'existe ; l'activation gaspille un sidecar. |
+| `enable_backup_import` | `false` sauf en cas de restauration sur un nouveau site | Élevé | Sur un site en cours d'exécution, dont le bucket contient déjà des fichiers, le job d'importation `SERVICE-files-import` s'arrête avec une erreur et la mise à jour échoue ; rien n'est modifié. Il se restaure uniquement sur un nouveau site. |
+| `ingress_settings` | `all` (par défaut) / `internal` si nécessaire | Moyen | La valeur par défaut `all` est accessible publiquement ; définissez `internal` (ou ajoutez le load balancer) uniquement si vous souhaitez spécifiquement restreindre le service à un accès VPC uniquement. |
+| `application_version` | tag épinglé | Moyen | `latest` résout silencieusement vers le tag épinglé `2.39.0` ; épinglez explicitement pour contrôler les mises à niveau. |
+| `min_instance_count` | `1` | Moyen | `0` réduit les coûts (l'état se trouvant sur GCS, les données sont en sécurité) mais ajoute un démarrage à froid au premier flux après une inactivité. |
+| Taille de la bibliothèque sur GCS FUSE | bibliothèques petites/moyennes | Moyen | Les bibliothèques volumineuses et les analyses fréquentes subissent la latence de FUSE — utilisez `Audiobookshelf_GKE` (PVC de type bloc) pour les bibliothèques à l'échelle de la production. |
+| `enable_cloudsql_volume` | `false` | Faible | Aucun Cloud SQL n'existe ; l'activer gaspille un sidecar. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Audiobookshelf partagée avec la variante GKE est décrite dans **[Audiobookshelf_Common](Audiobookshelf_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration de l'application spécifique à Audiobookshelf, partagée avec la variante GKE, est décrite dans **[Audiobookshelf_Common](Audiobookshelf_Common.md)**.
 
 <!-- related-guides -->
 

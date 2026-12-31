@@ -1,30 +1,28 @@
 ---
 title: "Cloudreve sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Cloudreve sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Cloudreve sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Cloudreve_CloudRun.md @ d8297b62 sha256:69a29b2cb0d8 -->
+<!-- translated-from: docs/modules/Cloudreve_CloudRun.md @ 3ab7d334 sha256:76c3aa03735d -->
 
 # Cloudreve sur Google Cloud Run {#cloudreve-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Cloudreve_CloudRun.png" alt="Cloudreve sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Cloudreve est une plateforme de stockage cloud et de partage de fichiers
-open-source et auto-hébergée populaire, écrite en Go. Elle fournit une
-interface utilisateur web pour télécharger, organiser, prévisualiser et
-partager des fichiers, avec des backends de stockage enfichables. Ce module
-déploie Cloudreve sur **Cloud Run v2** au-dessus de la fondation
-[App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure
-Google Cloud partagée.
+Cloudreve est une plateforme open-source populaire d'auto-hébergement de stockage
+cloud et de partage de fichiers écrite en Go. Elle fournit une interface web pour
+mettre en ligne, organiser, prévisualiser et partager des fichiers, avec des
+backends de stockage extensibles. Ce module déploie Cloudreve sur
+**Cloud Run v2** par-dessus le socle [App_CloudRun](App_CloudRun.md),
+qui provisionne et gère l'infrastructure Google Cloud partagée.
 
 Ce guide se concentre sur les services cloud utilisés par Cloudreve et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à chaque application Cloud
-Run — identité de service, ingress et équilibrage de charge, mise à l'échelle
-et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
-Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
-répéter ici.
+façon de les explorer et de les exploiter depuis la Google Cloud Console et la
+ligne de commande. Pour les mécanismes communs à toutes les applications Cloud
+Run — identité du service, trafic entrant (ingress) et équilibrage de charge,
+mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization,
+VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous
+au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -62,17 +60,17 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Si vous l'exécutez vous-même, un VPS exécutant Cloudreve et son propre backend de stockage coûte moins cher en espèces : une boîte Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go coûte environ 24 $ par mois, ou une GCP `e2-standard-2` environ 49 $ par mois — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL géré par RAD, Secret Manager et la surveillance couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de mettre Cloudreve en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Cloudreve s'exécute dans **un projet que RAD gère pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à Cloudreve dont vous n'avez besoin qu'occasionnellement que de le faire fonctionner en continu.
+Si Cloudreve s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'intégralité du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à Cloudreve dont vous n'avez besoin qu'occasionnellement qu'une exécution en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à une suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne démantèle pas la VM ou les ressources Cloud Run une par une — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 69 $ US par mois pour le maintenir en fonctionnement.** Déployez Cloudreve, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et pour les heures où il était réellement en ligne.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et que RAD ne gère que pour la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Cloudreve et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment ça fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est facturé pendant cette période d'attente. Contrairement à la suppression d'un seul module, cette opération ne détruit pas les ressources de VM ou de Cloud Run une par une : l'ensemble du projet, et tout ce qu'il contient, s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour constate que les mêmes ressources sont déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Un mois d'utilisation occasionnelle peut donc coûter quelques dollars, au lieu des 69 $US par mois nécessaires pour le maintenir en marche.** Déployez Cloudreve, utilisez-le, puis supprimez le projet. Restaurez-le la prochaine fois que vous en aurez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il a effectivement été en ligne.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins pour lequel RAD ne gère que la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil minimal du palier (100 crédits pour le palier bac à sable (sandbox) utilisé pour la plupart des études et des démos conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une réelle lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique (soft delete) de Cloud Storage, telle que le module la configure). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même peut être récupéré pendant 30 jours. Si vous avez personnalisé Cloudreve et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -92,49 +90,32 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Cloudreve s'exécute comme un seul binaire Go servant à la fois l'interface
-utilisateur web et l'API de stockage de fichiers. Le déploiement relie un
-ensemble ciblé de services Google Cloud :
+Cloudreve s'exécute sous la forme d'un unique binaire Go qui dessert à la fois l'interface Web et l'API de stockage de fichiers. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Binaire Go sur le port 5212, instance unique par défaut (`min = max = 1`) |
-| Persistance | Cloud Filestore (NFS) | Monté à `/cloudreve` (`enable_nfs = true` par défaut) ; contient la base de données SQLite intégrée, les `conf.ini` générés, les téléchargements et les avatars. Cloud Run n'a pas d'équivalent de volume de bloc au PVC de GKE, et GCS FUSE ne peut pas héberger une base de données SQLite |
-| Stockage d'objets | Cloud Storage | Un bucket `storage` est créé ; il est monté à `/cloudreve` via GCS FUSE uniquement si `enable_nfs` est désactivé (non recommandé) |
-| Base de données | Aucune | Cloudreve utilise une base de données SQLite intégrée sur le volume monté — aucune instance Cloud SQL n'est créée |
-| Secrets | Secret Manager | Aucun créé — le mot de passe administrateur de première exécution est généré par Cloudreve lui-même et imprimé dans les journaux du conteneur |
-| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Calcul | Cloud Run v2 | Binaire Go sur le port 5212, une seule instance par défaut (`min = max = 1`) |
+| Persistance | Cloud Filestore (NFS) | Monté sur `/cloudreve` (`enable_nfs = true` par défaut) ; héberge la base de données SQLite intégrée, `conf.ini` généré, les fichiers téléversés et les avatars. Cloud Run n'a pas d'équivalent de volume bloc aux PVC de GKE, et GCS FUSE ne peut pas héberger de base de données SQLite |
+| Stockage objet | Cloud Storage | Un bucket `storage` est créé ; il est monté sur `/cloudreve` via GCS FUSE uniquement si `enable_nfs` est désactivé (non recommandé) |
+| Base de données | Aucun | Cloudreve utilise une base de données SQLite intégrée sur le volume monté — aucune instance Cloud SQL n'est créée |
+| Secrets | Secret Manager | Aucun créé — le mot de passe administrateur du premier lancement est généré par Cloudreve lui-même et affiché dans les logs du conteneur |
+| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données SQL.** `database_type` est fixé à `NONE` par `Cloudreve_Common` ;
-  chaque variable liée à Cloud SQL est transmise à la fondation uniquement pour
-  la compatibilité d'interface et n'a aucun effet.
-- **NFS est le mécanisme de persistance, et `enable_nfs` doit rester `true`.**
-  Cloud Run n'a pas d'option de volume de bloc, et GCS FUSE ne peut pas héberger une base de données SQLite (pas de verrouillage POSIX ou de mémoire partagée ; écritures d'ajout séquentiel uniquement) —
-  sur GCS FUSE, les écritures de journal de Cloudreve échouent et une instance peut ne pas démarrer du tout. Ainsi, le volume NFS partagé est monté à `/cloudreve` (`nfs_mount_path`)
-  et le wrapper désactive le volume de stockage GCS FUSE chaque fois que NFS est activé
-  (`enable_gcs_storage_volume = !var.enable_nfs`). Cloudreve utilise un journal de restauration
-  plutôt que WAL, donc NFS est une cible solide avec un seul rédacteur. Pour un
-  véritable périphérique de bloc, utilisez Cloudreve_GKE.
-- **La colocation binaire/données est gérée dans la construction de l'image.** L'image `cloudreve/cloudreve` en amont conserve à la fois le binaire `cloudreve` et ses données dans `/cloudreve`. Le Dockerfile de ce module déplace le binaire vers `/usr/local/bin/cloudreve` dans une construction multi-étapes (`ENTRYPOINT
-  ["/usr/local/bin/cloudreve"]`, `WORKDIR /cloudreve`), de sorte que le montage du volume de données à `/cloudreve` ne masque que les fichiers de données, jamais le binaire. Voir [Section 3](#3-cloudreve-application-behaviour).
-- **Pas de Cloud SQL, pas de Redis.** `enable_cloudsql_volume` par défaut `false` et
-  `enable_redis` est explicitement remplacé par `false` dans `main.tf`, quelle que soit
-  la valeur propre de la variable.
-- **Pas de secret administrateur injectable.** Cloudreve génère son propre mot de passe administrateur initial au premier démarrage et l'imprime dans les journaux du conteneur — aucun secret Secret Manager n'est créé ; `secret_ids`/`secret_values` de `Cloudreve_Common` sont
-  des cartes vides.
-- **Instance unique par défaut.** `min_instance_count = max_instance_count =
-  1`, correspondant à l'absence de support de clustering distribué/multi-nœuds de Cloudreve
-  et évitant les rédacteurs concurrents sur le fichier SQLite monté unique.
-- **`container_port` par défaut à `5212`** et est en fait transmis à la
-  configuration effective par application (contrairement à d'autres variables de transmission dans ce
-  module) — mais le modifier ne change **pas** ce que le binaire Cloudreve
-  lui-même écoute en interne, car il n'y a pas de variable d'environnement ou de drapeau CLI qui
-  connecte ce port au conteneur. Laissez-le à la valeur par défaut.
-- **L'ingress public est activé par défaut** (`ingress_settings = "all"`) afin que l'interface utilisateur web soit accessible directement à l'URL Cloud Run.
+- **Pas de base de données SQL.** `database_type` est fixé à `NONE` par `Cloudreve_Common` ; toutes les variables liées à Cloud SQL sont transmises au socle uniquement pour la compatibilité des interfaces et n'ont aucun effet.
+- **Le NFS est le mécanisme de persistance, et `enable_nfs` doit rester `true`.** Cloud Run ne propose pas d'option de volume bloc, et GCS FUSE ne peut pas héberger de base de données SQLite (pas de verrouillage POSIX ou en mémoire partagée ; écritures en ajout séquentiel uniquement) — sur GCS FUSE, les écritures du journal de Cloudreve échouent et une instance peut tout bonnement ne pas démarrer. Le volume NFS partagé est donc monté sur `/cloudreve` (`nfs_mount_path`) et le wrapper désactive le volume de stockage GCS FUSE dès que le NFS est actif (`enable_gcs_storage_volume = !var.enable_nfs`). Cloudreve utilise un journal de retour arrière (rollback) plutôt que le WAL, ce qui fait du NFS une cible fiable avec un seul écrivain. Pour un véritable périphérique bloc, utilisez Cloudreve_GKE.
+- **La co-localisation binaire/données est gérée lors du build de l'image.** L'image amont `cloudreve/cloudreve` conserve à la fois le binaire `cloudreve` et ses données dans `/cloudreve`. Le Dockerfile de ce module déplace le binaire vers `/usr/local/bin/cloudreve` lors d'un build en plusieurs étapes (`ENTRYPOINT
+  ["/usr/local/bin/cloudreve"]`, `WORKDIR /cloudreve`), de sorte que le montage du volume de données sur `/cloudreve` masque uniquement les fichiers de données, jamais le binaire. Voir la [Section 3](#3-cloudreve-application-behaviour).
+- **Pas de Cloud SQL, pas de Redis.** `enable_cloudsql_volume` prend par défaut `false` et `enable_redis` est explicitement remplacé par `false` dans `main.tf`, indépendamment de la valeur propre de la variable.
+- **Aucun secret administrateur injectable.** Cloudreve génère son propre mot de passe administrateur initial lors du premier démarrage et l'affiche dans les logs du conteneur — aucun secret Secret Manager n'est créé ; `secret_ids`/`secret_values` provenant de `Cloudreve_Common` sont des maps vides.
+- **Une seule instance par défaut.** `min_instance_count = max_instance_count =
+  1`, ce qui correspond à l'absence de prise en charge du clustering distribué ou multi-nœud par Cloudreve et évite les écritures concurrentes sur le fichier SQLite unique monté.
+- **`container_port` prend par défaut la valeur `5212`** et est effectivement transmis à la configuration effective par application (contrairement à d'autres variables de transmission dans ce module) — mais sa modification ne change **pas** le port sur lequel le binaire Cloudreve écoute lui-même en interne, car aucune variable d'environnement ni option CLI ne relie ce port au conteneur. Laissez la valeur par défaut.
+- **L'ingress public est actif par défaut** (`ingress_settings = "all"`) afin que l'interface Web soit accessible directement via l'URL Cloud Run.
+- **Un seul conteneur utilise les données à la fois.** L'application conserve ses données dans un fichier que deux conteneurs ne doivent pas utiliser simultanément. Un petit conteneur supplémentaire (`rad-one-owner`) s'en charge. Lors d'une mise à jour, le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site reste injoignable pendant un court instant (environ 20 à 45 secondes dans les applications mesurées). Au plus un conteneur s'exécute, également avec un `max_instance_count` plus élevé. Si une mise à jour échoue, l'ancienne version continue de s'exécuter ou récupère les données. La **première** mise à jour d'un site antérieur à cette modification est plus longue : environ 7 minutes, le site étant injoignable pendant environ 2 minutes, en deux parties. Ne définissez pas manuellement la mise à l'échelle à plus d'un conteneur, ne répartissez pas les visiteurs entre deux versions et ne revenez pas à une version dépourvue du conteneur supplémentaire. Avec `min_instance_count = 0`, le site peut mettre jusqu'à environ 4 minutes à répondre après une sortie de veille, environ 1 fois sur 3 ; consultez le guide App_CloudRun.
 
 ---
 
@@ -341,29 +322,31 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager (aucun secret de service n'existe pour la rotation par défaut). |
 
-### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
+### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement (`backup_uri` est transmis à l'entrée `backup_file` de la fondation). |
-| `additional_containers` / `additional_services` | `[]` | Déclaré pour la mise en miroir de la Fondation uniquement ; Cloudreve n'utilise pas de conteneurs sidecar ni de services supplémentaires. |
+| `backup_schedule` | `0 2 * * *` | Expression cron de sauvegarde automatisée (UTC). Comme il n'y a pas de base de données Cloud SQL, le job `SERVICE-files-export` archive le dossier `/cloudreve` sur le disque partagé (avec une copie vérifiée du fichier SQLite) et copie le bucket. |
+| `backup_retention_days` | `7` | Rétention ; augmentez cette valeur pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_format` | options de restauration | Restaure l'archive des fichiers dans un nouveau site lors du déploiement, à partir du bucket de sauvegardes uniquement — voir [App_CloudRun](App_CloudRun.md). |
+| `additional_containers` / `additional_services` | `[]` | Déclaré uniquement pour la mise en miroir du Foundation ; Cloudreve n'utilise pas de conteneurs sidecar ni de services supplémentaires. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `github_app_installation_id`,
 `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`,
 `enable_binary_authorization`, `binauthz_evaluation_mode`.
 
-### Groupe 9 — Scripts SQL personnalisés et sélection d'instances NFS {#group-9--custom-sql-scripts--nfs-instance-selection}
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
-| Variable | Valeur par défaut | Description |
+### Group 9 — Custom SQL Scripts & NFS Instance Selection {#group-9--custom-sql-scripts--nfs-instance-selection}
+
+| Variable | Default | Description |
 |---|---|---|
-| `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | désactivé | Non applicable — Cloudreve n'a pas de base de données SQL. |
-| `nfs_instance_name` / `nfs_instance_base_name` / `nfs_volume_name` | auto-découverte / `app-nfs` / `nfs-data-volume` | Sélectionnez quelle instance NFS sauvegarde `/cloudreve` (`enable_nfs` est activé par défaut et doit le rester pour Cloudreve sur Cloud Run). |
+| `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Non applicable — Cloudreve ne possède pas de base de données SQL. |
+| `nfs_instance_name` / `nfs_instance_base_name` / `nfs_volume_name` | auto-discover / `app-nfs` / `nfs-data-volume` | Permet de sélectionner l'instance NFS qui prend en charge `/cloudreve` (`enable_nfs` est activé par défaut et doit le rester pour Cloudreve sur Cloud Run). Parmi ceux-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 
 ### Groupe 10 — Équilibreur de charge, CDN et rétention d'images {#group-10--load-balancer-cdn--image-retention}
 
@@ -394,13 +377,13 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 | `database_type` | `NONE` | Fixé par `Cloudreve_Common` — Cloudreve n'a pas de base de données SQL. |
 | `database_password_length` / `enable_auto_password_rotation` / `rotation_propagation_delay_sec` / `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `db_password_env_var_name` / `service_url_env_var_name` / `application_database_name` / `application_database_user` / `enable_mysql_plugins` / `mysql_plugins` / `enable_postgres_extensions` / `postgres_extensions` / `sql_instance_name` / `sql_instance_base_name` | _(divers)_ | Tous déclarés pour la mise en miroir des variables de la Fondation uniquement et **non transmis** dans `main.tf` — Cloudreve n'a pas de base de données à laquelle l'une de ces variables pourrait s'appliquer. |
 
-### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
+### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Aucun job par défaut n'est injecté — Cloudreve n'a pas besoin de configuration de base de données. Ne fournissez des jobs que pour le chargement de données personnalisées ou les tâches de maintenance. |
-| `cron_jobs` | `[]` | Aucune tâche récurrente planifiée par la plateforme par défaut. |
-| `backup_file` | `backup.sql` | Déclaré pour la mise en miroir de la Fondation uniquement ; le nom de fichier de restauration réel provient de `backup_uri` (groupe 7) via `backup_source`/`backup_format`. |
+| `initialization_jobs` | `[]` | Aucun job par défaut n'est injecté — Cloudreve ne nécessite aucune configuration de base de données. Ne fournissez des jobs que pour des tâches de chargement de données personnalisées ou de maintenance. |
+| `cron_jobs` | `[]` | Pas de tâches récurrentes planifiées par la plateforme par défaut. |
+| `backup_file` | `backup.sql` | Nom du fichier à importer, dans le bucket de sauvegardes ; avec `backup_source = "gdrive"`, l'ID du fichier sur Google Drive. Lu uniquement lorsque `enable_backup_import = true`. |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
@@ -459,37 +442,34 @@ Notez que, contrairement à la plupart des modules d'application, il n'y a
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+
+**The address in share links.** Cloudreve start avec `http://localhost` comme propre adresse. À chaque démarrage, le module remplace cette première valeur par la véritable adresse du site (`CLOUDRUN_SERVICE_URL`) afin que les liens de partage s'ouvrent pour les personnes qui les reçoivent. Une adresse que vous enregistrez vous-même sous **Site URL** sur la page d'administration n'est jamais modifiée. Si vous utilisez votre propre domaine, configurez-le ici. Pour utiliser une autre adresse dès le départ, définissez `CLOUDREVE_SITE_URL` dans `environment_variables`.
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de base [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — IAP sans identités autorisées, un runtime `gen1` avec le montage GCS Fuse requis, un `container_port`/`backup_retention_days`/`secret_propagation_delay` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'apply ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — IAP sans identités autorisées, un runtime `gen1` avec le montage GCS Fuse requis, ou un paramètre `container_port`/`backup_retention_days`/`secret_propagation_delay` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment d'un apply ou à l'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `enable_nfs` (persistance à `/cloudreve`) | `true` | Critique | Le désactiver revient à un montage GCS FUSE, qui ne peut pas héberger la base de données SQLite de Cloudreve : les écritures de journal échouent et une instance peut ne pas démarrer. Pour un périphérique de bloc, utilisez `Cloudreve_GKE`. |
-| Relocalisation binaire Dockerfile (`/usr/local/bin/cloudreve`) | Conserver tel quel | Critique | Revenir à `ENTRYPOINT ["./cloudreve"]` à l'intérieur de `/cloudreve` réintroduit l'occultation de volume : le montage de volume `/cloudreve` masque le binaire et le conteneur boucle en cas de crash avec `exec ./cloudreve: no such file or directory`. |
-| `max_instance_count` | `1` | Critique | Cloudreve n'a pas de mode multi-nœuds/clustering vérifié dans ce module ; la mise à l'échelle au-delà de 1 risque des écritures concurrentes sur le même fichier SQLite. |
-| Récupération du mot de passe administrateur | Capturer depuis `gcloud run services logs read` immédiatement après le premier démarrage | Élevé | Le mot de passe administrateur généré n'est imprimé dans les journaux du conteneur qu'une seule fois ; le manquer vous bloque l'accès au compte super-administrateur de première exécution jusqu'à ce que vous trouviez un autre chemin de récupération. |
-| `container_port` | `5212` | Élevé | Le binaire de Cloudreve écoute sur un port par défaut fixe sans câblage env/CLI pour le modifier dans ce module ; la modification de la variable ne modifie que la cible de routage de Cloud Run, ce qui interrompt la connectivité. |
-| `min_instance_count` | `1` | Moyen | La mise à l'échelle à zéro (`0`) ajoute une latence de démarrage à froid pendant que Cloudreve recharge son index à partir du volume monté, et augmente le risque de chevauchement d'instances froides/chaudes touchant momentanément le même fichier SQLite pendant un déploiement. |
-| `ingress_settings` | `all` | Moyen | Le réglage à `internal` bloque l'accès direct à l'interface utilisateur web à moins d'être précédé d'un équilibreur de charge ou d'être accédé depuis le VPC. |
-| `enable_iap` | Facultatif | Faible–Moyen | IAP ajoute une passerelle d'identité Google devant la propre connexion de Cloudreve ; sans elle, la propre authentification de Cloudreve est la seule barrière à l'internet public. |
-| `database_type` / autres variables `db_*` / `sql_*` | Laisser les valeurs par défaut | Faible | Cloudreve n'a pas de base de données SQL — toute valeur ici est une opération nulle, puisque `database_type` est fixé à `NONE` par `Cloudreve_Common`. |
-| `enable_redis` | Laisser la valeur par défaut | Faible | Forcé à `false` dans `main.tf` quelle que soit la valeur de la variable — Cloudreve n'utilise pas Redis. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `enable_nfs` (persistence at `/cloudreve`) | `true` | Critique | Désactiver cette option bascule sur un montage GCS FUSE, qui ne peut pas héberger la base de données SQLite de Cloudreve : les écritures dans le journal échouent et une instance peut ne pas démarrer. Pour un périphérique de bloc, utilisez `Cloudreve_GKE`. |
+| Dockerfile binary relocation (`/usr/local/bin/cloudreve`) | Conserver la valeur d'origine | Critique | Revenir à `ENTRYPOINT ["./cloudreve"]` dans `/cloudreve` réintroduit le masquage de volume (volume-shadowing) : le montage du volume `/cloudreve` masque le binaire et le conteneur entre dans une boucle de plantage (crash-loop) avec `exec ./cloudreve: no such file or directory`. |
+| `max_instance_count` | `1` | Critique | Cloudreve ne dispose pas d'un mode multi-nœud / clustering vérifié dans ce module ; un dimensionnement supérieur à 1 risque d'entraîner des écritures concurrentes sur le même fichier SQLite. |
+| Admin password retrieval | Récupérer depuis `gcloud run services logs read` immédiatement après le premier démarrage | Élevé | Le mot de passe administrateur généré n'est affiché qu'une seule fois dans les logs du conteneur ; le rater vous bloque l'accès au compte super-admin du premier lancement jusqu'à ce que vous trouviez une autre voie de récupération. |
+| `container_port` | `5212` | Élevé | Le binaire de Cloudreve écoute sur un port par défaut fixe sans configuration d'environnement ou CLI pour le modifier dans ce module ; changer la variable modifie uniquement la cible de routage de Cloud Run, ce qui rompt la connectivité. |
+| `min_instance_count` | `1` | Moyen | La mise à l'échelle à zéro (`0`) ajoute de la latence lors des démarrages à froid (cold-start) pendant que Cloudreve recharge son index depuis le volume monté, et augmente le risque que des instances froides et chaudes se chevauchent momentanément et touchent le même fichier SQLite lors d'un déploiement. |
+| `ingress_settings` | `all` | Moyen | Définir sur `internal` bloque l'accès direct à l'interface web, sauf si elle est placée derrière un équilibreur de charge (Load Balancer) ou consultée depuis le VPC. |
+| `enable_iap` | Optionnel | Faible–Moyen | IAP ajoute une barrière d'identité Google en amont de la connexion propre à Cloudreve ; sans cela, l'authentification native de Cloudreve constitue la seule barrière face à l'Internet public. |
+| `database_type` / other `db_*` / `sql_*` variables | Conserver les valeurs par défaut | Faible | Cloudreve n'a pas de base de données SQL — toute valeur ici est sans effet (no-op), dans la mesure où `database_type` est figé à `NONE` par `Cloudreve_Common`. |
+| `enable_redis` | Conserver la valeur par défaut | Faible | Forcé à `false` dans `main.tf` quelle que soit la valeur de la variable — Cloudreve n'utilise pas Redis. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conservation de conformité. |
 
 ---
 
-Pour le comportement de base référencé tout au long — identité de service,
-mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD,
-Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir
-d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration
-d'application spécifique à Cloudreve partagée avec la variante GKE se trouve
-dans le module `Cloudreve_Common` (`modules/Cloudreve_Common`) ; un guide `Cloudreve_Common.md` dédié n'existe pas encore dans cet ensemble de documentation — voir aussi
-**[Cloudreve_GKE](Cloudreve_GKE.md)** pour l'alternative de production
-soutenue par PVC de bloc.
+Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce document — identité de service, mise à l'échelle et concurrence, trafic entrant (ingress) et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Cloudreve partagée avec la variante GKE réside dans le module `Cloudreve_Common` (`modules/Cloudreve_Common`) ; un guide `Cloudreve_Common.md` dédié n'existe pas encore dans cette documentation — voir également **[Cloudreve_GKE](Cloudreve_GKE.md)** pour l'alternative de production basée sur un PVC de type bloc.
+
+<!-- related-guides -->
 
 ## Guides associés {#related-guides}
 

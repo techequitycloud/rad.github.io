@@ -1,28 +1,17 @@
 ---
 title: "CloudBeaver sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de CloudBeaver sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer CloudBeaver sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/CloudBeaver_CloudRun.md @ d8297b62 sha256:0724f93d819f -->
+<!-- translated-from: docs/modules/CloudBeaver_CloudRun.md @ 3ab7d334 sha256:e6b11b57ef07 -->
 
 # CloudBeaver sur Google Cloud Run {#cloudbeaver-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CloudBeaver_CloudRun.png" alt="CloudBeaver sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-CloudBeaver est un gestionnaire de bases de données web, accessible par navigateur,
-issu du projet DBeaver — une console administrative unique pour se connecter et
-interroger PostgreSQL, MySQL, SQL Server, Oracle, SQLite et de nombreux autres
-moteurs. Ce module déploie CloudBeaver sur **Cloud Run v2** au-dessus du socle
-[App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure
-Google Cloud partagée.
+CloudBeaver est un gestionnaire de bases de données web accessible depuis un navigateur, issu du projet DBeaver. Il s'agit d'une console d'administration unique pour se connecter et exécuter des requêtes sur PostgreSQL, MySQL, SQL Server, Oracle, SQLite et bien d'autres moteurs. Ce module déploie CloudBeaver sur **Cloud Run v2** par-dessus le module socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud que CloudBeaver utilise et sur la
-manière de les explorer et de les opérer depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application Cloud Run —
-identité de service, ingress et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par CloudBeaver et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour ce qui est des mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -59,17 +48,17 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Si vous l'exécutez vous-même, un petit VPS exécutant le propre conteneur de CloudBeaver coûte moins cher en espèces : une machine Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go coûte environ 24 $ par mois, ou une GCP `e2-standard-2` environ 49 $ par mois — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL géré, Secret Manager et la surveillance de RAD couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, plus la possibilité de mettre CloudBeaver en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si CloudBeaver s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à CloudBeaver dont vous n'avez besoin qu'occasionnellement que de le faire fonctionner en continu.
+Si CloudBeaver s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à CloudBeaver dont vous n'avez besoin que de temps en temps qu'à une exécution en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être invoquée comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et d'avoir stocké celles-ci en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne démantèle pas les ressources Cloud Run une par une — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 51 $ US par mois pour le maintenir en fonctionnement.** Déployez CloudBeaver, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et pour les heures où il était réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et que RAD ne gère que pour la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé CloudBeaver et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est facturé pendant cette période d'attente. Contrairement à la suppression d'un seul module, cette opération ne supprime pas les ressources Cloud Run une par une : l'ensemble du projet et tout ce qu'il contient s'arrête tout simplement.
+- **La restauration est une vérification, pas un recompilation.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est bien revenu. Étant donné qu'aucun élément n'a été individuellement détruit, cet Update retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une recompilation, et un Update ne refacture jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 51 $ par mois nécessaires pour le maintenir en marche.** Déployez CloudBeaver, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, puis supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il a réellement été actif.
+- **Ce dont vous avez besoin.** Vous devez être propriétaire du projet (et non d'un projet "apportez votre propre projet" pour lequel RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est soumise aux mêmes conditions que la création d'un nouveau projet : le solde de vos crédits achetés doit toujours atteindre le plancher du palier (100 crédits pour le palier sandbox que la plupart des études et des démos utilisent conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logicielle Cloud Storage, telle que le module la configure), ne comptez donc pas sur lui une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé CloudBeaver et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (sur Google Drive ou dans un bucket hors du projet) avant de procéder à la suppression. Pour une installation par défaut qui ne contient rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -88,49 +77,54 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'il dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-CloudBeaver s'exécute comme un conteneur JVM unique sur Cloud Run v2. Parce que
-CloudBeaver conserve tout son état dans un espace de travail persistant et ne
-provisionne aucune base de données d'application, le déploiement relie un
-ensemble délibérément restreint de services Google Cloud :
+CloudBeaver s'exécute sous la forme d'un conteneur JVM unique sur Cloud Run v2. Étant donné que CloudBeaver conserve
+tout son état dans un espace de travail persistant et ne provisionne aucune base de données applicative,
+le déploiement associe un ensemble délibérément restreint de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service JVM unique, 1 vCPU / 1 Gio par défaut, port 8978 |
-| Espace de travail persistant | Cloud Storage (GCS FUSE) | Un bucket dédié monté à `/opt/cloudbeaver/workspace` contient tout l'état de CloudBeaver |
+| Calcul | Cloud Run v2 | Service JVM unique, 1 vCPU / 1 GiB par défaut, port 8978 |
+| Espace de travail persistant | Cloud Storage (GCS FUSE) | Un bucket dédié monté sur `/opt/cloudbeaver/workspace` contient tout l'état de CloudBeaver |
 | Base de données | **Aucune provisionnée** | `database_type = "NONE"` — CloudBeaver stocke son propre état ; il *se connecte* aux bases de données que vous configurez dans l'interface utilisateur |
-| Cache et file d'attente | **Aucun** | CloudBeaver n'utilise pas Redis ; `enable_redis` est désactivé de force |
-| Secrets | Secret Manager | Aucun secret au niveau de l'application n'est généré — le compte administrateur est créé via l'assistant de configuration de première exécution |
-| Ingress | URL Cloud Run / Cloud Load Balancing | **`all` par défaut** (internet public) ; définissez `ingress_settings = "internal"` pour restreindre au VPC, ou placez-le derrière un équilibreur de charge HTTPS externe |
+| Cache & file d'attente | **Aucun** | CloudBeaver n'utilise pas Redis ; `enable_redis` est désactivé de force |
+| Secrets | Secret Manager | Mot de passe généré du premier administrateur, `cbadmin` |
+| Ingress | URL Cloud Run / Cloud Load Balancing | **`all` par défaut** (internet public) ; définissez `ingress_settings = "internal"` pour restreindre au VPC, ou placez-le derrière un LB HTTPS externe |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Aucune base de données d'application n'est provisionnée.** `database_type = "NONE"`. CloudBeaver
-  conserve ses métadonnées dans un stockage H2 embarqué à l'intérieur du volume de
-  l'espace de travail. Les bases de données qu'il *gère* sont ajoutées par un
-  opérateur dans l'interface utilisateur après le déploiement.
-- **Tout l'état réside dans un espace de travail unique adossé à GCS.** Le bucket
-  `storage` est monté via GCS FUSE à `/opt/cloudbeaver/workspace`. Perdez ou
-  remplacez ce bucket et vous perdrez chaque connexion, utilisateur et paramètre
-  enregistré.
-- **Instance unique par conception.** `min_instance_count = 1` (éviter les démarrages à froid lents
-  de la JVM) et `max_instance_count = 1` (l'espace de travail est un stockage à
-  écrivain unique). Ne **pas** augmenter `max_instance_count` — les écrivains
-  concurrents corrompent la base de données H2 embarquée.
-- **L'ingress est `all` par défaut.** Le service est accessible depuis
-  l'internet public dès la sortie de la boîte — une considération réelle pour une
-  console d'administration de base de données. Pour restreindre l'accès à l'intérieur
-  du VPC, définissez `ingress_settings = "internal"`, ou placez-le derrière un équilibreur
-  de charge HTTPS externe (et IAP) pour un accès public contrôlé.
-- **Le compte administrateur est revendiqué par le premier visiteur.** CloudBeaver
-  n'a pas d'administrateur pré-configuré — complétez l'assistant de configuration
-  immédiatement une fois le service accessible.
-- **`application_version = "latest"` passe proprement.** L'image est construite à partir de
-  `dbeaver/cloudbeaver:<version>` via un ARG de build `CLOUDBEAVER_VERSION` spécifique à
-  l'application ; épinglez une balise spécifique pour des déploiements reproductibles.
+- **Aucune base de données applicative n'est provisionnée.** `database_type = "NONE"`. CloudBeaver
+  conserve ses métadonnées dans un magasin H2 intégré au sein du volume de l'espace de travail. Les
+  bases de données qu'il *gère* sont ajoutées par un opérateur dans l'interface utilisateur après le déploiement.
+- **Tout l'état réside dans un espace de travail basé sur GCS.** Le bucket `storage` est monté via
+  GCS FUSE sur `/opt/cloudbeaver/workspace`. Si vous perdez ou remplacez ce bucket, vous perdez
+  toutes les connexions, tous les utilisateurs et tous les paramètres enregistrés.
+- **Instance unique par conception.** `min_instance_count = 1` (évite les démarrages à froid lents de la JVM)
+  et `max_instance_count = 1` (l'espace de travail est un magasin à écriture unique). Ne
+  **pas** augmenter `max_instance_count` — des écritures concurrentes corrompent la base de données H2 intégrée.
+- **L'ingress est réglé sur `all` par défaut.** Le service est accessible depuis l'internet public
+  dès sa mise en service — un point important à prendre en compte pour une console d'administration de base de données. Pour restreindre
+  l'accès au sein du VPC, définissez `ingress_settings = "internal"`, ou placez-le derrière un
+  équilibreur de charge HTTPS externe (et IAP) pour un accès public contrôlé.
+- **L'administrateur existe avant que le site ne soit accessible.** Un nouveau site démarre avec
+  l'administrateur `cbadmin` et un mot de passe généré dans Secret Manager (sortie
+  `admin_password_secret`), afin qu'aucun visiteur ne puisse se l'approprier. Un site configuré
+  au préalable conserve ses comptes et mots de passe ; pour celui-ci, ce secret n'est pas utilisé.
+- **`application_version = "latest"` désigne la version testée `26.3.1`.** L'image est construite à partir de
+  `dbeaver/cloudbeaver:<version>` via un build ARG `CLOUDBEAVER_VERSION` spécifique à l'application ;
+  pour passer à une version plus récente, définissez son tag exact.
 
 ---
+
+**Un seul conteneur utilise les données à la fois.** Lors d'une mise à jour, Cloud Run démarre la nouvelle version alors que
+l'ancienne s'exécute encore, et toutes deux écriraient dans les mêmes fichiers du bucket. Les enregistrements
+écrits pendant cette période ont été perdus lors d'un test. Un petit conteneur supplémentaire (`rad-one-owner`) évite
+cela : le nouveau conteneur attend que l'ancien se soit arrêté, de sorte que le site n'est pas accessible pendant une courte
+période lors d'une mise à jour (environ 30 à 90 secondes mesurées). Au plus un conteneur s'exécute, également avec un
+`max_instance_count` plus élevé. La **première** mise à jour d'un site antérieur à cette modification est plus longue
+(environ 3 minutes mesurées). Ne définissez pas manuellement le scaling à plus d'un conteneur et ne divisez pas
+les visiteurs entre deux versions ; consultez le guide App_CloudRun.
 
 ## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
@@ -195,14 +189,9 @@ cible doit être accessible sur le VPC.
 
 ### D. Secret Manager {#d-secret-manager}
 
-CloudBeaver ne génère **aucun secret au niveau de l'application** — il n'y a pas
-de clé de chiffrement, pas de secret JWT et pas de mot de passe de base de données
-à gérer (il n'y a pas de base de données). Le compte administrateur est créé via
-l'assistant de configuration de première exécution, et tout l'état réside dans
-l'espace de travail. Les secrets au niveau du socle (le cas échéant) suivent le
-modèle standard.
+Le mot de passe généré du premier administrateur (`cbadmin`) est stocké dans Secret Manager ; la sortie `admin_password_secret` nomme le secret. CloudBeaver ne le lit que lors du premier démarrage d'un nouvel espace de travail vide : un mot de passe modifié ultérieurement dans l'interface utilisateur n'est pas réécrit. Il n'y a pas de clé de chiffrement, de secret JWT ou de mot de passe de base de données à gérer, et tout l'état réside dans l'espace de travail.
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT"
@@ -250,35 +239,40 @@ possibilité de provisionner un test de disponibilité.
 
 ---
 
-## 3. Comportement de l'application CloudBeaver {#3-cloudbeaver-application-behaviour}
+## 3. CloudBeaver Application Behaviour {#3-cloudbeaver-application-behaviour}
 
-- **Pas de configuration de base de données au premier déploiement.** Il n'y a pas
-  de job d'initialisation de base de données ni de base de données d'application.
-  CloudBeaver initialise son propre stockage de métadonnées embarqué à l'intérieur
-  de l'espace de travail au premier démarrage.
-- **L'état est entièrement dans le volume de l'espace de travail.** La base de
-  données H2 embarquée, les connexions enregistrées, les utilisateurs gérés et la
-  configuration résident tous sous `/opt/cloudbeaver/workspace`, adossés au bucket GCS
-  `storage`. Préservez ce bucket lors des redéploiements pour conserver
-  tout l'état de CloudBeaver.
-- **Assistant de configuration de première exécution.** Lors du premier accès,
-  CloudBeaver présente un assistant de configuration pour créer la configuration
-  du serveur et le compte administrateur. Il n'y a pas d'administrateur pré-configuré
-  — quiconque termine l'assistant en premier devient l'administrateur. Faites-le
-  immédiatement et maintenez l'ingress restreint jusqu'à ce que vous l'ayez fait.
-- **Ajout de bases de données à gérer.** Après vous être connecté en tant qu'administrateur,
-  ajoutez des connexions dans l'interface utilisateur (Nouvelle connexion → choisissez
-  le pilote → fournissez l'hôte/le port/les identifiants). Pour atteindre les bases de
-  données privées sur le VPC, assurez-vous que la sortie VPC est configurée (gérée par
-  le socle).
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent
-  `/` (l'interface web de CloudBeaver), qui renvoie HTTP 200
-  une fois que la JVM a terminé son démarrage. La sonde de démarrage par défaut
-  permet un délai initial de 15 secondes plus une fenêtre de nouvelle tentative de
-  10 échecs — le démarrage de la JVM de CloudBeaver est rapide mais pas instantané.
-- **Mise à l'échelle à écrivain unique.** Gardez `max_instance_count = 1`. Le stockage
-  de l'espace de travail ne peut pas être partagé en toute sécurité par des instances
-  concurrentes.
+> **Jusqu'à 15 minutes de modifications peuvent manquer après un crash ou lors d'une sauvegarde.** La base de données en direct, avec ses
+> utilisateurs et ses connexions enregistrées, se trouve dans un bucket Cloud Storage. La base de données demande rarement elle-même que ses modifications
+> y soient stockées, c'est donc le conteneur qui s'en charge. Entre deux sauvegardes, il attend 15 secondes par Mo entamé du
+> fichier, au maximum 15 minutes. Ainsi, un nouveau site avec un petit fichier est sauvegardé toutes les 15 à 30 secondes, et un fichier
+> de plus de 60 Mo toutes les 15 minutes. Un démarrage compte comme une sauvegarde. Une sauvegarde copie le bucket, elle rate donc ce qui n'a
+> pas encore été sauvegardé. Lors de notre test, une mise au point au milieu d'un travail régulier n'a rien perdu. Pour du travail que vous ne pouvez pas répéter,
+> utilisez [CloudBeaver_GKE](CloudBeaver_GKE.md), qui conserve par défaut la base de données sur son propre disque.
+>
+> Le fichier grossit à chaque session de visiteur et ne diminue pas lors des périodes calmes ou d'un redémarrage : plus de 10 000
+> sessions ont généré 106 Mo. Chaque sauvegarde stocke l'intégralité du fichier à nouveau, et le bucket conserve les copies remplacées pendant
+> 30 jours. À raison de huit heures chargées par jour, cela représente environ 1 $ par mois pour les fichiers jusqu'à 60 Mo, et davantage au-delà.
+
+- **Aucune configuration de base de données au premier déploiement.** Il n'y a pas de job d'initialisation de base de données (db-init) ni de base de données
+  d'application. CloudBeaver initialise son propre magasin de métadonnées intégré au sein de
+  l'espace de travail au premier démarrage.
+- **L'état réside entièrement dans le volume de l'espace de travail.** La base de données H2 intégrée, les connexions enregistrées, les utilisateurs gérés et la configuration se trouvent tous sous
+  `/opt/cloudbeaver/workspace`, sauvegardés par le bucket GCS `storage`. Conservez ce
+  bucket d'un redéploiement à l'autre pour préserver l'intégralité de l'état de CloudBeaver.
+- **Première connexion.** Il n'y a pas d'assistant de configuration à terminer. Connectez-vous en tant que `cbadmin` avec le mot de passe
+  provenant du secret désigné par la sortie `admin_password_secret`, puis modifiez le mot de passe dans l'interface utilisateur.
+  Les visiteurs qui ne sont pas connectés voient tout de même l'interface mais aucune connexion, ce qui
+  correspond au comportement par défaut de CloudBeaver ; désactivez l'accès anonyme dans la page d'administration si vous ne
+  le souhaitez pas.
+- **Ajout de bases de données à gérer.** Après vous être connecté en tant qu'administrateur, ajoutez des connexions dans
+  l'interface utilisateur (New Connection → choisissez le pilote → fournissez l'hôte, le port et les identifiants). Pour atteindre
+  les bases de données privées sur le VPC, assurez-vous que l'accès sortant (egress) du VPC est configuré (géré par le socle).
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/` (l'interface web CloudBeaver),
+  laquelle renvoie HTTP 200 une fois que la JVM a terminé de démarrer. La sonde de démarrage par défaut
+  permet un délai initial de 15 secondes ainsi qu'une fenêtre de réessai de 10 échecs — le démarrage de la JVM de CloudBeaver
+  est rapide mais pas instantané.
+- **Mise à l'échelle à écriture unique (single-writer).** Maintenez `max_instance_count = 1`. Le stockage de l'espace de travail ne peut
+  pas être partagé en toute sécurité par des instances simultanées.
 - **Inspecter la configuration en cours d'exécution :**
   ```bash
   gcloud run services describe <service-name> --project "$PROJECT" --region "$REGION" \
@@ -309,14 +303,14 @@ avec son comportement standard.
 | `support_users` | `[]` | Emails auxquels sont accordés l'accès au projet et les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `cloudbeaver` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | _(défini)_ | Nom lisible par l'homme affiché dans la console. |
-| `description` | _(défini)_ | Description du service. |
-| `application_version` | `latest` | Tag de l'image CloudBeaver (construite à partir de `dbeaver/cloudbeaver:<version>`) ; épingler pour la reproductibilité. |
+| `application_name` | `cloudbeaver` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
+| `application_display_name` | _(set)_ | Nom explicite affiché dans la Console. |
+| `description` | _(set)_ | Description du service. |
+| `application_version` | `latest` | Version de CloudBeaver à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `26.3.1`, afin qu'un site ne change pas de lui-même. Pour passer à une version ultérieure, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -373,58 +367,52 @@ Notez que `enable_redis` est forcé à `false` et `database_type` est
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et
-d'explorer les ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `cloudbeaver_url` | URL du service pour l'interface web de CloudBeaver (port 8978). URL publique `run.app` sous le `ingress_settings = "all"` par défaut ; URL VPC interne lorsque défini sur `"internal"`. |
+| `cloudbeaver_url` | URL du service pour l'interface web CloudBeaver (port 8978). URL `run.app` publique sous le paramètre par défaut `ingress_settings = "all"` ; URL VPC interne lorsqu'elle est définie sur `"internal"`. |
 | `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'activé). |
-| `storage_buckets` | Buckets Cloud Storage créés (y compris le bucket de l'espace de travail). |
+| `stage_services` | Détails du service spécifiques au stage (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
+| `storage_buckets` | Buckets Cloud Storage créés (y compris le bucket d'espace de travail). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs d'initialisation (vide par défaut). |
+| `initialization_jobs` | Noms de tous les jobs d'initialisation (vides par défaut). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
 | `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (`cbadmin`). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur du socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment de la planification — un runtime `gen1` avec des montages GCS FUSE, IAP sans identités autorisées, une valeur de mémoire hors plage inférieure au seuil de 512 Mio de gen2. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'à l'apply ou à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un runtime `gen1` avec des montages GCS FUSE, l'IAP sans identités autorisées, une valeur de mémoire hors limites inférieure au plancher de 512Mi de la gen2. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| Bucket de l'espace de travail `storage` | Préserver lors des redéploiements | Critique | Le bucket contient tout l'état de CloudBeaver (base de données H2 embarquée, connexions, utilisateurs, configuration). Le supprimer ou le remplacer efface tous les paramètres. |
-| `max_instance_count` | `1` | Critique | L'espace de travail est à écrivain unique ; deux instances écrivant la base de données H2 embarquée simultanément la corrompent. |
-| Assistant de configuration de première exécution | Compléter immédiatement | Élevé | Il n'y a pas d'administrateur pré-configuré — quiconque accède à l'interface utilisateur en premier peut revendiquer le compte administrateur. |
-| `ingress_settings` | `internal` (ou LB+IAP) | Élevé | Par défaut à `all` — une console d'administration de base de données est accessible depuis l'internet public dès la sortie de la boîte, sauf si vous définissez `internal` ou la placez derrière IAP/Cloud Armor. |
-| `memory_limit` | `1Gi` (≥ 512 Mio) | Élevé | CloudBeaver est basé sur la JVM ; trop peu de mémoire provoque des arrêts OOM. gen2 rejette en dessous de 512 Mio au moment de la planification. |
-| `min_instance_count` | `1` | Moyen | La mise à l'échelle à zéro (`0`) ajoute un délai de démarrage à froid lent de la JVM sur la première requête après l'inactivité. |
-| `application_version` | Épingler un tag en production | Moyen | `latest` peut modifier la version de CloudBeaver entre les reconstructions ; épingler pour la reproductibilité. |
-| `enable_redis` / `database_type` | Laisser tel quel (désactivé / `NONE`) | Faible | CloudBeaver n'utilise ni l'un ni l'autre ; la surcharge n'a aucun avantage et n'est pas prise en charge ici. |
+| Bucket `storage` d'espace de travail | Conserver entre les redéploiements | Critique | Le bucket contient tout l'état de CloudBeaver (base de données H2 intégrée, connexions, utilisateurs, configuration). Le supprimer ou le remplacer efface tous les paramètres. |
+| `max_instance_count` | `1` | Critique | L'espace de travail n'accepte qu'un seul rédacteur ; deux instances écrivant simultanément dans le stockage H2 intégré corrompent ce dernier. |
+| Premier administrateur | Se connecter en tant que `cbadmin` et modifier le mot de passe généré | Moyen | Le mot de passe reste lisible dans Secret Manager pour toute personne ayant accès aux secrets du projet tant qu'il n'est pas modifié dans l'interface. |
+| `ingress_settings` | `internal` (ou LB+IAP) | Élevé | Défini par défaut sur `all` — une console d'administration de base de données est accessible depuis l'Internet public dès la sortie de la boîte, sauf si vous configurez `internal` ou la protégez par IAP/Cloud Armor. |
+| `memory_limit` | `1Gi` (≥ 512Mi) | Élevé | CloudBeaver est basé sur la JVM ; une mémoire insuffisante provoque des arrêts brutaux dus au manque de mémoire (OOM kills). La gen2 rejette les valeurs inférieures à 512Mi au moment du plan. |
+| `min_instance_count` | `1` | Moyen | La mise à l'échelle à zéro (`0`) ajoute un délai de démarrage à froid de la JVM sur la première requête après une période d'inactivité. |
+| `application_version` | `latest` (`26.3.1`) ou un tag exact | Moyen | Version de CloudBeaver à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `26.3.1`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez l'apply. |
+| `enable_redis` / `database_type` | Laisser tel quel (off / `NONE`) | Faible | CloudBeaver n'utilise ni l'un ni l'autre ; les remplacer n'apporte aucun avantage et n'est pas pris en charge ici. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — identité de service, mise à
-l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor,
-IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à
-CloudBeaver partagée avec la variante GKE est décrite dans
-**[CloudBeaver_Common](CloudBeaver_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité de service, dimensionnement et concurrence, trafic entrant et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à CloudBeaver partagée avec la variante GKE est décrite dans **[CloudBeaver_Common](CloudBeaver_Common.md)**.
 
 <!-- related-guides -->
 

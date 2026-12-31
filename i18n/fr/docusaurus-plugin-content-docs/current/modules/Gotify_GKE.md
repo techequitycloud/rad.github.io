@@ -1,27 +1,25 @@
 ---
-title: "Gotify sur GKE Autopilot"
+title: "Gotify on GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Gotify sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Gotify_GKE.md @ d8297b62 sha256:a3ca81cae885 -->
+<!-- translated-from: docs/modules/Gotify_GKE.md @ 3ab7d334 sha256:1d6ef8c72495 -->
 
-# Gotify sur GKE Autopilot {#gotify-on-gke-autopilot}
+# Gotify on GKE Autopilot {#gotify-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gotify_GKE.png" alt="Gotify sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Gotify est un serveur open source (licence MIT) auto-hébergé pour l'envoi et la
-réception de notifications push en temps réel. Les applications publient des messages
-via une API REST simple et les clients les reçoivent instantanément via des flux
-WebSocket. Ce module déploie Gotify sur **GKE Autopilot** au-dessus du socle
-[App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google
-Cloud et Kubernetes.
+Gotify est un serveur open-source (sous licence MIT) auto-hébergé permettant d'envoyer et de recevoir
+des notifications push en temps réel. Les applications publient des messages via une API REST simple
+et les clients les reçoivent instantanément via des flux WebSocket. Ce module déploie Gotify sur
+**GKE Autopilot** en s'appuyant sur le socle [App_GKE](App_GKE.md), qui provisionne et
+gère l'infrastructure Google Cloud et Kubernetes partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Gotify et sur la manière de
-les explorer et de les exploiter depuis la console Google Cloud et la ligne de
-commande. Pour les mécanismes communs à toutes les applications GKE — Workload
-Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC
-Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Gotify et sur la manière de les explorer
+et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à
+toutes les applications GKE — Workload Identity, entrée (ingress), mise à l'échelle automatique, CI/CD, Cloud Armor,
+IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —
+consultez le [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -58,42 +56,19 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce que ce prix n'inclut pas : les sauvegardes, les correctifs de sécurité, le renouvellement TLS et les alertes de disque plein à 2h du matin, tout ce que Cloud SQL, Secret Manager et la surveillance gérés par RAD absorbent pour vous.
 - Gotify n'a pas de version SaaS hébergée officielle — il n'est livré qu'en tant que logiciel auto-hébergé, donc le choix est vraiment "gérer un VPS vous-même" ou "laisser RAD gérer la même pile", et non RAD contre un abonnement.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien pendant la pause.
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google
-de supprimer le projet purement et simplement — la propre suppression logicielle récupérable
-de Google pendant 30 jours. Contrairement à la suppression d'un seul module, cela ne
-détruit **pas** Cloud SQL, aucune VM, ou la ressource de calcul une par une : l'ensemble du
-projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation
-est déjà déliée.
+C'est l'avantage principal d'un projet géré par RAD, et cela ne coûte rien tant qu'il est en pause.
+Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
+directement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne détruit **pas** Cloud SQL, une machine virtuelle ou la ressource de calcul une par une : l'ensemble du projet s'arrête tout simplement, et rien n'est facturé pendant cette période d'attente, puisque la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres backups.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; il ne faut donc pas compter sur la restauration comme méthode infaillible pour récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les backups appropriés des données et de la configuration de l'application, et de les avoir stockés en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces backups.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à
-Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande
-d'exécuter une mise à jour sur chaque déploiement pour confirmer que tout est revenu.
-Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources
-déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne
-facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix
-(5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun
-crédit.
+La restauration, réalisable dans un délai de 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et de rattaché son compte de facturation, puis vous invite à exécuter un Update sur chaque déploiement pour confirmer que tout est revenu en place. Comme rien n'a été détruit individuellement, cet Update détecte les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture plus jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD gère
-uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après
-cela, Google le supprime définitivement — et la restauration est admise comme la création
-d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser le seuil
-du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations
-d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement
-opérationnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), vous devez effectuer vous-même la restauration dans les 30 jours — après quoi Google supprime définitivement le projet — et la restauration est traitée de la même manière que la création d'un nouveau projet. Par conséquent, le solde de vos crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox, adapté à la plupart des études et démos, conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur
-du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement
-désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet
-— même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé
-Gotify et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google
-Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par
-défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+Une véritable lacune : les backups nocturnes sont écrits dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Gotify et souhaitez conserver ce travail, copiez un backup hors du projet (sur Google Drive ou dans un bucket externe) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -113,43 +88,29 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Gotify s'exécute comme une charge de travail web Go à binaire unique. Le déploiement
-assemble un ensemble ciblé de services Google Cloud :
+Gotify s'exécute en tant que charge de travail web Go sous forme de binaire unique. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods Go, 1 vCPU / 512 Mio de requête par défaut ; réplica unique |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — ce module n'utilise jamais SQLite intégré de Gotify |
-| Secrets | Secret Manager | Mot de passe administrateur auto-généré (`GOTIFY_DEFAULTUSER_PASS`) ; mot de passe de la base de données |
-| Build de conteneur | Cloud Build + Artifact Registry | Encapsule `ghcr.io/gotify/server` avec un point d'entrée de mappage de base de données |
+| Calcul | GKE Autopilot | Pods Go, 1 vCPU / 512 MiB de requête par défaut ; réplica unique |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — ce module n'utilise jamais le SQLite intégré de Gotify |
+| Secrets | Secret Manager | Mot de passe administrateur généré automatiquement (`GOTIFY_DEFAULTUSER_PASS`) ; mot de passe de la base de données |
+| Build de conteneur | Cloud Build + Artifact Registry | Encapsule `ghcr.io/gotify/server` avec un point d'entrée de mise en correspondance de base de données |
 | Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Valeurs par défaut judicieuses à connaître dès le départ :**
 
-- **PostgreSQL est obligatoire.** `database_type = "POSTGRES"` est la valeur par défaut du module ;
-  le mode SQLite de Gotify n'est pas utilisé.
-- **Le conteneur écoute sur le port 80.** `container_port = 80` et le point d'entrée définit
-  `GOTIFY_SERVER_PORT = 80`.
-- **Un seul réplica est la valeur par défaut sûre.** `min = max = 1`. Le bus de messages de Gotify est
-  en cours de traitement, de sorte qu'un flux client ne reçoit que les messages livrés au pod auquel il est
-  connecté. La mise à l'échelle au-delà d'un réplica sans couche de diffusion externe
-  entraîne la perte de messages pour certains abonnés.
-- **Un StatefulSet avec un PVC de bloc à `/app/data`.** Les messages résident dans PostgreSQL, mais
-  les images d'application et les plugins téléchargés sont écrits dans `/app/data`, donc
-  `stateful_pvc_enabled = true` (par défaut) monte un PVC par pod à cet endroit et la charge de travail
-  se résout en un StatefulSet. Le PVC utilise la classe de stockage `standard` (HDD) — quelques
-  petites images n'ont pas besoin de quota SSD.
-- **Le mot de passe administrateur est généré automatiquement** et stocké dans Secret Manager,
-  injecté sous la forme `GOTIFY_DEFAULTUSER_PASS`. L'administrateur initial (`admin`) est créé lors de la
-  première initialisation de la base de données uniquement.
-- **Pas de stockage d'objets ou de NFS** (`storage_buckets = []`, `enable_nfs = false`) — le PVC
-  contient le magasin d'images/plugins sur disque.
-- **L'image est construite sur mesure.** `container_image_source = "custom"` encapsule
-  `ghcr.io/gotify/server` et mappe les variables de la plateforme `DB_*` sur la configuration
-  `GOTIFY_DATABASE_*` (GORM) de Gotify ; sur GKE `DB_HOST` est `127.0.0.1` via le
-  sidecar cloud-sql-proxy. `latest` est épinglé à la base `2.9.1`.
+- **PostgreSQL est obligatoire.** `database_type = "POSTGRES"` est la valeur par défaut du module ; le mode SQLite de Gotify n'est pas utilisé.
+- **Le conteneur écoute sur le port 80.** `container_port = 80` et le point d'entrée définit `GOTIFY_SERVER_PORT = 80`.
+- **Un réplica unique est la valeur par défaut sûre.** `min = max = 1`. Le bus de messages de Gotify est interne au processus, de sorte qu'un flux client ne reçoit que les messages délivrés au pod auquel il est connecté. Un passage à l'échelle au-delà d'un seul réplica sans couche de diffusion externe (fan-out) entraîne la perte de messages pour certains abonnés.
+- **Un StatefulSet avec un PVC bloc à `/app/data`.** Les messages résident dans PostgreSQL, mais les images d'application et les plugins téléchargés sont écrits dans `/app/data`, de sorte que `stateful_pvc_enabled = true` (par défaut) y monte un PVC par pod et que la charge de travail se résout en un StatefulSet. Le PVC utilise la classe de stockage `rad-hdd-rwo` (HDD) — quelques petites images ne nécessitent pas de quota SSD. `rad-hdd-rwo` est une classe créée par le socle (`pd-standard`) ; la propre classe de GKE `standard` n'est pas utilisée, car un disque créé avec celle-ci ne peut pas faire l'objet d'un instantané (snapshot) et ne bénéficie donc d'aucune sauvegarde.
+- **La sauvegarde contient la base de données et le disque `/app/data`.** Un site doté d'une base de données SQL et de son propre disque possède un unique planning, le CronJob `SERVICE-files-export` : il sauvegarde d'abord la base de données (`backups/backup-TIME.tar.gz`), puis prend un instantané du disque et l'archive sous le même nom (`disk-backups/backup-TIME.tar.gz`). Le CronJob `SERVICE-db-export` est conservé, suspendu. Une restauration nécessite les deux archives dans le bucket de sauvegardes du nouveau site ; un objet vide `disk-backups/backup-TIME.none` lui permet de continuer sans le disque. Voir [App_GKE](App_GKE.md), Groupe 17. Le binôme a été éprouvé sur Vaultwarden ; l'exécution d'un nouveau site Gotify n'est pas décrite ici.
+- **Un site créé avant le changement de classe conserve son disque `standard`.** La classe d'un disque ne peut pas être modifiée et le module ignore ce paramètre sur un site existant. Sur un tel site, la sauvegarde de la base de données est effectuée et peut être restaurée, l'exécution s'arrête en échec avec la mention « THE DISK IS NOT IN IT », et les images et plugins présents dans `/app/data` ne sont inclus dans aucune sauvegarde. Observé sur un site Gotify doté d'un disque `standard` : job de sauvegarde de la base de données en 45 s, instantané refusé immédiatement, exécution en échec (« Failed ») avec cette phrase, archive de la base de données présente dans le bucket et lisible. La solution pour le disque consiste à créer un nouveau site.
+- **Le mot de passe administrateur est généré automatiquement** et stocké dans Secret Manager, injecté sous la forme `GOTIFY_DEFAULTUSER_PASS`. L'administrateur initial (`admin`) est créé uniquement lors de la première initialisation de la base de données.
+- **Pas de stockage d'objets ni de NFS** (`storage_buckets = []`, `enable_nfs = false`) — le PVC héberge le stockage local des images et plugins.
+- **L'image fait l'objet d'un build personnalisé.** `container_image_source = "custom"` encapsule `ghcr.io/gotify/server` et fait correspondre les variables de la plateforme `DB_*` à la configuration `GOTIFY_DATABASE_*` (GORM) de Gotify ; sur GKE, `DB_HOST` correspond à `127.0.0.1` via le sidecar cloud-sql-proxy. `latest` épingle la version sur la base `2.9.1`.
 
 ---
 
@@ -160,41 +121,33 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont signalés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — la charge de travail Gotify {#a-gke-autopilot--the-gotify-workload}
+### A. GKE Autopilot — the Gotify workload {#a-gke-autopilot--the-gotify-workload}
 
-Les pods Gotify sont planifiés sur Autopilot, qui facture le CPU/la mémoire que les pods
-demandent réellement. Le module conserve un seul réplica afin que le bus de messages
-interne livre à chaque client connecté.
+Les pods Gotify sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement demandés par les pods. Le module conserve un unique réplica afin que le bus de messages en mémoire distribue les messages à tous les clients connectés.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge de travail Gotify pour les pods et
-  les événements. Kubernetes Engine → Services et Ingress affiche l'adresse IP externe.
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail Gotify pour les pods et les événements. Kubernetes Engine → Services & Ingress affiche l'IP externe.
 - **CLI :**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
-  kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
+  kubectl logs -n "$NAMESPACE" statefulset/<service-name> --tail=100
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail.
+Consultez [App_GKE](App_GKE.md) pour savoir comment l'Autopilot, la mise à l'échelle et le type de charge de travail sont gérés.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Gotify stocke toutes les données d'application (messages, applications, clients, utilisateurs) dans une
-instance gérée de Cloud SQL pour PostgreSQL 15. Les pods l'atteignent en privé via le
-sidecar **Cloud SQL Auth Proxy** (bouclage `127.0.0.1`) ; aucune IP publique n'est exposée. Lors du
-premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application ; Gotify
-applique ensuite son propre schéma via l'auto-migration GORM au premier démarrage.
+Gotify stocke toutes les données de l'application (messages, applications, clients, utilisateurs) dans une instance gérée Cloud SQL for PostgreSQL 15. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** (boucle locale [loopback] `127.0.0.1`) ; aucune adresse IP publique n'est exposée. Lors du premier apply, un job d'initialisation crée la base de données de l'application et le rôle associé ; Gotify applique ensuite son propre schéma via la migration automatique de GORM au premier démarrage.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags) et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe sont tous dans les
-[Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes et
-la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent tous dans la section [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -224,20 +177,18 @@ met en miroir la base amont dans Artifact Registry pour éviter les limites de d
   gcloud artifacts repositories list --project "$PROJECT"
   ```
 
-### E. Réseau et ingress {#e-networking--ingress}
+### E. Networking & ingress {#e-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une adresse IP externe de Cloud Load Balancing. Un
-domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être
-réservée afin que l'adresse survive aux redéploiements.
+Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée pour que l'adresse persiste lors des redéploiements.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour plus de détails sur les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
 ### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
@@ -312,20 +263,20 @@ spécifiques ou notables pour Gotify sont listés ; toutes les autres entrées s
 | `application_version` | `latest` | Tag d'image ; `latest` se résout en la base épinglée `2.9.1`. Épinglez une version en production. |
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `container_image_source` | `custom` | `custom` construit l'image wrapper de mappage de base de données ; `prebuilt` déploie une URI d'image que vous configurez. |
-| `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | Requêtes et limites CPU/mémoire par pod. |
+| `container_image_source` | `custom` | `custom` construit l'image du wrapper de mappage de base de données ; `prebuilt` déploie un URI d'image que vous configurez. |
+| `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | Requêtes et limites de CPU/mémoire par pod. |
 | `container_port` | `80` | Gotify écoute sur le port 80. |
-| `min_instance_count` | `1` | HPA minReplicas. |
-| `max_instance_count` | `1` | HPA maxReplicas. Maintenez à 1 — le bus de messages interne au processus ne se diffuse pas entre les pods. |
+| `min_instance_count` | `1` | minReplicas du HPA. |
+| `max_instance_count` | `1` | maxReplicas du HPA. Conserver à 1 — le bus de messages en mémoire ne se répartit pas sur plusieurs réplicas (pods). |
 | `workload_type` | `null` → `StatefulSet` | Se résout en un StatefulSet car le PVC est activé. |
-| `stateful_pvc_enabled` | `true` | PVC par pod pour le stockage des images/plugins téléchargés ; sans cela, ces fichiers sont perdus à chaque redémarrage. |
-| `stateful_pvc_mount_path` | `/app/data` | Où Gotify écrit les images et les plugins. |
-| `stateful_pvc_storage_class` | `standard` | HDD ; évite le quota SSD régional. |
-| `timeout_seconds` | `300` | Durée maximale de la requête ; augmentez pour les flux de longue durée. |
+| `stateful_pvc_enabled` | `true` | PVC par pod pour le stockage des images et plugins importés ; sans cela, ces fichiers sont perdus à chaque redémarrage. |
+| `stateful_pvc_mount_path` | `/app/data` | Emplacement où Gotify écrit les images et les plugins. |
+| `stateful_pvc_storage_class` | `rad-hdd-rwo` | HDD (`pd-standard`) ; évite le quota de SSD régional. Ne définissez pas `standard` : un disque de cette classe ne peut pas faire l'objet d'un instantané (snapshot) et n'est donc inclus dans aucune sauvegarde (voir la Vue d'ensemble). |
+| `timeout_seconds` | `300` | Durée maximale des requêtes ; à augmenter pour les flux de longue durée. |
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy pour la connectivité. |
 | `enable_image_mirroring` | `true` | Mettre en miroir `ghcr.io/gotify/server` dans Artifact Registry. |
 
@@ -338,16 +289,16 @@ spécifiques ou notables pour Gotify sont listés ; toutes les autres entrées s
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 6 — Backend et cluster GKE {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Comment le service Kubernetes est exposé. |
-| `session_affinity` | `None` | Correct pour Gotify sans état — aucune session par pod n'est requise. |
-| `namespace_name` | `""` | Auto-généré si vide. |
-| `network_tags` | `[]` | Tags réseau de nœud/pod pour les règles de pare-feu. |
-| `termination_grace_period_seconds` | `30` | Secondes à attendre après SIGTERM avant SIGKILL. |
-| `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du service Kubernetes. |
+| `session_affinity` | `None` | Adapté à un Gotify sans état (stateless) — aucune session par réplica (pod) n'est requise. |
+| `namespace_name` | `""` | Généré automatiquement si vide. |
+| `network_tags` | `[]` | Tags réseau pour les nœuds/pods destinés aux règles de pare-feu. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
+| `termination_grace_period_seconds` | `30` | Nombre de secondes à attendre après SIGTERM avant d'envoyer SIGKILL. |
+| `enable_network_segmentation` | `false` | Créer des ressources NetworkPolicy Kubernetes. |
 
 ### Groupe 8 — Quota de ressources {#group-8--resource-quota}
 
@@ -381,11 +332,13 @@ spécifiques ou notables pour Gotify sont listés ; toutes les autres entrées s
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires aux côtés de Gotify. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md).
+Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -429,17 +382,17 @@ Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements. |
 
-### Groupe 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
+### Group 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
 
-> **Avertissement :** L'activation d'IAP nécessite une authentification d'identité Google pour **toutes**
-> les requêtes entrantes, y compris les appels d'API d'envoi/réception par jeton uniquement. N'activez IAP que lorsque
-> ces appelants peuvent également transporter une identité Google.
+> **Avertissement :** L'activation d'IAP requiert une authentification d'identité Google pour **toutes** les requêtes entrantes, y compris les appels d'API d'envoi/réception basés uniquement sur des jetons. N'activez IAP que si ces appelants peuvent également porter une identité Google.
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google devant Gotify. |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
-| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Obligatoire lorsque IAP est activé (sensible). |
+| `enable_iap` | `false` | Exiger une connexion Google devant Gotify. |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
+| `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque IAP est activé (sensible). |
+
+> Une personne autorisée dans une application avec IAP passe également la connexion Google des autres applications avec IAP dans le même projet : n'en mettez qu'une par projet, ou les mêmes personnes dans toutes. Pour en savoir plus, consultez [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -459,10 +412,9 @@ Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de
-localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
@@ -472,43 +424,39 @@ localiser et d'explorer les ressources en cours d'exécution.
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
 | `project_id` / `deployment_id` | ID de projet / suffixe de déploiement. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom de la base de données de l'application / rôle. |
+| `database_name` / `database_user` | Nom / rôle de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
-| `storage_buckets` | Buckets Cloud Storage créés (vide pour Gotify). |
+| `storage_buckets` | Buckets Cloud Storage créés (vides pour Gotify). |
 | `container_image` | Image déployée. |
 | `cicd_enabled` / `github_repository_url` | Statut CI/CD et dépôt connecté. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt (réexécuter apply sur un nouveau cluster inline). |
+| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e) (relancez apply sur un nouveau cluster intégré). |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
-> **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur du socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment de la planification — IAP sans identités autorisées, `min > max` réplicas, `enable_cloudsql_volume` avec `database_type = "NONE"`, un `backup_retention_days` hors plage, des unités de mémoire de quota non binaires. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration via le moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment du plan — IAP sans identités autorisées, répliques `min > max`, `enable_cloudsql_volume` avec `database_type = "NONE"`, `backup_retention_days` hors limites, unités de mémoire de quota non binaires. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `max_instance_count` | `1` | Critique | La mise à l'échelle au-delà de 1 sans diffusion externe entraîne la perte de messages pour les clients diffusant depuis d'autres pods (bus de messages interne au processus). |
-| `application_database_name` / `application_database_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/le rôle et détruit tous les messages. |
-| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans sauvegarde valide fait échouer le job d'importation. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers nus sont des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `container_port` | `80` | Élevé | Gotify écoute sur le port 80 ; un port non concordant fait échouer la sonde de démarrage et le pod ne devient jamais Prêt. |
-| `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy est requis pour la connectivité PostgreSQL ; sa désactivation est bloquée par une protection au moment de la planification lorsque `database_type` est défini. |
-| `min_instance_count` | `1` | Élevé | GKE exige min ≥ 1 ; maintenir 1 garantit que le service est toujours accessible. |
-| `enable_iap` | uniquement lorsque les appelants portent une identité | Élevé | IAP bloque les appels d'API d'envoi/réception par jeton uniquement. |
-| `GOTIFY_DEFAULTUSER_PASS` (auto-généré) | Changer le mot de passe administrateur après la première connexion | Élevé | Le mot de passe d'amorçage ne s'applique qu'à la première initialisation ; le laisser inchangé est une exposition permanente des identifiants. |
-| `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'expulser le pod pendant la maintenance, ce qui interrompt les flux en direct. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `max_instance_count` | `1` | Critique | Un passage à une échelle supérieure à 1 sans répartition externe (fan-out) entraîne la perte des messages pour les clients effectuant du streaming depuis d'autres pods (bus de messages intra-processus). |
+| `application_database_name` / `application_database_user` | Dééfini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/le rôle et détruit tous les messages. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activation sans sauvegarde valide fait échouer le job d'importation. Sans l'archive disque du même nom (ou l'objet `.none` vide), le pod ne démarre pas. |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Des nombres entiers bruts correspondent à des octets et bloquent toute planification de pod dans l'espace de noms. |
+| `container_port` | `80` | Élevé | Gotify écoute sur le port 80 ; un port incorrect fait échouer la sonde de démarrage et le pod ne devient jamais Ready. |
+| `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy est requis pour la connectivité PostgreSQL ; sa désactivation est bloquée par une protection au moment du plan lorsque `database_type` est défini. |
+| `min_instance_count` | `1` | Élevé | GKE exige un minimum ≥ 1 ; conserver 1 garantit que le service est toujours accessible. |
+| `enable_iap` | uniquement lorsque les appelants portent une identité | Élevé | L'IAP bloque les appels d'API d'envoi/réception basés uniquement sur des jetons. |
+| `GOTIFY_DEFAULTUSER_PASS` (généré automatiquement) | Changer le mot de passe administrateur après la première connexion | Élevé | Le mot de passe d'amorçage ne s'applique que lors de la première initialisation ; le laisser inchangé constitue une exposition permanente des identifiants. |
+| `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'évincer le pod pendant la maintenance, ce qui interrompt les flux en direct. |
+| `backup_retention_days` | `7` (à augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La
-configuration d'application spécifique à Gotify partagée avec la variante Cloud Run est
-décrite dans **[Gotify_Common](Gotify_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, équilibrage de charge et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Gotify partagée avec la variante Cloud Run est décrite dans **[Gotify_Common](Gotify_Common.md)**.
 
 <!-- related-guides -->
 

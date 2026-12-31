@@ -1,26 +1,26 @@
 ---
 title: "Gotify sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Gotify sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Gotify sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Gotify_CloudRun.md @ d8297b62 sha256:c4661e8496f2 -->
+<!-- translated-from: docs/modules/Gotify_CloudRun.md @ 3ab7d334 sha256:0375ad94a07f -->
 
 # Gotify sur Google Cloud Run {#gotify-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gotify_CloudRun.png" alt="Gotify sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Gotify_CloudRun.png" alt="Gotify on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Gotify est un serveur open-source (licence MIT), auto-hébergé, pour l'envoi et la réception
-de notifications push en temps réel. Les applications publient des messages via une API REST simple et
+Gotify est un serveur open source (sous licence MIT) auto-hébergé permettant d'envoyer et de recevoir
+des notifications push en temps réel. Les applications publient des messages via une API REST simple et
 les clients les reçoivent instantanément via des flux WebSocket. Ce module déploie Gotify sur
-**Cloud Run v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui
+**Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui
 provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Gotify et sur la manière de les explorer et de les exploiter
-depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à
-toutes les applications Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle
+Ce guide se concentre sur les services cloud utilisés par Gotify et sur la manière de les explorer
+et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à
+toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle
 et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
 sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+[guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -55,35 +55,19 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce que ce prix n'inclut pas : les sauvegardes, les correctifs de sécurité, le renouvellement TLS et les pages "disque plein" à 2h du matin, tout ce que Cloud SQL, Secret Manager et la surveillance gérés par RAD absorbent pour vous.
 - Gotify n'a pas de version SaaS hébergée officielle — il n'est livré qu'en tant que logiciel auto-hébergé, donc le choix est vraiment "gérer un VPS vous-même" ou "laisser RAD gérer la même pile", et non RAD contre un abonnement.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien lorsqu'il est en pause.
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le
-projet purement et simplement — la suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression d'un module,
-cela ne **détruit pas** Cloud SQL, aucune VM, ou la ressource de calcul une par une : l'ensemble du
-projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà
-déliée.
+C'est l'avantage phare d'un projet géré par RAD, et cela ne coûte rien pendant qu'il est en pause.
+Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
+purement et simplement le projet (suppression logique récupérable de 30 jours propre à Google). Contrairement à la suppression d'un module, cela ne détruit **pas** Cloud SQL, ni aucune machine virtuelle, ni aucune ressource de calcul une par une : tout le projet s'arrête simplement, et rien n'est facturé pendant qu'il est en attente, puisque la facturation est déjà dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; il ne faut donc pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le
-projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour
-confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve
-les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
+La restauration, dans un délai de 30 jours et effectuée uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update trouve les mêmes ressources déjà présentes ; il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture jamais à nouveau les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut pour cela : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez
-le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours dépasser
-le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart
-des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non un projet pour lequel RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours (passé ce délai, Google le supprime définitivement), et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours respecter le plancher du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démonstrations conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Gotify et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un compartiment (bucket) situé à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Gotify et que vous souhaitez conserver ce travail, copiez une sauvegarde à l'extérieur (sur Google Drive ou dans un compartiment situé en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -176,25 +160,20 @@ entre les envois de messages.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et
 la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Gotify stocke toutes les données d'application (messages, applications, clients, utilisateurs) dans une
-instance gérée de Cloud SQL pour PostgreSQL 15. Le service se connecte en privé via
-le **Cloud SQL Auth Proxy** via un socket Unix ; aucune IP publique n'est exposée. Lors du premier
-déploiement, un job d'initialisation crée la base de données et le rôle de l'application ; Gotify applique ensuite
-son propre schéma via l'auto-migration GORM lors du premier démarrage.
+Gotify stocke toutes les données de l'application (messages, applications, clients, utilisateurs) dans une instance Cloud SQL for PostgreSQL 15 gérée. Le service se connecte en mode privé via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application ; Gotify applique ensuite son propre schéma via l'auto-migration GORM lors du premier démarrage.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
-[Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion,
-les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -360,12 +339,14 @@ spécifiques ou notables pour Gotify sont listés ; toutes les autres entrées s
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
+Intégration Cloud Build / Cloud Deploy standard pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -393,16 +374,16 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Fixe — Gotify utilise PostgreSQL géré. |
+| `database_type` | `POSTGRES_15` | Fixé — Gotify utilise PostgreSQL géré. |
 | `application_database_name` | `gotify` | Nom de la base de données. Immuable après le premier déploiement. |
-| `application_database_user` | `gotify` | Rôle de l'application. Mot de passe auto-généré dans Secret Manager. |
+| `application_database_user` | `gotify` | Rôle applicatif. Mot de passe généré automatiquement dans Secret Manager. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
-| `enable_postgres_extensions` / `postgres_extensions` | désactivé | Extensions PostgreSQL facultatives. |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
+| `enable_postgres_extensions` / `postgres_extensions` | off | Extensions PostgreSQL optionnelles. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application apporte sa propre liste d'extensions de base de données. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -440,12 +421,11 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les
-ressources en cours d'exécution.
+Obtenues lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -457,6 +437,7 @@ ressources en cours d'exécution.
 | `storage_buckets` | Buckets Cloud Storage créés (vide pour Gotify). |
 | `container_image` | Image déployée. |
 | `cicd_enabled` / `github_repository_url` | Statut CI/CD et dépôt connecté. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 

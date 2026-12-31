@@ -1,27 +1,17 @@
 ---
 title: "Flowise sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Flowise sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Flowise sur Google Cloud Run avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Flowise_CloudRun.md @ d8297b62 sha256:5326f268a514 -->
+<!-- translated-from: docs/modules/Flowise_CloudRun.md @ 3ab7d334 sha256:896c4c150c72 -->
 
 # Flowise sur Google Cloud Run {#flowise-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Flowise_CloudRun.png" alt="Flowise sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Flowise est un constructeur de flux de travail visuels d'IA open source qui permet aux
-non-développeurs d'assembler des pipelines d'IA LangChain et LlamaIndex via une
-interface glisser-déposer. Ce module déploie Flowise sur **Cloud Run v2** sur la base
-de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure Google Cloud partagée.
+Flowise est un constructeur de flux de travail d'IA visuel open-source qui permet à des non-développeurs d'assembler des pipelines d'IA LangChain et LlamaIndex via une interface de glisser-déposer. Ce module déploie Flowise sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Flowise et sur la façon de
-les explorer et de les exploiter depuis la console Google Cloud et la ligne de
-commande. Pour les mécanismes communs à chaque application Cloud Run — identité de
-service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD,
-Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de
-vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Flowise et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité du service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — consultez le [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -70,17 +60,17 @@ Le prix de Flowise Cloud a été lu sur sa propre page de tarification le 8 octo
 - **Flowise Cloud est la comparaison fixe ; un serveur autogéré est la comparaison flexible.** Sur votre propre machine Hetzner ou DigitalOcean (2 vCPU/4 Go, environ 24 $/mois) ou une instance GCP Compute Engine e2-standard-2 (2 vCPU/8 Go, environ 49 $/mois), vous paieriez moins en espèces que l'une ou l'autre option, mais vous géreriez vous-même le système d'exploitation, la base de données, les sauvegardes, les correctifs de sécurité et les mises à niveau — exactement ce que les services Cloud SQL, Secret Manager et de surveillance gérés par RAD font pour vous.
 - **Un serveur bon marché est bon marché jusqu'à ce que quelque chose tombe en panne.** Sur RAD, les sauvegardes, la récupération à un instant précis, la rotation des mots de passe via Secret Manager, ainsi que la journalisation et la surveillance proviennent de Google Cloud par défaut. Sur votre propre serveur, ou sur un plan hébergé à prix fixe sans contrôle de l'infrastructure, chacun de ces éléments est un travail que quelqu'un doit encore faire ou une limite que vous ne pouvez pas modifier.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez-le gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Flowise s'exécute dans **un projet géré par RAD pour vous**, vous avez une option au-delà de la mise à l'échelle : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à un déploiement dont vous n'avez besoin qu'occasionnellement — pour étudier en vue d'une certification, une démo, un besoin saisonnier — que de le faire fonctionner en continu.
+Si Flowise s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une option allant au-delà de la réduction d'échelle : **supprimer l'intégralité du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un déploiement dont vous n'avez besoin que de temps en temps — préparation d'une certification, démo, besoin saisonnier — que de le faire tourner en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration. La restauration ne peut donc pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de supprimer le projet, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne le supprime pas immédiatement : il le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, la VM ou Cloud Run un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 183 $ US par mois de maintien en fonctionnement.** Déployez Flowise, utilisez-le pour une session, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il était réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne le supprime pas immédiatement : il le conserve, récupérable, pendant 30 jours et, la facturation étant déjà dissociée, aucun frais n'est généré pendant cette attente. Contrairement à la suppression d'un seul module, cette opération ne supprime pas Cloud SQL, la VM ou Cloud Run un par un — c'est tout le projet, ainsi que tout ce qu'il contient, qui s'arrête simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à exécuter **Update** (Mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification, non d'une reconstruction, et une mise à jour ne refacture jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Un mois d'utilisation occasionnelle peut donc coûter quelques dollars, et non les 183 $ US par mois nécessaires pour le maintenir en marche.** Déployez Flowise, utilisez-le pour une session, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet personnel/BYO pour lequel RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est traitée comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox que la plupart des études ou démos utilisent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune importante : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -151,24 +141,20 @@ Flowise s'exécute comme un service Cloud Run v2 qui s'adapte automatiquement en
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement
 d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Flowise stocke toutes les données de l'application (définitions de flux, identifiants, exécutions) dans une
-instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé via le
-**Cloud SQL Auth Proxy** sur un socket Unix (pas d'IP publique). Lors du premier déploiement, un
-job d'initialisation crée la base de données et l'utilisateur de l'application.
+Flowise stocke toutes les données de l'application (définitions de flux, identifiants, exécutions) dans une instance Cloud SQL pour PostgreSQL 15 managée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'IP publique). Lors du premier déploiement, un job d'initialisation crée la base de données et l'utilisateur de l'application.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les drapeaux, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags), les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les
-[Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le
-modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
@@ -227,34 +213,16 @@ Monitoring, avec des tests de disponibilité et des règles d'alerte optionnels.
 
 ---
 
-## 3. Comportement de l'application Flowise {#3-flowise-application-behaviour}
+## 3. Flowise Application Behaviour {#3-flowise-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`) utilisant l'image
-  `postgres:15-alpine` crée la base de données et l'utilisateur Flowise et accorde
-  les privilèges avant le démarrage du service. Il est idempotent et peut être réexécuté en toute sécurité.
-- **Sonde de santé.** Les sondes de démarrage et de vivacité ciblent le point de terminaison de santé dédié de Flowise
-  `/api/v1/ping`, qui renvoie HTTP 200 lorsque l'application est
-  prête. La sonde de démarrage alloue jusqu'à 5 minutes de budget de démarrage (30 échecs
-  × intervalle de 10 secondes) pour tenir compte de l'initialisation de la base de données au premier démarrage.
-- **Connexion administrateur.** Le nom d'utilisateur administrateur initial est configurable via `flowise_username`
-  (par défaut `admin`). Le mot de passe administrateur est auto-généré et stocké dans Secret
-  Manager ; récupérez-le avec :
-  ```bash
-  gcloud secrets versions access latest \
-    --secret=<resource_prefix>-flowise-password --project "$PROJECT"
-  ```
-- **Remappage des variables de la base de données.** `flowise-entrypoint.sh` mappe inconditionnellement
-  `DB_HOST`, `DB_USER`, `DB_NAME` et `DB_PASSWORD` (injectés par la plateforme)
-  vers `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_NAME` et `DATABASE_PASSWORD`
-  au démarrage du conteneur. Ne définissez pas les variables `DATABASE_*` directement.
-- **Stockage de fichiers GCS.** `STORAGE_TYPE=gcs` et `GCLOUD_PROJECT` sont toujours injectés.
-  Flowise écrit les fichiers téléchargés dans le bucket GCS auto-provisionné. La surcharge de
-  `STORAGE_TYPE` entraîne l'écriture des téléchargements dans le stockage éphémère de Cloud Run et
-  leur perte à chaque nouvelle révision.
-- **Considérations multi-instances.** Flowise stocke l'état d'exécution des flux en mémoire.
-  L'exécution de plus d'une instance sans Redis entraîne l'échec des exécutions de flux lorsque
-  les requêtes sont équilibrées vers une instance différente. Gardez `max_instance_count = 1`
-  sauf si Redis est configuré.
+- **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`) utilisant l'image `postgres:15-alpine` crée la base de données et l'utilisateur Flowise et accorde les privilèges avant que le service ne démarre. Il est idempotent et peut être relancé en toute sécurité.
+- **Sonde de santé.** Les sondes de démarrage et de vivacité ciblent l'endpoint de santé dédié de Flowise `/api/v1/ping`, qui renvoie HTTP 200 lorsque l'application est prête. La sonde de démarrage alloue un budget de démarrage maximal de 5 minutes (30 échecs × intervalle de 10 secondes) pour accommoder l'initialisation de la base de données au premier démarrage.
+- **Premier compte.** Le module crée le premier compte, le propriétaire du site, avant que le site ne soit public : connectez-vous avec `admin_email` (par défaut `admin@example.com`) et le mot de passe généré dans Secret Manager (sortie `admin_password_secret`). `flowise_username` n'est que son nom d'affichage. Sans cela, le premier utilisateur à s'être inscrit sur Flowise devenait propriétaire d'un nouveau site. Un site disposant déjà d'un compte n'est jamais modifié et Flowise n'accepte aucune seconde inscription.
+- **Remappage des variables de base de données.** `flowise-entrypoint.sh` mappe inconditionnellement `DB_HOST`, `DB_USER`, `DB_NAME` et `DB_PASSWORD` (injectées par la plateforme) vers `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_NAME` et `DATABASE_PASSWORD` au démarrage du conteneur. Ne définissez pas directement les variables `DATABASE_*`.
+- **Stockage de fichiers GCS.** `STORAGE_TYPE=gcs` et `GCLOUD_PROJECT` sont toujours injectées. Flowise écrit les fichiers importés dans le bucket GCS provisionné automatiquement. Redéfinir `STORAGE_TYPE` entraîne l'écriture des imports dans le stockage éphémère de Cloud Run, qui seront perdus à chaque nouvelle révision.
+- **Considérations relatives au multi-instance.** Flowise stocke l'état d'exécution des flux en mémoire. L'exécution de plusieurs instances sans Redis entraîne l'échec des exécutions de flux lorsque les requêtes sont réparties sur une autre instance. Conservez `max_instance_count = 1` sauf si Redis est configuré.
+
+**Liens dans les e-mails.** Flowise intègre sa propre adresse (`APP_URL`) dans les invitations et les e-mails de mot de passe oublié, et n'envoie rien sans elle. Le conteneur prend l'adresse du site. Si vous utilisez votre propre nom de domaine, définissez `APP_URL` dans `environment_variables`. Le serveur de messagerie lui-même dépend de vous : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` et `SENDER_EMAIL`.
 
 ---
 
@@ -277,15 +245,16 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses e-mail ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `flowise` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `application_name` | `flowise` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
 | `application_display_name` | `Flowise` | Nom convivial affiché dans la console. |
-| `application_description` | _(défini)_ | Description du service. |
+| `application_description` | _(set)_ | Description du service. |
 | `application_version` | `latest` | Tag de version de l'image Flowise. |
-| `flowise_username` | `admin` | Nom d'utilisateur administrateur Flowise injecté comme `FLOWISE_USERNAME`. Modifier avant d'exposer publiquement. |
+| `flowise_username` | `admin` | Nom d'affichage du premier compte. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de connexion du premier compte, créé avec le mot de passe généré. Utilisé uniquement sur un nouveau site. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -321,20 +290,25 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Cadence de notification de rotation. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Conservation ; augmentez cette valeur pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restauration à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site dans lequel vous restaurez : `{ FLOWISE_SECRETKEY_OVERWRITE = "the old site's key" }`. Voir ci-dessous. |
 
-### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
+**La clé des identifiants enregistrés.** Flowise chiffre chaque identifiant enregistré (clés API des fournisseurs de modèles et d'outils) avec `FLOWISE_SECRETKEY_OVERWRITE`, que ce module génère et conserve dans le secret nommé par la sortie `data_key_secrets`. La clé ne figure pas dans une sauvegarde. Sur un site doté d'une autre clé, les identifiants sont répertoriés mais vides, et Flowise ne signale aucune erreur. Chaque sauvegarde consigne donc une empreinte de la clé, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la clé là où vous gardez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`), et transmettez-la au site dans lequel vous restaurez lors de son premier déploiement via `restore_data_keys`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide du socle, « Clés après une restauration ».
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+
+Intégration Cloud Build / Cloud Deploy standard d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -410,67 +384,64 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les
-ressources en cours d'exécution.
+Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
+| `data_key_secrets` | Le secret qui contient la clé des identifiants enregistrés. Absent d'une sauvegarde ; conservez sa valeur avec vos copies de sauvegarde. |
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
 | `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `stage_services` | URL du service spécifiques à l'environnement (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du balanceur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager contenant le mot de passe de la base de données. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données (sensible). |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration. |
+| `initialization_jobs` | Noms des jobs d'installation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `cicd_configuration` | État et détails de la CI/CD. |
 | `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails du dépôt CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation des audits et état de CMEK. |
+| `admin_password_secret` | Secret Secret Manager avec le mot de passe généré du premier compte |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si erroné |
+| Paramètre | Valeur par défaut judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Flowise nécessite PostgreSQL ; MySQL/`NONE` interrompt le démarrage. |
+| `database_type` | `POSTGRES_15` | Critique | Flowise nécessite PostgreSQL ; MySQL/`NONE` empêche le démarrage. |
 | `enable_cloudsql_volume` | `true` | Critique | Sans le sidecar Auth Proxy, la connexion à la base de données est refusée. |
-| `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans fichier de sauvegarde valide fait échouer le job d'importation. |
-| `flowise_username` | changer de `admin` | Élevé | Le nom d'utilisateur par défaut est publiquement connu ; combiné à un mot de passe deviné, il accorde un accès complet à tous les flux IA. |
-| `FLOWISE_SECRETKEY_OVERWRITE` | laisser non défini après le premier déploiement | Élevé | La modification ou la suppression de ceci après le premier déploiement brouille de manière permanente toutes les clés API LLM stockées et les identifiants de magasin de vecteurs. |
-| `memory_limit` | `1Gi` | Élevé | En dessous de 512 Mio, le processus Node.js est tué par manque de mémoire au démarrage. La production avec de grands graphes de flux nécessite 2 Gio. |
-| `max_instance_count` | `1` (sans Redis) | Élevé | Plusieurs instances sans magasin Redis partagé entraînent l'échec des exécutions de flux lorsque les requêtes sont acheminées vers une instance différente. |
-| `STORAGE_TYPE` | `gcs` (par défaut) | Élevé | La surcharge vers autre chose écrit les téléchargements dans un stockage éphémère, perdu à chaque nouvelle révision. |
-| `ingress_settings` | restreindre pour l'interface d'administration | Élevé | La valeur par défaut `all` autorise le trafic de n'importe quelle source ; définir sur `internal-and-cloud-load-balancing` pour restreindre. |
-| `enable_iap` | activer pour l'interface d'administration | Élevé | L'interface utilisateur de Flowise est autrement publiquement accessible sans authentification. |
-| `min_instance_count` | `1` | Moyen | `0` provoque des démarrages à froid de 10 à 20 s qui dépassent fréquemment les délais d'expiration des clients LLM en aval. |
-| `enable_redis` | activer avec >1 instance | Moyen | Requis pour l'état de session/file d'attente partagé entre plusieurs instances. |
-| `startup_probe.failure_threshold` | `30` (par défaut) | Moyen | La réduction en dessous de 10 entraîne le redémarrage du conteneur par Cloud Run avant que Flowise n'ait terminé son initialisation de la base de données au premier démarrage. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `application_database_name` / `_user` | à définir une seule fois | Critique | Immuable après le premier apply ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Activer sans fichier de sauvegarde valide fait échouer le job d'importation. |
+| `admin_email` | votre propre adresse | Moyen | Le premier compte se connecte avec cette adresse et le mot de passe généré ; modifiez les deux dans votre profil après la première connexion. |
+| `FLOWISE_SECRETKEY_OVERWRITE` | laisser non défini après le premier apply | Élevé | Modifier ou supprimer ceci après le premier apply brouille définitivement toutes les clés API LLM et tous les identifiants de vector-store enregistrés. |
+| `memory_limit` | `1Gi` | Élevé | En dessous de 512Mi, le processus Node.js est arrêté par manque de mémoire (OOM-killed) au démarrage. La production avec de grands graphes de flux nécessite 2Gi. |
+| `max_instance_count` | `1` (sans Redis) | Élevé | Des instances multiples sans stockage Redis partagé font échouer l'exécution des flux lorsque les requêtes sont acheminées vers une autre instance. |
+| `STORAGE_TYPE` | `gcs` (par défaut) | Élevé | Remplacer par autre chose écrit les téléversements sur le stockage éphémère, qui sont perdus à chaque nouvelle révision. |
+| `ingress_settings` | restreindre pour l'interface d'administration | Élevé | Le paramètre par défaut `all` autorise le trafic provenant de n'importe quelle source ; définissez sur `internal-and-cloud-load-balancing` pour restreindre. |
+| `enable_iap` | activer pour l'interface d'administration | Élevé | L'interface utilisateur de Flowise est sinon accessible publiquement sans authentification. |
+| `min_instance_count` | `1` | Moyen | `0` provoque des démarrages à froid de 10 à 20 s qui dépassent fréquemment les délais d'attente des clients LLM en aval. |
+| `enable_redis` | activer avec > 1 réplica | Moyen | Requis pour partager l'état de la session/file d'attente entre plusieurs instances. |
+| `startup_probe.failure_threshold` | `30` (par défaut) | Moyen | Réduire en dessous de 10 amène Cloud Run à redémarrer le conteneur avant que Flowise n'ait terminé l'initialisation de sa base de données au premier démarrage. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la conservation exigée par la conformité. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de service, mise à l'échelle et
-concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Flowise partagée
-avec la variante GKE est décrite dans **[Flowise_Common](Flowise_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration de l'application spécifique à Flowise partagée avec la variante GKE est décrite dans **[Flowise_Common](Flowise_Common.md)**.
 
 <!-- related-guides -->
 

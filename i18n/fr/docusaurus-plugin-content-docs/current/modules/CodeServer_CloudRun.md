@@ -3,28 +3,15 @@ title: "code-server sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de code-server sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/CodeServer_CloudRun.md @ d8297b62 sha256:e959db2b9298 -->
+<!-- translated-from: docs/modules/CodeServer_CloudRun.md @ 3ab7d334 sha256:6fd0027ec757 -->
 
 # code-server sur Google Cloud Run {#code-server-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CodeServer_CloudRun.png" alt="code-server sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-code-server est la version open source (MIT) de Visual Studio Code de Coder qui
-s'exécute sur un serveur distant et est entièrement accessible via le navigateur
-— un IDE complet avec la marketplace d'extensions VS Code, un terminal intégré
-et des serveurs de langage, le tout soutenu par un espace de travail persistant.
-Ce module déploie code-server sur **Cloud Run v2** au-dessus de la fondation
-[App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure
-Google Cloud partagée.
+code-server est la version open source (licence MIT) de Visual Studio Code par Coder, qui s'exécute sur un serveur distant et est accessible entièrement via le navigateur — un IDE complet doté du catalogue d'extensions VS Code, d'un terminal intégré et de serveurs de langage, adossé à un espace de travail persistant. Ce module déploie code-server sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud que code-server utilise et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application Cloud Run —
-identité de service, ingress et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter
-ici.
+Ce guide se concentre sur les services cloud utilisés par code-server, ainsi que sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toute application Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -93,65 +80,17 @@ catalogue Google) :
   surveillance, ainsi que la possibilité de mettre CodeServer en pause
   gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si CodeServer s'exécute dans **un projet géré par RAD pour vous**, vous avez
-une deuxième option qui va bien au-delà de la mise à l'échelle à zéro :
-**supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque
-rien.** Cela convient bien mieux à CodeServer dont vous n'avez besoin
-qu'occasionnellement que de le faire fonctionner en continu.
+Si CodeServer s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un CodeServer dont vous n'avez besoin que occasionnellement qu'à un fonctionnement en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, sera utilisable après sa restauration, de sorte
-> que la restauration ne peut pas être considérée comme un moyen de récupérer un
-> projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des
-> sauvegardes appropriées des données et de la configuration de l'application et
-> de les avoir stockées en dehors du projet. Si une restauration échoue, ou si
-> le projet restauré ne fonctionne pas, la solution de repli consiste à
-> redéployer l'application (voir la section suivante) et à restaurer sa
-> configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord
-  sa facturation, puis demande à Google de supprimer le projet. Google ne
-  supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30
-  jours. Comme la facturation est déjà déliée, rien n'est facturé pendant
-  l'attente. Contrairement à la suppression d'un module, cela ne supprime pas
-  les ressources VM ou Cloud Run une par une — l'ensemble du projet, et tout ce
-  qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30
-  jours, le propriétaire du projet peut le restaurer. RAD demande à Google de
-  réactiver le projet et de rattacher son compte de facturation, puis vous
-  demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout
-  est revenu. Comme rien n'a été détruit individuellement, cette mise à jour
-  trouve les mêmes ressources déjà présentes — c'est une vérification, pas une
-  reconstruction, et une mise à jour ne facture jamais les frais de module à
-  nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque
-  déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et
-  non les 69 $ US par mois pour le maintenir en fonctionnement.** Déployez
-  CodeServer, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois
-  que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau
-  lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois
-  et pour les heures où il était réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un
-  projet que vous apportez et dont RAD ne gère que la facturation), et vous le
-  restaurez vous-même dans les 30 jours — après cela, Google le supprime
-  définitivement. La restauration est admise comme la création d'un nouveau
-  projet : votre solde de crédits achetés doit toujours dépasser le seuil du
-  palier (100 crédits pour le palier sandbox que la plupart des utilisations
-  d'étude et de démo conviennent). Google indique que la plupart des services
-  sont de nouveau pleinement fonctionnels dans les 36 heures suivant une
-  restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les
-  sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et
-  ce bucket n'est **pas** protégé par la suppression logicielle de Cloud
-  Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le
-  projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous
-  avez personnalisé CodeServer et que vous souhaitez conserver ce travail,
-  copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet)
-  avant de supprimer. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **Comment ça fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est engendré pendant cette attente. Contrairement à la suppression d'un seul module, cette action ne supprime pas les ressources de machine virtuelle ou de Cloud Run une par une : le projet tout entier, ainsi que tout ce qu'il contient, s'arrête simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter **Update** (mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été individuellement détruit, cette mise à jour retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification, et non d'une reconstruction, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Un mois d'utilisation occasionnelle peut donc coûter quelques dollars, et non les 69 $ par mois nécessaires pour le maintenir en fonctionnement.** Déployez CodeServer, utilisez-le, puis supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec **Update** (mettre à jour), et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois ainsi que les heures où il a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet "apportez votre propre projet" pour lequel RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est validée de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimum du palier (100 crédits pour le palier bac à sable (sandbox) que la plupart des études et des démos utilisent conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé CodeServer et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (sur Google Drive ou dans un bucket externe au projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Ne payez que pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -205,47 +144,45 @@ Cloud Storage sans suppression logicielle ; [GitHub
 Codespaces](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-codespaces/about-billing-for-github-codespaces).
 Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-code-server s'exécute comme un conteneur unique autonome sur Cloud Run v2.
-Contrairement aux applications basées sur une base de données, il connecte un
-ensemble délibérément minimal de services Google Cloud :
+code-server s'exécute sous la forme d'un conteneur unique et autonome sur Cloud Run v2. Contrairement
+aux applications s'appuyant sur une base de données, il interconnecte un ensemble de services Google Cloud
+volontairement minimal :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Conteneur unique écoutant sur le port **8080** ; 1 vCPU / 1 Gio par défaut |
-| Espace de travail persistant | Cloud Filestore (NFS) | `/home/coder` est sur le partage NFS par défaut ; le bucket de l'espace de travail est monté là via GCS FUSE uniquement si NFS est désactivé |
-| Base de données | _Aucune_ | `database_type = NONE` — code-server n'a pas de base de données SQL |
+| Calcul | Cloud Run v2 | Conteneur unique écoutant sur le port **8080** ; 1 vCPU / 1 GiB par défaut |
+| Espace de travail persistant | Cloud Filestore (NFS) | `/home/coder` se trouve sur le partage NFS par défaut ; le bucket de l'espace de travail y est monté via GCS FUSE uniquement si NFS est désactivé |
+| Base de données | _Aucune_ | `database_type = NONE` — code-server ne possède pas de base de données SQL |
 | Cache et file d'attente | _Aucun_ | Redis est explicitement désactivé (`enable_redis = false`) |
-| Secrets | Secret Manager | `PASSWORD` de l'éditeur auto-généré (quand `enable_password = true`) |
-| Ingress | URL Cloud Run / Cloud Load Balancing | **L'ingress par défaut est `all`** — accessible publiquement par défaut ; le `PASSWORD` auto-généré protège la page de connexion |
+| Secrets | Secret Manager | Éditeur généré automatiquement `PASSWORD` (quand `enable_password = true`) |
+| Ingress | URL Cloud Run / Cloud Load Balancing | **L'ingress par défaut est `all`** — accessible publiquement par défaut ; l'élément généré automatiquement `PASSWORD` protège la page de connexion |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données et pas de Redis.** code-server est un conteneur
-  unique ; tout l'état réside dans le volume de l'espace de travail. `database_type` est
-  fixé à `NONE` par la couche d'application partagée et Redis est désactivé.
-- **L'ingress est `all` (public) par défaut.** Le service est accessible depuis
-  l'internet public dès la sortie de la boîte, protégé par le `PASSWORD`
-  auto-généré. Conservez `enable_password = true` chaque fois que `ingress_settings = "all"`, ou passez à `ingress_settings = "internal"` pour
-  restreindre l'accès au VPC.
-- **Un `PASSWORD` d'éditeur aléatoire est généré automatiquement** et stocké dans
-  Secret Manager. Il protège la page de connexion. La désactivation de `enable_password`
-  sert l'éditeur sans authentification — uniquement sûr derrière l'ingress
-  `internal`.
-- **L'espace de travail est sur NFS à `/home/coder`.** Les paramètres, les extensions
-  et les projets ouverts y persistent. Conservez `enable_nfs = true` : sur le repli GCS FUSE,
-  l'installation d'une extension échoue, car GCS FUSE ne peut pas renommer un
-  répertoire. Nécessite l'environnement d'exécution `gen2` (par défaut).
-- **Instance unique par conception.** `min_instance_count = max_instance_count = 1`. code-server conserve l'état de
-  l'éditeur par session en mémoire et possède un volume d'espace de travail ; la
-  mise à l'échelle au-delà d'une instance diviserait les sessions et risquerait
-  des écritures concurrentes sur le même volume.
-- **Les sondes de santé atteignent `/healthz`, pas `/health`.** `/healthz` n'est pas
-  authentifié et renvoie `200` une fois que le serveur écoute ; `/health` renvoie
-  `401` lorsqu'un mot de passe est défini et ferait échouer la sonde.
-- **L'image est un mince wrapper sur `codercom/code-server`**, construite et mise en miroir dans
-  Artifact Registry via Cloud Build ; `latest` se fixe à `4.99.1` au moment du build.
+- **Pas de base de données ni de Redis.** code-server est un conteneur unique ; tout l'état réside dans
+  le volume de l'espace de travail. `database_type` est fixé à `NONE` par la couche d'application
+  partagée et Redis est désactivé.
+- **L'ingress est `all` (public) par défaut.** Le service est accessible depuis l'internet
+  public dès sa mise en service, protégé par `PASSWORD` généré automatiquement. Conservez
+  `enable_password = true` tant que `ingress_settings = "all"`, ou passez à
+  `ingress_settings = "internal"` pour restreindre l'accès au VPC.
+- **Un éditeur aléatoire `PASSWORD` est généré automatiquement** et stocké dans Secret
+  Manager. Il protège la page de connexion. La désactivation de `enable_password` sert l'éditeur sans
+  aucune authentification — uniquement sécurisé derrière un ingress `internal`.
+- **L'espace de travail se trouve sur NFS à l'emplacement `/home/coder`.** Les paramètres, les extensions et les
+  projets ouverts y persistent. Conservez `enable_nfs = true` : avec le repli sur GCS FUSE, l'installation
+  d'une extension échoue, car GCS FUSE ne peut pas renommer de répertoire. Nécessite l'environnement d'exécution `gen2` (la valeur par défaut).
+- **Instance unique par conception.** `min_instance_count = max_instance_count = 1`.
+  code-server conserve l'état de l'éditeur par session en mémoire et gère un seul volume d'espace de travail ;
+  un passage à l'échelle au-delà d'une seule instance diviserait les sessions et risquerait de provoquer des écritures concurrentes sur le
+  même volume.
+- **Les sondes de santé ciblent `/healthz` et non `/health`.** `/healthz` ne nécessite pas d'authentification et
+  renvoie `200` une fois que le serveur écoute ; `/health` renvoie `401` lorsqu'un mot de passe
+  est défini, ce qui ferait échouer la sonde.
+- **L'image est un mince wrapper au-dessus de `codercom/code-server`**, compilé et mis en miroir dans
+  Artifact Registry via Cloud Build ; `latest` épingle à `4.151.0` au moment du build.
 
 ---
 
@@ -399,14 +336,14 @@ code-server sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `codeserver` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `code-server` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag de l'image code-server ; `latest` se fixe à `4.99.1` au moment du build. Fixez-le à une version spécifique en production. |
-| `enable_password` | `true` | Générer un `PASSWORD` d'éditeur aléatoire et le demander à la connexion. **Laisser activé pour tout déploiement accessible publiquement.** |
+| `application_name` | `codeserver` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
+| `application_display_name` | `code-server` | Nom explicite affiché dans la console. |
+| `application_version` | `latest` | Tag de l'image code-server ; `latest` épingle à `4.151.0` au moment du build. Épinglez une version spécifique en production. |
+| `enable_password` | `true` | Générer un `PASSWORD` d'éditeur aléatoire et l'exiger à la connexion. **Laissez cette option activée pour tout déploiement accessible publiquement.** |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -480,27 +417,27 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ## 5. Sorties {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser
-et d'explorer les ressources en cours d'exécution.
+Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `codeserver_url` | URL de l'éditeur code-server (port 8080). Accessible uniquement au sein du VPC lorsque l'ingress est `internal`. |
+| `codeserver_url` | URL de l'éditeur code-server (port 8080). Accessible uniquement au sein du VPC lorsque le trafic entrant (ingress) est défini sur `internal`. |
 | `service_location` | Région dans laquelle le service s'exécute. |
 | `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
 | `storage_buckets` | Buckets Cloud Storage créés (le bucket de l'espace de travail). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs d'initialisation fournis par l'utilisateur (aucun par défaut). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms de tous les jobs d'initialisation fournis par l'utilisateur (aucun par défaut). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut de VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journaux d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré de l'éditeur (il n'y a pas de nom d'utilisateur). Vide lorsque enable_password est faux. |
 
 ---
 

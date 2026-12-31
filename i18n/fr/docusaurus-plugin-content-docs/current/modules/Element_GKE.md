@@ -1,19 +1,19 @@
 ---
-title: "Element sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement d'Element sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Element on GKE Autopilot"
+description: "Référence de configuration pour déployer Element sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Element_GKE.md @ d8297b62 sha256:5a965e9f39a0 -->
+<!-- translated-from: docs/modules/Element_GKE.md @ 3ab7d334 sha256:929be0c13f4c -->
 
-# Element sur GKE Autopilot {#element-on-gke-autopilot}
+# Element on GKE Autopilot {#element-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Element_GKE.png" alt="Element sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Element_GKE.png" alt="Element on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Element est le principal client web [Matrix](https://matrix.org/) open source (AGPLv3) — une application de messagerie et de collaboration auto-hébergée et chiffrée de bout en bout. Ce module déploie Element sur **GKE Autopilot** sur la base de la fondation [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+Element est le principal client web open-source (AGPLv3) [Matrix](https://matrix.org/) — une application de messagerie et de collaboration auto-hébergée et chiffrée de bout en bout. Ce module déploie Element sur **GKE Autopilot** par-dessus le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Element est une **application monopage (SPA) statique nginx** : le navigateur communique directement avec un serveur domestique Matrix (tel que Synapse ou Dendrite) via HTTPS, de sorte que le pod lui-même ne contient aucun état côté serveur — pas de base de données, pas de Redis, pas de volume persistant et pas de secrets.
+Element est une **application monopage (SPA) statique sous nginx** : le navigateur communique directement avec un serveur domestique Matrix (tel que Synapse ou Dendrite) en HTTPS, de sorte que le pod lui-même ne conserve aucun état côté serveur — pas de base de données, pas de Redis, pas de volume persistant et pas de secrets.
 
-Ce guide se concentre sur les services cloud qu'Element utilise et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque application GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls et le cycle de vie du déploiement — reportez-vous au [guide de la fondation App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud qu'Element utilise et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toute application GKE — Workload Identity, ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls et le cycle de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -116,37 +116,25 @@ frais propres de RAD et estimations de crédits quotidiens de [radmodules.dev/pr
 [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects)
 pour les mécanismes et la fenêtre de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Element s'exécute comme une charge de travail web nginx sans état. Le déploiement relie un
-ensemble délibérément restreint de services Google Cloud :
+Element s'exécute comme une charge de travail web nginx sans état. Le déploiement relie un ensemble délibérément restreint de services Google Cloud :
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods SPA statiques nginx, 500m vCPU / 512 Mio par défaut, auto-mis à l'échelle horizontalement |
-| Build de conteneur | Cloud Build + Artifact Registry | Image personnalisée légère `FROM vectorim/element-web` avec un point d'entrée d'exécution `config.json` |
+| Calcul | GKE Autopilot | Pods SPA statiques nginx, 500m vCPU / 512 Mio par défaut, mise à l'échelle horizontale automatique |
+| Build de conteneur | Cloud Build + Artifact Registry | Image personnalisée légère `FROM vectorim/element-web` avec un point d'entrée `config.json` |
 | Ingress | Cloud Load Balancing | Service LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
 | Secrets | — | **Aucun.** Element ne nécessite aucun secret |
-| Base de données | — | **Aucune.** Le serveur domestique Matrix détient tout l'état, pas Element |
+| Base de données | — | **Aucune.** Le serveur Matrix conserve tout l'état, pas Element |
 | Stockage d'objets | — | **Aucun.** Element est sans état (pas de PVC, pas de bucket, pas de NFS) |
 
-**Valeurs par défaut judicieuses à connaître d'emblée :**
+**Valeurs par défaut judicieuses à connaître dès le départ :**
 
-- **Element est sans état.** Tous les états de chat, les clés de chiffrement et les médias résident sur le
-  serveur domestique Matrix et dans le navigateur de l'utilisateur. Element lui-même ne stocke rien
-  côté serveur, donc la charge de travail est un simple `Deployment` sans base de données, Redis, PVC,
-  bucket GCS ou secret Secret Manager.
-- **Le serveur domestique est une configuration d'exécution.** `homeserver_url` / `homeserver_name`
-  sont écrits dans `/app/config.json` par le point d'entrée du conteneur à chaque démarrage, de sorte
-  qu'une image peut pointer vers n'importe quel serveur domestique sans reconstruction. Les laisser vides
-  par défaut vers le public `matrix.org`.
-- **Build personnalisé avec une version épinglée.** `container_image_source = "custom"` construit
-  une image légère sur `vectorim/element-web`. `application_version = "latest"` se résout
-  à la balise épinglée connue et fonctionnelle `v1.11.86` via un ARG de build `ELEMENT_VERSION` spécifique à l'application.
-  `App_GKE` définit `imagePullPolicy=Always` pour la balise personnalisée réutilisée afin que les reconstructions
-  soient réellement extraites.
-- **Un minimum de 1 réplica est maintenu** (GKE ne se met pas à l'échelle à zéro) afin que l'interface utilisateur du client
-  soit toujours accessible. Aucune affinité de session n'est nécessaire car Element est sans état.
+- **Element est sans état.** Tout l'état du chat, les clés de chiffrement et les médias résident sur le serveur Matrix et dans le navigateur de l'utilisateur. Element lui-même ne stocke rien côté serveur, la charge de travail est donc un simple `Deployment` sans base de données, Redis, PVC, bucket GCS ou secret Secret Manager.
+- **Le serveur Matrix (homeserver) est configuré au moment de l'exécution.** `homeserver_url` / `homeserver_name` sont écrits dans `/app/config.json` par le point d'entrée du conteneur à chaque démarrage, de sorte qu'une même image peut pointer vers n'importe quel serveur Matrix sans nécessiter de nouveau build. Si vous les laissez vides, la valeur par défaut est le `matrix.org` public.
+- **Build personnalisé avec une version épinglée.** `container_image_source = "custom"` crée une image légère par-dessus `vectorim/element-web`. `application_version = "latest"` résout vers le tag épinglé connu comme stable `v1.12.38` via un build ARG `ELEMENT_VERSION` spécifique à l'application. `App_GKE` définit `imagePullPolicy=Always` pour le tag personnalisé réutilisé afin que les nouveaux builds soient réellement récupérés.
+- **Un minimum de 1 réplica est maintenu** (GKE ne passe pas à l'échelle à zéro) afin que l'interface utilisateur client soit toujours accessible. Aucune affinité de session n'est nécessaire car Element est sans état.
 - **Port 80.** nginx sert la SPA sur le port 80 ; les sondes ciblent `/`.
 
 ---
@@ -176,50 +164,45 @@ minimum et maximum de réplicas.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail
 (Deployment vs StatefulSet).
 
-### B. Image de conteneur — Cloud Build et Artifact Registry {#b-container-image--cloud-build--artifact-registry}
+### B. Container image — Cloud Build & Artifact Registry {#b-container-image--cloud-build--artifact-registry}
 
-L'image Element est construite par Cloud Build à partir d'un Dockerfile léger qui superpose un
-point d'entrée générant `config.json` sur `vectorim/element-web`, puis poussée vers
-Artifact Registry. `application_version = "latest"` construit le `v1.11.86` épinglé.
+L'image d'Element est compilée par Cloud Build à partir d'un Dockerfile minimal qui superpose un point d'entrée générant `config.json` à `vectorim/element-web`, puis elle est envoyée vers Artifact Registry. `application_version = "latest"` compile la version épinglée de `v1.12.38`.
 
-- **Console :** Cloud Build → Historique ; Artifact Registry → Dépôts.
+- **Console :** Cloud Build → History ; Artifact Registry → Repositories.
 - **CLI :**
   ```bash
   gcloud builds list --project "$PROJECT" --limit 5
   gcloud artifacts docker images list <region>-docker.pkg.dev/<project>/<repo> --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour le pipeline de build, la mise en miroir d'images et le
-comportement `imagePullPolicy=Always` pour les balises personnalisées réutilisées.
+Consultez [App_GKE](App_GKE.md) pour le pipeline de build, la mise en miroir des images et le comportement de `imagePullPolicy=Always` en cas de réutilisation de tags personnalisés.
 
-### C. Réseau et ingress {#c-networking--ingress}
+### C. Networking & ingress {#c-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une IP externe de Cloud Load Balancing
-(`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré par Google peut
-être activé, et une IP statique est réservée par défaut afin que l'adresse survive aux redéploiements.
+Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing (`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique est réservée par défaut afin que l'adresse persiste lors des redéploiements.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### D. Identity-Aware Proxy (facultatif) {#d-identity-aware-proxy-optional}
+### D. Identity-Aware Proxy (optional) {#d-identity-aware-proxy-optional}
 
-Element est ouvert par défaut afin que les utilisateurs puissent se connecter au serveur domestique. Pour restreindre
-qui peut même charger l'interface utilisateur du client à vos identités Google, activez IAP
-(`enable_iap = true`) avec un client OAuth.
+Element est livré ouvert par défaut afin que les utilisateurs puissent se connecter au homeserver. Pour restreindre l'accès à l'interface client de l'application aux seules identités Google, activez IAP (`enable_iap = true`) avec un client OAuth.
 
-- **Console :** Sécurité → Identity-Aware Proxy.
+- **Console :** Security → Identity-Aware Proxy.
 - **CLI :**
   ```bash
   gcloud iap web get-iam-policy --resource-type=backend-services --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour le câblage IAP + BackendConfig.
+Consultez [App_GKE](App_GKE.md) pour le câblage IAP + BackendConfig.
+
+> Une personne autorisée à accéder à une application via IAP passera également la connexion Google des autres applications protégées par IAP dans le même projet : n'en mettez qu'une par projet, ou autorisez les mêmes personnes partout. Plus de détails dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
@@ -282,13 +265,13 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 | `support_users` | `[]` | E-mails autorisés à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `element` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `latest` | Balise d'image Element ; `latest` construit le `v1.11.86` épinglé. Épinglez une balise `element-web` spécifique en production. |
-| `homeserver_url` | `""` | URL de base du serveur domestique Matrix écrite dans `config.json`. Vide → `matrix.org`. |
+| `application_name` | `element` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `application_version` | `latest` | Tag de l'image Element ; `latest` construit le `v1.12.38` épinglé. Épinglez un tag `element-web` spécifique en production. |
+| `homeserver_url` | `""` | URL de base du homeserver Matrix écrite dans `config.json`. Vide → `matrix.org`. |
 | `homeserver_name` | `""` | Nom du serveur Matrix (identité de délégation) annoncé par Element. Vide → `matrix.org`. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
@@ -366,11 +349,13 @@ Hérité et **non utilisé par Element** (déploiement sans état). `stateful_pv
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md).
+Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -396,25 +381,23 @@ Hérité de [App_GKE](App_GKE.md) et **inactif** — une SPA statique n'a pas de
 Hérité de [App_GKE](App_GKE.md) et **inactif** — `Element_Common` définit
 `database_type = "NONE"`. Aucune instance Cloud SQL, utilisateur ou mot de passe n'est créé.
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
-Hérité et **sans effet pour Element** (rien à sauvegarder). `backup_schedule`,
-`backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_uri`,
-`backup_format`.
+Hérité et **sans effet pour Element** (rien à sauvegarder, aucun job de sauvegarde n'est donc créé) : `backup_schedule`, `backup_retention_days`, `backup_source`, `backup_file`, `backup_format`. `enable_backup_import = true` est refusé lors du plan, car il n'y a rien dans quoi restaurer.
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
 Hérité ; non utilisé par Element. `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`,
 `custom_sql_scripts_path`, `custom_sql_scripts_use_root`.
 
-### Groupe 19 — Domaine personnalisé, IP statique et réseau {#group-19--custom-domain-static-ip--networking}
+### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_custom_domain` | `true` | Provisionnez Ingress pour les noms d'hôte personnalisés + certificat géré. |
-| `application_domains` | `[]` | Noms d'hôte à servir. |
-| `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
-| `static_ip_name` / `network_tags` / `network_name` | _(défini)_ | Nom IP, balises de nœud, réseau VPC. |
+| `enable_custom_domain` | `true` | Provisionne un Ingress pour les noms d'hôtes personnalisés + un certificat géré. |
+| `application_domains` | `[]` | Noms d'hôtes à desservir. |
+| `reserve_static_ip` | `true` | IP externe stable entre les redéploiements. |
+| `static_ip_name` / `network_tags` / `network_name` | _(set)_ | Nom de l'IP, balises de nœud, réseau VPC. Parmi ceux-ci, `network_tags` n'a aucun effet et n'est pas affiché dans le formulaire. |
 
 ### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
@@ -474,30 +457,30 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de fondation [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment de la planification — IAP sans identités autorisées, une charge de travail `Deployment` avec `stateful_pvc_enabled = true`, des valeurs `quota_memory_*` entières brutes. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment du plan — IAP sans identités autorisées, une charge de travail `Deployment` avec `stateful_pvc_enabled = true`, des valeurs `quota_memory_*` en entiers bruts. Une configuration invalide échoue lors du **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `homeserver_url` / `homeserver_name` | Votre vrai serveur domestique, ou vide pour matrix.org | Élevé | Un serveur domestique erroné ou inaccessible empêche les utilisateurs de se connecter — l'interface utilisateur se charge mais l'authentification échoue. |
-| `application_version` | Épinglez une vraie balise `element-web` | Élevé | `latest` n'est pas une balise `element-web` valide ; le module épingle `v1.11.86`, mais un ARG de build `latest` brut défini manuellement échouerait avec `MANIFEST_UNKNOWN`. |
-| `container_image_source` | `custom` | Élevé | `prebuilt` avec une image sans le point d'entrée `config.json` déploie Element pointant vers le mauvais serveur domestique. |
-| `min_instance_count` | `1` | Élevé | GKE exige min ≥ 1 ; la garde de validation rejette les valeurs invalides. Maintenir 1 assure que l'interface utilisateur est toujours accessible. |
-| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `enable_iap` | Activer pour protéger l'interface utilisateur | Moyen | Sans IAP, toute personne ayant l'URL peut charger le client (elle a toujours besoin des identifiants du serveur domestique pour se connecter). |
-| `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'expulser tous les pods simultanément pendant la maintenance. |
-| Entrées Base de données / Redis / Sauvegarde / NFS | Laisser par défaut | Faible | Inertes pour Element ; les définir n'a aucun effet. |
+| `homeserver_url` / `homeserver_name` | Votre véritable homeserver, ou vide pour matrix.org | Élevé | Un homeserver erroné ou inaccessible empêche les utilisateurs de se connecter — l'interface se charge mais l'authentification échoue. |
+| `application_version` | Épingler un vrai tag `element-web` | Élevé | `latest` n'est pas un tag `element-web` valide ; le module épingle `v1.12.38`, mais un ARG de build `latest` brut défini manuellement échouerait avec `MANIFEST_UNKNOWN`. |
+| `container_image_source` | `custom` | Élevé | `prebuilt` avec une image dépourvue du point d'entrée `config.json` déploie Element pointant vers le mauvais homeserver. |
+| `min_instance_count` | `1` | Élevé | GKE exige min ≥ 1 ; la règle de validation rejette les valeurs invalides. Conserver 1 garantit que l'interface est toujours accessible. |
+| `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont des octets et bloquent la planification de tous les pods dans l'espace de noms. |
+| `enable_iap` | Activer pour filtrer l'accès à l'interface | Moyen | Sans IAP, toute personne disposant de l'URL peut charger le client (elle a toujours besoin des identifiants du homeserver pour se connecter). |
+| `enable_pod_disruption_budget` | `true` | Moyen | La désactivation permet à GKE d'évacuer tous les pods simultanément pendant la maintenance. |
+| Entrées Base de données / Redis / Sauvegarde / NFS | Laisser par défaut | Faible | Sans effet pour Element ; les configurer n'a aucun impact. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC-SC et mise en miroir d'images — voir **[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Element
-partagée avec la variante Cloud Run est décrite dans
+Pour le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity,
+autoscaling, Ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization,
+VPC-SC et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration
+applicative spécifique à Element partagée avec la variante Cloud Run est décrite dans
 **[Element_Common](Element_Common.md)**.
 
 <!-- related-guides -->

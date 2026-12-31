@@ -3,27 +3,15 @@ title: "Firefly III sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Firefly III sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/FireflyIII_CloudRun.md @ d8297b62 sha256:b0528ec0aa79 -->
+<!-- translated-from: docs/modules/FireflyIII_CloudRun.md @ 3ab7d334 sha256:2e0082c4818a -->
 
 # Firefly III sur Google Cloud Run {#firefly-iii-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/FireflyIII_CloudRun.png" alt="Firefly III sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Firefly III est un gestionnaire de finances personnelles auto-hébergé, gratuit,
-open-source et sous licence AGPL. Il suit les comptes, les transactions, les
-budgets, les factures, les catégories et les transactions récurrentes, et
-expose une API REST complète. Ce module déploie Firefly III sur **Cloud Run
-v2** sur la base de la fondation [App_CloudRun](App_CloudRun.md), qui
-provisionne et gère l'infrastructure Google Cloud partagée.
+Firefly III est un gestionnaire de finances personnelles auto-hébergé, gratuit, open-source et sous licence AGPL. Il permet de suivre les comptes, les transactions, les budgets, les factures, les catégories et les transactions récurrentes, et expose une API REST complète. Ce module déploie Firefly III sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Firefly III et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à toutes les applications
-Cloud Run — identité de service, ingress et équilibrage de charge, mise à
-l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC
-Service Controls, sauvegardes et cycle de vie du déploiement — veuillez vous
-référer au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de
-les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Firefly III et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité du service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -108,65 +96,17 @@ fournisseurs pourrait également l'exécuter confortablement.
   plus pour la plupart des équipes utilisant ce type d'outil que de réduire de
   quelques dollars la facture mensuelle.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Firefly III s'exécute dans **un projet géré par RAD pour vous**, vous avez
-une option au-delà de la mise à l'échelle : **supprimez l'ensemble du projet et
-restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à
-un déploiement dont vous n'avez besoin qu'occasionnellement — pour préparer une
-certification, une démo, un besoin saisonnier — que de le faire fonctionner en
-continu.
+Si Firefly III s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une option allant au-delà de la réduction d'échelle : **supprimer l'intégralité du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un déploiement dont vous n'avez besoin que occasionnellement — préparation d'une certification, démonstration, besoin saisonnier — que de le faire tourner en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, sera utilisable après sa restauration, de sorte
-> que la restauration ne peut pas être considérée comme un moyen fiable de
-> récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué
-> des sauvegardes appropriées des données et de la configuration de
-> l'application et de les avoir stockées en dehors du projet. Si une
-> restauration échoue, ou si le projet restauré ne fonctionne pas, la solution
-> de repli consiste à redéployer l'application (voir la section suivante) et à
-> restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de secours consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord
-  sa facturation, puis demande à Google de supprimer le projet. Google ne le
-  supprime pas immédiatement : il le conserve, récupérable, pendant 30 jours,
-  et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il
-  attend. Contrairement à la suppression d'un module, cela ne détruit pas Cloud
-  SQL, la VM ou Cloud Run un par un — l'ensemble du projet, et tout ce qu'il
-  contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30
-  jours, le propriétaire du projet peut le restaurer. RAD demande à Google de
-  réactiver le projet et de rattacher son compte de facturation, puis vous
-  demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout
-  est revenu. Comme rien n'a été détruit individuellement, cette mise à jour
-  trouve les mêmes ressources déjà présentes — c'est une vérification, pas une
-  reconstruction, et une mise à jour ne facture jamais les frais de module à
-  nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque
-  déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et
-  non les 201 US$ par mois de maintien en fonctionnement.** Déployez Firefly
-  III, utilisez-le pour une session, supprimez le projet. Restaurez-le la
-  prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le
-  à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module
-  une fois et les heures où il était réellement actif.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet que
-  vous apportez et dont RAD ne gère que la facturation), et vous le restaurez
-  vous-même dans les 30 jours — après cela, Google le supprime définitivement.
-  La restauration est admise comme la création d'un nouveau projet : votre
-  solde de crédits achetés doit toujours dépasser le seuil du niveau (100
-  crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo
-  correspondent). Google indique que la plupart des services sont à nouveau
-  entièrement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les
-  sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket
-  a la suppression logicielle de Cloud Storage explicitement désactivée, il est
-  donc très probable qu'il disparaisse dès que vous supprimez le projet — même
-  si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-  personnalisé ce déploiement et que vous souhaitez conserver ce travail,
-  copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet)
-  avant de supprimer. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne le supprime pas immédiatement : il le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est facturé pendant cette attente. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, la VM ou Cloud Run un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattache son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est bien revenu. Comme rien n'a été détruit individuellement, cet Update trouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture plus jamais les frais de module. Les mises à jour (updates) sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 USD par mois nécessaires pour le maintenir en marche.** Déployez Firefly III, utilisez-le pour une session, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins pour lequel RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier bac à sable [sandbox] utilisé pour la plupart des études et démos suffisent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Un vrai manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous avez supprimé le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, copiez une sauvegarde en dehors (sur Google Drive ou dans un bucket hors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre façon : supprimez et redéployez {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -220,49 +160,54 @@ restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-res
 pour le mécanisme de pause/restauration. Les prix changent ; vérifiez chaque
 source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Firefly III s'exécute en tant que conteneur Laravel/PHP (Apache) sur Cloud Run
-v2. Le déploiement connecte un ensemble ciblé de services Google Cloud :
+Firefly III s'exécute sous la forme d'un conteneur Laravel/PHP (Apache) sur Cloud Run v2. Le déploiement
+associe un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service PHP/Apache, 1 vCPU / 2 Gio par défaut, autoscaling sans serveur ; mise à l'échelle à zéro prise en charge |
+| Calcul | Cloud Run v2 | Service PHP/Apache, 1 vCPU / 2 Go par défaut, mise à l'échelle automatique serverless ; mise à l'échelle à zéro (scale-to-zero) prise en charge |
 | Base de données | Cloud SQL pour PostgreSQL 15 | Moteur fixe — `DB_CONNECTION = pgsql` ; MySQL n'est pas utilisé |
 | Stockage d'objets | Cloud Storage | Un bucket `fireflyiii-uploads` dédié provisionné automatiquement |
-| Fichiers persistants | Filestore (NFS, facultatif) | Pièces jointes et données d'exécution montées à `/var/lib/fireflyiii` |
-| Secrets | Secret Manager | `APP_KEY` et `STATIC_CRON_TOKEN` Laravel auto-générés ; mot de passe de la base de données |
-| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe facultatif + domaine personnalisé |
+| Fichiers persistants | Filestore (NFS, optionnel) | Pièces jointes et données d'exécution montées sur `/var/lib/fireflyiii` |
+| Secrets | Secret Manager | Clé `APP_KEY` Laravel et `STATIC_CRON_TOKEN` générées automatiquement ; mot de passe de base de données |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par
-  la couche d'application partagée ; Firefly se connecte via l'**IP privée de
-  Cloud SQL via TCP** avec `PGSQL_SSL_MODE = require` (Cloud SQL rejette le TCP IP privée non
-  chiffré).
-- **`APP_KEY` est générée automatiquement** et stockée dans Secret Manager. Cette
-  clé Laravel chiffre les champs sensibles au repos et **ne doit jamais être
-  tournée après le premier démarrage** — la rotation rend les données
-  précédemment chiffrées illisibles.
-- **`STATIC_CRON_TOKEN` est générée automatiquement.** Firefly n'effectue aucune
-  planification en arrière-plan par lui-même ; un appelant doit atteindre
-  `GET /api/v1/cron/<STATIC_CRON_TOKEN>` pour exécuter les transactions récurrentes, les rappels de
-  factures et les budgets automatiques. Le module inclut un job `firefly-cron`
-  intégré qui le fait quotidiennement à 03:00 UTC ; tout `cron_jobs` que vous
-  ajoutez s'exécute à côté.
-- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`). Les démarrages
-  à froid ajoutent 10 à 30 secondes de latence à la première requête après
-  l'inactivité. Définissez `min_instance_count = 1` pour maintenir le service actif.
-- **La première exécution est `/register`.** Aucun administrateur n'est
-  pré-initialisé — le premier compte créé devient le propriétaire/administrateur.
-  Désactivez l'enregistrement ouvert par la suite dans **Administration →
-  Settings**.
-- **NFS est activé par défaut** pour persister les pièces jointes téléchargées
-  et les données d'exécution à `/var/lib/fireflyiii` à travers les démarrages à froid et
-  les révisions ; nécessite l'environnement d'exécution gen2.
-- **Redis est désactivé par défaut.** Firefly III utilise la base de données
-  pour le cache et la file d'attente ; une seule instance n'a pas besoin de
-  Redis externe.
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est figé par la couche applicative
+  partagée ; Firefly se connecte via l'**IP privée Cloud SQL en TCP** avec
+  `PGSQL_SSL_MODE = require` (Cloud SQL rejette le trafic TCP sur IP privée non chiffré).
+- **`APP_KEY` est généré automatiquement** et stocké dans Secret Manager. Cette clé Laravel
+  chiffre les champs sensibles au repos et **ne doit jamais être permutée (rotatée) après le premier démarrage**
+  — une permutation rendrait illisible les données chiffrées précédemment.
+- **`STATIC_CRON_TOKEN` est généré automatiquement.** Firefly n'effectue aucune
+  planification d'arrière-plan de lui-même ; un appelant doit solliciter `GET /api/v1/cron/<STATIC_CRON_TOKEN>` pour
+  exécuter les transactions récurrentes, les rappels de factures et les budgets automatiques. Le module intègre un
+  job `firefly-cron` natif qui s'exécute quotidiennement à 03:00 UTC ; tout `cron_jobs` que
+  vous ajoutez s'exécute en parallèle.
+- **La mise à l'échelle à zéro (scale-to-zero) est activée par défaut** (`min_instance_count = 0`). Les démarrages à froid (cold starts)
+  ajoutent 10 à 30 secondes de latence à la première requête après une période d'inactivité. Définissez `min_instance_count = 1`
+  pour maintenir le service chaud.
+- **L'inscription est fermée.** Le déploiement crée le propriétaire sur un nouveau site (voir `admin_email`).
+- **NFS est activé par défaut** pour persister les pièces jointes téléchargées et les données d'exécution sur
+  `/var/lib/fireflyiii` lors des démarrages à froid et des révisions ; requiert l'environnement d'exécution gen2.
+- **Redis est désactivé par défaut.** Firefly III utilise la base de données pour le cache et les files d'attente ; une
+  instance unique ne nécessite pas de Redis externe.
+- **Le propriétaire est créé pour vous.** Sur un nouveau site, le job `firefly-prepare` crée le compte à partir de `admin_email` avec un
+  mot de passe généré avant que le site ne soit public. Récupérez le mot de passe depuis le secret indiqué dans la sortie `admin_password_secret` :
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Vous pourrez le modifier ensuite dans Firefly III si vous le souhaitez ; le module ne le réinitialise jamais.
+- **Mise à jour d'un site déjà utilisé.** Rien ne change et il n'y a rien à préparer : le job laisse intact un site déjà configuré,
+  et vos comptes ainsi que vos mots de passe sont conservés. Avant cette version, n'importe qui pouvait s'approprier un nouveau site ; vérifiez donc sous **Administration → Users** (Utilisateurs) la présence de
+  comptes inconnus.
+- **La page d'inscription ne s'ouvre jamais au public.** Firefly III ne démarre pas tant que le site ne comporte aucun utilisateur. La
+  raison figure dans les journaux. Restaurez la base de données à partir d'une sauvegarde, puis redéployez.
 
 ---
 
@@ -291,27 +236,20 @@ peut être réparti entre les révisions pour des déploiements sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Firefly III stocke toutes les données d'application (comptes, transactions,
-budgets, factures, règles, utilisateurs) dans une instance gérée de Cloud SQL
-pour PostgreSQL 15. Sur Cloud Run, le service se connecte via l'**IP privée de
-l'instance via TCP** avec TLS requis (`PGSQL_SSL_MODE = require`) ; aucune IP publique n'est
-exposée. Lors du premier déploiement, un job d'initialisation crée le rôle
-d'application et la base de données et accorde les privilèges.
+Firefly III stocke toutes les données de l'application (comptes, transactions, budgets, factures, règles, utilisateurs) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Sur Cloud Run, le service se connecte via l'**IP privée de l'instance par TCP** avec TLS requis (`PGSQL_SSL_MODE = require`) ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée le rôle d'application ainsi que la base de données et accorde les privilèges.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionner l'instance pour les connexions, les sauvegardes, les indicateurs (flags), les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
-passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md)
-pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage et NFS {#c-cloud-storage--nfs}
 
@@ -396,37 +334,26 @@ disponibilité et des politiques d'alerte facultatifs.
 
 ---
 
-## 3. Comportement de l'application Firefly III {#3-firefly-iii-application-behaviour}
+## 3. Firefly III Application Behaviour {#3-firefly-iii-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job
-  d'initialisation exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il crée de
-  manière idempotente le rôle d'application et la base de données et accorde
-  les privilèges sur la base de données et le schéma `public`. Le job peut
-  être réexécuté en toute sécurité.
-- **Schéma créé au démarrage du conteneur.** Il n'y a **pas de job de migration
-  séparé**. L'image `fireflyiii/core` exécute `php artisan migrate --force` et `firefly-iii:upgrade-database` à chaque
-  démarrage, de sorte que la mise à niveau de `application_version` applique
-  automatiquement les modifications de schéma une fois que `db-init` a
-  provisionné la base de données.
-- **`APP_KEY` est immuable après le premier démarrage.** Elle est générée une
-  fois et écrite dans Secret Manager. La faire pivoter rend tous les champs
-  précédemment chiffrés illisibles. Ne la modifiez que lors d'une migration
-  planifiée tenant compte de la perte de données.
-- **La première exécution est `/register`.** Aucune information
-  d'identification d'administrateur n'existe dans Secret Manager. Créez le
-  compte propriétaire à `/register`, puis désactivez l'enregistrement
-  ultérieur dans **Administration → Settings**.
-- **Le point de terminaison cron gère les éléments récurrents.** Confirmez le
-  jeton et déclenchez-le :
+- **Configuration initiale de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de
+  `postgres:15-alpine`. Il crée de manière idempotente le rôle et la base de données de l'application, et
+  accorde les privilèges sur la base de données et le schéma `public`. Le job peut être relancé sans risque.
+- **Schéma créé au démarrage du conteneur.** Il n'y a **pas de job de migration séparé**. L'image
+  `fireflyiii/core` exécute `php artisan migrate --force` et
+  `firefly-iii:upgrade-database` à chaque démarrage. Ainsi, la mise à niveau de `application_version`
+  applique automatiquement les modifications de schéma une fois que `db-init` a provisionné la base de données.
+- **`APP_KEY` est immuable après le premier démarrage.** Il est généré une seule fois et enregistré dans Secret Manager. Le faire pivoter rend illisible tous les champs préalablement chiffrés. Ne le modifiez
+  que lors d'une migration planifiée prenant en compte la perte de données.
+- **L'inscription est fermée.** Le déploiement crée le propriétaire sur un nouveau site (voir `admin_email`).
+- **L'endpoint cron pilote les éléments récurrents.** Confirmez le jeton et déclenchez-le :
   ```bash
   gcloud run services describe <service-name> --region "$REGION" --format='value(status.url)'
   curl -s "$SERVICE_URL/api/v1/cron/<STATIC_CRON_TOKEN>"
   ```
-- **Chemin de santé.** La sonde de démarrage est TCP sur le port 8080 (délai
-  initial de 30 s, 40 échecs autorisés) ; la sonde de vivacité cible le point
-  de terminaison JSON `/status` non authentifié de Firefly III (HTTP 200, pas
-  de connexion, délai initial de 300 s). Prévoyez une fenêtre généreuse au
-  premier démarrage pendant l'exécution des migrations.
+- **Chemin de santé.** La sonde de démarrage est TCP sur le port 8080 (délai initial de 30 s, 40
+  échecs autorisés) ; la sonde de vivacité cible l'endpoint JSON `/status` non authentifié de Firefly III
+  (HTTP 200, sans connexion, délai initial de 300 s). Prévoyez une large marge pour le premier démarrage pendant l'exécution des migrations.
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -457,29 +384,31 @@ Firefly III sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | Adresses e-mail autorisées à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `fireflyiii` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `FireflyIII` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag d'image `fireflyiii/core` ; épingler à une version (par exemple `version-6.1.21`) en production. |
+| `application_name` | `fireflyiii` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `display_name` | `FireflyIII` | Nom lisible par l'homme affiché dans la Console. |
+| `application_version` | `latest` | Version de Firefly III à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `version-6.7.24`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et faites un apply. |
+| `admin_email` | `admin@example.com` | E-mail de connexion du premier propriétaire. Utilisé uniquement sur un nouveau site. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `container_image_source` | `prebuilt` | Déploie directement l'image officielle `fireflyiii/core`. |
-| `cpu_limit` | `1000m` | CPU par instance. |
-| `memory_limit` | `2Gi` | Mémoire par instance ; plancher de 512 Mio sur gen2. |
+| `cpu_limit` | `1000m` | CPU par réplica. |
+| `memory_limit` | `2Gi` | Mémoire par réplica ; plancher de 512Mi sur gen2. |
 | `min_instance_count` | `0` | `0` active la mise à l'échelle à zéro ; définissez `1` pour éviter les démarrages à froid. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. Firefly III envoie des webhooks une fois la réponse prête, de sorte qu'ils peuvent être retardés d'environ une minute lors d'un test avec une autre application (Rallly). Il les marque comme envoyés au préalable : si le conteneur est arrêté avant cela, ils ne sont pas renvoyés. Définissez `true` si vous en avez besoin immédiatement : le site se met toujours en veille lorsqu'il est inactif, mais vous payez alors pour toute la durée pendant laquelle le conteneur est actif (pour la taille par défaut, environ 0,08 $ par heure, prix catalogue dans us-central1, décembre 2026). |
 | `max_instance_count` | `1` | Nombre maximal d'instances. |
 | `container_port` | `8080` | Firefly III (Apache) écoute sur le port 8080. |
 | `execution_environment` | `gen2` | Gen2 requis pour les montages NFS/GCS. |
-| `enable_cloudsql_volume` | `false` | Cloud Run atteint Cloud SQL via TCP IP privée, pas le sidecar de socket. |
-| `enable_image_mirroring` | `true` | Mettre en miroir l'image dans Artifact Registry. |
-| `timeout_seconds` | `300` | Durée maximale de la requête ; augmenter pour les importations CSV volumineuses. |
+| `enable_cloudsql_volume` | `false` | Cloud Run accède à Cloud SQL via TCP sur IP privée, et non via le sidecar de socket. |
+| `enable_image_mirroring` | `true` | Met l'image en miroir dans Artifact Registry. |
+| `timeout_seconds` | `300` | Durée maximale des requêtes ; à augmenter pour les imports CSV volumineux. |
 
 ### Groupe 5 — Contrôle d'accès et d'ingress {#group-5--access--ingress-control}
 
@@ -499,19 +428,25 @@ Firefly III sont listés ; toutes les autres entrées sont héritées de
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Conservation ; à augmenter pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restauration à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site sur lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+**Clés après une restauration.** Une partie de ce que conserve cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `APP_KEY` : les secrets d'authentification à deux facteurs des utilisateurs et d'autres valeurs que Firefly III stocke de manière chiffrée. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration sur un site doté d'une autre clé s'interrompt avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
-Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
-[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`,
-`github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
+[App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
+`github_repository_url`, `github_token`, `enable_cloud_deploy`,
+`enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses buckets et de ses fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Équilibreur de charge, CDN et rétention d'images {#group-9--load-balancer-cdn--image-retention}
 
@@ -534,15 +469,15 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Fixé à PostgreSQL 15. |
-| `db_name` | `fireflyiii` | Nom de la base de données, injecté comme `DB_DATABASE`. Immuable après le premier déploiement. |
-| `db_user` | `fireflyiii` | Utilisateur de l'application, injecté comme `DB_USERNAME`. Mot de passe auto-généré dans Secret Manager. |
+| `database_type` | `POSTGRES_15` | Figé sur PostgreSQL 15. |
+| `db_name` | `fireflyiii` | Nom de la base de données, injecté sous la forme `DB_DATABASE`. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `fireflyiii` | Utilisateur de l'application, injecté sous la forme `DB_USERNAME`. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | désactivé | Rotation du mot de passe de la base de données. |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -577,75 +512,60 @@ Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser
-et d'explorer les ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `admin_password_secret` | Secret contenant le mot de passe généré du premier propriétaire. |
+| `service_location` | Région où s'exécute le service. |
+| `stage_services` | URLs de service spécifiques à l'étape (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du répartiteurs de charge HTTPS externe (lorsqu'activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (IP privée Cloud SQL) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journaux d'audit et statut CMEK. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa
-> configuration au moteur de la fondation [App_CloudRun](App_CloudRun.md), qui
-> valide les valeurs *et les combinaisons* au moment de la planification — un
-> réplica en lecture sans son primaire, IAP sans identités autorisées, un
-> environnement d'exécution `gen1` avec des montages NFS/GCS, un
-> `redis_port`/`backup_retention_days` hors plage. Une configuration invalide échoue la
-> **planification** avec une erreur claire et nommée avant la création de toute
-> ressource, de sorte que la plupart des erreurs ci-dessous sont détectées en
-> amont plutôt qu'au moment de l'application ou de l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration via le moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — une réplique de lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `redis_port`/`backup_retention_days` hors limites. Une configuration non valide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `APP_KEY` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | La rotation rend tous les champs précédemment chiffrés illisibles — les données sont effectivement perdues. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans un `backup_uri` valide échoue le job d'importation. |
-| `PGSQL_SSL_MODE` (auto `require`) | Laisser tel quel | Élevé | Cloud SQL rejette le TCP IP privée non chiffré ; `disable` interrompt la connexion. |
-| `STATIC_CRON_TOKEN` / job cron | Laisser le job `firefly-cron` intégré en place | Élevé | Sans appel cron planifié, les transactions récurrentes, les factures et les budgets automatiques ne se déclenchent jamais. |
-| `enable_nfs` | `true` | Élevé | La désactivation place les pièces jointes sur un disque éphémère — les fichiers téléchargés disparaissent lors d'un démarrage à froid / d'une nouvelle révision. |
-| `memory_limit` | `2Gi` | Élevé | Moins de 512 Mio est rejeté sur gen2 ; une faible mémoire tue PHP par manque de mémoire lors des importations. |
-| `enable_iap` | activer pour les données privées | Élevé | Firefly III contient des données financières ; le laisser publiquement accessible l'expose à toute personne disposant de l'URL. |
-| Enregistrement au premier démarrage | Désactiver après le premier administrateur | Élevé | Laisser l'enregistrement ouvert permet à toute personne disposant de l'URL de créer un compte. |
-| `min_instance_count` | `1` pour une utilisation quotidienne | Moyen | La mise à l'échelle à zéro ajoute une latence de démarrage à froid de 10 à 30 s après l'inactivité. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
-| `enable_cloud_armor` | activer pour la production | Moyen | L'interface utilisateur et l'API sont accessibles publiquement sans protection WAF. |
+| `APP_KEY` (généré automatiquement) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter rend tous les champs précédemment chiffrés illisibles — les données sont effectivement perdues. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | L'activer sans `backup_file` valide fait échouer le job d'importation. |
+| `PGSQL_SSL_MODE` (`require` auto) | Laisser tel quel | Élevé | Cloud SQL rejette le TCP non chiffré sur IP privée ; `disable` rompt la connexion. |
+| `STATIC_CRON_TOKEN` / job cron | Laisser le job `firefly-cron` intégré en place | Élevé | Sans appel cron planifié, les transactions récurrentes, les factures et les auto-budgets ne s'exécutent jamais. |
+| `enable_nfs` | `true` | Élevé | Le désactiver place les pièces jointes sur un disque éphémère — les fichiers importés disparaissent lors d'un démarrage à froid ou d'une nouvelle révision. |
+| `memory_limit` | `2Gi` | Élevé | Une valeur inférieure à 512 Mio est rejetée sur la v2 ; une mémoire trop faible provoque l'arrêt brutal (OOM-kill) de PHP lors des importations. |
+| `enable_iap` | Activer pour les données privées | Élevé | Firefly III contient des données financières ; le laisser accessible publiquement l'expose à quiconque possède l'URL. |
+| Inscription (dans Firefly III) | Laisser fermé (par défaut) | Élevé | Avec l'inscription ouverte, toute personne possédant l'URL peut créer un compte. |
+| `min_instance_count` | `1` pour un usage quotidien | Moyen | La mise à l'échelle à zéro (scale-to-zero) ajoute une latence de démarrage à froid de 10 à 30 s après une période d'inactivité. |
+| `backup_retention_days` | `7` (à augmenter pour la prod) | Moyen | Trop court pour la conservation exigée par la conformité. |
+| `enable_cloud_armor` | Activer pour la production | Moyen | L'interface utilisateur et l'API sont accessibles publiquement sans protection WAF. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de
-service, mise à l'échelle et concurrence, ingress et équilibrage de charge,
-CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en
-miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration
-d'application spécifique à Firefly III partagée avec la variante GKE est
-décrite dans **[FireflyIII_Common](FireflyIII_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant (ingress) et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration de l'application spécifique à Firefly III partagée avec la variante GKE est décrite dans **[FireflyIII_Common](FireflyIII_Common.md)**.
 
 <!-- related-guides -->
 

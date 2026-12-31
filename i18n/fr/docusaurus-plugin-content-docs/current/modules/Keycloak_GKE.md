@@ -1,29 +1,17 @@
 ---
-title: "Keycloak sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Keycloak sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Keycloak on GKE Autopilot"
+description: "Configuration reference for deploying Keycloak on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Keycloak_GKE.md @ d8297b62 sha256:2c25e93d03a4 -->
+<!-- translated-from: docs/modules/Keycloak_GKE.md @ 3ab7d334 sha256:68c7fff62829 -->
 
-# Keycloak sur GKE Autopilot {#keycloak-on-gke-autopilot}
+# Keycloak on GKE Autopilot {#keycloak-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Keycloak_GKE.png" alt="Keycloak sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Keycloak est une plateforme open source de gestion des identités et des accès
-offrant l'authentification unique (SSO), OAuth 2.0/OIDC, SAML 2.0, la
-connexion sociale, la fédération d'utilisateurs (LDAP/Active Directory) et
-une autorisation granulaire — une alternative auto-hébergée à Auth0/Okta
-sans frais par utilisateur. Ce module déploie Keycloak sur **GKE Autopilot**
-sur la base de la fondation [App_GKE](App_GKE.md), qui provisionne et gère
-l'infrastructure partagée Google Cloud et Kubernetes.
+Keycloak est une plateforme open-source de gestion des identités et des accès offrant l'authentification unique (SSO), OAuth 2.0/OIDC, SAML 2.0, la connexion sociale, la fédération d'utilisateurs (LDAP/Active Directory) et une autorisation fine — une alternative auto-hébergée à Auth0/Okta sans frais par utilisateur. Ce module déploie Keycloak sur **GKE Autopilot** par-dessus le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par Keycloak et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à chaque application GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — reportez-vous au [guide de la fondation
-App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Keycloak et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -82,61 +70,16 @@ catalogue Google) :
 - Ou consultez le [guide Cloud Run](Keycloak_CloudRun.md) pour l'option la
   moins chère.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Keycloak s'exécute dans **un projet géré par RAD pour vous**, vous avez une
-deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez
-tout le projet et restaurez-le dans les 30 jours pour presque rien.** Cela
-convient bien mieux à Keycloak dont vous n'avez besoin qu'occasionnellement —
-un projet de cours, une démo, une évaluation de courte durée — que de le faire
-fonctionner en continu.
+Si Keycloak s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un Keycloak dont vous n'avez besoin que occasionnellement (un projet de cours, une démo, une évaluation de courte durée) qu'à une exécution en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, seront utilisables après sa restauration, de
-> sorte que la restauration ne peut pas être considérée comme un moyen de
-> récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir
-> effectué des sauvegardes appropriées des données et de la configuration de
-> l'application et de les avoir stockées en dehors du projet. Si une
-> restauration échoue, ou si le projet restauré ne fonctionne pas, la solution
-> de repli consiste à redéployer l'application (voir la section suivante) et à
-> restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions générales de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de supprimer le projet, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou de dysfonctionnement du projet restauré, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord
-  sa facturation, puis demande à Google de supprimer le projet. Google ne
-  supprime pas le projet immédiatement : il le conserve, récupérable, pendant
-  30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant
-  cette attente. Contrairement à la suppression d'un module, cela ne supprime
-  pas Cloud SQL ou le calcul propre à Keycloak un par un — tout le projet, et
-  tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30
-  jours, le propriétaire du projet peut le restaurer. RAD demande à Google de
-  réactiver le projet et de rattacher son compte de facturation, puis vous
-  demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer
-  que tout est revenu. Comme rien n'a été détruit individuellement, cette mise
-  à jour trouve les mêmes ressources déjà présentes — c'est une vérification,
-  pas une reconstruction, et une mise à jour ne facture jamais les frais de
-  module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois
-  pour chaque déploiement), donc une restauration ne coûte normalement aucun
-  crédit.
-- **Ce qu'il faut.** Vous devez être propriétaire du projet (pas un projet que
-  vous apportez et dont RAD ne gère que la facturation), et vous le restaurez
-  vous-même dans les 30 jours — après cela, Google le supprime définitivement.
-  La restauration est admise comme la création d'un nouveau projet : votre
-  solde de crédits achetés doit toujours dépasser le seuil du palier (100
-  crédits pour le palier sandbox que la plupart des utilisations d'étude et de
-  démo conviennent). Google indique que la plupart des services sont
-  entièrement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : le bucket de sauvegarde ne survit pas.** Les
-  sauvegardes nocturnes de Keycloak sont écrites dans un bucket à l'intérieur
-  du projet, et ce bucket **n'est pas** protégé par la suppression
-  logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès
-  que vous supprimez le projet — même si le projet lui-même est récupérable
-  pendant 30 jours. Si vous avez personnalisé Keycloak et que vous souhaitez
-  conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket
-  en dehors du projet) avant de supprimer, comme pour le workflow de
-  redéploiement ci-dessous. Pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est généré pendant cette attente. Contrairement à la suppression d'un seul module, cette action ne supprime pas Cloud SQL ou les ressources de calcul de Keycloak un par un : l'ensemble du projet et tout ce qu'il contient s'arrête simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** (Mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour ne facture jamais à nouveau les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Prérequis.** Vous devez être propriétaire du projet (et non d'un projet personnel pour lequel RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est validée de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox, utilisé pour la plupart des études et démos, conviennent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune importante : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de Keycloak sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Keycloak et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket externe) avant de procéder à la suppression, tout comme pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -264,51 +207,45 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — la charge de travail Keycloak {#a-gke-autopilot--the-keycloak-workload}
+### A. GKE Autopilot — the Keycloak workload {#a-gke-autopilot--the-keycloak-workload}
 
-Les pods Keycloak sont planifiés sur Autopilot, qui facture le CPU/la mémoire
-réellement demandés par les pods. Keycloak est sans état (`workload_type`
-par défaut `Deployment`, pas `StatefulSet`) puisque tout l'état
-durable réside dans PostgreSQL.
+Les pods Keycloak sont planifiés sur Autopilot, qui facture le CPU et la mémoire
+effectivement demandés par les pods. Keycloak est sans état (`workload_type` utilise par
+défaut `Deployment` et non `StatefulSet`) puisque tout l'état persistant réside dans PostgreSQL.
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge
-  de travail Keycloak pour les pods, les révisions et les événements.
-  Kubernetes Engine → Services et Ingress affiche l'IP externe.
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail Keycloak pour les pods, révisions et événements. Kubernetes Engine → Services & Ingress affiche l'IP externe.
 - **CLI :**
   ```bash
   kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
-et du type de charge de travail (Deployment vs StatefulSet).
+Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Keycloak stocke toutes les données d'application (domaines, clients,
-utilisateurs, groupes, sessions) dans une instance Cloud SQL pour PostgreSQL
-15 gérée. Les pods l'atteignent via le sidecar **Cloud SQL Auth Proxy** sur
-`127.0.0.1:5432` ; aucune IP publique n'est exposée. Lors du premier
-déploiement, le job `db-init` crée de manière idempotente le rôle et la
-base de données de l'application, accorde la propriété et accorde les
-privilèges sur `SCHEMA public` (requis sur PostgreSQL 15+, où
-`public` n'est plus accessible en écriture par tous) — Keycloak
-lui-même crée et migre ensuite son schéma lors du premier démarrage.
+Keycloak stocke toutes les données applicatives (domaines, clients, utilisateurs, groupes,
+sessions) dans une instance Cloud SQL for PostgreSQL 15 gérée. Les pods s'y connectent
+via le conteneur secondaire (sidecar) **Cloud SQL Auth Proxy** sur `127.0.0.1:5432` ; aucune adresse IP
+publique n'est exposée. Lors du premier déploiement, le job `db-init` crée de manière
+idempotente le rôle applicatif et la base de données, accorde la propriété et octroie les privilèges sur
+`SCHEMA public` (requis sur PostgreSQL 15+, où `public` n'est plus
+accessible en écriture pour tout le monde) — Keycloak crée et migre ensuite lui-même son schéma au
+premier démarrage.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, sauvegardes, indicateurs (flags) et métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret Secret
-Manager contenant le mot de passe se trouvent tous dans les
-[Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour le modèle de connexion,
-les sauvegardes automatisées et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le
+mot de passe se trouvent tous dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour
+le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -334,23 +271,21 @@ secrets sont projetés dans les pods via le pilote CSI Secret Store.
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store
 CSI.
 
-### D. Réseau et Ingress {#d-networking--ingress}
+### D. Networking & ingress {#d-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une IP externe Cloud Load
-Balancing (`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse
-survive aux redéploiements). Un domaine personnalisé avec un certificat géré
-par Google peut être activé via `enable_custom_domain` + `application_domains`.
+Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing
+(`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse
+persiste lors des redéploiements). Un domaine personnalisé avec un certificat géré par Google
+peut être activé via `enable_custom_domain` + `application_domains`.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses
-  IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get svc,ingress -n "$NAMESPACE"
+  kubectl get svc,gateway -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les
-détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour plus de détails sur les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
 ### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
@@ -444,12 +379,12 @@ Keycloak sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut
 standards.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `keycloak` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `26.0` | Tag d'image Keycloak intégré à l'image personnalisée `kc.sh build`. Ne jamais rétrograder — les migrations de schéma sont unidirectionnelles. |
+| `application_name` | `keycloak` | Nom de base des ressources. Ne modifiez pas cette valeur après un premier déploiement. |
+| `application_version` | `26.8.4` | Tag d'image Keycloak intégré dans le `kc.sh build` personnalisé. Ne rétrogradez jamais — les migrations de schémas sont unidirectionnelles. Depuis la version par défaut 26.8, un mauvais mot de passe à l'adresse de jeton renvoie le statut 400 (`invalid_grant`) au lieu de 401 auparavant ; vérifiez les applications qui se basent sur ce code. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -512,20 +447,18 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le
-moyen le plus rapide de localiser et d'explorer les ressources en cours
-d'exécution.
+Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Carte des ClusterIP pour les services spécifiques à l'étape. |
-| `service_external_ip` | IP externe de l'équilibreur de charge (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Keycloak. |
+| `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
+| `service_cluster_ip` | ClusterIP interne au cluster. |
+| `stage_service_cluster_ips` | Correspondance des ClusterIP pour les services spécifiques à l'environnement. |
+| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une adresse IP statique est réservée). |
+| `service_url` | URL pour accéder à Keycloak. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
@@ -533,16 +466,17 @@ d'exécution.
 | `storage_buckets` | Buckets Cloud Storage créés (vides — Keycloak ne stocke aucun état en dehors de PostgreSQL). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | État et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration (`db-init`) et d'importation (facultatif). |
+| `monitoring_enabled` / `monitoring_notification_channels` | Statut de surveillance et canaux. |
+| `initialization_jobs` / `db_import_job` | Noms du job de configuration (`db-init`) et du job d'import (optionnel). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `cicd_configuration` | État et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
+| `project_id` / `project_number` | Identifiants du projet. |
+| `cicd_enabled` / `cicd_configuration` | Statut et détails de la CI/CD (dépôt, déclencheur, registre). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut des journaux d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 

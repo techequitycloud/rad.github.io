@@ -1,27 +1,17 @@
 ---
 title: "Documenso sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Documenso sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Documenso sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Documenso_GKE.md @ d8297b62 sha256:6c83ca725293 -->
+<!-- translated-from: docs/modules/Documenso_GKE.md @ 3ab7d334 sha256:79c04ea5f697 -->
 
 # Documenso sur GKE Autopilot {#documenso-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Documenso_GKE.png" alt="Documenso sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Documenso est une alternative open source à DocuSign — une application Next.js
-pour envoyer, signer et gérer des documents de signature électronique sur une
-infrastructure que vous contrôlez. Ce module déploie Documenso sur **GKE
-Autopilot** au-dessus de la fondation [App_GKE](App_GKE.md), qui provisionne
-et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+Documenso est une alternative open source à DocuSign — une application Next.js permettant d'envoyer, de signer et de gérer des documents soumis à signature électronique sur une infrastructure que vous contrôlez. Ce module déploie Documenso sur **GKE Autopilot** en s'appuyant sur le module socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par Documenso et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et
-la ligne de commande. Pour les mécanismes communs à toutes les applications
-GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP,
-Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du
-déploiement — veuillez vous référer au [guide de la fondation
-App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Documenso ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, ingress, mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -101,68 +91,36 @@ catalogue Google) :
 - Le plan gratuit de Documenso vous limite à 5 documents par mois — le module
   de RAD exécute le même logiciel open source sans limite de documents.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Documenso s'exécute dans **un projet géré par RAD pour vous**, vous avez
-une deuxième option qui va bien au-delà de la mise à l'échelle à zéro :
-**supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour
-presque rien.** Cela convient bien mieux à Documenso dont vous n'avez besoin
-qu'occasionnellement — pour des études, une démo, une activité saisonnière —
-que de le faire fonctionner en continu.
+Si Documenso s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien
+au-delà du passage à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un Documenso dont vous n'avez besoin que de temps en temps — pour étudier, faire une démo ou pour une activité saisonnière — que de le faire tourner en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, sera utilisable après sa restauration, de
-> sorte que la restauration ne peut pas être considérée comme un moyen de
-> récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir
-> effectué des sauvegardes appropriées des données et de la configuration de
-> l'application et de les avoir stockées en dehors du projet. Si une
-> restauration échoue, ou si le projet restauré ne fonctionne pas, la solution
-> de repli consiste à redéployer l'application (voir la section suivante) et à
-> restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions générales de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de recours consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD dissocie
-  d'abord sa facturation, puis demande à Google de supprimer le projet. Google
-  ne supprime pas le projet immédiatement : il le conserve, récupérable,
-  pendant 30 jours. Comme la facturation est déjà dissociée, rien n'est
-  facturé pendant qu'il attend. Contrairement à la suppression d'un module,
-  cela ne détruit pas Cloud SQL, la VM NFS ou le pod GKE un par un —
-  l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les
-  30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google
-  d'annuler la suppression du projet et de rattacher son compte de
-  facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque
-  déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit
-  individuellement, cette mise à jour trouve les mêmes ressources déjà
-  présentes — c'est une vérification, pas une reconstruction, et une mise à
-  jour ne facture plus jamais les frais de module. Les mises à jour sont
-  incluses dans le prix (5 par mois pour chaque déploiement), donc une
-  restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars,
-  et non les 414 $ US par mois pour le maintenir en fonctionnement.** Déployez
-  Documenso, utilisez-le pendant un certain temps, supprimez le projet.
-  Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec
-  Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne
-  payez que les frais de module une fois et les heures pendant lesquelles
-  Documenso était réellement actif.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet
-  que vous apportez et dont RAD ne gère que la facturation), et vous le
-  restaurer vous-même dans les 30 jours — après cela, Google le supprime
-  définitivement. La restauration est admise comme la création d'un nouveau
-  projet : votre solde de crédits achetés doit toujours dépasser le seuil du
-  niveau (100 crédits pour le niveau sandbox que la plupart des études et
-  démos utilisent). Google affirme que la plupart des services sont
-  entièrement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les
-  sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce
-  bucket n'est **pas** protégé par la suppression logicielle de Cloud
-  Storage, il est donc très probablement parti dès que vous supprimez le
-  projet — même si le projet lui-même est récupérable pendant 30 jours. Si
-  vous avez personnalisé les données et que vous souhaitez les conserver,
-  copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet)
-  avant de supprimer, comme pour le workflow de redéploiement ci-dessous. Pour
-  une installation par défaut sans rien d'irremplaçable, cela n'a pas
-  d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, de manière récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est facturé pendant cette attente. Contrairement à la suppression d'un seul module, cette opération ne supprime pas Cloud SQL, la VM NFS ou le pod GKE un par un — l'ensemble du projet, ainsi que tout ce qu'il contient, s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet
+  peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation,
+  puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est bien revenu. Étant donné que
+  rien n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà en place — il
+  s'agit d'une vérification, pas d'une reconstruction, et un Update ne refacture jamais les frais de module. Les updates sont compris dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 414 $ par mois nécessaires pour le maintenir en fonctionnement.** Déployez Documenso, utilisez-le
+  pendant un certain temps, puis supprimez le projet. Restaurez-le la prochaine fois que vous en aurez besoin, confirmez avec Update, et
+  supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois ainsi que
+  les heures pendant lesquelles Documenso a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet personnel dont RAD gère uniquement
+  la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime
+  définitivement. La restauration est validée de la même manière que la création d'un nouveau projet : votre solde de crédits achetés
+  doit toujours atteindre le seuil minimum du palier (100 crédits pour le palier sandbox que la plupart des études et démos
+  utilisent). Selon Google, la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
+- **Un vrai point faible : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un compartiment (bucket) situé à l'intérieur du
+  projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que
+  le module la configure). Par conséquent, ne comptez pas dessus une fois que vous avez supprimé le projet — même si le projet
+  lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé les données et que vous souhaitez les conserver, extrayez une
+  sauvegarde (vers Google Drive ou un compartiment situé en dehors du projet) avant de procéder à la suppression, de la même manière que pour
+  le flux de travail de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a
+  aucune importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -279,73 +237,48 @@ Toutes les commandes supposent que vous avez exécuté `gcloud container cluster
 les autres identifiants sont signalés dans les [Sorties](#5-outputs) du
 déploiement.
 
-### A. GKE Autopilot — la charge de travail Documenso {#a-gke-autopilot--the-documenso-workload}
+### A. GKE Autopilot — the Documenso workload {#a-gke-autopilot--the-documenso-workload}
 
-Les pods Documenso sont planifiés sur Autopilot, qui facture le CPU/la mémoire
-que les pods demandent réellement. La charge de travail est un `Deployment`
-standard (non basé sur NFS dans le sens qui compte pour la stratégie de
-déploiement, puisque les documents vivent dans Postgres, et non sur le partage
-NFS monté).
+Les pods Documenso sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par les pods. La charge de travail est un `Deployment` standard (pas de type compatible NFS au sens où cela compte pour la stratégie de déploiement, puisque les documents résident dans Postgres et non sur le partage NFS monté).
 
-- **Console :** Kubernetes Engine → Charges de travail → sélectionnez la charge
-  de travail Documenso pour les pods, les révisions et les événements.
-  Kubernetes Engine → Services et Ingress affiche l'IP/le nom d'hôte externe.
+- **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail Documenso pour les pods, les révisions et les événements. Kubernetes Engine → Services & Ingress affiche l'IP/le nom d'hôte externe.
 - **CLI :**
   ```bash
-  kubectl get pods,svc -n "$NAMESPACE" --selector="app.kubernetes.io/name=documenso" 2>/dev/null \
-    || kubectl get pods,svc -n "$NAMESPACE"
+  kubectl get pods,svc -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" deploy/<service-name> --tail=100
-  kubectl describe pod -n "$NAMESPACE" -l app=<service-name>
+  kubectl describe pod -n "$NAMESPACE" -l app=<application-name>
   ```
 
-Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
-et du type de charge de travail (Deployment vs StatefulSet).
+Consultez [App_GKE](App_GKE.md) pour savoir comment sont gérés Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet).
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Documenso stocke toutes les données de l'application (utilisateurs, documents,
-destinataires, événements d'audit) dans une instance gérée de Cloud SQL pour
-PostgreSQL 15. Les pods y accèdent via le sidecar **Cloud SQL Auth Proxy** ;
-aucune IP publique n'est exposée. Lors du premier déploiement, le job
-`db-init` crée le rôle et la base de données de l'application ; l'image
-Documenso elle-même exécute ensuite ses propres migrations Prisma au démarrage
-du conteneur.
+Documenso stocke toutes les données applicatives (utilisateurs, documents, destinataires, événements d'audit) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods s'y connectent via le conteneur auxiliaire (sidecar) **Cloud SQL Auth Proxy** ; aucune IP publique n'est exposée. Lors du premier apply, le job `db-init` crée le rôle applicatif et la base de données ; l'image Documenso elle-même exécute ensuite ses propres migrations Prisma au démarrage du conteneur.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les flags et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT" --filter="name~documenso"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret Secret
-Manager contenant le mot de passe sont tous dans les [Sorties](#5-outputs).
-Voir [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes
-automatisées et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe se trouvent tous dans la section [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour en savoir plus sur le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
 
-### C. Cloud Storage et persistance des fichiers {#c-cloud-storage--file-persistence}
+### C. Cloud Storage & file persistence {#c-cloud-storage--file-persistence}
 
-Un bucket **Cloud Storage** dédié (suffixe `uploads`, compatible CORS pour
-un accès direct depuis le navigateur) et un compte de service détenant une
-**clé HMAC** sont provisionnés automatiquement, accordant au SA de stockage
-`roles/storage.objectAdmin` sur le bucket. Il s'agit d'une infrastructure optionnelle :
-Documenso n'y écrit que si vous définissez `NEXT_PUBLIC_UPLOAD_TRANSPORT=s3` et connectez les
-variables d'environnement secrètes `S3_ACCESS_KEY` / `S3_SECRET_KEY` — par
-défaut, les documents sont stockés dans PostgreSQL. Séparément, un volume
-**NFS (Cloud Filestore)** est monté à `/mnt/nfs` mais n'est pas écrit
-par l'application dans sa configuration par défaut.
+Un bucket **Cloud Storage** dédié (suffixe `uploads`, avec CORS activé pour un accès direct depuis le navigateur) et un compte de service doté d'une **clé HMAC** sont provisionnés automatiquement, octroyant au compte de service de stockage le rôle `roles/storage.objectAdmin` sur le bucket. Il s'agit d'une infrastructure optionnelle : Documenso n'y écrit que si vous définissez `NEXT_PUBLIC_UPLOAD_TRANSPORT=s3` et configurez les variables d'environnement secrètes `S3_ACCESS_KEY` / `S3_SECRET_KEY` — par défaut, les documents sont stockés dans PostgreSQL. Par ailleurs, un volume **NFS (Cloud Filestore)** est monté sur `/mnt/nfs`, mais l'application n'y écrit pas dans sa configuration par défaut.
 
 - **Console :** Cloud Storage → Buckets ; Filestore → Instances.
 - **CLI :**
   ```bash
   gcloud storage buckets list --project "$PROJECT" --filter="name~documenso"
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   kubectl get pvc -n "$NAMESPACE"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les options CMEK et les montages GCS Fuse.
+Consultez [App_GKE](App_GKE.md) pour connaître les options CMEK et les montages GCS Fuse.
 
 ### D. Secret Manager {#d-secret-manager}
 
@@ -404,53 +337,17 @@ tests de disponibilité et des stratégies d'alerte optionnels sont disponibles.
 
 ---
 
-## 3. Comportement de l'application Documenso {#3-documenso-application-behaviour}
+## 3. Documenso Application Behaviour {#3-documenso-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Le job
-  `db-init` exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il
-  attend que Cloud SQL accepte les connexions, puis crée de manière
-  idempotente le rôle et la base de données de l'application (privilège
-  `CREATEDB`, propriété définie sur la base de données cible), accorde
-  les privilèges de schéma, et enfin signale au sidecar Cloud SQL Auth Proxy
-  (`POST
-  /quitquitquit`) de s'arrêter afin que le job puisse se terminer. Le job
-  peut être réexécuté en toute sécurité (`execute_on_apply = true`, `max_retries = 3`).
-- **Les migrations s'exécutent automatiquement, pas de job séparé.** Le
-  `start.sh` de l'image officielle de Documenso exécute les migrations
-  Prisma contre `NEXT_PRIVATE_DATABASE_URL` à chaque démarrage de conteneur, puis lance
-  le serveur autonome Next.js.
-- **`NEXT_PRIVATE_DATABASE_URL` est assemblé au démarrage.** Le point d'entrée personnalisé le
-  construit à partir des `DB_USER`/`DB_PASSWORD`/`DB_HOST`/
-  `DB_NAME`/`DB_PORT` injectés par la plateforme, en se basant
-  sur le fait que `DB_HOST` est un chemin de socket Unix, une boucle de
-  retour `127.0.0.1` Auth Proxy, ou une IP directe (auquel cas `sslmode=require`
-  est forcé). `NEXT_PRIVATE_DIRECT_DATABASE_URL` le reflète.
-- **Pas de compte administrateur de démarrage.** Ce module ne crée pas
-  d'utilisateur administrateur/propriétaire Documenso. La première personne à
-  terminer l'inscription via l'interface utilisateur web de l'application
-  devient le propriétaire du compte — comportement standard de Documenso en
-  amont, non provisionné par ce module.
-- **Le certificat de signature est une étape post-déploiement requise pour
-  une signature réelle.** Sans certificat fourni, le point d'entrée
-  auto-génère un certificat auto-signé jetable `.p12` à
-  `/opt/documenso/cert.p12` afin que l'application démarre et que les
-  fonctionnalités non liées à la signature fonctionnent, en enregistrant un
-  avertissement sonore. Pour la signature en production, fournissez un vrai
-  certificat via `secret_environment_variables` en mappant `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (`.p12`
-  encodé en base64) et `NEXT_PRIVATE_SIGNING_PASSPHRASE`.
-- **Résolution d'URL de l'application web.** `NEXTAUTH_URL` / `NEXT_PUBLIC_WEBAPP_URL`
-  sont par défaut `http://localhost:3000`. Si toujours à cette valeur par défaut
-  lorsque le conteneur démarre, le point d'entrée écrase les deux avec le
-  `GKE_SERVICE_URL` injecté par la plateforme. Définissez `webapp_url`
-  explicitement une fois qu'un domaine personnalisé est enregistré afin que
-  les rappels OAuth/e-mail restent stables lors des redéploiements.
-- **Chemin de santé.** La sonde de démarrage est **HTTP** `GET /` sur le
-  port 3000 avec un budget généreux (`period_seconds = 30`, `failure_threshold = 20`, ≈10
-  minutes) pour absorber le démarrage à froid plus les migrations Prisma ; la
-  sonde de vivacité est **HTTP** `GET /` avec un délai initial de 60s.
-  Documenso n'a pas de point de terminaison de santé dédié.
-- **Inspectez le job d'initialisation et la configuration en cours
-  d'exécution :**
+- **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` à l'aide de `postgres:15-alpine`. Il attend que Cloud SQL accepte les connexions, puis crée de manière idempotente le rôle et la base de données de l'application (privilège `CREATEDB`, propriété définie sur la base de données cible), accorde les privilèges sur le schéma et enfin signale au conteneur secondaire (sidecar) Cloud SQL Auth Proxy (`POST
+  /quitquitquit`) de s'arrêter pour que le job puisse se terminer. Le job peut être relancé en toute sécurité (`execute_on_apply = true`, `max_retries = 3`).
+- **Les migrations s'exécutent automatiquement, sans job séparé.** Le `start.sh` de l'image officielle de Documenso exécute les migrations Prisma sur `NEXT_PRIVATE_DATABASE_URL` à chaque démarrage du conteneur, puis lance le serveur autonome Next.js.
+- **`NEXT_PRIVATE_DATABASE_URL` est assemblé au démarrage.** Le point d'entrée personnalisé le construit à partir des éléments `DB_USER`/`DB_PASSWORD`/`DB_HOST`/`DB_NAME`/`DB_PORT` injectés par la plateforme, en se basant sur le fait que `DB_HOST` est un chemin de socket Unix, une boucle locale (loopback) Auth Proxy `127.0.0.1` ou une IP directe (auquel cas `sslmode=require` est forcé). `NEXT_PRIVATE_DIRECT_DATABASE_URL` en effectue la mise en miroir.
+- **Les inscriptions sont fermées ; le module crée l'administrateur.** Le job `documenso-first-admin` s'exécute avant que le site ne soit accessible. Sur un site qui ne comporte aucun compte, il permet à Documenso de créer l'administrateur avec l'adresse spécifiée dans `admin_email` ; le mot de passe se trouve dans le secret nommé par la sortie `admin_password_secret`. Un site qui possède déjà un compte n'est pas modifié. Les visiteurs ne peuvent pas créer de compte sauf si vous définissez `registration_open = true`. La signature d'un document qui vous a été envoyé ne nécessite aucun compte.
+- **Le certificat de signature est une étape obligatoire après le déploiement pour signer réellement.** Si aucun certificat n'est fourni, le point d'entrée génère automatiquement un `.p12` jetable auto-signé sur `/opt/documenso/cert.p12` afin que l'application démarre et que les fonctionnalités autres que la signature fonctionnent, tout en consignant un avertissement explicite. Pour une signature en production, fournissez un vrai certificat via `secret_environment_variables` associant `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` (`.p12` encodé en base64) et `NEXT_PRIVATE_SIGNING_PASSPHRASE`.
+- **Résolution de l'URL de l'application Web.** `NEXTAUTH_URL` / `NEXT_PUBLIC_WEBAPP_URL` ont pour valeur par défaut `http://localhost:3000`. Si cette valeur par défaut est toujours active au démarrage du conteneur, le point d'entrée écrase les deux valeurs avec `GKE_SERVICE_URL` injecté par la plateforme. Définissez explicitement `webapp_url` dès qu'un domaine personnalisé est enregistré afin que les liens OAuth/e-mail restent stables lors des redéploiements.
+- **Chemin de santé.** La sonde de disponibilité (readiness) est **HTTP** `GET /` sur le port 3000 avec un délai généreux (`period_seconds = 30`, `failure_threshold = 20`, ≈10 minutes) pour absorber le démarrage à froid ainsi que les migrations Prisma ; la sonde de vivacité est **HTTP** `GET /` avec un délai initial de 60 s. Documenso ne dispose pas d'endpoint de santé dédié.
+- **Inspecter le job d'initialisation et la configuration en cours :**
   ```bash
   kubectl get jobs -n "$NAMESPACE"
   kubectl logs -n "$NAMESPACE" job/<db-init-job-name>
@@ -484,32 +381,34 @@ module](https://github.com/techequitycloud/partner-modules/blob/main/modules/Doc
 | `support_users` | `[]` | Adresses e-mail ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/de la propriété. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `application_name` | `documenso` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `Documenso` | Nom lisible par l'homme affiché dans la console GCP. |
-| `application_version` | `latest` | Définit l'argument de build `DOCUMENSO_VERSION` pour l'image de base `FROM docker.io/documenso/documenso:${DOCUMENSO_VERSION}` construite sur mesure. |
+| `application_name` | `documenso` | Nom de base des ressources. Ne le modifiez pas après le premier deploy. |
+| `application_display_name` | `Documenso` | Nom lisible affiché dans la console GCP. |
+| `application_version` | `latest` | Définit l'argument de build `DOCUMENSO_VERSION` pour l'image de base `FROM docker.io/documenso/documenso:${DOCUMENSO_VERSION}` en build personnalisé. |
 | `description` | `"Documenso - The Open Source DocuSign Alternative"` | Remplit le champ de description de la charge de travail GKE. |
-| `application_description` | `"Documenso on GKE Autopilot"` | **Non référencé** — `description` (ci-dessus) a la priorité et contrôle la description de la charge de travail à la place. |
-| `webapp_url` | `""` | URL publique de l'instance. Définir après le premier déploiement (ou l'enregistrement d'un domaine personnalisé) afin que les rappels NextAuth et les liens e-mail soient stables. |
-| `deploy_application` | `true` | Définir `false` pour provisionner uniquement l'infrastructure, sans déployer la charge de travail. |
+| `application_description` | `"Documenso on GKE Autopilot"` | **Non référencé** — `description` (ci-dessus) a la priorité et contrôle à la place la description de la charge de travail. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de l'administrateur que le module crée sur un site sans compte. |
+| `registration_open` | `false` | Indique si les visiteurs peuvent créer un compte par eux-mêmes. Une valeur pour `NEXT_PUBLIC_DISABLE_SIGNUP` que vous écrivez vous-même dans `environment_variables` prime sur ce paramètre. |
+| `webapp_url` | `""` | URL publique de l'instance. À définir après le premier deploy (ou l'enregistrement d'un domaine personnalisé) pour que les rappels NextAuth et les liens par e-mail soient stables. |
+| `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure, sans déployer la charge de travail. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `cpu_limit` | `2000m` | 2 vCPU par pod (remplacement spécifique à l'application ; la variable générique `container_resources` n'est pas transmise pour ce module). |
+| `cpu_limit` | `2000m` | 2 vCPU par pod (surcharge spécifique à l'application ; la variable générique `container_resources` n'est pas transmise pour ce module). |
 | `memory_limit` | `2Gi` | Mémoire par pod. |
-| `min_instance_count` | `0` | Mise à l'échelle à zéro par défaut. |
+| `min_instance_count` | `0` | Mise à l'échelle à zéro par défaut (Scale-to-zero). |
 | `max_instance_count` | `3` | Plafond HPA. |
 | `container_port` | `3000` | Port du serveur Next.js de Documenso. |
-| `container_protocol` | `http1` | HTTP/1.1 ; `h2c` est disponible si un futur amont nécessite gRPC/HTTP2. |
-| `timeout_seconds` | `300` | Durée maximale de la requête. |
-| `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy — requis pour la connectivité DB sur GKE. |
-| `enable_image_mirroring` | `true` | Reflète l'image construite dans Artifact Registry. |
-| `container_image_source` / `container_image` / `container_resources` / `container_build_config` | — | **Non référencé.** `Documenso_Common` effectue toujours la construction personnalisée et définit ses propres limites de ressources à partir de `cpu_limit`/`memory_limit` ; ces variables reflétées par la Fondation n'ont aucun effet sur ce module. |
+| `container_protocol` | `http1` | HTTP/1.1 ; `h2c` est disponible si une version amont future nécessite gRPC/HTTP2. |
+| `timeout_seconds` | `300` | Durée maximale des requêtes. |
+| `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy — requis pour la connectivité à la base de données sur GKE. |
+| `enable_image_mirroring` | `true` | Met en miroir l'image construite dans Artifact Registry. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le module décide si l'image est copiée. |
+| `container_image_source` / `container_image` / `container_resources` / `container_build_config` | — | **Non référencé.** `Documenso_Common` effectue toujours le build personnalisé et définit ses propres limites de ressources à partir de `cpu_limit`/`memory_limit` ; ces variables miroir du module socle n'ont aucun effet sur ce module. |
 
 ### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
@@ -523,16 +422,16 @@ module](https://github.com/techequitycloud/partner-modules/blob/main/modules/Doc
 | `smtp_password` | `""` | Génère automatiquement une valeur Secret Manager si laissé vide et que `smtp_host` est défini. |
 | `mail_from` | `""` | Adresse de l'expéditeur pour les e-mails Documenso sortants. |
 
-### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | IP externe/Passerelle pour l'interface utilisateur Documenso. |
-| `workload_type` | `Deployment` | Documenso n'utilise pas de StatefulSet/PVC. |
-| `session_affinity` | `ClientIP` | Routage persistant pour qu'un client atteigne le même pod. |
-| `network_tags` | `["nfsserver"]` | Requis pour la connectivité NFS lorsque `enable_nfs = true` (par défaut). |
-| `gke_cluster_name` / `namespace_name` | `""` | Laisser vide pour la découverte automatique / le nom d'espace de noms auto-généré. |
-| `gke_cluster_selection_mode` / `enable_multi_cluster_service` / `prereq_gke_subnet_cidr` / `extra_service_ports` | — | **Non référencé** par ce module — variables reflétées par la Fondation sans effet ici. |
+| `service_type` | `LoadBalancer` | IP externe / Passerelle pour l'interface utilisateur Documenso. |
+| `workload_type` | `Deployment` | Documenso n'utilise pas de StatefulSet ni de PVC. |
+| `session_affinity` | `ClientIP` | Routage persistant (sticky) pour qu'un client atteigne le même réplica. |
+| `network_tags` | `["nfsserver"]` | Requis pour la connectivité NFS lorsque `enable_nfs = true` (par défaut). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
+| `gke_cluster_name` / `namespace_name` | `""` | Laisser vide pour la découverte automatique / un nom d'espace de noms généré automatiquement. |
+| `gke_cluster_selection_mode` / `enable_multi_cluster_service` / `prereq_gke_subnet_cidr` / `extra_service_ports` | — | **Non référencé** par ce module — variables mises en miroir du module socle sans effet ici. |
 
 ### Groupe 7 — StatefulSet {#group-7--statefulset}
 
@@ -567,22 +466,23 @@ module — elles n'ont aucun effet sur le déploiement de Documenso.
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré (crée uniquement la base de données et le rôle). |
 | `cron_jobs` / `additional_services` | `[]` | Pas de jobs planifiés ni de sidecars par défaut. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
-[App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`,
-`github_token`, `enable_cloud_deploy`, `enable_binary_authorization`, `binauthz_evaluation_mode`
-(ce dernier **est** transmis par Documenso, contrairement à plusieurs autres
-variables reflétées du Groupe 12 dans d'autres modules).
+Intégration Cloud Build / Cloud Deploy standard pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
+`github_repository_url`, `github_token`, `enable_cloud_deploy`,
+`enable_binary_authorization`, `binauthz_evaluation_mode` (cette dernière **est**
+transmise par Documenso, contrairement à plusieurs autres variables mises en miroir du Groupe 12 dans d'autres modules).
 
-### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : le contenu du site présent jusque-là reste là où il est et n'est pas copié.
+
+### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `enable_nfs` | `true` | Provisionne Filestore. Non utilisé pour le stockage de documents par défaut — voir [Vue d'ensemble](#1-overview). Principalement pertinent comme hôte Redis de secours si `enable_redis` est activé ultérieurement. |
+| `enable_nfs` | `true` | Provisionne Filestore. Non utilisé pour le stockage de documents par défaut — voir [Vue d'ensemble](#1-overview). Principalement pertinent comme hôte Redis de secours si `enable_redis` est activé par la suite. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur (non utilisé par la configuration par défaut de l'application). |
-| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | VM NFS existante à réutiliser, ou nom de base pour une VM intégrée. |
-| `nfs_volume_name` | `nfs-data-volume` | **Non transmis** par ce module — n'a aucun effet. |
+| `nfs_instance_name` / `nfs_instance_base_name` | `""` / `app-nfs` | VM NFS existante à réutiliser, ou nom de base pour une VM intégrée (inline). Parmi celles-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
+| `nfs_volume_name` | `nfs-data-volume` | **Non transmise** par ce module — n'a aucun effet. |
 
 ### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
@@ -593,42 +493,45 @@ variables reflétées du Groupe 12 dans d'autres modules).
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Rétention d'image Artifact Registry. |
 
-### Groupe 15 — Cache Redis {#group-15--redis-cache}
+### Group 15 — Redis Cache {#group-15--redis-cache}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Documenso utilise un fournisseur de jobs locaux basé sur PostgreSQL et ne nécessite pas Redis. |
-| `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Pertinent uniquement si vous passez Documenso au fournisseur de jobs `bullmq`. |
-| `cubejs_api_url` / `hub_api_url` | `http://localhost:4000` / `http://localhost:8080` | **Restes inertes** du modèle de variable dérivé de Formbricks de ce module — transmis à `Documenso_Common` mais jamais lu par aucune variable d'environnement, Dockerfile ou logique de point d'entrée. Aucun effet sur le déploiement. |
+| `enable_redis` | `false` | Documenso utilise un fournisseur de jobs local basé sur PostgreSQL et ne nécessite pas de Redis. |
+| `redis_host` / `redis_port` / `redis_auth` | `""` / `6379` / `""` | Uniquement pertinent si vous basculez Documenso sur le fournisseur de jobs `bullmq`. |
+| `cubejs_api_url` / `hub_api_url` | `http://localhost:4000` / `http://localhost:8080` | **Restes inertes** issus du modèle de variables dérivé de Formbricks de ce module — transmis à `Documenso_Common` mais jamais lus par aucune variable d'environnement, aucun Dockerfile ni aucune logique de point d'entrée. Aucun effet sur le déploiement. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; il appartient à une autre application. |
 
-### Groupe 16 — Backend de base de données {#group-16--database-backend}
+### Group 16 — Database Backend {#group-16--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | **Non appliqué au moment du plan** — le fait de modifier cette valeur de Postgres rompt le schéma Prisma de Documenso au moment de l'exécution plutôt que de faire échouer le plan. |
-| `db_name` | `documenso` | La base de données réellement créée et injectée en tant que `DB_NAME`. |
-| `db_user` | `documenso` | Le rôle réellement créé et injecté en tant que `DB_USER` ; mot de passe auto-généré dans Secret Manager. |
-| `database_password_length` | `32` | Longueur du mot de passe auto-généré. |
-| `enable_postgres_extensions` / `postgres_extensions` | `false` / `[]` | Le schéma Prisma de Documenso ne nécessite aucune extension personnalisée. |
+| `database_type` | `POSTGRES_15` | **Non appliqué lors du plan** — modifier cette valeur pour l'éloigner de Postgres provoque une erreur dans le schéma Prisma de Documenso à l'exécution plutôt qu'un échec du plan. |
+| `db_name` | `documenso` | La base de données réellement créée et injectée en tant que `DB_NAME`. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
+| `db_user` | `documenso` | Le rôle réellement créé et injecté en tant que `DB_USER` ; mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
+| `database_password_length` | `32` | Longueur du mot de passe généré automatiquement. |
+| `enable_postgres_extensions` / `postgres_extensions` | `false` / `[]` | Le schéma Prisma de Documenso ne requiert aucune extension personnalisée. |
 | `enable_mysql_plugins` / `mysql_plugins` | `false` / `[]` | Non applicable — Documenso nécessite PostgreSQL. |
-| `sql_instance_name` / `sql_instance_base_name` | `""` / `app-sql` | Instance Cloud SQL existante à réutiliser, ou nom de base pour une instance intégrée. |
-| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | `false` / `90` | Rotation du mot de passe de la base de données sans interruption. |
+| `sql_instance_name` / `sql_instance_base_name` | `""` / `app-sql` | Instance Cloud SQL existante à réutiliser, ou nom de base pour une instance intégrée (inline). |
+| `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | `false` / `90` | Rotation du mot de passe de la base de données sans interruption de service. |
 
-`application_database_name` (valeur par défaut `documensodb`) et `application_database_user` (valeur par défaut
-`documensouser`) sont également déclarés sur ce module mais ne sont **pas transmis** à
-la Fondation — `main.tf` connecte `db_name`/`db_user` (ci-dessus) à la
-place. La définition des variables `application_database_*` n'a aucun effet. Les cinq
-variables `db_*_env_var_name` (hôte, nom, mot de passe, port, utilisateur) sont
-également déclarées mais non transmises.
+`application_database_name` (par défaut `documensodb`) et
+`application_database_user` (par défaut `documensouser`) sont également déclarées sur
+ce module mais ne sont **pas transmises** au socle — `main.tf` connecte
+`db_name`/`db_user` (ci-dessus) à la place. Définir les variables `application_database_*`
+n'a aucun effet. Les cinq variables `db_*_env_var_name` (hôte, nom,
+mot de passe, port, utilisateur) sont également déclarées mais non transmises.
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. `backup_uri` est la valeur réellement transmise à la Fondation. |
-| `backup_file` | `backup.sql` | **Non référencé** — `backup_uri` (ci-dessus) est ce qui est réellement utilisé ; la définition de `backup_file` n'a aucun effet. |
+| `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site sur lequel vous restaurez : les clés du site qui a généré la sauvegarde. Voir ci-dessous. |
+| `backup_file` | `backup.sql` | Nom du fichier à importer dans le bucket de sauvegardes. Lu uniquement lorsque `enable_backup_import = true`. |
+
+**Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous des clés que ce module génère et conserve dans les secrets du site (la sortie `data_key_secrets` les nomme) — `NEXT_PRIVATE_ENCRYPTION_KEY` : les secrets à double facteur des utilisateurs et les autres valeurs que Documenso stocke de manière chiffrée ; `NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY` : les valeurs que Documenso stocke de manière chiffrée sous sa seconde clé. Elles ne figurent pas dans une sauvegarde. Chaque sauvegarde consigne l'empreinte de chacune d'elles, et une restauration sur un site doté d'autres clés s'interrompt avant de modifier quoi que ce soit et indique la marche à suivre. Conservez les valeurs là où vous gardez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-les au site sur lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { NEXT_PRIVATE_ENCRYPTION_KEY = "...", NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_GKE, section « Clés après une restauration » (Keys after a restore).
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -646,11 +549,14 @@ exécuter du SQL à partir d'un bucket GCS après le provisionnement. Voir
 | `static_ip_name` | `""` | Laisser vide pour auto-générer. |
 | `network_name` | `""` | **Non référencé** — la découverte réseau est codée en dur en interne ; n'a aucun effet. |
 
-### Groupe 20 — Proxy d'identité (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-`enable_iap`, `iap_authorized_users`/`iap_authorized_groups`, `iap_oauth_client_id`/`iap_oauth_client_secret`
-(sensible), `iap_support_email` — filtrage IAP standard App_GKE devant la
-passerelle. Voir [App_GKE](App_GKE.md).
+`enable_iap`, `iap_authorized_users`/`iap_authorized_groups`,
+`iap_oauth_client_id`/`iap_oauth_client_secret` (sensible), `iap_support_email`
+— contrôle d'accès standard App_GKE IAP placé devant la Gateway. Voir [App_GKE](App_GKE.md).
+
+> Une personne autorisée dans une application avec IAP franchit également la connexion Google des autres applications avec IAP du même projet :
+> n'en prévoyez qu'une par projet, ou les mêmes personnes partout. Pour en savoir plus, consultez [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cloud Armor {#group-21--cloud-armor}
 
@@ -681,36 +587,36 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen
-le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à chaque étape. |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Documenso. |
+| `service_cluster_ip` | ClusterIP au sein du cluster. |
+| `stage_service_cluster_ips` | Table de correspondances des ClusterIP pour les services spécifiques à l'environnement (stage). |
+| `service_external_ip` | IP externe du LoadBalancer (quand une IP statique est réservée). |
+| `admin_password_secret` | Secret contenant le premier mot de passe administrateur. |
+| `service_url` | URL permettant d'accéder à Documenso. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager secret contenant le mot de passe de la base de données. |
-| `database_host` / `database_port` | Point de terminaison de la base de données (via le proxy d'authentification) / port. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `database_host` / `database_port` | Point de terminaison de la base de données (via le Auth Proxy) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés (le bucket `uploads`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` | Statut et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration (`db-init`) et d'importation (facultatif). |
+| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration (`db-init`) et (optionnel) d'importation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants du projet. |
-| `cicd_enabled` / `cicd_configuration` | Statut et détails CI/CD (dépôt, déclencheur, registre). |
-| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
+| `cicd_enabled` / `cicd_configuration` | Statut et détails de la CI/CD (dépôt, déclencheur, registre). |
+| `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journaux d'audit et statut CMEK. |
 
 ---
 
@@ -719,31 +625,27 @@ le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment de la planification.** Ce module transmet sa configuration au moteur de base [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment de la planification — un `StatefulSet` forcé à côté d'un paramètre sans état, IAP sans identités autorisées, `quota_memory_*` donné comme des entiers bruts, un `container_port`/`backup_retention_days` hors de portée. Le propre `validation.tf` de ce module bloque en outre `min_instance_count > max_instance_count`, `enable_redis = true` sans `redis_host` ni `enable_nfs`, `enable_iap = true` sans les deux identifiants OAuth, et `enable_cloudsql_volume = true` avec `database_type = "NONE"`. Une configuration invalide fait échouer le **plan** avec une erreur claire et nommée avant la création de toute ressource — mais `database_type` loin de Postgres *n'est pas* l'une des vérifications, donc cette erreur n'est détectée qu'à l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment du plan — un paramètre `StatefulSet` activé de force en même temps qu'un paramètre sans état, IAP sans identités autorisées, `quota_memory_*` fourni sous forme d'entiers bruts, un intervalle `container_port`/`backup_retention_days` hors limites. Le propre mécanisme de validation `validation.tf` de ce module bloque en outre `min_instance_count > max_instance_count`, `enable_redis = true` sans `redis_host` ni `enable_nfs`, `enable_iap = true` sans les deux identifiants OAuth, et `enable_cloudsql_volume = true` avec `database_type = "NONE"`. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée — mais le changement `database_type` en dehors de Postgres ne fait *pas* partie des vérifications, de sorte que cette erreur n'est détectée qu'au moment de l'exécution (runtime).
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Non validé par le plan — le passage à MySQL/SQL Server rompt Prisma et toutes les requêtes à l'exécution, pas au moment de la planification. |
-| Certificat de signature (`NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS`) | Fournir un vrai `.p12` après le déploiement | Critique | Sans cela, le point d'entrée auto-signe un certificat jetable — les documents sont "signés" mais la signature n'est pas fiable pour les lecteurs PDF ; non sûr pour la production. |
-| `NEXT_PRIVATE_ENCRYPTION_KEY` / `_SECONDARY_KEY` (auto-généré) | Ne jamais modifier directement | Critique | Ceux-ci chiffrent les données Documenso ; ne les faire pivoter que via l'emplacement de la clé secondaire, jamais en régénérant la clé primaire sur place. |
-| `webapp_url` | Définir une fois que l'URL/le domaine est connu | Élevé | S'il n'est pas défini, `NEXTAUTH_URL`/`NEXT_PUBLIC_WEBAPP_URL` suivent ce que `GKE_SERVICE_URL` résout à chaque démarrage ; une valeur explicite maintient la stabilité des rappels d'authentification et des liens e-mail lors des redéploiements. |
-| `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy est requis pour le chemin de connectivité de base de données par défaut du point d'entrée sur GKE. |
-| `db_name` / `db_user` | Définir une fois | Élevé | Le renommage après le premier déploiement pointe l'application vers un rôle/une base de données différent(e) (vide) — `application_database_name`/`application_database_user` sont des leurres inertes ; les modifier n'a aucun effet. |
+| `database_type` | `POSTGRES_15` | Critique | Non validé au plan — basculer vers MySQL/SQL Server rompt Prisma et chaque requête à l'exécution, et non au moment du plan. |
+| Certificat de signature (`NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS`) | Fournir un vrai `.p12` après le déploiement | Critique | Sans cela, le point d'entrée auto-génère un certificat jetable — les documents sont « signés », mais la signature n'est pas approuvée par les lecteurs PDF ; non sécurisé pour la production. |
+| `NEXT_PRIVATE_ENCRYPTION_KEY` / `_SECONDARY_KEY` (générés automatiquement) | Ne jamais modifier directement | Critique | Celles-ci chiffrent les données de Documenso ; effectuez la rotation uniquement via l'emplacement de clé secondaire, jamais en régénérant la clé primaire sur place. |
+| `webapp_url` | À définir une fois l'URL/le domaine connu | Élevé | Laissé vide, `NEXTAUTH_URL`/`NEXT_PUBLIC_WEBAPP_URL` suivent ce que `GKE_SERVICE_URL` résout à chaque démarrage ; une valeur explicite garantit la stabilité des rappels d'authentification et des liens par e-mail lors des redéploiements. |
+| `enable_cloudsql_volume` | `true` | Élevé | Le sidecar Auth Proxy est requis pour le chemin de connectivité par défaut du point d'entrée vers la base de données sur GKE. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `quota_memory_requests` / `_limits` | unités binaires (`4Gi`, `8192Mi`) | Critique | Les entiers bruts sont traités comme des octets et bloquent toute planification de pod dans l'espace de noms. |
-| `enable_nfs` | `true` (par défaut) ou `false` si Redis reste désactivé | Moyen | Filestore est facturé que l'application y écrive ou non ; avec `enable_redis = false` (par défaut), le montage NFS est une surcharge inutilisée. |
-| `smtp_host` | Définir pour la production | Moyen | S'il est vide, aucune variable `NEXT_PRIVATE_SMTP_*` n'est injectée — aucun e-mail d'invitation ou de notification de signature n'est envoyé. |
-| `enable_custom_domain` / `reserve_static_ip` | `true` (par défaut) | Moyen | Sans IP ou domaine stable, le repli `nip.io` peut changer, rompant les rappels `webapp_url`/OAuth lors des redéploiements. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `enable_nfs` | `true` (par défaut) ou `false` si Redis reste désactivé | Moyen | Filestore est facturé que l'application y écrive ou non ; avec `enable_redis = false` (valeur par défaut), le montage NFS constitue un surcoût inutilisé. |
+| `smtp_host` | À configurer pour la production | Moyen | Laissé vide, aucune variable `NEXT_PRIVATE_SMTP_*` n'est injectée — aucun e-mail d'invitation ou de notification de signature n'est envoyé. |
+| `enable_custom_domain` / `reserve_static_ip` | `true` (valeurs par défaut) | Moyen | Sans IP ou domaine stable, le mécanisme de repli `nip.io` peut changer, ce qui rompt les rappels `webapp_url`/OAuth lors des redéploiements. |
+| `backup_retention_days` | `7` (à augmenter pour la prod) | Moyen | Trop court pour la conservation exigée par la conformité. |
 
 ---
 
-Pour le comportement de base référencé partout — IAM et Workload
-Identity, autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP,
-Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Documenso
-partagée avec la variante Cloud Run (secrets, le job `db-init` et le
-point d'entrée personnalisé) est décrite dans **Documenso_Common** (source du module :
-`modules/Documenso_Common`).
+Pour en savoir plus sur le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique (autoscaling), Ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Documenso partagée avec la variante Cloud Run (secrets, le job `db-init` et le point d'entrée personnalisé) est décrite dans **Documenso_Common** (source du module : `modules/Documenso_Common`).
+
+<!-- related-guides -->
 
 ## Guides associés {#related-guides}
 

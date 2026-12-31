@@ -1,25 +1,25 @@
 ---
 title: "Django sur Cloud Run"
-description: "Référence de configuration pour le déploiement de Django sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Django sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Django_CloudRun.md @ d8297b62 sha256:65d5124e4e43 -->
+<!-- translated-from: docs/modules/Django_CloudRun.md @ 3ab7d334 sha256:2ed70332e103 -->
 
 # Django sur Cloud Run {#django-on-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Django_CloudRun.png" alt="Django sur Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Django est un framework web Python éprouvé qui encourage le développement rapide et
-une conception propre et pragmatique, alimentant certaines des applications web les plus exigeantes au monde.
-Ce module déploie Django sur **Cloud Run v2** en s'appuyant sur la
-fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure
+la conception propre et pragmatique, et qui alimente certaines des applications web les plus exigeantes au monde.
+Ce module déploie Django sur **Cloud Run v2** au-dessus du
+socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure
 Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Django et sur la manière de les explorer et de les opérer
-depuis la console Google Cloud et la ligne de commande. Pour les mécanismes
-communs à toutes les applications Cloud Run — Workload Identity, ingress, autoscaling,
+Ce guide se concentre sur les services cloud utilisés par Django et sur la manière de les explorer
+et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes
+communs à toutes les applications Cloud Run — Workload Identity, trafic entrant (ingress), autoscaling,
 CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et
-cycle de vie du déploiement — reportez-vous au [guide de la fondation App_CloudRun](App_CloudRun.md)
+cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md)
 plutôt que de les répéter ici.
 
 ---
@@ -59,41 +59,18 @@ Votre premier déploiement réussi sur RAD est exempt des frais de module, quel 
 - Django est un framework, pas un produit packagé, il n'y a donc pas de plan commercial "hébergement Django" à comparer — la comparaison honnête est un serveur nu : un Hetzner CPX22 ou un droplet DigitalOcean 2 vCPU/4 Go coûte environ 24 $ US par mois, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) environ 49 $ US — plus votre propre temps pour la base de données, les sauvegardes, les correctifs de sécurité et les mises à niveau du système d'exploitation, que Cloud SQL géré, Secret Manager et la surveillance de RAD couvrent pour vous.
 - Ce que vous évaluez réellement, c'est la part de la couche applicative qui est personnalisée. Pour une API mince ou un outil d'administration, un petit VPS peut suffire ; pour tout ce qui a de réelles exigences d'intégrité des données, une base de données gérée vaut plus que ce que suggère la différence de prix.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Django s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien
-au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque
-rien.** Cela convient bien mieux à Django dont vous n'avez besoin qu'occasionnellement — pour étudier, une démo, une activité
-saisonnière — que de le faire fonctionner en continu.
+Si Django s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût proche de zéro.** Cette méthode convient bien mieux à un Django dont vous n'avez besoin qu'occasionnellement (études, démo, activité saisonnière) qu'un fonctionnement en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; il ne faut donc pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant toute suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google
-  de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable,
-  pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement
-  à la suppression d'un module, cela ne détruit pas Cloud SQL, la VM NFS ou Cloud Run un par un — l'ensemble du projet,
-  et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet
-  peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation,
-  puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Parce que
-  rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est
-  une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 $ US par mois pour le maintenir en fonctionnement.** Déployez Django, utilisez-le
-  pendant un certain temps, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et
-  supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et
-  les heures pendant lesquelles Django a été réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère
-  que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime
-  définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés
-  doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des études et démos).
-  Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur
-  du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc
-  très probablement parti dès que vous supprimez le projet — même si le projet lui-même est
-  récupérable pendant 30 jours. Si vous avez personnalisé les données et souhaitez les conserver, copiez une sauvegarde
-  (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer, comme pour le
-  flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela
-  n'a pas d'importance.
+- **Comment ça fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est facturé pendant cette attente. Contrairement à la suppression d'un module unique, cela ne supprime pas Cloud SQL, la VM NFS ou Cloud Run un par un : c'est le projet tout entier, ainsi que tout ce qu'il contient, qui s'arrête simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattachera son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et une mise à jour (Update) ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Un mois d'utilisation occasionnelle peut donc coûter quelques dollars, et non les 201 USD par mois nécessaires pour le maintenir en marche.** Déployez Django, utilisez-le pendant un certain temps, puis supprimez le projet. Restaurez-le la prochaine fois que vous en aurez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois ainsi que les heures pendant lesquelles Django a réellement été en ligne.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins pour lequel RAD ne gère que la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise de la même manière que la création d'un nouveau projet : le solde de vos crédits achetés doit toujours couvrir le seuil minimum du palier (100 crédits pour le palier bac à sable utilisé pour la plupart des études et des démos). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois le projet supprimé — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé les données et que vous souhaitez les conserver, copiez une sauvegarde en dehors (vers Google Drive ou un bucket externe au projet) avant la suppression, de la même manière que pour le workflow de redéploiement ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
+
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -188,62 +165,63 @@ lorsque NFS est activé, monte le partage Filestore.
 
 Voir [App_CloudRun](App_CloudRun.md) pour les répartitions de trafic des révisions, les instances min/max, la concurrence et la configuration de l'environnement d'exécution.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Django stocke toutes les données de l'application dans une instance Cloud SQL pour PostgreSQL 15 gérée.
-Les instances de conteneur y accèdent via le **Cloud SQL Auth Proxy** sur un socket Unix local,
-de sorte qu'aucune IP publique n'est exposée. Lors du premier déploiement, le job Cloud Run `db-init`
-crée la base de données et l'utilisateur de l'application, installe les extensions requises et
-accorde les privilèges. Le job `db-migrate` exécute ensuite `manage.py migrate` et
+Les instances de conteneur s'y connectent via le **Cloud SQL Auth Proxy** par l'intermédiaire d'un
+socket Unix local, de sorte qu'aucune adresse IP publique n'est exposée. Lors du premier apply, le job Cloud Run `db-init`
+crée la base de données et l'utilisateur de l'application, installe les extensions requises
+et accorde les privilèges. Le job `db-migrate` exécute ensuite `manage.py migrate` et
 `manage.py collectstatic`.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs (flags) et
   les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   # List the initialization jobs:
   gcloud run jobs list --region "$REGION" --project "$PROJECT"
   ```
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le
-mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion,
-les sauvegardes automatisées et la rotation des mots de passe, voir [App_CloudRun](App_CloudRun.md).
+mot de passe apparaissent tous dans les [Sorties](#5-outputs). Pour le modèle de connexion,
+les sauvegardes automatisées et la rotation des mots de passe, consultez [App_CloudRun](App_CloudRun.md).
 
 ### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
-Les médias téléchargés sont écrits sur un partage **Filestore (NFS)** monté dans chaque instance de conteneur
-afin que tous les réplicas voient les mêmes fichiers. Un bucket de médias **Cloud Storage** dédié
-est également provisionné automatiquement par `Django_Common` ; le compte de service de la charge de travail
-se voit accorder l'accès. Les montages NFS sur Cloud Run nécessitent l'environnement d'exécution `gen2`,
-que ce module définit par défaut.
+Les médias importés sont écrits dans un partage **Filestore (NFS)** monté sur chaque instance de conteneur
+afin que tous les réplicas voient les mêmes fichiers. Un bucket média **Cloud Storage** dédié
+est également provisionné automatiquement par `Django_Common` ; le compte de service de la
+charge de travail reçoit les accès nécessaires. Les montages NFS sur Cloud Run nécessitent
+l'environnement d'exécution `gen2`, que ce module définit par défaut.
 
 - **Console :** Filestore → Instances pour le partage NFS ; Cloud Storage → Buckets pour
-  le bucket de médias.
+  le bucket média.
 - **CLI :**
   ```bash
-  gcloud filestore instances list --project "$PROJECT"
+  gcloud compute instances list --project "$PROJECT" --filter="name~nfs"   # the default file server; a Filestore server: gcloud filestore instances list
   gcloud storage buckets list --project "$PROJECT"
   gcloud storage ls gs://<media-bucket>/          # bucket name is in the Outputs
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour le provisionnement NFS, les volumes GCS Fuse et
-les options CMEK.
+Consultez [App_CloudRun](App_CloudRun.md) pour le provisionnement NFS, les volumes GCS Fuse
+et les options CMEK.
 
-### D. Cache Redis {#d-redis-cache}
+### D. Redis cache {#d-redis-cache}
 
 Redis est **désactivé par défaut**. Lorsque `enable_redis = true`, Django reçoit
 `REDIS_HOST` et `REDIS_PORT` comme variables d'environnement. Configurez `settings.py` pour
-les utiliser pour `CACHES` et `SESSION_ENGINE`. Le module ne provisionne pas d'instance Redis —
-utilisez une instance Cloud Memorystore et définissez `redis_host` sur son IP privée.
+les utiliser pour `CACHES` et `SESSION_ENGINE`. Le module ne provisionne pas d'instance
+Redis — utilisez une instance Cloud Memorystore et définissez `redis_host` sur son IP privée.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
-  redis-cli -h <redis-host> ping        # from a host with network access
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
+  redis-cli -h <redis-host> ping
   # Confirm REDIS_HOST and REDIS_PORT are in the service environment:
   gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT" \
     --format="json" | jq '.spec.template.spec.containers[0].env[]|select(.name|startswith("REDIS"))'
@@ -302,43 +280,23 @@ Cloud Monitoring. Des tests de disponibilité et des politiques d'alerte optionn
 
 ---
 
-## 3. Comportement de l'application Django {#3-django-application-behaviour}
+## 3. Django Application Behaviour {#3-django-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job Cloud Run `db-init` crée la base de données
-  PostgreSQL et l'utilisateur, accorde les privilèges et installe les quatre extensions requises
-  (`pg_trgm`, `unaccent`, `hstore`, `citext`) à l'aide du secret superutilisateur `ROOT_PASSWORD`.
-  Le job est idempotent et peut être réexécuté en toute sécurité.
-- **Migrations au premier déploiement.** Un job Cloud Run `db-migrate` exécute
-  `manage.py migrate` et `manage.py collectstatic --noinput --clear` après que `db-init`
-  soit terminé. Les deux jobs sont déclenchés automatiquement lors de l'apply
-  (`execute_on_apply = true`). Remplacez `initialization_jobs` par une liste non vide
-  pour les remplacer par des jobs personnalisés.
-- **Gestion de `SECRET_KEY`.** Une clé aléatoire de 50 caractères est générée par
-  `Django_Common` et stockée dans Secret Manager. Elle est injectée en tant que `SECRET_KEY`.
-  Ne définissez pas `SECRET_KEY` dans `environment_variables`.
-- **Création de superutilisateur.** Si `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`,
-  et `DJANGO_SUPERUSER_PASSWORD` sont présents en tant que variables d'environnement au démarrage du
-  conteneur, `entrypoint.sh` crée un superutilisateur Django au premier démarrage. Utilisez
-  `secret_environment_variables` pour le mot de passe :
+- **Configuration initiale de la base de données au premier déploiement.** Un Cloud Run Job `db-init` crée la base de données PostgreSQL et l'utilisateur, accorde les privilèges et installe les quatre extensions requises (`pg_trgm`, `unaccent`, `hstore`, `citext`) à l'aide du secret de superutilisateur `ROOT_PASSWORD`. Le job est idempotent et peut être relancé en toute sécurité.
+- **Migrations lors du premier déploiement.** Un Cloud Run Job `db-migrate` exécute `manage.py migrate` et `manage.py collectstatic --noinput --clear` une fois que `db-init` est terminé. Les deux jobs sont déclenchés automatiquement lors d'un apply (`execute_on_apply = true`). Les jobs que vous ajoutez s'exécutent en même temps qu'eux ; un job portant le même nom remplace celui intégré.
+- **Gestion de `SECRET_KEY`.** Une clé aléatoire de 50 caractères est générée par `Django_Common` et stockée dans Secret Manager. Elle est injectée en tant que `SECRET_KEY`. Ne définissez pas `SECRET_KEY` dans `environment_variables`.
+- **Création du superutilisateur.** Si `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL` et `DJANGO_SUPERUSER_PASSWORD` sont présents en tant que variables d'environnement au démarrage du conteneur, `entrypoint.sh` crée un superutilisateur Django au premier démarrage. Utilisez `secret_environment_variables` pour le mot de passe :
   ```bash
   # Retrieve the superuser password from Secret Manager:
   gcloud secrets versions access latest --secret=<superuser-secret> --project "$PROJECT"
   ```
-- **Sondes de santé.** La sonde de démarrage cible `GET /healthz` sur le port 8080 avec un
-  délai initial de 60 secondes. La sonde de vivacité cible également `GET /healthz` avec un
-  délai initial de 30 secondes. Implémentez une vue `/healthz/` légère qui renvoie HTTP
-  200 sans redirections. Notez que le trafic des sondes de santé Cloud Run arrive via HTTP ;
-  évitez de définir `SECURE_SSL_REDIRECT = True` dans `settings.py` ou la sonde recevra
-  une redirection 301 et le service ne deviendra jamais sain.
-- **Tâches planifiées.** Les commandes de gestion Django (par exemple, `clearsessions`) peuvent être
-  planifiées en tant que jobs Cloud Run via la variable `cron_jobs` :
+- **Sondes de santé.** La sonde de démarrage cible `GET /healthz` sur le port 8080 avec un délai initial de 60 secondes. La sonde de vivacité cible également `GET /healthz` avec un délai initial de 30 secondes. Implémentez une vue `/healthz/` légère qui renvoie HTTP 200 sans aucune redirection. Notez que le trafic des sondes de santé de Cloud Run arrive via HTTP ; évitez de définir `SECURE_SSL_REDIRECT = True` dans `settings.py`, sous peine de voir la sonde recevoir une redirection 301 et le service ne jamais devenir sain.
+- **Tâches planifiées.** Les commandes de gestion Django (par exemple, `clearsessions`) peuvent être planifiées en tant que Cloud Run Jobs via la variable `cron_jobs` :
   ```bash
   gcloud run jobs list --region "$REGION" --project "$PROJECT"
   gcloud run jobs execute <job-name> --region "$REGION" --project "$PROJECT"
   ```
-- **Environnement d'exécution gen2.** Les montages NFS nécessitent des conteneurs Cloud Run gen2.
-  Ceci est défini automatiquement lorsque `enable_nfs = true`. Si vous désactivez NFS, vous pouvez
-  remplacer `execution_environment` par `"gen1"`, mais gen2 est fortement recommandé.
+- **Environnement d'exécution gen2.** Les montages NFS nécessitent des conteneurs Cloud Run gen2. Ceci est configuré automatiquement lorsque `enable_nfs = true`. Si vous désactivez NFS, vous pouvez surcharger `execution_environment` par `"gen1"`, mais gen2 est fortement recommandé.
 
 ---
 
@@ -386,14 +344,16 @@ spécifiques ou notables pour Django sont listés ; toutes les autres entrées s
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy pour les connexions socket. |
 | `execution_environment` | `gen2` | Requis pour les montages NFS. Ne pas modifier sauf si NFS est désactivé. |
 
-### Groupe 5 — Gestion du trafic et IAP {#group-5--traffic-management--iap}
+### Group 5 — Traffic Management & IAP {#group-5--traffic-management--iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `ingress_settings` | `all` | Ingress Cloud Run : `all`, `internal`, ou `internal-and-cloud-load-balancing`. |
-| `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Egress via le connecteur VPC serverless. |
-| `enable_iap` | `false` | Exiger la connexion Google devant Django. |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder lorsque l'IAP est activé. |
+| `ingress_settings` | `all` | Ingress Cloud Run : `all`, `internal` ou `internal-and-cloud-load-balancing`. |
+| `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Egress via le connecteur VPC sans serveur. |
+| `enable_iap` | `false` | Exiger une connexion Google en amont de Django. |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder lorsque l'IAP est activé. |
+
+> Les personnes que vous autorisez accèdent uniquement à cette application. Lors de la mise à niveau depuis la version 11 ou antérieure, mettez à jour simultanément toutes les applications Cloud Run utilisant l'IAP dans le projet, sous peine de voir l'accès aux autres temporairement bloqué. Pour en savoir plus, consultez [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
 ### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
@@ -404,19 +364,21 @@ spécifiques ou notables pour Django sont listés ; toutes les autres entrées s
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
+### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. Définir `enable_backup_import = false` après une importation réussie. |
+| `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisé (UTC). |
+| `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` | restore options | Restauration à partir d'une sauvegarde lors du déploiement. Définissez `enable_backup_import = false` après un import réussi. |
 
-### Groupe 8 — CI/CD et intégration GitHub {#group-8--cicd--github-integration}
+### Group 8 — CI/CD & GitHub Integration {#group-8--cicd--github-integration}
 
-Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
+Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et de ses propres fichiers, et démarre vide : le contenu actuel du site reste là où il est et n'est pas copié.
 
 ### Groupe 9 — Scripts SQL personnalisés {#group-9--custom-sql-scripts}
 
@@ -457,11 +419,11 @@ Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 Les quatre extensions requises (`pg_trgm`, `unaccent`, `hstore`, `citext`) sont installées
 automatiquement par le job `db-init` intégré — aucune variable n'est nécessaire pour elles.
 
-### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
+### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | _(intégré `db-init`)_ | Par défaut, un job Cloud Run `db-init` est défini. Le job `db-migrate` est toujours ajouté par `Django_Common`. Fournissez une liste non vide pour remplacer le `db-init` par défaut par des jobs personnalisés. |
+| `initialization_jobs` | _(built-in `db-init`)_ | Par défaut, un job Cloud Run `db-init` est défini. Le job `db-migrate` est toujours ajouté par `Django_Common`. Les jobs que vous ajoutez s'exécutent en même temps que les jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Jobs Cloud Run planifiés (par exemple, `clearsessions`, `cleartokens`). |
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
@@ -526,36 +488,36 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Django nécessite PostgreSQL ; MySQL ou `NONE` feront échouer le job `db-init`. |
-| `application_name` / `tenant_id` | défini une fois | Critique | Intégré aux noms de ressources ; toute modification recrée toutes les ressources nommées et détruit les données. |
-| `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit les données. |
-| Chemin `startup_probe` | `/healthz` (pas de redirection) | Critique | Le trafic de la sonde Cloud Run est en HTTP simple ; une redirection renvoie 301, Cloud Run ne voit jamais 200, le service ne démarre jamais. |
-| `SECURE_SSL_REDIRECT` dans `settings.py` | `False` ou exempter `/healthz` | Critique | `True` redirige chaque requête HTTP, y compris la sonde de démarrage ; le service reste bloqué en `STARTING`. |
-| `enable_backup_import` | `false` après restauration | Élevé | Laisser `true` relance l'importation à chaque apply, écrasant les données en direct avec une sauvegarde obsolète. |
-| `enable_nfs` | `true` (par défaut) | Élevé | La désactivation avec `max_instance_count > 1` signifie que chaque instance a un stockage éphémère isolé ; les téléchargements sont perdus lors de la suppression de l'instance. |
-| `execution_environment` | `gen2` (par défaut lorsque NFS est activé) | Élevé | `gen1` ne prend pas en charge les montages de volume NFS ; le service ne démarre pas. |
-| `nfs_mount_path` | `/mnt/nfs` — doit correspondre à `MEDIA_ROOT` | Élevé | Une non-concordance entraîne l'écriture des médias par Django dans le stockage éphémère ; les fichiers sont perdus lors de la suppression de l'instance. |
-| Mémoire `container_resources` | ≥ `512Mi` ; augmenter pour les charges de travail intensives en ORM | Élevé | Trop peu de mémoire : l'instance se termine avec OOM (exit 137) sur de grands querysets ou le traitement de fichiers. |
-| `min_instance_count` | `1` pour la production | Moyen | `0` provoque des démarrages à froid (>60 s) à la première requête après l'inactivité ; les jobs cron peuvent ne trouver aucune instance chaude. |
-| `application_version` | tag épinglé, pas `latest` | Moyen | `latest` rend le retour arrière ambigu ; Cloud Run ne peut pas distinguer deux pulls `latest`. |
-| `enable_redis` | `true` lors de l'utilisation de sessions basées sur Redis | Moyen | Laissé `false` avec `settings.py` configuré pour Redis : `ConnectionRefusedError` à chaque accès au cache/session. |
-| `ingress_settings` | `internal-and-cloud-load-balancing` pour les services privés à charge équilibrée | Moyen | `all` permet l'invocation directe de l'URL du point de terminaison Cloud Run en contournant Cloud Armor/IAP. |
-| `enable_iap` / `enable_cloud_armor` | activer pour l'interface d'administration | Moyen | L'interface utilisateur d'administration de Django est autrement accessible publiquement à l'URL du service. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `database_type` | `POSTGRES_15` | Critique | Django nécessite PostgreSQL ; MySQL ou `NONE` fera échouer le job `db-init`. |
+| `application_name` / `tenant_id` | à définir une seule fois | Critique | Intégrés dans les noms de ressources ; les modifier recrée toutes les ressources nommées et détruit les données. |
+| `application_database_name` / `_user` | à définir une seule fois | Critique | Immuables après le premier apply ; les renommer recrée la base de données/l'utilisateur et détruit les données. |
+| chemin `startup_probe` | `/healthz` (pas de redirection) | Critique | Le trafic des sondes Cloud Run est en HTTP simple ; une redirection renvoie 301, Cloud Run ne voit jamais 200, le service ne démarre jamais. |
+| `SECURE_SSL_REDIRECT` dans `settings.py` | `False` ou exempter `/healthz` | Critique | `True` redirige chaque requête HTTP, y compris la sonde de démarrage ; le service reste bloqué dans `STARTING`. |
+| `enable_backup_import` | `false` après restauration | Élevé | Ne restaure que dans une base de données vide. Sur un site en cours d'exécution, l'importation s'arrête, rien n'est modifié et la mise à jour échoue. Le même fichier n'est pas restauré deux fois. |
+| `enable_nfs` | `true` (par défaut) | Élevé | Désactiver avec `max_instance_count > 1` signifie que chaque instance dispose d'un stockage éphémère isolé ; les fichiers téléchargés sont perdus lors de la suppression de l'instance. |
+| `execution_environment` | `gen2` (par défaut lorsque NFS est activé) | Élevé | `gen1` ne prend pas en charge les montages de volumes NFS ; le service ne parvient pas à démarrer. |
+| `nfs_mount_path` | `/mnt/nfs` — doit correspondre à `MEDIA_ROOT` | Élevé | Une inéquation amène Django à écrire les médias sur le stockage éphémère ; les fichiers sont perdus lors de la suppression de l'instance. |
+| mémoire `container_resources` | ≥ `512Mi` ; à augmenter pour les charges de travail intensives en ORM | Élevé | Trop peu de mémoire : l'instance s'arrête avec une erreur OOM (exit 137) lors de grands querysets ou de traitements de fichiers. |
+| `min_instance_count` | `1` pour la production | Moyen | `0` provoque des démarrages à froid (>60 s) sur la première requête après une période d'inactivité ; les jobs cron peuvent ne trouver aucune instance chaude. |
+| `application_version` | tag épinglé, pas `latest` | Moyen | `latest` rend le retour arrière ambigu ; Cloud Run ne peut pas distinguer deux pulls de `latest`. |
+| `enable_redis` | `true` lors de l'utilisation de sessions basées sur Redis | Moyen | `false` laissé avec `settings.py` configuré pour Redis : `ConnectionRefusedError` à chaque accès au cache/à la session. |
+| `ingress_settings` | `internal-and-cloud-load-balancing` pour les services privés équilibrés en charge | Moyen | `all` permet l'appel direct de l'URL de point de terminaison Cloud Run en contournant Cloud Armor/IAP. |
+| `enable_iap` / `enable_cloud_armor` | à activer pour l'interface d'administration | Moyen | L'interface d'administration Django est sinon accessible publiquement à l'URL du service. |
+| `backup_retention_days` | `7` (à augmenter pour la prod) | Moyen | Trop court pour la conservation exigée par la conformité. |
 
 ---
 
-Pour le comportement du socle référencé partout — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir des images — voir
-**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Django partagée
+Pour le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity,
+autoscaling, trafic d'entrée (ingress) et certificats, CI/CD, Cloud Armor, IAP, Binary
+Authorization, VPC-SC, sauvegardes et mise en miroir des images —, voir
+**[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Django et partagée
 avec la variante GKE est décrite dans **[Django_Common](Django_Common.md)**.
 
 <!-- related-guides -->

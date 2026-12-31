@@ -1,25 +1,25 @@
 ---
-title: "Crawl4AI sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Crawl4AI sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+title: "Crawl4AI on Google Cloud Run"
+description: "Référence de configuration pour déployer Crawl4AI sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Crawl4AI_CloudRun.md @ d8297b62 sha256:9fd42ba0e8c4 -->
+<!-- translated-from: docs/modules/Crawl4AI_CloudRun.md @ 3ab7d334 sha256:b5357c366438 -->
 
-# Crawl4AI sur Google Cloud Run {#crawl4ai-on-google-cloud-run}
+# Crawl4AI on Google Cloud Run {#crawl4ai-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Crawl4AI_CloudRun.png" alt="Crawl4AI sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Crawl4AI_CloudRun.png" alt="Crawl4AI on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Crawl4AI est un robot d'exploration et de scraping web open-source compatible LLM. Ce module déploie Crawl4AI sur **Cloud Run v2** au-dessus de la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+Crawl4AI est un outil de crawling et de scraping web open source adapté aux LLM. Ce module déploie Crawl4AI sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Crawl4AI et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Crawl4AI et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, référez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
-## Ce que coûte Crawl4AI sur RAD, et comment cela se compare {#what-crawl4ai-costs-on-rad-and-how-that-compares}
+## What Crawl4AI costs on RAD, and how that compares {#what-crawl4ai-costs-on-rad-and-how-that-compares}
 
-**Crawl4AI sur le module Cloud Run de RAD coûte environ 22,33 US$ par mois dans un projet Google Cloud que vous possédez, plus des frais de module uniques de 40 crédits (4 US$).** Crawl4AI est un robot d'exploration et de scraping web open-source compatible LLM pour les pipelines d'ingestion RAG. GKE Autopilot convient à Crawl4AI qui doit rester actif, s'adapter à plusieurs pods ou fonctionner aux côtés d'autres charges de travail Kubernetes ; pour le coût le plus bas, ce module Cloud Run est généralement le bon choix — consultez le [guide GKE](Crawl4AI_GKE.md) si vous avez besoin de l'autre.
+**Crawl4AI sur le module Cloud Run de RAD coûte environ 22,33 $ US par mois dans un projet Google Cloud qui vous appartient, plus des frais de module uniques de 40 crédits (4 $ US).** Crawl4AI est un crawler et scraper web open source adapté aux LLM pour les pipelines d'ingestion RAG. GKE Autopilot convient à Crawl4AI qui doit rester actif ou s'exécuter aux côtés d'autres charges de travail Kubernetes ; pour le coût le plus bas, ce module Cloud Run est généralement le bon choix — consultez le [guide GKE](Crawl4AI_GKE.md) si vous avez besoin de l'autre option.
 
-Si Crawl4AI n'est nécessaire qu'occasionnellement — une démo, un essai, une charge de travail saisonnière ou d'étude — un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, de sorte que les 22,33 US$ deviennent quelques dollars par mois. Voir **Mettez-le en pause gratuitement**, ci-dessous.
+Si Crawl4AI n'est nécessaire que de temps en temps — une démo, un essai, une charge de travail saisonnière ou d'étude —, un projet géré par RAD peut être supprimé et restauré dans les 30 jours sans frais supplémentaires, ramenant ainsi les 22,33 $ US à quelques dollars par mois. Voir **Pause it for free**, ci-dessous.
 
 ### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
@@ -48,25 +48,25 @@ Votre premier déploiement réussi sur RAD est exempt des frais de module, quel 
 - Si vous l'exécutez vous-même, un VPS exécutant le propre conteneur de Crawl4AI coûte moins cher en espèces : dimensionné à environ 1 vCPU/4 GiB, un VPS comparable (Hetzner ou DigitalOcean) coûte environ 24–48 $ par mois, ou une VM GCP de classe `e2-standard-2` environ 49 $ — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que le Cloud SQL géré par RAD, Secret Manager et la surveillance couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, plus la possibilité de mettre Crawl4AI en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Crawl4AI s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à Crawl4AI dont vous n'avez besoin qu'occasionnellement que de le faire fonctionner en continu.
+Si Crawl4AI s'exécute dans **un projet géré par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à Crawl4AI, dont vous n'avez besoin qu'occasionnellement, qu'un fonctionnement en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être invoquée comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront exploitables après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de supprimer le projet, assurez-vous d'avoir réalisé des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà dissociée, rien n'est facturé pendant cette période d'attente. Contrairement à la suppression d'un module, cela ne supprime pas les ressources Cloud Run une par une — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de restaurer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 48 US$ par mois pour le maintenir en fonctionnement.** Déployez Crawl4AI, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et pour les heures où il était réellement actif.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démonstration conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une véritable lacune : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Crawl4AI et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment ça fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est généré pendant cette attente. Contrairement à la suppression d'un seul module, cette opération ne supprime pas les ressources Cloud Run une par une : l'ensemble du projet et tout ce qu'il contient s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous demande d'exécuter **Update** (mettre à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été individuellement détruit, cette mise à jour retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification, et non d'une reconstruction, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 48 $ par mois nécessaires pour le maintenir en marche.** Déployez Crawl4AI, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois, ainsi que pour les heures où il a réellement été actif.
+- **Ce dont cela a besoin.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier bac à sable utilisé pour la plupart des études et des démos). Selon Google, la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Il n'y a pas de sauvegarde.** Un site par défaut ne conserve aucune base de données, aucun dossier partagé ni aucun bucket propre, de sorte qu'aucun job de sauvegarde n'est créé. Enregistrez les résultats que vous souhaitez conserver là où vous les utilisez, et notez vos paramètres avant de supprimer.
 
-### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
-Cloud Run s'adapte déjà à zéro entre les requêtes. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la fenêtre de 30 jours passée, la façon d'arrêter de payer est de supprimer le déploiement et de le redéployer lorsque vous en avez besoin.**
+Cloud Run assure déjà la mise à l'échelle à zéro entre les requêtes. L'option ci-dessus s'applique uniquement à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
-- **Ce que coûte un redéploiement.** Les frais de module à nouveau (les builds sont inclus) : 40 crédits (4,00 US$) dans votre propre projet. La suppression ne permet d'économiser de l'argent que si Crawl4AI restait inutilisé pendant environ 7 jours ou plus dans votre propre projet (0,74 US$ par jour), ou environ 3 jours ou plus dans un projet géré par RAD (16 crédits par jour).
-- **Conservez d'abord vos données.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement et sont supprimées avec celui-ci, alors copiez la dernière sauvegarde avant de la supprimer si vous souhaitez la conserver.
-- **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
+- **Ce que coûte un redéploiement.** À nouveau les frais de module (les builds sont inclus) : 40 crédits (4,00 $) dans votre propre projet. La suppression permet de réaliser des économies uniquement si Crawl4AI devait par ailleurs rester inutilisé pendant environ 7 jours ou plus dans votre propre projet (0,74 $ par jour), ou pendant environ 3 jours ou plus dans un projet géré par RAD (16 crédits par jour).
+- **Conservez d'abord vos données.** Cette application ne dispose d'aucune sauvegarde nocturne : enregistrez les résultats que vous souhaitez conserver avant de procéder à la suppression.
+- **Notez vos paramètres.** RAD ne recrée pas pour vous un déploiement supprimé ; vous devez saisir à nouveau les paramètres lors du déploiement.
 
 ### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
@@ -77,26 +77,37 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Crawl4AI s'exécute en tant que conteneur Python/ASGI sur Cloud Run v2 Gen2. Le déploiement relie un ensemble ciblé de services Google Cloud :
+Crawl4AI s'exécute sous forme de conteneur Python/ASGI sur Cloud Run v2 Gen2. Le déploiement
+associe un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Capacité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 (Gen2) | Service Python, 1 vCPU / 4 GiB par défaut, autoscaling basé sur les requêtes |
+| Compute | Cloud Run v2 (Gen2) | Service Python, 1 vCPU / 4 Go par défaut, une seule instance au maximum par défaut |
 | File d'attente de tâches | Redis intégré (dans le conteneur) | Supervisord démarre Redis à l'intérieur du conteneur ; éphémère par instance |
-| Serveur ASGI | Gunicorn intégré (dans le conteneur) | Port 11235, géré par supervisord avec Redis |
+| Serveur ASGI | Gunicorn intégré (dans le conteneur) | Port 11235, géré par supervisord en même temps que Redis |
 | Stockage d'objets | Cloud Storage | Buckets optionnels pour la mise en cache des résultats de crawl (aucun par défaut) |
-| Secrets | Secret Manager | Clés API et secret JWT injectés au moment de l'exécution |
-| Ingress | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut, équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
+| Secrets | Secret Manager | Clés d'API et secret JWT injectés au moment de l'exécution |
+| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut, équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Pas de base de données externe.** `database_type` est fixé à `NONE` — Cloud SQL n'est pas provisionné. Tout l'état des tâches réside dans l'instance Redis intégrée au conteneur et est perdu lorsque le conteneur redémarre.
-- **Gen2 est requis.** Supervisord a besoin d'un arbre de processus Linux complet, et Chromium utilise `/tmp` pour la mémoire partagée via `--disable-dev-shm-usage`. Gen1 ne peut pas prendre en charge cela.
-- **L'égresse `ALL_TRAFFIC` est requise.** Le robot d'exploration doit atteindre des URL publiques arbitraires sur Internet ; `PRIVATE_RANGES_ONLY` bloque toutes les cibles d'exploration externes.
-- **Redis s'exécute à l'intérieur du conteneur.** Ne définissez pas `REDIS_HOST` ou `REDIS_PORT` comme variables d'environnement — elles doivent rester à `localhost:6379` pour atteindre l'instance groupée.
-- **La sécurité est désactivée par défaut.** L'authentification JWT nécessite de fournir un `SECRET_KEY` via `secret_environment_variables` et un `config.yml` personnalisé avec `security.jwt_enabled=true`.
+- **Pas de base de données externe.** `database_type` est fixé à `NONE` — Cloud SQL n'est
+  pas provisionné. Tout l'état des tâches réside dans l'instance Redis du conteneur
+  et est perdu lors du redémarrage du conteneur.
+- **La v2 Gen2 est obligatoire.** Supervisord nécessite un arbre de processus Linux
+  complet, et Chromium utilise `/tmp` pour la mémoire partagée via `--disable-dev-shm-usage`.
+  La v1 Gen1 ne permet pas de prendre cela en charge.
+- **La sortie `ALL_TRAFFIC` est obligatoire.** Le crawler doit pouvoir joindre n'importe
+  quelle URL publique sur Internet ; `PRIVATE_RANGES_ONLY` bloque toutes les cibles de crawl
+  externes.
+- **Redis s'exécute à l'intérieur du conteneur.** Ne définissez pas `REDIS_HOST` ou
+  `REDIS_PORT` comme variables d'environnement — elles doivent rester à `localhost:6379`
+  pour atteindre l'instance groupée.
+- **La sécurité est désactivée par défaut.** L'authentification JWT nécessite de
+  fournir un `SECRET_KEY` via `secret_environment_variables` et un `config.yml` personnalisé
+  avec `security.jwt_enabled=true`.
 
 ---
 
@@ -104,11 +115,18 @@ Crawl4AI s'exécute en tant que conteneur Python/ASGI sur Cloud Run v2 Gen2. Le 
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de services et de ressources sont signalés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — le service Crawl4AI {#a-cloud-run--the-crawl4ai-service}
+### A. Cloud Run — the Crawl4AI service {#a-cloud-run--the-crawl4ai-service}
 
-Crawl4AI s'exécute en tant que service Cloud Run v2 Gen2 qui s'adapte automatiquement en fonction de la charge de requêtes entre le nombre minimal et maximal d'instances. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements sûrs. Chaque instance exécute son propre arbre supervisord : Redis (priorité 10) démarre en premier, puis Gunicorn (priorité 20).
+Crawl4AI s'exécute en tant que service Cloud Run v2 Gen2 avec au plus une instance par
+défaut (`max_instance_count = 1`). La file d'attente des jobs (Redis) réside à l'intérieur de chaque
+conteneur ; par conséquent, avec plusieurs instances, un job démarré sur l'une ne peut pas être trouvé
+sur une autre. N'augmentez le maximum que si vous l'acceptez. Chaque déploiement crée une
+révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements sécurisés.
+Chaque instance exécute son propre arbre supervisord : Redis (priorité 10) démarre en premier,
+puis Gunicorn (priorité 20).
 
-- **Console :** Cloud Run → sélectionnez le service pour les révisions, le trafic, les journaux et les métriques.
+- **Console :** Cloud Run → sélectionnez le service pour les révisions, le trafic, les journaux et
+  les métriques.
 - **CLI :**
   ```bash
   gcloud run services list --project "$PROJECT" --region "$REGION"
@@ -116,7 +134,8 @@ Crawl4AI s'exécute en tant que service Cloud Run v2 Gen2 qui s'adapte automatiq
   gcloud run revisions list --service <service-name> --project "$PROJECT" --region "$REGION"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
+Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur la mise à l'échelle, la concurrence,
+l'environnement d'exécution et la répartition du trafic.
 
 ### B. Redis intégré et file d'attente de tâches {#b-embedded-redis-and-task-queue}
 
@@ -184,22 +203,36 @@ Les journaux de conteneur (sortie Python diffusée via `PYTHONUNBUFFERED=1`) son
 
 ## 3. Comportement de l'application Crawl4AI {#3-crawl4ai-application-behaviour}
 
-- **Séquence de démarrage de Supervisord.** À chaque démarrage de conteneur, supervisord (PID 1) démarre Redis en premier (priorité 10), puis Gunicorn (priorité 20). Le point de terminaison `/health` ne répond qu'après que les deux processus sont prêts — prévoyez au moins 40 secondes de délai initial avant le début des vérifications de santé.
-- **Points de terminaison de l'API REST.** Crawl4AI expose :
+- **Séquence de démarrage de supervisord.** À chaque démarrage de conteneur, supervisord
+  (PID 1) démarre d'abord Redis (priorité 10), puis Gunicorn (priorité 20). L'endpoint
+  `/health` ne répond qu'une fois que les deux processus sont prêts — prévoyez
+  au moins 40 secondes de délai initial avant le début des sondes de santé.
+- **Endpoints de l'API REST.** Crawl4AI expose :
 
-  | Point de terminaison | Méthode | Objectif |
+  | Endpoint | Méthode | Rôle |
   |---|---|---|
-  | `/crawl` | POST | Soumet un job de crawl asynchrone ; renvoie un `task_id` |
-  | `/task/{id}` | GET | Interroge l'état et récupère les résultats d'une tâche |
+  | `/crawl` | POST | Soumettre un job de crawl asynchrone ; renvoie un `task_id` |
+  | `/task/{id}` | GET | Interroger l'état et récupérer les résultats d'une tâche |
   | `/crawl/sync` | POST | Crawl synchrone (bloque jusqu'à la fin) |
-  | `/health` | GET | Vérification de santé — renvoie `{"status":"ok"}` lorsqu'il est prêt |
-  | `/playground` | GET | Interface utilisateur de crawl interactive basée sur le navigateur |
+  | `/health` | GET | Sonde de santé — renvoie `{"status":"ok"}` lorsque prêt |
+  | `/playground` | GET | Interface utilisateur de crawl interactive basée sur le navigateur. La page s'ouvre sans connexion ; les crawls qu'elle lance nécessitent le jeton d'API |
 
-- **Cycle de vie des résultats de tâche.** Les résultats de crawl asynchrones sont stockés dans le Redis intégré avec un TTL de `redis_task_ttl_seconds` (1 heure par défaut). Après l'expiration du TTL, le résultat est perdu. Il n'y a pas de stockage de résultats durable.
-- **Pas de migrations de base de données ni de jobs d'initialisation.** Crawl4AI est entièrement sans état — `Crawl4AI_Common` ne fournit aucun job d'initialisation. Aucune configuration de base de données n'est requise.
-- **Extraction basée sur LLM.** Fournissez les clés API LLM via `secret_environment_variables` et définissez `LLM_PROVIDER` (ou des clés spécifiques au fournisseur telles que `OPENAI_API_KEY`) via `environment_variables` pour activer l'extraction de contenu basée sur l'IA.
-- **Authentification JWT (facultatif).** La sécurité est désactivée par défaut. Pour l'activer, fournissez `SECRET_KEY` via `secret_environment_variables` et un `config.yml` personnalisé avec `security.jwt_enabled=true`. Le point de terminaison `/token` émet des JWT de courte durée lorsque l'authentification est activée.
-- **Avertissement `CRAWL4AI_HOOKS_ENABLED`.** La définition de cette variable sur `"true"` active l'exécution de code Python arbitraire via des hooks de webhook. N'activez que dans un environnement entièrement fiable.
+- **Cycle de vie des résultats de tâche.** Les résultats des crawls asynchrones sont stockés dans le
+  Redis intégré avec un TTL de `redis_task_ttl_seconds` (par défaut 1 heure). Une fois le
+  TTL expiré, le résultat disparaît. Il n'y a pas de stockage de résultats durable.
+- **Aucune migration de base de données ni aucun job d'initialisation.** Crawl4AI est entièrement
+  sans état — `Crawl4AI_Common` ne fournit aucun job d'initialisation. Aucune
+  configuration de base de données n'est requise.
+- **Extraction basée sur les LLM.** Fournissez les clés d'API des LLM via `secret_environment_variables`
+  et définissez `LLM_PROVIDER` (ou des clés spécifiques au fournisseur telles que `OPENAI_API_KEY`)
+  via `environment_variables` pour activer l'extraction de contenu pilotée par l'IA.
+- **Authentification JWT (optionnelle).** La sécurité est désactivée par défaut.
+  Pour l'activer, fournissez `SECRET_KEY` via `secret_environment_variables` et fournissez
+  un `config.yml` personnalisé avec `security.jwt_enabled=true`. L'endpoint
+  `/token` émet des JWT à courte durée de vie lorsque l'authentification est activée.
+- **Avertissement `CRAWL4AI_HOOKS_ENABLED`.** Définir cette variable sur `"true"`
+  permet l'exécution de code Python arbitraire via des webhooks. À n'activer que dans
+  un environnement entièrement de confiance.
 
 ---
 
@@ -231,21 +264,21 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `description` | _(défini)_ | Description du service. |
 | `application_version` | `0.7.8` | Tag de version de l'image Crawl4AI ; épingler à un tag spécifique pour la production. |
 
-### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
+### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure sans déployer le conteneur. |
+| `deploy_application` | `true` | Définir `false` sur pour provisionner uniquement l'infrastructure sans déployer le conteneur. |
 | `cpu_limit` | `1000m` | CPU par instance ; ~0,5–1 vCPU par contexte de navigateur actif. |
-| `memory_limit` | `4Gi` | Mémoire par instance. Minimum 4 GiB pour un fonctionnement stable de Chromium ; 8 GiB recommandés pour les crawls concurrents. |
-| `min_instance_count` | `0` | Instances minimales. Définir sur 1 pour un pool Chromium chaud ; la valeur par défaut `0` entraîne des démarrages à froid de 30–60 s. |
-| `max_instance_count` | `3` | Instances maximales (plafond de coût). |
-| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes — un crawl s'exécute de manière synchrone dans sa requête HTTP sans travail de fond post-réponse, de sorte que la limitation du CPU entre les requêtes est sûre. |
-| `execution_environment` | `gen2` | **Requis** — Gen2 pour l'arbre de processus de supervisord et la mémoire partagée `/tmp` de Chromium. |
-| `timeout_seconds` | `3600` | Durée maximale de la requête ; définie sur le maximum de Cloud Run pour permettre de longs jobs de crawl par lots. |
+| `memory_limit` | `4Gi` | Mémoire par instance. Minimum 4 GiB pour un fonctionnement stable de Chromium ; 8 GiB recommandés pour les crawls simultanés. |
+| `min_instance_count` | `0` | Instances minimales. Définir sur 1 pour un pool Chromium préchauffé ; la valeur par défaut `0` entraîne des démarrages à froid de 30 à 60 s. |
+| `max_instance_count` | `1` | Instances maximales (plafond de coût). Valeur par défaut 1 : la file d'attente de jobs (Redis) réside à l'intérieur de chaque conteneur. Avec plus d'un conteneur, un job démarré sur l'un ne peut pas être trouvé sur un autre. |
+| `cpu_always_allocated` | `false` | Facturation basée sur les requêtes. L'adresse /crawl fonctionne jusqu'à ce qu'elle réponde et n'est pas affectée. /crawl/job et /llm/job répondent immédiatement et fonctionnent par la suite ; demander le résultat maintient le site éveillé, attendre le webhook non. Si le site s'endort d'abord, le job est perdu. Pour un travail minuté, configurez `true` avec `min_instance_count = 1`. |
+| `execution_environment` | `gen2` | **Obligatoire** — Gen2 pour l'arborescence des processus de supervisord et la mémoire partagée `/tmp` de Chromium. |
+| `timeout_seconds` | `3600` | Durée maximale des requêtes ; à définir sur le maximum Cloud Run pour permettre les longs jobs de crawl par lots. |
 | `container_protocol` | `http1` | Version du protocole HTTP. |
-| `enable_image_mirroring` | `true` | Miroir de l'image Crawl4AI vers Artifact Registry pour éviter les limites de débit de Docker Hub. |
-| `traffic_split` | `[]` | Allocation de trafic canary/bleu-vert basée sur un pourcentage entre les révisions. |
+| `enable_image_mirroring` | `true` | Mettre en miroir l'image Crawl4AI dans Artifact Registry pour éviter les limites de taux de Docker Hub. |
+| `traffic_split` | `[]` | Attribution de trafic en mode canary / blue-green basée sur un pourcentage entre les révisions. |
 
 ### Groupe 5 — Accès et réseau {#group-5--access--networking}
 
@@ -268,13 +301,15 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
+### Group 7 — Backup & Restore {#group-7--backup--restore}
 
-Non applicable pour Crawl4AI — le service est sans état et ne contient pas de base de données. `backup_schedule`, `backup_retention_days` et `enable_backup_import` sont présents pour la compatibilité d'interface mais n'ont aucun effet.
+Non applicable pour Crawl4AI — le service est sans état (stateless) et ne comporte aucune base de données, aucun dossier sur le disque partagé et aucun bucket propre ; il n'y a donc aucun job de sauvegarde ni de planification. `backup_schedule` et `backup_retention_days` sont présents pour des raisons de compatibilité d'interface mais n'ont aucun effet ; `enable_backup_import = true` fait échouer le plan (*"enable_backup_import = true needs something to restore into …"*).
 
-### Groupe 8 — CI/CD et autorisation binaire {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : le contenu actuel du site reste en l'état et n'est pas copié.
 
 ### Groupe 9 — Jobs et SQL personnalisé {#group-9--jobs--custom-sql}
 
@@ -353,22 +388,24 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `vpc_egress_setting` | `ALL_TRAFFIC` | Critique | L'utilisation de `PRIVATE_RANGES_ONLY` bloque toutes les cibles de crawl externes ; chaque crawl vers une URL publique échoue avec une erreur de connexion. |
-| `memory_limit` | `8Gi` | Critique | En dessous de 4 GiB, les processus Chromium sont tués par OOM en plein crawl, renvoyant des résultats partiels ; en dessous de 2 GiB, le conteneur ne démarre pas. |
-| `REDIS_HOST` / `REDIS_PORT` (variables d'environnement) | ne pas définir | Critique | La surcharge de ces variables rompt la connexion Redis intégrée ; tous les jobs de crawl asynchrones échouent immédiatement. |
-| `database_type` | `NONE` | Critique | Crawl4AI n'a pas de base de données ; la modification de cette valeur entraîne un provisionnement Cloud SQL inutile et un échec de démarrage. |
-| `execution_environment` | `gen2` | Élevé | Gen1 ne peut pas exécuter l'arbre de processus de supervisord ; le service ne parvient pas à se déployer avec la configuration réseau VPC. |
-| `min_instance_count` | `1` | Élevé | La mise à l'échelle à zéro (`0`) entraîne des démarrages à froid de 30–60 s (supervisord doit démarrer Redis puis Gunicorn) ; la première requête expire généralement. |
-| `cpu_limit` | `4000m` | Élevé | En dessous de 2000m, le rendu Chromium déclenche des délais d'attente internes sur les pages complexes ; le débit de crawl diminue considérablement. |
+| `memory_limit` | `8Gi` | Critique | En dessous de 4 GiB, les processus Chromium subissent une interruption par le gestionnaire de mémoire (OOM-killed) en cours de crawl, renvoyant des résultats partiels ; en dessous de 2 GiB, le conteneur ne parvient pas à démarrer. |
+| `REDIS_HOST` / `REDIS_PORT` (variables d'env.) | ne pas définir | Critique | Leur modification rompt la connexion Redis intégrée ; tous les jobs de crawl asynchrones échouent immédiatement. |
+| `database_type` | `NONE` | Critique | Crawl4AI n'a pas de base de données ; modifier ce paramètre entraîne un provisionnement Cloud SQL inutile et un échec au démarrage. |
+| `execution_environment` | `gen2` | Élevé | La Gen1 ne peut pas exécuter l'arborescence de processus de supervisord ; le déploiement du service échoue avec la configuration du réseau VPC. |
+| `min_instance_count` | `1` | Élevé | La mise à l'échelle à zéro (`0`) provoque des démarrages à froid de 30 à 60 s (supervisord doit lancer Redis puis Gunicorn) ; la première requête expire généralement. |
+| `cpu_limit` | `4000m` | Élevé | En dessous de 2000m, le rendu Chromium déclenche des délais d'attente internes sur les pages complexes ; le débit de crawl chute de manière significative. |
 | `enable_iap` / `enable_cloud_armor` | activer pour la production | Élevé | Avec `ingress_settings = "all"`, l'API est accessible publiquement et n'importe qui peut soumettre des jobs de crawl consommant des ressources cloud. |
-| `LLM_API_KEY` / clés API du fournisseur | via `secret_environment_variables` | Élevé | Les clés manquantes ou expirées entraînent l'échec silencieux de l'extraction basée sur LLM (`extracted_content` vide). Injecter en tant que secrets, pas en tant que variables d'environnement en texte clair. |
-| `redis_task_ttl_seconds` | `3600` | Moyen | Trop court (< 300 s) entraîne l'expiration des résultats avant que les clients asynchrones ne les interrogent ; trop long entraîne une croissance illimitée de la mémoire. Plage valide : 300–86400. |
-| `timeout_seconds` | `3600` | Moyen | Les crawls profonds ou l'extraction LLM de grandes pages peuvent prendre plusieurs minutes ; réduire uniquement pour les API de courte durée où les requêtes zombies doivent être terminées plus rapidement. |
-| `application_version` | tag épinglé | Moyen | L'utilisation de `"latest"` n'est pas reproductible ; une reconstruction peut entraîner un changement d'API Crawl4AI cassant. |
-| `enable_image_mirroring` | `true` | Faible | Les images Crawl4AI sont volumineuses ; sans mise en miroir, chaque déploiement tire de Docker Hub et risque des échecs de limite de débit et des démarrages à froid lents. |
+| `LLM_API_KEY` / clés d'API fournisseur | via `secret_environment_variables` | Élevé | Des clés manquantes ou expirées font échouer silencieusement l'extraction par LLM (`extracted_content` vide). À injecter en tant que secrets, et non comme variables d'environnement en texte clair. |
+| `redis_task_ttl_seconds` | `3600` | Moyen | Une valeur trop courte (< 300 s) entraîne l'expiration des résultats avant que les clients asynchrones n'interrogent le service ; une valeur trop longue provoque une augmentation illimitée de la mémoire. Plage valide : 300–86400. |
+| `timeout_seconds` | `3600` | Moyen | Les crawls profonds ou l'extraction LLM de pages volumineuses peuvent prendre plusieurs minutes ; à réduire uniquement pour les API à durée de vie courte où les requêtes zombies doivent être interrompues plus rapidement. |
+| `application_version` | tag épinglé | Moyen | Une version spécifique, 0.9.0 ou ultérieure. `"latest"` est refusé : cela pourrait introduire des changements cassants, et les versions antérieures à 0.9.0 ignorent la clé d'accès. |
+| `enable_image_mirroring` | `true` | Faible | Les images Crawl4AI sont volumineuses ; sans mise en miroir, chaque déploiement récupère les images depuis Docker Hub, ce qui expose à des risques d'erreurs de limitation de taux (rate limit) et à des démarrages à froid lents. |
 
 ---
 
-Pour le comportement de base référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application partagée spécifique à Crawl4AI est décrite dans **[Crawl4AI_Common](Crawl4AI_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, trafic entrant et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC et mise en miroir des images —, consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative partagée spécifique à Crawl4AI est décrite dans **[Crawl4AI_Common](Crawl4AI_Common.md)**.
+
+<!-- related-guides -->
 
 ## Guides associés {#related-guides}
 

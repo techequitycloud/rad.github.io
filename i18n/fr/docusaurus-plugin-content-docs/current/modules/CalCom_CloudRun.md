@@ -1,28 +1,17 @@
 ---
 title: "Cal.com sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Cal.com sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Cal.com sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/CalCom_CloudRun.md @ d8297b62 sha256:4694f51d778d -->
+<!-- translated-from: docs/modules/CalCom_CloudRun.md @ 3ab7d334 sha256:c17dc00d858b -->
 
 # Cal.com sur Google Cloud Run {#calcom-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalCom_CloudRun.png" alt="Cal.com sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Cal.com est une plateforme de planification open source, sous licence AGPL —
-l'alternative auto-hébergée à Calendly — construite avec **Next.js** et **Prisma**
-sur PostgreSQL. Ce module déploie Cal.com sur **Cloud Run v2** au-dessus de la
-fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère
-l'infrastructure partagée de Google Cloud.
+Cal.com est une plateforme de prise de rendez-vous open-source sous licence AGPL — l'alternative auto-hébergée à Calendly — conçue avec **Next.js** et **Prisma** sur PostgreSQL. Ce module déploie Cal.com sur **Cloud Run v2** par-dessus le socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Cal.com et sur la
-manière de les explorer et de les opérer depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application Cloud Run —
-identité de service, entrée et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service
-Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Cal.com et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -102,51 +91,15 @@ utilisateur :
   automatisées, et les secrets vivent dans Secret Manager. Sur votre propre
   serveur, c'est un travail que quelqu'un doit faire.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Cal.com s'exécute dans **un projet géré par RAD pour vous**, la suppression de
-l'ensemble du projet — plutôt que la suppression de ce seul module — délie
-d'abord sa facturation, puis demande à Google de supprimer purement et
-simplement le projet. Google le conserve, récupérable, pendant 30 jours, et
-comme la facturation est déjà déliée, rien n'est facturé pendant cette période.
-Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL,
-aucune VM ou la ressource de calcul une par une : l'ensemble du projet s'arrête
-simplement.
+Si Cal.com s'exécute dans **un projet que RAD gère pour vous**, la suppression de l'ensemble du projet (plutôt que de supprimer uniquement ce module) dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, de manière récupérable, pendant 30 jours et, comme la facture est déjà dissociée, aucun frais n'est facturé pendant cette attente. Contrairement à la suppression d'un module unique, cela ne détruit pas Cloud SQL, une machine virtuelle ou la ressource de calcul une par une : l'ensemble du projet s'arrête tout simplement.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, seront utilisables après sa restauration, de
-> sorte que la restauration ne peut pas être considérée comme un moyen de
-> récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir
-> effectué des sauvegardes appropriées des données et de la configuration de
-> l'application et de les avoir stockées en dehors du projet. Si une
-> restauration échoue, ou si le projet restauré ne fonctionne pas, la solution
-> de repli consiste à redéployer l'application (voir la section suivante) et à
-> restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres backups.** Les conditions d'utilisation de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable pour récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué des backups appropriés des données et de la configuration de l'application et de les avoir stockés en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces backups.
 
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30
-  jours, le propriétaire du projet peut demander à Google de récupérer le projet
-  et de rattacher son compte de facturation, puis d'exécuter **Mettre à jour**
-  sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été
-  détruit individuellement, cette mise à jour trouve les mêmes ressources déjà
-  présentes, et une mise à jour ne facture plus jamais les frais de module. Les
-  mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement),
-  donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet dont
-  RAD gère uniquement la facturation), le restaurer vous-même dans les 30 jours
-  — après quoi Google le supprime définitivement — et franchir à nouveau le seuil
-  d'admission du niveau (100 crédits pour le niveau sandbox que la plupart des
-  utilisations d'étude/démo conviennent). Google indique que la plupart des
-  services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une
-  restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les
-  sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket
-  a la suppression logicielle de Cloud Storage désactivée, il est donc très
-  probable qu'il disparaisse dès que le projet est supprimé — même si le projet
-  lui-même est récupérable pendant 30 jours. Copiez une sauvegarde (vers Google
-  Drive, ou un bucket en dehors du projet) avant de supprimer s'il y a quelque
-  chose à conserver ; pour une installation par défaut sans rien
-  d'irremplaçable, cela n'a pas d'importance.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut demander à Google d'annuler la suppression du projet et de rattacher son compte de facturation, puis d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) retrouve les mêmes ressources déjà présentes, et un Update ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), le restaurer vous-même dans les 30 jours (après quoi Google le supprime définitivement) et franchir à nouveau le seuil d'admission du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études/démos conviennent). Google indique que la plupart des services refonctionnent pleinement dans les 36 heures suivant une restauration.
+- **Une lacune réelle : les backups nocturnes ne survivent pas.** Les backups sont écrits dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression progressive Cloud Storage, telle que le module la configure). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même peut être récupéré pendant 30 jours. Copiez un backup à l'extérieur (sur Google Drive ou dans un bucket hors du projet) avant de le supprimer s'il contient des éléments qui valent la peine d'être conservés. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -197,50 +150,40 @@ pour la fenêtre de pause/restauration et la mise en garde sur le bucket de
 sauvegarde ; [Tarification Cal.com](https://cal.com/pricing) ; les prix
 changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Cal.com s'exécute comme un conteneur Next.js sur Cloud Run v2. Le déploiement
-relie un ensemble ciblé de services Google Cloud :
+Cal.com s'exécute sous forme de conteneur Next.js sur Cloud Run v2. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Notes |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Next.js, 1 vCPU / 2 Gio par défaut, autoscaling sans serveur ; mise à l'échelle à zéro prise en charge |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — Cal.com (Prisma/`pg`) ne cible que PostgreSQL |
-| Stockage d'objets | Cloud Storage (aucun par défaut) | Cal.com stocke tout l'état dans PostgreSQL ; aucun bucket de téléchargement n'est créé |
-| Cache | Redis (optionnel) | Désactivé par défaut ; utilisé pour la mise en cache / la limitation de débit |
-| Secrets | Secret Manager | `NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` auto-générés ; mot de passe de la base de données |
-| Entrée | URL Cloud Run / Équilibrage de charge Cloud | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
+| Calcul | Cloud Run v2 | Service Next.js, 1 vCPU / 2 Go par défaut, mise à l'échelle automatique serverless ; scale-to-zero pris en charge |
+| Base de données | Cloud SQL pour PostgreSQL 15 | Obligatoire — Cal.com (Prisma/`pg`) cible exclusivement PostgreSQL |
+| Stockage d'objets | Cloud Storage (aucun par défaut) | Cal.com stocke tout son état dans PostgreSQL ; aucun bucket de téléversement n'est créé |
+| Cache | Redis (facultatif) | Désactivé par défaut ; utilisé pour le cache et la limitation du taux de requêtes (rate limiting) |
+| Secrets | Secret Manager | `NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` générés automatiquement ; mot de passe de base de données |
+| Trafic entrant | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe et domaine personnalisé facultatifs |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par
-  la couche d'application partagée ; le schéma Prisma de Cal.com ne cible que
-  PostgreSQL.
-- **`NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` sont générés automatiquement** et stockés dans Secret
-  Manager. Ne les faites jamais pivoter après le premier démarrage sans fenêtre
-  de maintenance — la rotation de `CALENDSO_ENCRYPTION_KEY` rend toutes les informations
-  d'identification de calendrier/OAuth stockées indéchiffrables, et la rotation
-  de `NEXTAUTH_SECRET` invalide toutes les sessions.
-- **L'URL publique est validée au démarrage.** `NEXT_PUBLIC_WEBAPP_URL` / `NEXTAUTH_URL` par défaut
-  l'URL déterministe `run.app` de ce service ; les laisser à la valeur par défaut
-  `localhost:3000` de l'image fait que le serveur refuse de démarrer. Définissez `webapp_url`
-  sur un domaine personnalisé avant de partager les liens de réservation.
-- **Le schéma est créé au démarrage, pas par un job de migration.** Le job
-  `db-init` ne provisionne que la base de données et le rôle vides ; Cal.com
-  exécute `prisma migrate deploy` à chaque démarrage. Prévoyez plusieurs minutes pour le premier
-  démarrage.
-- **La mémoire minimale est de 2 Gio.** Cal.com (Next.js 16) plante avec une
-  erreur de mémoire insuffisante (OOM) au démarrage en dessous de 2 Gio.
-- **La mise à l'échelle à zéro est activée par défaut** (`min_instance_count = 0`, `max = 1`,
-  facturation basée sur les requêtes). Les démarrages à froid ajoutent de la
-  latence à la première requête après l'inactivité ; définissez `min_instance_count = 1` pour les
-  éviter.
-- **Le socket du proxy d'authentification Cloud SQL est utilisé par défaut**
-  (`enable_cloudsql_volume = true`). Une connexion TCP directe par IP privée échoue à la vérification du
-  certificat de serveur de Prisma par rapport à l'autorité de certification non
-  fiable de Cloud SQL — le socket évite cela (le proxy gère le mTLS).
-- **Redis est désactivé par défaut.** Activez-le uniquement pour le cache / la
-  limitation de débit.
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est figé par la couche applicative partagée ; le schéma Prisma de Cal.com cible exclusivement PostgreSQL.
+- **`NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` sont générés automatiquement** et stockés dans Secret Manager. Ne les pivotez jamais après le premier démarrage sans fenêtre de maintenance — pivoter `CALENDSO_ENCRYPTION_KEY` rend indéchiffrables tous les identifiants de calendrier/OAuth stockés, et pivoter `NEXTAUTH_SECRET` invalide toutes les sessions.
+- **L'URL publique est validée au démarrage.** `NEXT_PUBLIC_WEBAPP_URL` / `NEXTAUTH_URL` prennent par défaut l'URL déterministe `run.app` de ce service ; laisser ces valeurs sur celles par défaut de l'image `localhost:3000` amène le serveur à refuser de démarrer. Définissez `webapp_url` avec un domaine personnalisé avant de partager des liens de réservation.
+- **Le schéma est créé au démarrage, pas par un job de migration.** Le job `db-init` provisionne uniquement la base de données vide et le rôle ; Cal.com exécute `prisma migrate deploy` à chaque démarrage. Prévoyez plusieurs minutes lors du premier démarrage.
+- **Le seuil minimal de mémoire est de 2 Go.** Cal.com (Next.js 16) plante au démarrage par épuisement mémoire (OOM) en deçà de 2 Go.
+- **Le scale-to-zero est activé par défaut** (`min_instance_count = 0`, `max = 1`, facturation au regard des requêtes). Les démarrages à froid (cold starts) ajoutent de la latence à la première requête après une période d'inactivité ; définissez `min_instance_count = 1` pour les éviter.
+- **Le socket Cloud SQL Auth Proxy est utilisé par défaut** (`enable_cloudsql_volume = true`). Une connexion TCP directe en IP privée échoue lors de la vérification par Prisma du certificat serveur par rapport à l'AC non approuvée de Cloud SQL — le socket évite cela (le proxy gère le mTLS).
+- **Redis est désactivé par défaut.** Ne l'activez que pour servir de support au cache ou au rate-limiting.
+- **L'administrateur est créé pour vous.** Sur un nouveau site, le job `cal-prepare` crée le compte à partir de `admin_email` avec un mot de passe généré avant que le site ne soit public. Lisez le mot de passe dans le secret nommé dans la sortie `admin_password_secret` :
+
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
+
+  Modifiez-le ensuite dans Cal.com si vous le souhaitez ; le module ne le réinitialise jamais. Cal.com n'ouvre ses pages d'administration qu'après l'activation de l'authentification à deux facteurs (**Settings → Security**) et une nouvelle connexion.
+- **Les visiteurs ne peuvent pas s'inscrire.** Un nouveau site refuse les inscriptions ; c'est l'administrateur qui invite les utilisateurs. Sans cela, n'importe qui trouvant l'adresse pourrait créer un compte et publier des pages de réservation sur votre site. Pour ouvrir les inscriptions, ajoutez `NEXT_PUBLIC_DISABLE_SIGNUP = "false"` à `environment_variables`. Un site que vous utilisez déjà est fermé de la même manière lors de sa prochaine mise à jour ; les comptes existants demeurent.
+- **Rappels et e-mails de workflow.** Deux jobs planifiés exécutent les traitements temporels de Cal.com : l'un toutes les 5 minutes (rappels, e-mails de workflow, webhooks planifiés, file d'attente des tâches) et l'autre une fois par jour (nettoyage). Un rappel part donc avec un retard pouvant aller jusqu'à 5 minutes. Ils nécessitent des paramètres de messagerie fonctionnels : `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD` et `EMAIL_FROM` dans `environment_variables`. Les anciens noms `EMAIL_SMTP_*` et `EMAIL_EMAIL_FROM` restent acceptés.
+- **Mise à jour d'un site que vous utilisez déjà.** Rien ne change et il n'y a rien à préparer : le job laisse intact un site déjà configuré, et vos comptes et mots de passe sont conservés. Avant cette version, n'importe qui pouvait s'approprier un nouveau site ; vérifiez donc sous **Settings → Admin → Users** s'il y a des comptes que vous ne connaissez pas.
+- **La page de configuration ne s'ouvre jamais au public.** Cal.com ne démarre pas tant que le site ne comporte aucun utilisateur. La raison figure dans les journaux. Restaurez la base de données à partir d'une sauvegarde, puis effectuez un nouveau déploiement.
 
 ---
 
@@ -269,29 +212,20 @@ révisions pour des déploiements sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Cal.com stocke toutes les données d'application (utilisateurs, types
-d'événements, réservations, informations d'identification de calendrier
-connecté) dans une instance gérée de Cloud SQL pour PostgreSQL 15. Le service
-se connecte en privé via le **proxy d'authentification Cloud SQL** via un
-socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement, un
-job d'initialisation crée la base de données et le rôle de l'application, et
-Cal.com applique son schéma via Prisma au démarrage.
+Cal.com stocke toutes les données de l'application (utilisateurs, types d'événements, réservations, identifiants de calendrier connectés) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application, et Cal.com applique son schéma via Prisma au démarrage.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de
-passe se trouvent dans les [Sorties](#5-outputs). Voir
-[App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et
-la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
@@ -308,16 +242,16 @@ personnalisées.
 
 Voir [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
-### D. Redis (cache optionnel) {#d-redis-optional-cache}
+### D. Redis (optional cache) {#d-redis-optional-cache}
 
-Redis est **désactivé par défaut** (`enable_redis = false`). Lorsqu'il est activé, Cal.com
-l'utilise comme backend de cache / de limitation de débit. Lorsque `redis_host` est
-laissé vide et que `enable_nfs` est vrai, l'adresse IP de la VM du serveur NFS est
-utilisée comme point de terminaison Redis.
+Redis est **désactivé par défaut** (`enable_redis = false`). Lorsqu'il est activé, Cal.com l'utilise
+comme cache / backend de limitation de débit. Lorsque `redis_host` est laissé vide et que `enable_nfs`
+est défini sur true, l'adresse IP de la VM du serveur NFS est utilisée comme point de terminaison Redis.
 
 - **Console :** Memorystore → Redis (si vous utilisez une instance gérée).
 - **CLI :**
   ```bash
+  # From a host in the site's network. "NOAUTH" also means it is reachable: the shared Redis has a password.
   redis-cli -h <redis-host> ping
   redis-cli -h <redis-host> info keyspace
   # Confirm env injected into the running revision:
@@ -376,46 +310,18 @@ et des politiques d'alerte optionnels.
 
 ---
 
-## 3. Comportement de l'application Cal.com {#3-calcom-application-behaviour}
+## 3. Cal.com Application Behaviour {#3-calcom-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job
-  d'initialisation exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il se connecte via le
-  proxy d'authentification Cloud SQL et crée de manière idempotente le rôle et
-  la base de données de l'application et accorde des privilèges sur le schéma
-  `public`. Il ne crée **pas** le schéma de l'application — c'est le travail de
-  Cal.com.
-- **Migrations de schéma au démarrage.** Le script de démarrage de l'image
-  exécute `prisma migrate deploy` à chaque démarrage, créant le schéma au premier démarrage et
-  appliquant de nouvelles migrations lors des mises à niveau de version —
-  aucune étape de migration distincte. Prévoyez plusieurs minutes pour le
-  premier démarrage avant que le service ne devienne Prêt.
-- **`NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` sont immuables après le premier démarrage.** Changer `CALENDSO_ENCRYPTION_KEY`
-  rend toutes les informations d'identification de calendrier/OAuth stockées
-  indéchiffrables (chaque intégration doit être ré-autorisée) ; changer `NEXTAUTH_SECRET`
-  déconnecte tous les utilisateurs. Ne faites pivoter que pendant une fenêtre
-  de maintenance planifiée.
-- **L'URL publique est validée au démarrage.** `NEXT_PUBLIC_WEBAPP_URL` / `NEXTAUTH_URL` par défaut
-  l'URL déterministe `run.app` et sont corrigées à l'exécution à partir de `CLOUDRUN_SERVICE_URL`.
-  Vérifiez la valeur déployée :
+- **Configuration de la base de données au premier déploiement.** Un job d'initialisation s'exécute en utilisant `db-init.sh` via `postgres:15-alpine`. Il se connecte via le Cloud SQL Auth Proxy, crée de manière idempotente le rôle et la base de données de l'application et accorde les privilèges sur le schéma `public`. Il ne crée **pas** le schéma de l'application — c'est le rôle de Cal.com.
+- **Migrations de schémas au démarrage.** Le script de démarrage de l'image exécute `prisma migrate deploy` à chaque démarrage, ce qui crée le schéma au premier démarrage et applique les nouvelles migrations lors des montées de version — aucune étape de migration séparée n'est requise. Prévoyez plusieurs minutes pour le premier démarrage avant que le service ne devienne Ready.
+- **`NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` sont immuables après le premier démarrage.** Modifier `CALENDSO_ENCRYPTION_KEY` rend toutes les informations d'identification de calendrier/OAuth stockées indéchiffrables (chaque intégration doit être réautorisée) ; modifier `NEXTAUTH_SECRET` déconnecte tous les utilisateurs. N'effectuez une rotation que lors d'une fenêtre de maintenance planifiée.
+- **L'URL publique est validée au démarrage.** `NEXT_PUBLIC_WEBAPP_URL` / `NEXTAUTH_URL` prennent par défaut la valeur de l'URL déterministe `run.app` et sont corrigés au moment de l'exécution à partir de `CLOUDRUN_SERVICE_URL`. Vérifiez la valeur déployée :
   ```bash
   gcloud run services describe <service-name> \
     --region "$REGION" --project "$PROJECT" --format='value(status.url)'
   ```
-- **Configuration initiale.** Ouvrez l'URL du service et complétez
-  l'intégration de Cal.com pour créer le compte administrateur/propriétaire
-  initial, puis configurez au moins un calendrier connecté. Cal.com auto-hébergé
-  permet l'inscription en libre-service par défaut — restreignez-la (ou placez
-  le service derrière IAP) si l'instance ne doit pas être publique.
-- **La sonde de démarrage est TCP, pas HTTP.** Le point de terminaison `/` ne
-  renvoie 2xx qu'une fois que Cal.com signale une disponibilité COMPLÈTE (DB +
-  Redis + dépendances), ce qui n'a jamais passé une sonde de démarrage HTTP
-  même si Next.js écoutait déjà sur le port — donc la sonde par défaut est une
-  vérification TCP avec un délai de 30 s (période de 20 s, 30 tentatives
-  d'échec ≈ 10 minutes) qui réussit dès que l'application se lie au port. **La
-  sonde de vivacité est désactivée par défaut** pour la même raison : la
-  vivacité de Cloud Run ne peut pas utiliser un socket TCP, et le point de
-  terminaison HTTP `/` redémarrerait en boucle un conteneur par ailleurs
-  sain alors qu'il atteint encore sa pleine disponibilité.
+- **Configuration au premier lancement.** Ouvrez l'URL du service, connectez-vous en tant qu'administrateur (voir la section 1), terminez l'onboarding et configurez au moins un calendrier connecté. Les visiteurs ne peuvent pas s'inscrire ; c'est l'administrateur qui invite les personnes (voir la section 1).
+- **La sonde de démarrage (startup probe) est TCP, et non HTTP.** L'endpoint `/` ne renvoie un code 2xx que lorsque Cal.com signale une disponibilité TOTALE (BDD + Redis + dépendances), ce qui n'a jamais validé une sonde de démarrage HTTP alors même que Next.js écoutait déjà sur le port. La sonde par défaut est donc une vérification TCP avec un délai de 30 s (période de 20 s, 30 essais d'échec ≈ 10 minutes) qui réussit dès que l'application se lie au port. **La sonde de vivacité (liveness probe) est désactivée par défaut** pour la même raison : la vivacité de Cloud Run ne peut pas utiliser un socket TCP, et l'endpoint HTTP `/` provoquerait une boucle de redémarrage sur un conteneur par ailleurs sain pendant qu'il atteint sa pleine disponibilité.
 - **Inspecter l'exécution du job :**
   ```bash
   gcloud run jobs list --project "$PROJECT" --region "$REGION"
@@ -440,16 +346,17 @@ Cal.com sont listés ; toutes les autres entrées sont héritées de
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `calcom` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `Cal.com` | Nom lisible par l'homme affiché dans la console. |
-| `application_version` | `latest` | Tag de l'image Cal.com (définit `CALCOM_VERSION`) ; épingler à une version spécifique en production. |
-| `webapp_url` | `""` | URL publique pour `NEXT_PUBLIC_WEBAPP_URL`/`NEXTAUTH_URL`. Vide → l'URL déterministe `run.app` ; définir sur un domaine personnalisé une fois connu. |
+| `application_name` | `calcom` | Nom de base des ressources. Ne le modifiez pas après un premier déploiement. |
+| `display_name` | `Cal.com` | Nom lisible affiché dans la console. |
+| `application_version` | `latest` | Version de Cal.com à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v6.2.0`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
+| `admin_email` | `admin@example.com` | Adresse e-mail de connexion du premier administrateur. Utilisé uniquement sur un nouveau site. |
+| `webapp_url` | `""` | URL publique pour `NEXT_PUBLIC_WEBAPP_URL`/`NEXTAUTH_URL`. Vide → l'URL déterministe `run.app` ; définissez un domaine personnalisé une fois connu. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -500,16 +407,16 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `db_name` | `calcom` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `calcom` | Utilisateur de la base de données de l'application. Mot de passe auto-généré dans Secret Manager. |
+| `db_name` | `calcom` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `calcom` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_type` | `POSTGRES_15` | Fixé à PostgreSQL 15 ; les autres moteurs ne sont pas pris en charge. |
 | `database_password_length` | `32` | Longueur du mot de passe généré. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 ### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
@@ -522,39 +429,41 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 21 — Cache Redis {#group-21--redis-cache}
+### Group 21 — Redis Cache {#group-21--redis-cache}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_redis` | `false` | Activer Redis comme backend de cache / de limitation de débit. |
-| `redis_host` | `""` | Point de terminaison Redis. Laisser vide pour utiliser l'IP du serveur NFS (nécessite `enable_nfs = true`). |
-| `redis_port` | `6379` | Port Redis. |
-| `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
+| `enable_redis` | `false` | Activer Redis comme backend de cache / de limitation de débit (rate-limit). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application n'utilise pas Redis. |
+| `redis_host` | `""` | Point de terminaison Redis. Laissez vide pour utiliser l'IP du serveur NFS (nécessite `enable_nfs = true`). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application n'utilise pas Redis. |
+| `redis_port` | `6379` | Port Redis. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application n'utilise pas Redis. |
+| `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; l'application n'utilise pas Redis. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
-### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
+### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `enable_vpc_sc` | `false` | Appliquer un périmètre VPC-SC (nécessite `organization_id`). |
-| `enable_audit_logging` | `false` | Journaux d'audit Cloud détaillés. |
+| `enable_audit_logging` | `false` | Cloud Audit Logs détaillés. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard d'App_CloudRun.
+
+**Clés après un restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` indique son nom) — `CALENDSO_ENCRYPTION_KEY` : les identifiants des calendriers et applications connectés ainsi que les secrets d'authentification à deux facteurs des utilisateurs. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration dans un site doté d'une autre clé s'interrompt avant d'apporter la moindre modification et indique la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { CALENDSO_ENCRYPTION_KEY = "..." }`. Une clé n'est créée que lors de la génération du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser
-et d'explorer les ressources en cours d'exécution.
+Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
+| `admin_password_secret` | Secret contenant le mot de passe généré du premier administrateur. |
+| `service_location` | Région d'exécution du service. |
+| `stage_services` | URLs de service spécifiques à chaque étape (Cloud Deploy). |
 | `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
@@ -563,56 +472,41 @@ et d'explorer les ressources en cours d'exécution.
 | `storage_buckets` | Buckets Cloud Storage créés (vides par défaut). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité (uptime checks). |
+| `initialization_jobs` | Noms des jobs d'installation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
-| `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
+| `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build (build trigger). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut des journaux d'audit et de CMEK. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé**
-> (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible**
-> (mineur).
+> Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-> **Validation héritée au moment du plan.** Ce module transmet sa configuration
-> via le moteur de fondation [App_CloudRun](App_CloudRun.md), qui valide les
-> valeurs *et les combinaisons* au moment du plan — IAP sans identités
-> autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne
-> correspond pas à une extension activée, un `redis_port`/`backup_retention_days` hors de portée. Une
-> configuration invalide fait échouer le **plan** avec une erreur claire et
-> nommée avant la création de toute ressource, de sorte que la plupart des
-> erreurs ci-dessous sont détectées en amont plutôt qu'à l'application ou à
-> l'exécution.
+> **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan (plan time) — IAP sans identités autorisées, runtime `gen1` avec montages NFS/GCS, `database_type` ne correspondant pas à une extension activée, `redis_port`/`backup_retention_days` hors limites. Une configuration non valide provoque l'échec du **plan** avec une erreur claire et explicite avant la création de la moindre ressource ; la plupart des erreurs ci-dessous sont ainsi détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
+| Setting | Sensible value | Risk | Consequence if wrong |
 |---|---|---|---|
-| `CALENDSO_ENCRYPTION_KEY` (auto-généré) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter rend toutes les informations d'identification de calendrier/OAuth stockées indéchiffrables — chaque intégration doit être ré-autorisée. |
-| `NEXTAUTH_SECRET` (auto-généré) | Ne faire pivoter que pendant une fenêtre de maintenance | Critique | Le faire pivoter invalide toutes les sessions utilisateur actives, forçant une reconnexion immédiate. |
-| `db_name` / `db_user` | Définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit toutes les données. |
-| `database_type` | `POSTGRES_15` | Critique | Le schéma Prisma de Cal.com ne cible que PostgreSQL ; tout autre moteur bloque le démarrage. |
-| `webapp_url` | URL publique finale | Critique | Une URL incorrecte ou non définie est intégrée à chaque lien de réservation/OAuth, et la valeur par défaut de l'image (`localhost:3000`) fait que le serveur refuse de démarrer. |
-| `enable_cloudsql_volume` | `true` | Élevé | Le TCP direct par IP privée échoue à la vérification du certificat Prisma par rapport à l'autorité de certification de Cloud SQL — chaque requête renvoie une erreur 500. Conserver le socket du proxy d'authentification. |
-| `memory_limit` | `2Gi` | Élevé | En dessous de 2 Gio, Next.js 16 plante avec une erreur de mémoire insuffisante (OOM) au démarrage et la révision ne devient jamais Prête. |
-| `enable_iap` | uniquement pour les instances privées | Élevé | IAP bloque toutes les requêtes non authentifiées — y compris les intégrations et les pages de réservation publiques. |
-| Inscription ouverte | désactiver pour les instances privées | Élevé | Cal.com auto-hébergé permet l'inscription en libre-service ; le laisser ouvert permet à quiconque ayant l'URL de créer un compte. |
-| `min_instance_count` | `1` pour une utilisation sensible à la latence | Moyen | La mise à l'échelle à zéro (`0`) ajoute un délai de démarrage à froid à la première requête après l'inactivité. |
-| Type `startup_probe` | conserver `TCP` | Moyen | Le passage à HTTP contre `/` échoue jusqu'à ce que Cal.com signale une disponibilité complète (DB + Redis + dépendances), bloquant le déploiement même si l'application écoute déjà. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `CALENDSO_ENCRYPTION_KEY` (généré automatiquement) | Ne jamais faire pivoter après le premier démarrage | Critique | Sa rotation rend indéchiffrables tous les identifiants de calendrier/OAuth stockés — chaque intégration doit être réautorisée. |
+| `NEXTAUTH_SECRET` (généré automatiquement) | Ne faire pivoter que pendant une fenêtre de maintenance | Critique | Sa rotation invalide toutes les sessions utilisateur actives et force une reconnexion immédiate. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
+| `database_type` | `POSTGRES_15` | Critique | Le schéma Prisma de Cal.com cible exclusivement PostgreSQL ; tout autre moteur provoque un échec au démarrage. |
+| `webapp_url` | URL publique finale | Critique | Une URL erronée ou non définie est intégrée de force dans chaque lien de réservation/OAuth, et la valeur par défaut de l'image (`localhost:3000`) amène le serveur à refuser de démarrer. |
+| `enable_cloudsql_volume` | `true` | Élevé | Le trafic TCP direct sur IP privée échoue lors de la vérification du certificat de Prisma par rapport à l'autorité de certification de Cloud SQL — chaque requête renvoie une erreur 500. Conservez le socket Auth Proxy. |
+| `memory_limit` | `2Gi` | Élevé | En deçà de 2 GiB, Next.js 16 plante par manque de mémoire (OOM) au démarrage et la révision n'atteint jamais l'état Ready. |
+| `enable_iap` | Uniquement pour les instances privées | Élevé | L'IAP bloque toutes les requêtes non authentifiées — y compris les intégrations (embeds) et les pages de réservation publiques. |
+| `NEXT_PUBLIC_DISABLE_SIGNUP` | `"true"` (par défaut) | Élevé | Avec `"false"`, n'importe quel utilisateur disposant de l'URL peut créer un compte. |
+| `min_instance_count` | `1` pour les cas d'usage sensibles à la latence | Moyen | La mise à l'échelle à zéro (scale-to-zero, `0`) ajoute un délai de démarrage à froid sur la première requête après une période d'inactivité. |
+| Type `startup_probe` | Conserver `TCP` | Moyen | Le passage à HTTP face à `/` échoue tant que Cal.com n'indique pas une disponibilité complète (BDD + Redis + dépendances), ce qui bloque le déploiement alors même que l'application écoute déjà. |
+| `backup_retention_days` | `7` (à augmenter pour la production) | Moyen | Trop court pour la conservation exigée par la conformité. |
 
 ---
 
-Pour le comportement de la fondation référencé tout au long — identité de
-service, mise à l'échelle et concurrence, entrée et équilibrage de charge,
-CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en
-miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration
-d'application spécifique à Cal.com partagée avec la variante GKE est décrite
-dans **[CalCom_Common](CalCom_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité de service, mise à l'échelle et concurrence, trafic entrant et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration de l'application spécifique à Cal.com partagée avec la variante GKE est décrite dans **[CalCom_Common](CalCom_Common.md)**.
 
 <!-- related-guides -->
 

@@ -3,7 +3,7 @@ title: "Trilium sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployer Trilium sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, exploitation, observabilité et démantèlement."
 ---
 
-<!-- translated-from: docs/labs/Trilium_CloudRun.md @ d8297b62 sha256:01a5e2c4ee4f -->
+<!-- translated-from: docs/labs/Trilium_CloudRun.md @ 3ab7d334 sha256:5a9cb0effc29 -->
 
 # Trilium sur Cloud Run — Guide de lab {#trilium-on-cloud-run--lab-guide}
 
@@ -25,16 +25,16 @@ provisionnés et de chaque paramètre de configuration (organisés par groupe), 
 [Guide de configuration](https://docs.radmodules.dev/docs/modules/Trilium_CloudRun) —
 ce lab ne reprend volontairement pas ce détail afin de rester exact dans le temps.
 
-## Objectifs {#objectives}
+## Objectives {#objectives}
 
-À la fin de ce lab, vous saurez :
+À la fin de ce lab, vous serez capable de :
 
-- Déployer le module depuis la plateforme RAD et repérer les ressources qu'il provisionne.
-- Accéder à l'application, vérifier son point de terminaison de santé et effectuer l'étape « Set Password » du premier lancement.
-- Effectuer les opérations du jour 2 — inspecter le service, conserver une mise à l'échelle à instance unique et mettre à jour la version.
+- Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
+- Accéder à l'application, vérifier son point de terminaison de santé et vous connecter avec le mot de passe généré.
+- Effectuer des opérations post-déploiement (day-2) : inspecter le service, conserver un dimensionnement à instance unique et mettre à jour la version.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
-- Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants, y compris le piège du chemin de la sonde de santé.
-- Démanteler proprement le déploiement.
+- Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants, y compris le piège du chemin de la sonde de santé (health-probe-path).
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
@@ -58,23 +58,13 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Trilium (Cloud Run)** depuis la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur le **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), renseignez `project_id` et passez en revue
-   les paramètres. Ne configurez que ce dont vous avez besoin — le
-   [Guide de configuration](https://docs.radmodules.dev/docs/modules/Trilium_CloudRun)
-   documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement
-   avec les journaux en temps réel.
+1. Dans la plateforme RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, puis ouvrez **Trilium (Cloud Run)** dans la liste des **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur), définissez `project_id`, et examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [guide de configuration](https://docs.radmodules.dev/docs/modules/Trilium_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**), ce qui ouvre la page de statut du déploiement avec les journaux en temps réel.
 
-2. La plateforme construit une image d'encapsulation légère au-dessus de `triliumnext/notes` (via Cloud
-   Build), provisionne un bucket de données Cloud Storage dédié monté sur
-   `/home/node/trilium-data` et déploie un unique service Cloud Run (port 8080,
-   1 vCPU / 1 GiB par défaut). Il n'y a **ni instance Cloud SQL ni Redis** —
-   le stockage de documents de Trilium est entièrement une base de données SQLite intégrée sur le
-   volume monté. Les premiers déploiements prennent généralement **5–10 minutes** (la construction de l'image en représente l'essentiel ;
-   il n'y a aucune base de données à attendre).
+2. La plateforme construit une image wrapper légère par-dessus `triliumnext/trilium` (via Cloud Build), provisionne un data bucket Cloud Storage dédié monté sur `/home/node/trilium-data`, et déploie un service Cloud Run unique (port 8080, 1 vCPU / 1 GiB par défaut). Il n'y a **ni instance Cloud SQL ni Redis** — le magasin de documents de Trilium est entièrement constitué d'une base de données SQLite embarquée sur le volume monté. Les premiers déploiements prennent généralement **5 à 10 minutes** (la construction de l'image représente la majeure partie du temps ; il n'y a pas de base de données à attendre).
 
-3. Repérez le service déployé avec des filtres indépendants des noms :
+3. Découvrez le service déployé à l'aide de filtres agnostiques quant au nom :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -87,24 +77,25 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Vérifiez que le service est en bonne santé. Trilium expose un point de terminaison de santé
-   non authentifié — notez qu'il ne s'agit **pas** du chemin racine :
+1. Confirmez que le service est sain. Trilium expose un point de terminaison de santé non authentifié — notez qu'il ne s'agit **pas** du chemin racine :
 
    ```bash
    curl -s "$SERVICE_URL/api/health-check"   # expect {"status":"ok"}
-   curl -s -o /dev/null -w '%{http_code}\n' "$SERVICE_URL/"   # expect 302 (redirect to setup)
+   curl -s -o /dev/null -w '%{http_code}\n' "$SERVICE_URL/"   # expect 302 (redirect to login)
    ```
 
-2. Ouvrez `$SERVICE_URL` dans un navigateur. Lors de la première visite, Trilium affiche un écran
-   **« Set Password »** — aucun identifiant administrateur prédéfini n'existe dans Secret Manager,
-   contrairement aux applications dotées d'un mot de passe généré automatiquement. Choisissez un mot de passe robuste et
-   terminez la configuration avant de partager l'URL avec qui que ce soit, en particulier si
-   `ingress_settings = "all"` (la valeur par défaut, publique).
+2. Récupérez le mot de passe généré. Le module le conserve dans Secret Manager et le définit sur un nouveau site avant que celui-ci ne soit accessible. Trilium ne comporte qu'un seul utilisateur et aucun nom d'utilisateur :
 
-3. Vérifiez la persistance : créez une note, puis rechargez la page et confirmez qu'elle est toujours
-   là — tout réside dans le bucket Cloud Storage monté :
+   ```bash
+   gcloud secrets versions access latest --project "$PROJECT" \
+     --secret="$(gcloud secrets list --project "$PROJECT" --filter="name~trilium.*-admin-password" --format="value(name.basename())" --limit=1)"
+   ```
+
+   Ouvrez `$SERVICE_URL` dans un navigateur et connectez-vous avec ce mot de passe. Modifiez-le ensuite dans Trilium sous **Options → Password** ; le module ne le redéfinira plus jamais.
+
+3. Vérifiez la persistance : créez une note, puis rechargez la page et confirmez qu'elle est toujours présente — tout réside dans le bucket Cloud Storage monté :
 
    ```bash
    gcloud storage buckets list --project="$PROJECT" --filter="name~trilium"
@@ -171,35 +162,21 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
+## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
 
-Des techniques durables pour les modes de défaillance que vous rencontrerez le plus probablement. Il s'agit de
-diagnostics au niveau de la plateforme, qui ne changent pas avec les versions de Trilium.
+Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Trilium.
 
-- **La révision ne devient jamais Ready :** vérifiez d'abord le chemin de la sonde. Si une sonde
-  `startup_probe`/`liveness_probe` personnalisée a été définie sur `/` au lieu de la valeur par défaut
-  `/api/health-check`, la redirection 302 qu'elle renvoie fait échouer la plupart des vérifications d'état HTTP.
+- **La révision ne devient jamais Ready (prêt) :** vérifiez d'abord le chemin de la sonde. Si un `startup_probe`/`liveness_probe` personnalisé a été défini sur `/` au lieu de la valeur par défaut `/api/health-check`, la redirection 302 renvoyée fait échouer la plupart des tests de santé HTTP.
   ```bash
   gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$REGION"
   gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100
   ```
-- **L'application démarre mais les notes disparaissent après un redémarrage :** vérifiez que le bucket de données est
-  effectivement monté et que ses `mount_options` incluent `uid=1000,gid=1000` — un
-  uid/gid incorrect amène gcsfuse à monter le répertoire avec root comme propriétaire, ce que
-  Trilium (exécuté avec l'uid 1000) ne peut pas écrire, et l'application ne démarrerait alors pas
-  du tout plutôt que de perdre silencieusement des données — ce symptôme indique donc plutôt un
-  bucket mal configuré ou erroné dans `gcs_volumes`.
-- **L'écran « Set Password » réapparaît à chaque visite :** cela signifie que la base de données SQLite
-  elle-même n'est pas persistée — vérifiez que le montage du bucket a survécu à une mise à jour de
-  révision (cherchez un fichier `document.db` avec `gcloud storage ls gs://<bucket>/`).
-- **Échec de la construction de l'image :** consultez l'historique Cloud Build pour le journal du build en échec ;
-  l'image est une encapsulation légère au-dessus de `triliumnext/notes`.
-- **Erreurs 403 / d'autorisation :** vérifiez les rôles IAM du compte de service d'exécution sur
-  le bucket de données.
+- **L'application démarre mais les notes disparaissent après un redémarrage :** confirmez que le bucket de données est réellement monté et que ses `mount_options` incluent `uid=1000,gid=1000` — une inéquation de uid/gid amène gcsfuse à monter le répertoire avec le propriétaire root, sur lequel Trilium (exécuté en tant qu'uid 1000) ne peut pas écrire, et l'application échouerait complètement à démarrer plutôt que de perdre silencieusement des données — ce symptôme indique donc plutôt un bucket mal configuré ou erroné dans `gcs_volumes`.
+- **Les notes ont disparu après un redémarrage et le mot de passe généré fonctionne à nouveau :** cela signifie que la base de données SQLite elle-même ne persiste pas, de sorte que chaque démarrage crée un nouveau site — confirmez que le montage du bucket a survécu à une mise à jour de révision (vérifiez `gcloud storage ls gs://<bucket>/` pour un fichier `document.db`).
+- **Le build de l'image a échoué :** consultez l'historique de Cloud Build pour voir les logs du build en échec ; l'image est un wrapper léger autour de `triliumnext/trilium`.
+- **Erreurs 403 / de permissions :** vérifiez les rôles IAM du compte de service d'exécution sur le bucket de données.
 
-Consultez la section *Configuration Pitfalls* du Guide de configuration pour les pièges propres à chaque
-paramètre (notamment la règle essentielle de terminer « Set Password » immédiatement pour
-tout déploiement accessible publiquement).
+Consultez la section *Pièges de configuration* du guide de configuration pour connaître les subtilités propres à chaque paramètre (notamment le conseil de modifier le mot de passe généré après la première connexion).
 
 ---
 
@@ -219,13 +196,13 @@ séparément et ne sont pas supprimées ici.
 
 ---
 
-## Récapitulatif {#summary}
+## Summary {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module construit l'image et provisionne le service Cloud Run et le bucket de données (pas de base de données, pas de Redis) |
-| 2 — Accéder et vérifier | Manuel | La vérification d'état réussit sur `/api/health-check` ; effectuer l'étape « Set Password » du premier lancement ; vérifier la persistance des notes |
-| 3 — Exploiter | Manuel | Inspecter les révisions, conserver une mise à l'échelle à instance unique, mettre à jour la version, sauvegarder les notes |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; consulter les métriques Cloud Monitoring et le test de disponibilité |
-| 5 — Dépanner | Manuel | Diagnostiquer les problèmes de chemin de sonde, de montage du stockage, de persistance et de build |
-| 6 — Démanteler | Automatisé | Delete (Trash) supprime toutes les ressources du module, y compris le bucket de données |
+| 1 — Déployer | Automatisé | Le module compile l'image et provisionne le service Cloud Run et le bucket de données (pas de BDD, pas de Redis) |
+| 2 — Accéder et vérifier | Manuel | La sonde de santé (health check) répond sur `/api/health-check` ; connectez-vous avec le mot de passe généré ; vérifiez la persistance des notes |
+| 3 — Exploiter | Manuel | Inspectez les révisions, conservez un dimensionnement à une seule réplique, mettez à jour la version, sauvegardez les notes |
+| 4 — Observer | Manuel | Interrogez Cloud Logging ; consultez les métriques Cloud Monitoring et le test de disponibilité |
+| 5 — Dépanner | Manuel | Diagnostiquez les problèmes de chemin de sonde (probe-path), de montage de stockage, de persistance et de build |
+| 6 — Nettoyer | Automatisé | La suppression (Trash) supprime toutes les ressources du module, y compris le bucket de données |

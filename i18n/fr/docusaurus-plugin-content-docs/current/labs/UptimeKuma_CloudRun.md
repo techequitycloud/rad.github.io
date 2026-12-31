@@ -3,7 +3,7 @@ title: "Uptime Kuma sur Cloud Run — Guide de lab"
 description: "Lab pratique : déployez Uptime Kuma sur Cloud Run dans votre propre projet Google Cloud — configuration guidée, vérification, opérations, observabilité et suppression."
 ---
 
-<!-- translated-from: docs/labs/UptimeKuma_CloudRun.md @ d8297b62 sha256:ee192405a5fa -->
+<!-- translated-from: docs/labs/UptimeKuma_CloudRun.md @ 3ab7d334 sha256:2d6ded2904ce -->
 
 # Uptime Kuma sur Cloud Run — Guide de lab {#uptime-kuma-on-cloud-run--lab-guide}
 
@@ -17,17 +17,17 @@ Uptime Kuma est un outil de surveillance de la disponibilité auto-hébergé pou
 
 Le lab se concentre sur l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non sur les fonctionnalités du produit Uptime Kuma. Pour la liste complète des services provisionnés et de chaque entrée de configuration (organisée par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/UptimeKuma_CloudRun) — ce lab ne duplique délibérément pas ces détails afin qu'ils restent précis au fil du temps.
 
-## Objectifs {#objectives}
+## Objectives {#objectives}
 
-À la fin de ce lab, vous serez capable de :
+À la fin de ce lab, vous serez capable de :
 
 - Déployer le module depuis la plateforme RAD et localiser les ressources qu'il provisionne.
-- Accéder au service, effectuer la configuration d'administration initiale et vérifier l'état de santé.
-- Expliquer pourquoi Uptime Kuma a besoin d'un CPU toujours alloué et d'une instance en cours d'exécution pour surveiller.
-- Effectuer les opérations de jour 2 — inspecter les révisions, mettre à l'échelle, mettre à jour et vérifier l'état sauvegardé par NFS.
+- Accéder au service, vous connecter en tant qu'administrateur et vérifier son état de santé.
+- Expliquer pourquoi Uptime Kuma a besoin d'un processeur toujours alloué et d'une instance en cours d'exécution pour effectuer la surveillance.
+- Effectuer des opérations day-2 — inspecter les révisions, mettre à l'échelle, mettre à jour et vérifier l'état stocké sur NFS.
 - Observer le service avec Cloud Logging et Cloud Monitoring.
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants.
-- Supprimer le déploiement proprement.
+- Supprimer proprement le déploiement.
 
 ## Prérequis {#prerequisites}
 
@@ -48,13 +48,13 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
+## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
 
-1. Ouvrez **Solutions → Catalogue de solutions → Modules RAD** dans la navigation supérieure de la plateforme RAD, ouvrez **UptimeKuma (Cloud Run)** depuis la liste **Modules de plateforme** pour commencer la configuration, choisissez **Formulaire de configuration** sous *Comment souhaitez-vous configurer ce déploiement ?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id`, et examinez les entrées. Ne configurez que ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/UptimeKuma_CloudRun) documente chaque entrée par groupe, avec les valeurs par défaut. Cliquez sur **Déployer le module**, examinez le coût estimé dans la boîte de dialogue **Confirmation de déploiement** lorsqu'elle apparaît et cliquez sur **Soumettre** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, complétez-la et cliquez sur **Confirmer**), ce qui ouvre la page d'état du déploiement avec les journaux en temps réel.
+1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **UptimeKuma (Cloud Run)** depuis la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id`, puis examinez les paramètres. Ne configurez que ce dont vous avez besoin — le [guide de configuration](https://docs.radmodules.dev/docs/modules/UptimeKuma_CloudRun) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page de statut du déploiement affichant les logs en temps réel.
 
-2. La plateforme provisionne le service Cloud Run avec le **CPU toujours alloué** (le planificateur de vérification s'exécute entre les requêtes) et un partage NFS Filestore monté à `/app/data` pour la base de données SQLite embarquée. Une étape Cloud Build construit une image personnalisée mince `FROM louislam/uptime-kuma` qui corrige le SQLite codé en dur `journal_mode` de `WAL` à `DELETE` — le verrouillage de la mémoire partagée de WAL est dangereux sur le volume `/app/data` sauvegardé par NFS — et l'image construite est poussée vers Artifact Registry. Il n'y a **pas d'instance Cloud SQL, pas de secret d'application et pas de job d'initialisation** — c'est l'un des modules les plus rapides à déployer (généralement **10 à 15 minutes** ; pas de provisionnement de base de données).
+2. La plateforme provisionne le service Cloud Run avec le paramètre **CPU toujours alloué** (le planificateur de vérification s'exécute entre les requêtes) et un partage NFS Filestore monté à l'emplacement `/app/data` pour la base de données SQLite intégrée. Un step Cloud Build construit une image personnalisée légère `FROM louislam/uptime-kuma` qui modifie le mode SQLite en dur `journal_mode` de `WAL` vers `DELETE` — le verrouillage en mémoire partagée du mode WAL n'étant pas sûr sur le volume `/app/data` basé sur NFS — et l'image construite est poussée vers Artifact Registry. Un secret Secret Manager contient le premier mot de passe administrateur. Il n'y a **ni instance Cloud SQL ni job d'initialisation** — c'est l'un des modules les plus rapides à déployer (généralement **10 à 15 minutes** ; aucun provisionnement de base de données).
 
-3. Une fois terminé, découvrez les ressources avec des filtres agnostiques au nom (afin que les commandes continuent de fonctionner quel que soit le suffixe de déploiement) :
+3. Une fois l'opération terminée, recherchez les ressources à l'aide de filtres agnostiques par rapport aux noms (afin que les commandes continuent de fonctionner quel que soit le suffixe de déploiement) :
 
    ```bash
    SERVICE=$(gcloud run services list --project="$PROJECT" --region="$REGION" \
@@ -67,21 +67,23 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
+## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
 
-1. Confirmez que le service est sain. Le chemin de santé d'Uptime Kuma est `/` sur le port 3001, qui renvoie HTTP 200 une fois que le serveur Node.js est démarré (le premier démarrage crée également le schéma SQLite sur le volume NFS — prévoyez jusqu'à une minute pour un nouveau déploiement) :
+1. Vérifiez que le service est sain. Le chemin de santé d'Uptime Kuma est `/` sur le port 3001, ce qui renvoie un code HTTP 200 une fois que le serveur Node.js est démarré (le premier démarrage crée également le schéma SQLite sur le volume NFS — prévoyez jusqu'à une minute lors d'un premier déploiement) :
 
    ```bash
    curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
    ```
 
-2. Ouvrez `$SERVICE_URL` dans un navigateur. Lors du premier accès, Uptime Kuma présente sa **page de configuration** — créez le compte administrateur (il n'y a pas de identifiants par défaut intégrés à l'image). **Faites-le immédiatement** : tant que le compte administrateur n'existe pas, la page de configuration est accessible publiquement à l'URL `run.app`. Le compte est stocké dans SQLite sur le volume NFS, il survit donc aux redémarrages et aux révisions.
-
-3. Ajoutez un premier moniteur (par exemple, une vérification HTTPS sur un site que vous possédez) et regardez-le passer au vert. Notez qu'il n'y a **aucun secret à récupérer** — le module ne crée aucune entrée Secret Manager :
+2. Lisez le mot de passe administrateur. Au démarrage, avant que le site ne soit public, le conteneur crée l'utilisateur `admin` avec un mot de passe généré. La section **Sorties** (Outputs) du déploiement indique `admin_password_secret`, le nom du secret Secret Manager qui le contient :
 
    ```bash
-   gcloud secrets list --project="$PROJECT" --filter="name~uptimekuma"   # expect empty
+   gcloud secrets versions access latest --secret=<admin_password_secret> --project="$PROJECT"
    ```
+
+   Ouvrez `$SERVICE_URL` dans un navigateur et connectez-vous en tant que `admin` avec ce mot de passe. Vous pourrez ensuite le modifier dans Uptime Kuma. Le compte est stocké dans SQLite sur le volume NFS, il survit donc aux redémarrages et aux révisions.
+
+3. Ajoutez un premier moniteur (par exemple, une vérification HTTPS sur un site qui vous appartient) et observez-le passer au vert.
 
 ---
 
@@ -153,13 +155,13 @@ Sur la page **Déploiements**, ouvrez le déploiement et cliquez sur l'icône **
 
 ---
 
-## Résumé {#summary}
+## Summary {#summary}
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Déployer | Automatisé | Le module provisionne Cloud Run (CPU toujours alloué), NFS à `/app/data`, et construit/met en miroir une image personnalisée corrigée pour un SQLite compatible NFS — pas de base de données, de secrets ou de jobs d'initialisation |
-| 2 — Accéder et vérifier | Manuel | La vérification de santé réussit ; le compte administrateur est créé sur la page de configuration initiale |
-| 3 — Opérer | Manuel | Inspecter les révisions, définir min=1/max=1 pour une surveillance 24h/24 et 7j/7 à un seul rédacteur, mettre à jour la version, vérifier l'état NFS |
-| 4 — Observer | Manuel | Interroger Cloud Logging ; surveiller le nombre d'instances et la ligne de base du CPU ; éventuellement surveiller le moniteur |
-| 5 — Dépannage | Manuel | Diagnostiquer les problèmes de révision, les lacunes de mise à l'échelle à zéro, la perte de données/NFS, le verrouillage SQLite, la sortie et les problèmes IAM |
-| 6 — Supprimer | Automatisé | Supprimer (Corbeille) supprime toutes les ressources du module |
+| 1 — Déploiement | Automatisé | Le module provisionne Cloud Run (CPU toujours alloué), NFS à `/app/data`, et build/met en miroir une image personnalisée patchée pour SQLite compatible NFS — aucun job de base de données ni d'initialisation |
+| 2 — Accès et vérification | Manuel | Le test de santé (health check) réussit ; connectez-vous en tant que `admin` avec le mot de passe généré |
+| 3 — Exploitation | Manuel | Inspectez les révisions, configurez min=1/max=1 pour une surveillance 24h/24 et 7j/7 à écriture unique, mettez à jour la version, vérifiez l'état NFS |
+| 4 — Observation | Manuel | Interrogez Cloud Logging ; observez le nombre d'instances et la base de référence du CPU ; surveillez éventuellement le moniteur |
+| 5 — Dépannage | Manuel | Diagnostiquez la révision, les lacunes de mise à l'échelle à zéro (scale-to-zero), les problèmes NFS/perte de données, le verrouillage SQLite, l'accès sortant (egress) et les problèmes IAM |
+| 6 — Suppression | Automatisé | La suppression (**Trash** [Corbeille]) supprime toutes les ressources du module |

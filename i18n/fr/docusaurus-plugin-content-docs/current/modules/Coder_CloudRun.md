@@ -1,17 +1,17 @@
 ---
-title: "Coder sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Coder sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+title: "Coder on Google Cloud Run"
+description: "Configuration reference for deploying Coder on Google Cloud Run with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Coder_CloudRun.md @ d8297b62 sha256:7d630511d03f -->
+<!-- translated-from: docs/modules/Coder_CloudRun.md @ 3ab7d334 sha256:5c8e23c04c74 -->
 
-# Coder sur Google Cloud Run {#coder-on-google-cloud-run}
+# Coder on Google Cloud Run {#coder-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Coder_CloudRun.png" alt="Coder sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Coder est une plateforme open source auto-hébergée pour le provisionnement d'environnements de développement à distance (espaces de travail) définis comme du code avec Terraform — les développeurs obtiennent des environnements cohérents et prêts à coder tandis que les équipes de plateforme conservent le code source et les dépendances sur leur propre infrastructure. Ce module déploie le plan de contrôle Coder sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+Coder est une plateforme open-source auto-hébergée permettant de provisionner des environnements de développement distants (workspaces) définis comme du code avec Terraform. Les développeurs disposent ainsi d'environnements cohérents et prêts à coder, tandis que les équipes d'infrastructure gardent le code source et les dépendances sur leur propre infrastructure. Ce module déploie le plan de contrôle de Coder sur **Cloud Run v2**, au-dessus du module socle [App_CloudRun](App_CloudRun.md) qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud que Coder utilise et sur la façon de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque application Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Coder ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité du service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement —, reportez-vous au [guide du module socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -48,17 +48,17 @@ Si Coder n'est nécessaire qu'occasionnellement — une démo, un essai, une cha
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes d'argent — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de mettre Coder en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 - La majeure partie du coût d'exécution ci-dessus est la base de données PostgreSQL gérée (et, le cas échéant, le serveur de fichiers partagé) — la partie qu'une comparaison avec un VPS nu doit exécuter et sauvegarder à la main.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez-le gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Coder s'exécute dans **un projet que RAD gère pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à Coder dont vous n'avez besoin qu'occasionnellement que de le faire fonctionner en continu.
+Si Coder s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'entiereté du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un Coder dont vous n'avez besoin que occasionnellement qu'à un fonctionnement continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen infaillible de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application, et de les avoir stockées en dehors du projet. En cas d'échec de la restauration ou de dysfonctionnement du projet restauré, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne supprime pas les ressources Cloud SQL ou Cloud Run une par une — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de récupérer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 321 $ US par mois pour le maintenir en fonctionnement.** Déployez Coder, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et les heures où il a été réellement actif.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox que la plupart des utilisations d'étude et de démo conviennent). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Coder et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment ça fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucun frais n'est généré pendant cette période. Contrairement à la suppression d'un seul module, cette opération ne détruit pas les ressources Cloud SQL ou Cloud Run une par une : l'ensemble du projet, et tout ce qu'il contient, s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à lancer **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été individuellement détruit, cet Update retrouve les mêmes ressources déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Un mois d'utilisation occasionnelle peut donc coûter quelques dollars, et non les 321 $ par mois nécessaires pour le maintenir en marche.** Déployez Coder, utilisez-le, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il a réellement été actif.
+- **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet « bring-your-own » pour lequel RAD ne gère que la facturation), et vous devez le restaurer vous-même dans les 30 jours, après quoi Google le supprime définitivement. La restauration est admise de la même manière que la création d'un nouveau projet : le solde de vos crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier bac à sable (sandbox) que la plupart des environnements d'étude et de démonstration utilisent). Selon Google, la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune importante : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression logicielle Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Coder et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (sur Google Drive ou dans un bucket externe au projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -78,32 +78,32 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Coder s'exécute comme un seul binaire Go (`coder server`) dans un conteneur sur Cloud Run v2. Le déploiement connecte un ensemble ciblé de services Google Cloud :
+Coder s'exécute sous la forme d'un unique binaire Go (`coder server`) dans un conteneur sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
 | Calcul | Cloud Run v2 | Service de plan de contrôle Go, 2 vCPU / 4 Gio par défaut, CPU toujours alloué |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Coder nécessite PostgreSQL 13+ ; MySQL est rejeté au moment de la planification |
+| Base de données | Cloud SQL for PostgreSQL 15 | Obligatoire — Coder nécessite PostgreSQL 13+ ; MySQL est rejeté au moment de l'apply |
 | Stockage d'objets | Cloud Storage | Un bucket `storage` provisionné automatiquement (disponible pour l'opérateur) |
-| Build d'image | Cloud Build + Artifact Registry | Wrapper personnalisé léger construit À PARTIR de `ghcr.io/coder/coder` |
-| Secrets | Secret Manager | Mot de passe de la base de données géré automatiquement — Coder n'a pas besoin de son propre secret d'application |
+| Build d'image | Cloud Build + Artifact Registry | Wrapper personnalisé léger construit DEPUIS `ghcr.io/coder/coder` |
+| Secrets | Secret Manager | Mot de passe de la base de données et mot de passe généré du premier propriétaire |
 | Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut, équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Coder nécessite PostgreSQL 13+ ; une validation au moment de la planification rejette les moteurs MySQL.
-- **Le plan de contrôle est sans état.** Tout l'état — modèles, espaces de travail, utilisateurs, sessions, file d'attente de build et clés de signature auto-générées de Coder — réside dans PostgreSQL. Pas de NFS, pas de Redis, pas de secret d'application géré par Common.
-- **`cpu_always_allocated = true` et `min_instance_count = 1`.** `coder server` exécute des démons de provisionnement intégrés qui interrogent continuellement la base de données pour les builds d'espaces de travail en attente et terminent les connexions des agents d'espace de travail — ce travail en arrière-plan est bloqué en cas de limitation du CPU basée sur les requêtes ou de mise à l'échelle à zéro.
-- **L'URL de connexion est assemblée au moment de l'exécution.** Le point d'entrée personnalisé construit `CODER_PG_CONNECTION_URL` (une URL `postgres://` avec un mot de passe encodé en URL) à partir des variables `DB_*` injectées par la Fondation, préférant le chemin TCP d'IP privée avec `sslmode=require` sur Cloud Run.
-- **`CODER_ACCESS_URL` est défini automatiquement** à partir de l'URL de service Cloud Run injectée, de sorte que les URL de connexion d'espace de travail/agent et les URI de redirection OAuth sont corrects dès la sortie de la boîte.
-- **Un job `db-init` s'exécute à chaque apply** pour créer de manière idempotente la base de données et le rôle Coder ; Coder exécute ses propres migrations de schéma au démarrage du serveur.
-- **Les sondes de santé ciblent `/healthz`** (non authentifié) avec un délai initial de 60 secondes pour la migration de schéma au premier démarrage.
+- **PostgreSQL 15 est obligatoire.** Coder nécessite PostgreSQL 13+ ; une validation au moment de l'apply rejette les moteurs MySQL.
+- **Le plan de contrôle est sans état (stateless).** Tout l'état — templates, espaces de travail, utilisateurs, sessions, file d'attente de build et clés de signature auto-générées de Coder — réside dans PostgreSQL. Pas de NFS, pas de Redis, pas de secret d'application géré par Common.
+- **`cpu_always_allocated = true` et `min_instance_count = 1`.** `coder server` exécute des démons provisionneurs intégrés en interne qui interrogent en continu la base de données pour détecter les builds d'espaces de travail en attente et terminent les connexions des agents d'espaces de travail — ce travail en arrière-plan stagne en cas de limitation (throttling) du CPU basée sur les requêtes ou de mise à l'échelle à zéro (scale-to-zero).
+- **L'URL de connexion est assemblée au moment de l'exécution.** Le point d'entrée personnalisé construit `CODER_PG_CONNECTION_URL` (une URL `postgres://` avec un mot de passe encodé en URL) à partir des variables `DB_*` injectées par le module socle (Foundation), en privilégiant le chemin TCP IP privée avec `sslmode=require` sur Cloud Run.
+- **`CODER_ACCESS_URL` est défini automatiquement** à partir de l'URL du service Cloud Run injectée, de sorte que les URL de connexion des espaces de travail / agents et les URI de redirection OAuth sont corrects dès le départ.
+- **Un job `db-init` s'exécute à chaque apply** pour créer de manière idempotente la base de données Coder et le rôle associé ; Coder exécute ses propres migrations de schéma au démarrage du serveur.
+- **Les sondes de santé ciblent `/healthz`** (sans authentification) avec un délai initial de 60 secondes pour la migration du schéma au premier démarrage.
 - Le **mot de passe de la base de données** est généré automatiquement et stocké dans Secret Manager.
-- **`application_version = "latest"` correspond à une balise épinglée** (`v2.24.1`) via l'ARG de build `CODER_VERSION` spécifique à l'application — les balises GHCR de Coder sont préfixées par semver.
+- **`application_version = "latest"` pointe vers un tag épinglé** (`v2.24.1`) via l'ARG de build `CODER_VERSION` spécifique à l'application — les tags GHCR de Coder ont un préfixe semver.
 
-> Ce module déploie le **plan de contrôle** Coder. Le provisionnement d'espaces de travail réels nécessite en outre un provisionneur configuré et une cible de calcul (par exemple, un cluster Kubernetes ou un modèle de VM cloud), configurés après le déploiement via le système de modèles de Coder.
+> Ce module déploie le **plan de contrôle** Coder. Le provisionnement d'espaces de travail réels nécessite en outre un provisionneur configuré et une cible de calcul (par exemple un cluster Kubernetes ou un template de VM cloud), configurés après le déploiement via le système de templates de Coder.
 
 ---
 
@@ -125,19 +125,20 @@ Coder s'exécute comme un service Cloud Run v2 avec un CPU toujours alloué et u
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Coder stocke tout — utilisateurs, organisations, modèles, état de l'espace de travail, file d'attente des jobs de provisionnement et ses clés de signature — dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte via IP privée avec `sslmode=require` (le DSN de Coder sous forme d'URL ne peut pas transporter le chemin du socket Unix) ; le Job `db-init` crée la base de données et le rôle de l'application lors du premier déploiement.
+Coder stocke l'ensemble des données — utilisateurs, organisations, modèles, état des espaces de travail, file d'attente des jobs de provisionnement et clés de signature — dans une instance Cloud SQL pour PostgreSQL 15 managée. Le service se connecte via une IP privée avec `sslmode=require` (le DSN au format URL de Coder ne peut pas transporter le chemin de socket Unix) ; le job `db-init` crée la base de données applicative et le rôle lors du premier apply.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les flags et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage {#c-cloud-storage}
 
@@ -163,16 +164,16 @@ Un bucket **Cloud Storage** dédié (suffixe `storage`) est provisionné automat
 
 ### E. Secret Manager {#e-secret-manager}
 
-Le mot de passe de la base de données est le seul secret du déploiement — stocké dans Secret Manager et injecté au moment de l'exécution sous le nom `DB_PASSWORD`, puis encodé en URL dans l'URL de connexion par le point d'entrée. Coder auto-génère ses clés de signature et les persiste dans PostgreSQL, de sorte qu'aucun secret de session/application n'existe à gérer.
+Le déploiement comporte deux secrets : le mot de passe généré du premier propriétaire (sortie `admin_password_secret`) et le mot de passe de la base de données, stockés dans Secret Manager et injectés au moment de l'exécution sous forme de `DB_PASSWORD`, puis encodés en URL dans l'URL de connexion par le point d'entrée (entrypoint). Coder génère lui-même ses clés de signature et les conserve dans PostgreSQL ; il n'y a donc aucun secret de session ou d'application à gérer.
 
-- **Console :** Sécurité → Secret Manager.
+- **Console :** Security → Secret Manager.
 - **CLI :**
   ```bash
   gcloud secrets list --project "$PROJECT"
   gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
   ```
 
-Voir [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
+Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
 ### F. Réseau et ingress {#f-networking--ingress}
 
@@ -199,16 +200,18 @@ Les logs de conteneur (structurés, vers STDOUT) sont acheminés vers Cloud Logg
 
 ---
 
-## 3. Comportement de l'application Coder {#3-coder-application-behaviour}
+## 3. Coder Application Behaviour {#3-coder-application-behaviour}
 
-- **Configuration de la base de données au premier déploiement.** Un job `db-init` (`postgres:15-alpine`) se connecte en tant que super-utilisateur `postgres` et crée de manière idempotente le rôle Coder (`LOGIN CREATEDB`), crée la base de données, accorde tous les privilèges et réaffecte la propriété du schéma `public` au rôle de l'application (les migrations de Coder créent tous les objets là). Le job s'exécute à chaque apply et peut être réexécuté en toute sécurité.
-- **Les migrations s'exécutent au démarrage.** Coder applique ses propres migrations de schéma chaque fois que `coder server` démarre — les mises à niveau de version ne nécessitent aucune étape de migration manuelle. Le premier démarrage sur une nouvelle base de données prend plus de temps ; la sonde de démarrage autorise jusqu'à environ 8 minutes avant d'abandonner.
-- **Assemblage du DSN au moment de l'exécution.** Le point d'entrée cloud construit `CODER_PG_CONNECTION_URL` à partir de `DB_HOST`/`DB_IP`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` : sur Cloud Run, il préfère l'IP privée avec `sslmode=require` (le chemin du socket Cloud SQL ne peut pas résider dans une autorité d'URL) ; le mot de passe est encodé en pourcentage afin que les caractères spéciaux ne cassent jamais l'URL. Un `CODER_PG_CONNECTION_URL` explicitement fourni l'emporte.
-- **URL d'accès.** `CODER_ACCESS_URL` est défini à partir de `CLOUDRUN_SERVICE_URL` injecté. Coder construit les URL de connexion des espaces de travail/agents et les URI de redirection OAuth à partir de celle-ci — si vous placez un domaine personnalisé devant le service, définissez `CODER_ACCESS_URL` dans `environment_variables` sur ce domaine.
-- **Pas de secrets d'application.** Coder génère et persiste ses clés de signature dans PostgreSQL. La recréation de conteneurs, la mise à l'échelle et les redéploiements sont sûrs ; rien ne se désynchronise.
-- **Configuration initiale.** La première visite à l'URL du service vous invite à créer le compte administrateur (propriétaire) initial — complétez-le rapidement, car le point de terminaison est publiquement accessible jusqu'alors (`ingress_settings = "all"` par défaut).
-- **Le provisionnement de l'espace de travail est une étape du jour 2.** Le plan de contrôle seul n'exécute aucun espace de travail. Créez un modèle (Terraform) pointant vers une cible de calcul — par exemple un cluster GKE ou des VM GCE — et assurez-vous que le provisionneur dispose des identifiants pour cela.
-- **Chemin de santé.** Les sondes de démarrage, de vivacité et de disponibilité ciblent `/healthz`, que Coder sert non authentifié avec HTTP 200 une fois le serveur démarré.
+- **Configuration de la base de données au premier déploiement.** Un job `db-init` (`postgres:15-alpine`) se connecte en tant que superutilisateur `postgres` et crée de manière idempotente le rôle Coder (`LOGIN CREATEDB`), crée la base de données, accorde tous les privilèges et réattribue la propriété du schéma `public` au rôle de l'application (les migrations de Coder y créent tous les objets). Le job s'exécute à chaque apply et peut être relancé en toute sécurité.
+- **Exécution des migrations au démarrage.** Coder applique ses propres migrations de schéma à chaque démarrage de `coder server` — les mises à niveau de version ne nécessitent aucune étape de migration manuelle. Le premier démarrage sur une base de données vide prend plus de temps ; la sonde de démarrage (startup) autorise jusqu'à environ 8 minutes avant d'abandonner.
+- **Assemblage du DSN à l'exécution.** Le point d'entrée cloud construit `CODER_PG_CONNECTION_URL` à partir de `DB_HOST`/`DB_IP`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` : sur Cloud Run, il privilégie l'IP privée avec `sslmode=require` (le chemin du socket Cloud SQL ne peut pas figurer dans l'autorité d'une URL) ; le mot de passe est encodé en pourcent pour que les caractères spéciaux ne rompent jamais l'URL. Une variable `CODER_PG_CONNECTION_URL` fournie explicitement a la priorité.
+- **URL d'accès.** `CODER_ACCESS_URL` est défini à partir de `CLOUDRUN_SERVICE_URL` injecté. Coder construit les URL de connexion aux espaces de travail/agents et les URI de redirection OAuth à partir de celle-ci — si vous placez un domaine personnalisé devant le service, définissez `CODER_ACCESS_URL` dans `environment_variables` sur ce domaine.
+- **Aucune clé à gérer.** Coder génère et conserve ses clés de signature dans PostgreSQL. La recréation de conteneurs, le scaling et les nouveaux déploiements ne posent aucun problème ; rien ne se désynchronise.
+- **L'administrateur existe avant que le site ne soit accessible.** Sur un nouveau site, le conteneur démarre d'abord Coder uniquement sur `127.0.0.1`, crée le compte propriétaire `admin_email` avec un mot de passe généré, puis le lance pour tout le monde. L'élément de sortie `admin_password_secret` indique le secret contenant ce mot de passe. Si un compte existe déjà, rien n'est modifié. La vérification s'exécute à chaque démarrage et le rallonge légèrement ; sans réponse claire de Coder, le conteneur redémarre au lieu d'ouvrir un site sans propriétaire.
+- **Le provisionnement des espaces de travail est une étape de type "day-2".** Le plan de contrôle seul n'exécute aucun espace de travail. Créez un modèle (Terraform) pointant vers une cible de calcul — par exemple un cluster GKE ou des VM GCE — et assurez-vous que le provisioner dispose des identifiants nécessaires.
+- **Une image d'espace de travail a besoin de `curl` sur Cloud Run.** Chaque espace de travail télécharge l'agent de Coder (47 Mo) depuis le site. Cloud Run refuse toute réponse supérieure à 32 Mio, et seule la variable `curl` demande la version compressée (17 Mo). Avec une image ne disposant que de `wget`, et dans un espace de travail Windows, le téléchargement échoue avec une erreur 500 et l'espace de travail ne se connecte jamais. Cette limite est propre à Cloud Run ; le module GKE ne s'exécute pas de la même manière (non testé).
+- **Après une mise à jour, les espaces de travail ouverts peuvent être injoignables pendant un maximum de `timeout_seconds`** (300, cinq minutes). Leur connexion reste rattachée à l'ancienne copie de Coder jusqu'à ce que Cloud Run y mette fin, bien que la page indique déjà "connected". Augmenter cette limite prolonge cette attente ; la réduire provoque des coupures de terminaux plus fréquentes.
+- **Chemin de santé.** Les sondes de démarrage (startup), de vivacité (liveness) et de disponibilité (readiness) ciblent `/healthz`, que Coder sert sans authentification avec un code HTTP 200 une fois le serveur opérationnel.
 
 Vérification :
 
@@ -241,15 +244,16 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `coder` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
+| `application_name` | `coder` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `display_name` | `Coder` | Nom convivial affiché dans la console. |
-| `application_version` | `latest` | Balise de version de Coder ; `latest` correspond à la balise épinglée `v2.24.1` via l'ARG de build `CODER_VERSION`. Incrémenter pour déclencher un nouveau build d'image et une nouvelle révision. |
+| `application_version` | `latest` | Tag de release de Coder ; `latest` est associé à la version épinglée `v2.24.1` via l'ARG de build `CODER_VERSION`. Incrémentez cette valeur pour déclencher la construction d'une nouvelle image et d'une nouvelle révision. |
+| `admin_email` | `admin@example.com` | E-mail de connexion du premier administrateur, créé avant qu'un nouveau site ne soit public. Sans effet sur un site qui compte déjà des utilisateurs. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -298,16 +302,16 @@ Comportement standard d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). E
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Coder nécessite PostgreSQL 13+ — MySQL est rejeté par une validation au moment de la planification. |
-| `db_name` | `coder` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
-| `db_user` | `coder` | Utilisateur de l'application. Immuable après le premier déploiement. |
-| `database_password_length` | `32` | Longueur du mot de passe généré (16–64) ; les caractères spéciaux sont sûrs — le point d'entrée encode l'URL du mot de passe. |
+| `database_type` | `POSTGRES_15` | Coder nécessite PostgreSQL 13+ — MySQL est rejeté lors d'une validation au moment du plan. |
+| `db_name` | `coder` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `coder` | Utilisateur de l'application. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `database_password_length` | `32` | Longueur du mot de passe généré (16–64) ; les caractères spéciaux sont autorisés — le point d'entrée encode le mot de passe pour les URL. |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -335,63 +339,64 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
-| `service_url` | URL `run.app` par défaut du service (URL d'accès de Coder). |
-| `service_location` | Région dans laquelle le service s'exécute. |
+| `service_url` | URL `run.app` par défaut du service (URL d'accès à Coder). |
+| `service_location` | Région où s'exécute le service. |
 | `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du répartiteur de charge HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (`admin_email`). |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés (inclut le bucket `storage`). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, tests de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation. |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation des audits et statut CMEK. |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
-Les validations au moment de la planification dans `validation.tf` détectent les pires combinaisons tôt : ordre min/max des instances, Redis sans hôte, moteurs non-PostgreSQL et un sidecar proxy Cloud SQL avec `database_type = "NONE"`.
+Les validations au moment du plan dans `validation.tf` permettent de détecter en amont les pires combinaisons : ordre min/max des instances, Redis sans hôte, moteurs autres que PostgreSQL, et un sidecar proxy Cloud SQL avec `database_type = "NONE"`.
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur par défaut | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Coder nécessite PostgreSQL 13+ ; MySQL est rejeté au moment de la planification. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et détruit tous les modèles, espaces de travail, utilisateurs et clés de signature. |
-| `container_image_source` | `custom` | Critique | L'image amont ne peut pas assembler `CODER_PG_CONNECTION_URL` à partir des variables `DB_*` de la Fondation — le serveur ne se connecte jamais à PostgreSQL. |
-| `container_port` | `3000` | Critique | Doit correspondre à `CODER_HTTP_ADDRESS = 0.0.0.0:3000` ; une non-concordance fait échouer chaque sonde de santé. |
-| `cpu_always_allocated` | `true` | Élevé | Sous facturation basée sur les requêtes, les démons de provisionnement intégrés sont limités à ~0 entre les requêtes — les builds d'espaces de travail sont bloqués silencieusement. |
-| `min_instance_count` | `1` | Élevé | À `0`, le plan de contrôle se met à l'échelle zéro et aucun provisionneur ne sonde — les builds d'espaces de travail en file d'attente attendent la prochaine requête entrante pour réveiller une instance. |
-| `memory_limit` | `4Gi` (≥ `2Gi`) | Élevé | En dessous de 2 Gio, le serveur Go risque un OOM lors des pics de build d'espaces de travail et des importations de modèles. |
-| `application_version` | balise épinglée (par ex. `v2.24.1`) | Élevé | Les balises GHCR de Coder sont préfixées par semver (`vX.Y.Z`) ; `latest` est mappé à une épingle par le module — ne remplacer qu'avec une vraie balise. |
-| Chemin / délai `startup_probe` | `/healthz`, 60s | Élevé | Pointer les sondes vers un chemin authentifié renvoie 401/403 et la révision ne devient jamais prête ; réduire le seuil tue les premiers démarrages en pleine migration. |
-| `CODER_ACCESS_URL` (via `environment_variables`) | URL de service (auto) ou domaine personnalisé | Élevé | Une URL d'accès incorrecte interrompt les connexions des agents d'espace de travail et les URI de redirection OAuth — définissez-la explicitement lorsque vous utilisez un domaine personnalisé. |
-| `enable_nfs` / `nfs_mount_path` | `false` / répertoire réel | Élevé | NFS est inutile ; si activé, un montage sous `/opt/coder` masque le binaire coder et le conteneur ne peut pas démarrer. |
-| `enable_redis` | `false` | Moyen | Coder ne lit jamais Redis ; l'activer provisionne un point de terminaison que rien n'utilise. |
-| `enable_iap` / `enable_cloud_armor` | activer pour les équipes privées | Moyen | Jusqu'à la création du premier compte administrateur, la page de configuration est publiquement accessible à l'URL `run.app`. |
-| `enable_backup_import` | `false` sauf restauration | Moyen | L'activation sans `backup_file` valide fait échouer le job d'importation. |
-| `backup_retention_days` | `7` (augmenter pour la production) | Moyen | Trop court pour la rétention de conformité. |
+| `database_type` | `POSTGRES_15` | Critique | Coder requiert PostgreSQL 13+ ; MySQL est rejeté au moment du plan. |
+| `db_name` / `db_user` | Never | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `container_image_source` | `custom` | Critique | L'image amont ne peut pas assembler `CODER_PG_CONNECTION_URL` à partir des variables du socle `DB_*` — le serveur ne se connecte jamais à PostgreSQL. |
+| `container_port` | `3000` | Critique | Doit correspondre à `CODER_HTTP_ADDRESS = 0.0.0.0:3000` ; une inéquation entraîne l'échec de chaque sonde de santé. |
+| `cpu_always_allocated` | `true` | Élevé | Avec la facturation basée sur les requêtes, les démons du provisionneur en cours d'exécution sont bridés à ~0 entre les requêtes — les builds d'espaces de travail se bloquent silencieusement. |
+| `min_instance_count` | `1` | Élevé | À `0`, le plan de contrôle passe à zéro et aucun provisioner n'interroge les files d'attente — les builds d'espaces de travail en attente patientent jusqu'à ce que la requête entrante suivante réveille une instance. |
+| `memory_limit` | `4Gi` (≥ `2Gi`) | Élevé | En deçà de 2 Go, le serveur Go risque une erreur OOM lors des pics de build d'espaces de travail et des imports de modèles. |
+| `application_version` | tag épinglé (ex. `v2.24.1`) | Élevé | Les tags GHCR de Coder sont préfixés par semantic versioning (`vX.Y.Z`) ; `latest` est mappé à un tag épinglé par le module — à remplacer uniquement par un vrai tag. |
+| `startup_probe` chemin / délai | `/healthz`, 60s | Élevé | Pointer des sondes vers un chemin authentifié renvoie 401/403 et la révision ne devient jamais prête ; réduire le seuil interrompt les premiers démarrages au milieu de la migration. |
+| `CODER_ACCESS_URL` (via `environment_variables`) | URL de service (auto) ou domaine personnalisé | Élevé | Une mauvaise URL d'accès rompt les connexions des agents d'espaces de travail et les URI de redirection OAuth — définissez-la explicitement en cas d'utilisation d'un domaine personnalisé en façade. |
+| `enable_nfs` / `nfs_mount_path` | `false` / répertoire réel | Élevé | NFS n'est pas nécessaire ; s'il est activé, un montage sous `/opt/coder` masque le binaire Coder et le conteneur ne peut pas démarrer. |
+| `enable_redis` | `false` | Moyen | Coder ne lit jamais Redis ; son activation provisionne un point de terminaison que rien n'utilise. |
+| `enable_iap` / `enable_cloud_armor` | activer pour les équipes privées | Moyen | La propre connexion de Coder protège le site ; ceux-ci ajoutent une seconde barrière. IAP maintient également les espaces de travail et la commande `coder` à l'écart. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Moyen | Activer sans un `backup_file` valide provoque l'échec du job d'importation. |
+| `backup_retention_days` | `7` (augmenter pour la prod) | Moyen | Trop court pour la rétention de conformité. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Coder partagée avec la variante GKE est décrite dans **[Coder_Common](Coder_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, mise à l'échelle et concurrence, entrée (ingress) et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Coder partagée avec la variante GKE est décrite dans **[Coder_Common](Coder_Common.md)**.
 
 <!-- related-guides -->
 

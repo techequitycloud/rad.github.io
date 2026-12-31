@@ -1,17 +1,17 @@
 ---
-title: "Keycloak sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Keycloak sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+title: "Keycloak on Google Cloud Run"
+description: "Référence de configuration pour déployer Keycloak sur Google Cloud Run avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Keycloak_CloudRun.md @ d8297b62 sha256:bbaa3972062b -->
+<!-- translated-from: docs/modules/Keycloak_CloudRun.md @ 3ab7d334 sha256:07e1a62091e8 -->
 
 # Keycloak sur Google Cloud Run {#keycloak-on-google-cloud-run}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Keycloak_CloudRun.png" alt="Keycloak sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Keycloak_CloudRun.png" alt="Keycloak on Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Keycloak est une plateforme open source de gestion des identités et des accès (un projet CNCF) offrant l'authentification unique (SSO), OAuth 2.0/OIDC, SAML 2.0, la connexion sociale, la fédération d'utilisateurs (LDAP/Active Directory) et une autorisation granulaire — une alternative auto-hébergée à Auth0/Okta sans frais par utilisateur. Ce module déploie Keycloak sur **Cloud Run v2** au-dessus du socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
+Keycloak est une plateforme open source de gestion des identités et des accès (projet CNCF) offrant l'authentification unique (SSO), OAuth 2.0/OIDC, SAML 2.0, la connexion sociale, la fédération d'utilisateurs (LDAP/Active Directory) et des autorisations fines — une alternative auto-hébergée à Auth0/Okta sans frais par utilisateur. Ce module déploie Keycloak sur **Cloud Run v2** par-dessus le socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Keycloak et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Keycloak et sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -49,16 +49,16 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - **Le coût de RAD n'augmente pas par application cliente fédérée** comme le fait un SaaS d'identité par MAU, ce qui est important une fois que Keycloak est le SSO de plus d'une poignée d'applications.
 - Voir le [guide GKE](Keycloak_GKE.md) pour un déploiement qui reste disponible en continu et met à l'échelle les pods sous charge, au lieu de la mise à l'échelle basée sur les requêtes de Cloud Run.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Keycloak s'exécute dans **un projet géré par RAD pour vous**, vous avez une deuxième option qui va bien au-delà de la mise à l'échelle à zéro : **supprimez l'ensemble du projet et restaurez-le dans les 30 jours pour presque rien.** Cela convient bien mieux à un Keycloak dont vous n'avez besoin qu'occasionnellement — un projet de cours, une démo, une évaluation de courte durée — que de le faire fonctionner en continu.
+Si Keycloak s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'intégralité du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette solution convient beaucoup mieux à un Keycloak dont vous n'avez besoin qu'occasionnellement — un projet de cours, une démo, une évaluation de courte durée — que de le faire tourner en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront exploitables après sa restauration. Par conséquent, la restauration ne peut pas être considérée comme une méthode fiable de récupération d'un projet supprimé. Avant toute suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. Comme la facturation est déjà déliée, rien n'est facturé pendant cette attente. Contrairement à la suppression d'un module, cela ne supprime pas Cloud SQL ou le calcul propre à Keycloak un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de restaurer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude et de démonstration). Google indique que la plupart des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de Keycloak sont écrites dans un bucket à l'intérieur du projet, et ce bucket n'est **pas** protégé par la suppression logicielle de Cloud Storage, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Keycloak et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive ou un bucket en dehors du projet) avant de supprimer, comme pour le flux de travail de redéploiement ci-dessous. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne supprime pas le projet immédiatement : il le conserve, récupérable, pendant 30 jours. La facturation étant déjà dissociée, aucuns frais ne sont engendrés pendant cette période d'attente. Contrairement à la suppression d'un seul module, cette opération ne supprime pas Cloud SQL ou le calcul propre à Keycloak un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattache son compte de facturation, puis vous demande d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette opération Update retrouve les mêmes ressources déjà en place — il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Prérequis.** Vous devez être propriétaire du projet (et non d'un projet personnel pour lequel RAD gère uniquement la facturation), et vous devez effectuer la restauration vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est validée de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox, utilisé pour la plupart des études et des démos, conviennent). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
+- **Une lacune importante : le bucket de sauvegarde ne survit pas.** Les sauvegardes nocturnes de Keycloak sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois que vous avez supprimé le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Keycloak et que vous souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive ou vers un bucket situé en dehors du projet) avant de procéder à la suppression, de la même manière que lors du workflow de redéploiement décrit ci-dessous. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -121,19 +121,20 @@ Keycloak s'exécute comme un service Cloud Run v2 qui s'adapte automatiquement �
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Keycloak stocke toutes les données de l'application (royaumes, clients, utilisateurs, sessions et configuration) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte via **TCP à l'adresse IP privée de l'instance** via le VPC (pas d'IP publique) — le socket du proxy d'authentification Cloud SQL n'est intentionnellement pas utilisé car JDBC ne peut pas se connecter via des sockets Unix. Lors du premier déploiement, un job `db-init` crée la base de données et le rôle de l'application.
+Keycloak stocke toutes les données applicatives (realms, clients, utilisateurs, sessions et configuration) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte via **TCP à l'adresse IP privée de l'instance** à travers le VPC (pas d'adresse IP publique) — le socket du Cloud SQL Auth Proxy n'est délibérément pas utilisé car JDBC ne peut pas se connecter via des sockets Unix. Lors du premier apply, un job `db-init` crée la base de données et le rôle de l'application.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les flags, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs). Consultez [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Build et Artifact Registry — l'image optimisée {#c-cloud-build--artifact-registry--the-optimized-image}
 
@@ -220,13 +221,13 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `keycloak` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `display_name` | `Keycloak SSO` | Nom convivial affiché dans la console. |
-| `application_version` | `26.0` | Tag de l'image Keycloak. **Ne jamais rétrograder** — les migrations de schéma sont irréversibles. |
+| `application_name` | `keycloak` | Nom de base pour les ressources. Ne le modifiez pas après le premier déploiement. |
+| `display_name` | `Keycloak SSO` | Nom convivial affiché dans la Console. |
+| `application_version` | `26.8.4` | Tag de l'image Keycloak. **Ne rétrogradez jamais** — les migrations de schéma sont irréversibles. Depuis la version par défaut 26.8, un mot de passe incorrect à l'adresse des tokens renvoie le statut 400 (`invalid_grant`) au lieu de 401 auparavant ; vérifiez les applications qui s'appuient sur ce code. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -267,9 +268,11 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Comportement de sauvegarde standard d'App_CloudRun (`backup_schedule` `0 2 * * *`, `backup_retention_days` `7`, `enable_backup_import` facultatif). Tout l'état est dans PostgreSQL, donc les sauvegardes de base de données capturent l'intégralité de la configuration Keycloak.
 
-### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
+### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
 
-Intégration standard de Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées principales : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et de ses propres fichiers, et démarre vide : le contenu présent sur le site jusqu'à présent reste là où il est et n'est pas copié.
 
 ### Groupe 9 — SQL personnalisé {#group-9--custom-sql}
 
@@ -288,16 +291,16 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Keycloak n'a pas besoin de stockage d'objets ou de fichiers — `storage_buckets` et `gcs_volumes` sont par défaut `[]` et `enable_nfs` à `false`. Tout l'état est dans PostgreSQL. Toutes les entrées suivent le comportement standard d'App_CloudRun.
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `database_type` | `POSTGRES_15` | Keycloak nécessite PostgreSQL — ne pas modifier. |
-| `db_name` | `keycloak` | Nom de la base de données (préfixé par le locataire au moment du déploiement). Immuable après le premier déploiement. |
-| `db_user` | `keycloak` | Rôle de l'application (préfixé par le locataire au moment du déploiement). Immuable après le premier déploiement. |
+| `database_type` | `POSTGRES_15` | Keycloak nécessite PostgreSQL — ne modifiez pas cette valeur. |
+| `db_name` | `keycloak` | Nom de la base de données (préfixé par le tenant au moment du déploiement). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
+| `db_user` | `keycloak` | Rôle de l'application (préfixé par le tenant au moment du déploiement). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 
-Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
+Tous les autres champs suivent le comportement standard d'App_CloudRun.
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -333,59 +336,60 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
-| `service_location` | Région dans laquelle le service s'exécute. |
-| `stage_services` | URL de service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `service_location` | Région où s'exécute le service. |
+| `stage_services` | URLs du service spécifiques à l'étape (Cloud Deploy). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du répartiteur de charge (load balancer) HTTPS externe (lorsqu'il est activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (sensible) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés (vides — Keycloak n'en utilise aucun). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, vérifications de disponibilité. |
-| `initialization_jobs` | Noms des jobs de configuration (`db-init`). |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité. |
+| `initialization_jobs` | Noms des jobs d'installation (`db-init`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Keycloak nécessite PostgreSQL ; tout autre moteur interrompt le démarrage. |
-| `enable_cloudsql_volume` | `false` | Critique | JDBC ne peut pas utiliser le socket Unix de Cloud SQL. Avec une connexion uniquement par socket et sans repli `DB_IP`, Keycloak ne peut pas atteindre PostgreSQL. |
-| `db_name` / `db_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/le rôle et détruit tous les royaumes et utilisateurs. |
-| `application_version` | ne jamais rétrograder | Critique | Les migrations de schéma Keycloak sont unidirectionnelles ; une rétrogradation corrompt ou refuse le schéma. |
-| `container_image_source` | `custom` | Élevé | L'image amont manque le point d'entrée qui mappe les identifiants de base de données, assemble l'URL JDBC et détecte `KC_HOSTNAME` — et elle n'est pas pré-construite pour `start --optimized`. |
-| `startup_probe` | TCP sur 8080, ≥30 échecs | Élevé | Une sonde HTTP sur `8080/health` renvoie toujours 404 (la santé est sur le port 9000) ; la révision ne devient jamais prête même si Keycloak a bien démarré. |
-| Administrateur de démarrage | remplacer après la première connexion | Élevé | `admin` + le mot de passe Secret Manager est un identifiant de démarrage **temporaire** ; le laisser comme seul administrateur est un risque permanent. |
-| `KC_HOSTNAME` (via `environment_variables`) | explicite lors de l'utilisation d'un domaine personnalisé / équilibreur de charge | Élevé | La détection automatique fixe l'URL `run.app` ; les redirections OIDC et les URL d'émetteur ne correspondent alors pas au domaine que les utilisateurs visitent réellement. |
-| `memory_limit` | `2Gi` | Élevé | OOM JVM en dessous de ~1 Gio, surtout pendant les migrations au premier démarrage. |
-| `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` (ou `ALL_TRAFFIC`) | Élevé | Sans egress VPC, le service ne peut pas atteindre l'IP privée de Cloud SQL. |
-| `min_instance_count` | `1` pour la production | Moyen | `0` ajoute un démarrage à froid JVM de 60 à 120 s à la première redirection SSO après inactivité — très visible dans les flux de connexion. |
-| `enable_cloud_armor` | activé pour les connexions exposées à Internet | Moyen | Les points de terminaison de connexion et d'administration sont autrement non protégés contre le trafic volumétrique/de bourrage d'identifiants. |
-| `enable_redis` | `false` | Faible | Keycloak n'utilise pas Redis ; l'activer n'injecte que des variables d'environnement inutilisées. |
+| `database_type` | `POSTGRES_15` | Critique | Keycloak nécessite PostgreSQL ; tout autre moteur empêche le démarrage. |
+| `enable_cloudsql_volume` | `false` | Critique | JDBC ne peut pas utiliser le socket Unix Cloud SQL. Avec une connexion reposant uniquement sur un socket et sans solution de repli `DB_IP`, Keycloak ne peut pas joindre PostgreSQL. |
+| `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
+| `application_version` | ne jamais rétrograder | Critique | Les migrations de schéma Keycloak sont à sens unique ; une rétrogradation corrompt le schéma ou provoque un refus. |
+| `container_image_source` | `custom` | Élevé | L'image amont (upstream) ne dispose pas du point d'entrée qui associe les identifiants de base de données, assemble l'URL JDBC et détecte `KC_HOSTNAME` — et elle n'est pas pré-buildée pour `start --optimized`. |
+| `startup_probe` | TCP sur 8080, ≥30 échecs | Élevé | Une sonde HTTP sur `8080/health` renvoie toujours 404 (la santé est gérée sur le port 9000) ; la révision ne devient jamais prête alors même que Keycloak a démarré correctement. |
+| Admin de démarrage | à remplacer après la première connexion | Élevé | `admin` + le mot de passe de Secret Manager constituent des identifiants de démarrage **temporaires** ; les conserver comme unique administrateur représente un risque permanent. |
+| `KC_HOSTNAME` (via `environment_variables`) | explicite lors de l'utilisation d'un domaine personnalisé / LB | Élevé | L'autodétection fixe l'URL `run.app` ; les redirections OIDC et les URLs d'émetteur ne correspondent alors plus au domaine réellement visité par les utilisateurs. |
+| `memory_limit` | `2Gi` | Élevé | OOM JVM en dessous d'environ 1 GiB, en particulier lors des migrations au premier démarrage. |
+| `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` (ou `ALL_TRAFFIC`) | Élevé | Sans trafic sortant VPC, le service ne peut pas atteindre l'IP privée Cloud SQL. |
+| `min_instance_count` | `1` pour la production | Moyen | `0` ajoute un démarrage à froid de la JVM de 60 à 120 s à la première redirection SSO après une inactivité — un phénomène très visible dans les parcours de connexion. |
+| `enable_cloud_armor` | activé pour les connexions exposées à Internet | Moyen | Les points de terminaison de connexion et d'administration sont sinon non protégés contre le trafic volumétrique ou le credential stuffing. |
+| `enable_redis` | `false` | Faible | Keycloak n'utilise pas Redis ; son activation ne fait qu'injecter des variables d'environnement inutilisées. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — identité de service, mise à l'échelle et concurrence, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir **[App_CloudRun](App_CloudRun.md)**. La configuration d'application spécifique à Keycloak partagée avec la variante GKE est décrite dans **[Keycloak_Common](Keycloak_Common.md)**.
+Pour le comportement du socle mentionné tout au long de ce document — identité du service, dimensionnement et concurrence, trafic entrant et répartition de charge, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_CloudRun](App_CloudRun.md)**. La configuration applicative spécifique à Keycloak partagée avec la variante GKE est décrite dans **[Keycloak_Common](Keycloak_Common.md)**.
 
 <!-- related-guides -->
 

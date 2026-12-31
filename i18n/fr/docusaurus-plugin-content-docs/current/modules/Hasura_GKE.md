@@ -3,27 +3,26 @@ title: "Hasura sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Hasura sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Hasura_GKE.md @ d8297b62 sha256:a026ac9cdcef -->
+<!-- translated-from: docs/modules/Hasura_GKE.md @ 3ab7d334 sha256:1ef5fddd0231 -->
 
 # Hasura sur GKE Autopilot {#hasura-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Hasura_GKE.png" alt="Hasura sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Hasura est un moteur open source sous licence Apache 2.0 qui fournit une API
-GraphQL (et REST) instantanée et en temps réel sur une base de données
-PostgreSQL, avec une autorisation granulaire basée sur les rôles, des
-déclencheurs d'événements et une console d'administration intégrée. Ce module
-déploie le moteur GraphQL Hasura (`hasura/graphql-engine`) sur **GKE Autopilot**
-par-dessus la fondation [App_GKE](App_GKE.md), qui provisionne et gère
-l'infrastructure partagée de Google Cloud et Kubernetes.
+Hasura est un moteur open-source sous licence Apache 2.0 qui fournit instantanément
+une API GraphQL (et REST) en temps réel sur une base de données PostgreSQL, avec
+une autorisation affinée par rôle, des déclencheurs d'événements et une console
+d'administration intégrée. Ce module déploie le moteur Hasura GraphQL Engine (`hasura/graphql-engine`)
+sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère
+l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par Hasura et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
+Ce guide se concentre sur les services cloud utilisés par Hasura, ainsi que sur la
+manière de les explorer et de les exploiter depuis la Google Cloud Console et la
 ligne de commande. Pour les mécanismes communs à toutes les applications GKE —
-Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement
-—, reportez-vous au [guide de la fondation App_GKE](App_GKE.md) plutôt que de
-les répéter ici.
+Workload Identity, entrée (ingress), mise à l'échelle automatique, CI/CD,
+Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle
+de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt
+que de les répéter ici.
 
 ---
 
@@ -90,55 +89,35 @@ exécutez.*
   rotation des secrets — Cloud SQL, Secret Manager et la surveillance de RAD
   s'en chargent pour vous.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez-le gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien
-lorsqu'il est en pause. La suppression d'un projet géré par RAD délie d'abord sa
-facturation, puis demande à Google de supprimer le projet purement et
-simplement — la suppression logique récupérable de 30 jours de Google. Contrairement
-à la suppression d'un module, cela ne démantèle **pas** Cloud SQL, aucune VM,
-ni la ressource de calcul une par une : l'ensemble du projet s'arrête
-simplement, et rien n'est facturé pendant qu'il attend, car la facturation est
-déjà déliée.
+C'est l'avantage phare d'un projet géré par RAD, et cela ne coûte rien lorsqu'il est en pause.
+Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
+purement et simplement le projet (suppression logique récupérable de 30 jours propre à Google). Contrairement
+à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : l'ensemble
+du projet s'arrête simplement, et rien n'est facturé pendant qu'il est en attente, car la facturation est déjà
+dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.**
-> Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou
-> les ressources qu'il contient, seront utilisables après sa restauration, de
-> sorte que la restauration ne peut pas être invoquée comme moyen de récupérer
-> un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des
-> sauvegardes appropriées des données et de la configuration de l'application
-> et de les avoir stockées en dehors du projet. Si une restauration échoue, ou
-> si le projet restauré ne fonctionne pas, la solution de repli consiste à
-> redéployer l'application (voir la section suivante) et à restaurer sa
-> configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration ; on ne peut donc pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet,
-demande à Google de récupérer le projet et de rattacher son compte de
-facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement
-pour confirmer que tout est revenu. Comme rien n'a été détruit
-individuellement, cette mise à jour trouve les mêmes ressources déjà présentes
-— c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le
-prix (5 par mois pour chaque déploiement), donc une restauration ne coûte
-normalement aucun crédit.
+La restauration, effectuée dans les 30 jours et uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du
+projet et rattache son compte de facturation, puis vous demande d'exécuter Update sur chaque déploiement pour
+confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update constate
+que les mêmes ressources sont déjà présentes : il s'agit d'une vérification et non d'une reconstruction, et un Update ne facture
+jamais à nouveau les frais de module. Les Updates sont inclus dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut : vous devez être propriétaire du projet (pas un projet dont RAD
-gère uniquement la facturation), vous devez le restaurer vous-même dans les 30
-jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, donc votre solde de crédits
-achetés doit toujours dépasser le seuil du palier (100 crédits pour le palier
-sandbox qui convient à la plupart des utilisations d'étude/démo). Google
-indique que la plupart des services sont à nouveau pleinement fonctionnels dans
-les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non d'un projet pour lequel RAD gère uniquement la facturation), vous devez
+le restaurer vous-même dans les 30 jours (passé ce délai, Google le supprime définitivement) et la restauration est
+traitée comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le minimum
+du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démos suffisent). Google indique que la plupart
+des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable manque : les sauvegardes nocturnes sont écrites dans un bucket à
-l'intérieur du projet, et ce bucket a la suppression logique de Cloud Storage
-explicitement désactivée, il est donc très probable qu'il disparaisse dès que
-vous supprimez le projet — même si le projet lui-même est récupérable pendant
-30 jours. Si vous avez personnalisé Hasura et que vous souhaitez conserver ce
-travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du
-projet) avant de supprimer. Pour une installation par défaut sans rien
-d'irremplaçable, cela n'a pas d'importance.
+Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket situé à l'intérieur du projet, et ce bucket conserve
+les objets supprimés pendant seulement 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas
+dessus une fois que vous avez supprimé le projet — même si le projet lui-même est récupérable pendant 30 jours. Si
+vous avez personnalisé Hasura et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (vers Google Drive ou un bucket
+extérieur au projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela
+n'a pas d'importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -249,29 +228,29 @@ déploiement entre les nombres de réplicas minimum et maximum.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle
 et du type de charge de travail.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Hasura stocke son catalogue de métadonnées (tables suivies, relations,
-permissions, déclencheurs d'événements) **et** vos données d'application dans
-une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods l'atteignent
-privatement via le sidecar **Cloud SQL Auth Proxy** en bouclage ; aucune IP
-publique n'est exposée. Lors du premier déploiement, un job d'initialisation
-crée la base de données et l'utilisateur de l'application ; Hasura installe son
-schéma de métadonnées au premier démarrage.
+Hasura stocke son catalogue de métadonnées (tables suivies, relations, autorisations,
+déclencheurs d'événements) **ainsi que** vos données applicatives dans une instance
+Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent de manière privée via le sidecar
+**Cloud SQL Auth Proxy** en boucle locale (loopback) ; aucune adresse IP publique n'est exposée.
+Lors du premier déploiement, un job d'initialisation crée la base de données applicative
+et l'utilisateur ; Hasura installe son schéma de métadonnées au premier démarrage.
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les
-  sauvegardes, les indicateurs et les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes,
+  les indicateurs (flags) et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
-Secret Manager contenant le mot de passe sont tous affichés dans les
-[Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes
-automatisées et la rotation des mots de passe, voir [App_GKE](App_GKE.md).
+Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager
+contenant le mot de passe sont tous exposés dans la section [Sorties](#5-outputs). Pour le modèle
+de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez
+[App_GKE](App_GKE.md).
 
 ### C. Secret Manager {#c-secret-manager}
 
@@ -290,22 +269,18 @@ base de données est géré séparément par la fondation.
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store
 CSI.
 
-### D. Réseau et ingress {#d-networking--ingress}
+### D. Networking & ingress {#d-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une IP externe Cloud Load
-Balancing, avec une IP statique réservée afin que l'adresse survive aux
-redéploiements et un certificat géré par Google pour le domaine personnalisé.
+Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing, avec une IP statique réservée pour que l'adresse persiste lors des redéploiements et un certificat géré par Google pour le domaine personnalisé.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses
-  IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les
-détails de l'IP statique.
+Consultez [App_GKE](App_GKE.md) pour en savoir plus sur les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
 ### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
@@ -383,14 +358,14 @@ standards.
 | `support_users` | `[]` | Adresses e-mail autorisées à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/de la propriété. |
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `hasura` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_display_name` | `Hasura` | Nom lisible par l'homme affiché dans la console. |
+| `application_name` | `hasura` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
+| `application_display_name` | `Hasura` | Nom explicite affiché dans la Console. |
 | `application_description` | `Hasura GraphQL Engine on GKE Autopilot` | Description du service. |
-| `application_version` | `v2.36.0` | Tag d'image Hasura ; `latest` est remappé vers un tag v2.x épinglé au moment du build. |
+| `application_version` | `v2.51.11` | Tag de l'image Hasura ; `latest` est remappé vers un tag v2.x épinglé lors du build. Une mise à jour depuis la version v2.36 conserve les données ; depuis la version v2.50.4, Hasura n'intègre plus les commentaires sur les tables et colonnes de la base de données dans les descriptions GraphQL (`hasura metadata codemod migrate-postgres-comments` les copie une seule fois). |
 | `application_database_name` | `hasura` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
 | `application_database_user` | `hasura` | Utilisateur de la base de données de l'application. Immuable après le premier déploiement. |
 
@@ -415,15 +390,15 @@ standards.
 | `enable_iap` | `false` | Exiger la connexion Google devant l'Ingress (API incluse). |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via IAP. |
 
-### Groupe 6 — Backend et cluster GKE {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `service_type` | `LoadBalancer` | Comment le service Kubernetes est exposé. |
-| `session_affinity` | `None` | Pas de routage persistant — Hasura est sans état. |
-| `network_tags` | `[]` | Tags réseau de nœud/pod. Ajoutez `nfsserver` si vous activez `enable_nfs`. |
-| `termination_grace_period_seconds` | `30` | Secondes à attendre après SIGTERM avant SIGKILL. |
-| `enable_network_segmentation` | `false` | Créer des ressources Kubernetes NetworkPolicy. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du service Kubernetes. |
+| `session_affinity` | `None` | Pas de routage persistant (sticky routing) — Hasura est sans état (stateless). |
+| `network_tags` | `[]` | Tags réseau des nœuds/pods. Ajoutez `nfsserver` si vous activez `enable_nfs`. Non affiché dans le formulaire : ce paramètre n'a aucun effet, le cluster détermine lui-même les tags de ses machines. |
+| `termination_grace_period_seconds` | `30` | Nombre de secondes à attendre après un signal SIGTERM avant d'envoyer SIGKILL. |
+| `enable_network_segmentation` | `false` | Créer des ressources NetworkPolicy Kubernetes. |
 
 ### Groupe 7 — StatefulSet {#group-7--statefulset}
 
@@ -466,11 +441,13 @@ standards.
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires déployés avec Hasura. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
-[App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
+Intégration standard App_GKE Cloud Build / Cloud Deploy — voir [App_GKE](App_GKE.md).
+Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre base de données, de ses propres buckets et fichiers, et démarre vide : le contenu du site jusqu'à présent reste en place et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -543,38 +520,36 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen
-le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Sortie | Description |
+| Output | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP intra-cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à l'étape. |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Hasura. |
+| `service_cluster_ip` | ClusterIP interne au cluster. |
+| `stage_service_cluster_ips` | Correspondance (map) des ClusterIPs pour les services spécifiques à l'environnement (stage). |
+| `service_external_ip` | IP du LoadBalancer externe (lorsqu'une IP statique est réservée). |
+| `service_url` | URL pour accéder à Hasura. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
-| `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
+| `database_name` / `database_user` | Nom de la base de données de l'application / utilisateur. |
 | `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via le proxy d'authentification) / port. |
-| `storage_buckets` | Buckets Cloud Storage créés (vide pour Hasura). |
+| `storage_buckets` | Buckets Cloud Storage créés (vides pour Hasura). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
 | `monitoring_enabled` / `monitoring_notification_channels` | Statut et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'importation (facultatif). |
+| `initialization_jobs` / `db_import_job` | Noms du job de configuration et du job d'importation (optionnel). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
-| `project_id` / `project_number` | Identifiants de projet. |
+| `project_id` / `project_number` | Identifiants du projet. |
 | `cicd_enabled` / `cicd_configuration` | Statut et détails CI/CD (dépôt, déclencheur, registre). |
 | `github_repository_url` / `github_repository_owner` / `github_repository_name` | Détails GitHub CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
 | `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
-
----
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut de la journalisation d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le secret d'administration généré demandé par la console (il n'y a pas de nom d'utilisateur). |
 
 ## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 

@@ -1,17 +1,17 @@
 ---
-title: "Homepage sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Homepage sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+title: "Homepage on GKE Autopilot"
+description: "Référence de configuration pour déployer Homepage sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Homepage_GKE.md @ d8297b62 sha256:584fa8443ecf -->
+<!-- translated-from: docs/modules/Homepage_GKE.md @ 3ab7d334 sha256:9727385077cd -->
 
-# Homepage sur GKE Autopilot {#homepage-on-gke-autopilot}
+# Homepage on GKE Autopilot {#homepage-on-gke-autopilot}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homepage_GKE.png" alt="Homepage sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Homepage_GKE.png" alt="Homepage on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-[Homepage](https://gethomepage.dev/) (gethomepage/homepage) est un tableau de bord d'application/lanceur de services auto-hébergé et hautement personnalisable — une application Next.js 16 / Node 22 dont toute la configuration (services, favoris, widgets, mise en page) réside dans une poignée de fichiers YAML, avec des widgets optionnels d'état/statistiques en direct pour d'autres applications auto-hébergées que vous exécutez. Ce module déploie Homepage sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de Google Cloud et Kubernetes.
+[Homepage](https://gethomepage.dev/) (gethomepage/homepage) est un tableau de bord et lanceur de services auto-hébergé hautement personnalisable — une application Next.js 16 / Node 22 dont toute la configuration (services, favoris, widgets, disposition) tient dans quelques fichiers YAML, avec des widgets optionnels de statut/statistiques en direct pour vos autres applications auto-hébergées. Ce module déploie Homepage sur **GKE Autopilot** par-dessus le socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par Homepage et sur la manière de les explorer et de les opérer depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à chaque application GKE — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et le cycle de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Homepage ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE — Workload Identity, entrée (ingress), mise à l'échelle automatique, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — reportez-vous au [guide du socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -47,35 +47,18 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Homepage n'a pas de SaaS commercial hébergé propre — il est distribué uniquement en tant que logiciel auto-hébergé configuré en YAML.
 - Comme il n'y a pas de base de données ou de serveur de fichiers ici, l'écart entre la gestion RAD et un VPS nu est plus petit que pour presque tout le reste de ce lot — principalement juste le TLS géré, Secret Manager et la surveillance par rapport à le faire à la main.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-C'est l'avantage principal d'un projet géré par RAD, et il ne coûte rien pendant la pause.
-La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer
-le projet purement et simplement — la suppression logicielle récupérable de 30 jours de Google. Contrairement à la suppression d'un module,
-cela ne **détruit pas** Cloud SQL, aucune VM, ou la ressource de calcul une par une : l'ensemble
-du projet s'arrête simplement, et rien n'est facturé pendant qu'il attend, car la facturation est déjà
-déliée.
+C'est l'avantage principal d'un projet géré par RAD, et cela ne coûte rien tant qu'il est en pause.
+La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, une quelconque VM, ou la ressource de calcul un par un : tout le projet s'arrête simplement, et rien n'est facturé pendant qu'il est en attente, car la facturation a déjà été dissociée.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être invoquée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli est de redéployer l'application (voir la section suivante) et de restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres backups.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, on ne peut pas compter sur la restauration comme moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir pris des backups appropriés des données et de la configuration de l'application et de les avoir stockés en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces backups.
 
-La restauration, dans les 30 jours et uniquement par le propriétaire du projet, demande à Google de récupérer le
-projet et de rattacher son compte de facturation, puis vous demande d'exécuter la mise à jour sur chaque déploiement pour
-confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve
-les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture
-jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
+La restauration, dans un délai de 30 jours et effectuée uniquement par le propriétaire du projet, demande à Google d'annuler la suppression du projet et rattache son compte de facturation, puis vous demande d'exécuter un Update sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cet Update retrouve les mêmes ressources déjà présentes — il s'agit d'une vérification et non d'une reconstruction, et un Update ne refacture jamais les frais de module. Les Updates sont compris dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
 
-Ce qu'il faut pour cela : vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), vous devez
-le restaurer vous-même dans les 30 jours — après cela, Google le supprime définitivement — et la restauration est
-admise comme la création d'un nouveau projet, donc votre solde de crédits achetés doit toujours dépasser
-le seuil du palier (100 crédits pour le palier sandbox qui convient à la plupart des utilisations d'étude/démo). Google indique que la plupart
-des services sont de nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
+Ce que cela implique : vous devez être propriétaire du projet (et non pas d'un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement —, et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours atteindre le seuil plancher du palier (100 crédits pour le palier bac à sable [sandbox] utilisé pour la plupart des études et démonstrations suffisent). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 
-Un véritable écart : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a
-la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous
-supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez
-personnalisé Homepage et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket
-en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable,
-cela n'a pas d'importance.
+Une lacune réelle : les backups nocturnes sont écrits dans un bucket situé à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que définie par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé Homepage et que vous souhaitez conserver ce travail, copiez un backup à l'extérieur (sur Google Drive ou dans un bucket hors du projet) avant la suppression. Pour une installation par défaut sans contenu irremplaçable, cela n'a aucune importance.
 
 ### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -100,61 +83,44 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les frais propres à RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Homepage s'exécute comme un seul pod Node.js/Next.js sur GKE Autopilot. Comme la
-variante Cloud Run, il n'a **pas de base de données et pas de cache** — son état entier est
-un répertoire de fichiers YAML. Ce qui est différent sur GKE, c'est la couche de stockage
-elle-même : Cloud Run n'a pas de concept de PVC, donc `Homepage_CloudRun` utilise toujours un
-volume GCS FUSE ; `Homepage_GKE` utilise par défaut la même approche GCS FUSE mais
-offre en plus un véritable PVC de stockage en bloc comme option explicite.
+Homepage s'exécute sous la forme d'un unique pod Node.js/Next.js sur GKE Autopilot. Comme la variante Cloud Run, il n'a **ni base de données ni cache** — l'ensemble de son état se réside dans un répertoire de fichiers YAML. Ce qui change sur GKE, c'est la couche de stockage elle-même : Cloud Run ne connaissant pas le concept de PVC, `Homepage_CloudRun` utilise toujours un volume GCS FUSE ; `Homepage_GKE` utilise par défaut la même approche GCS FUSE mais propose en plus un véritable PVC de stockage par blocs en tant qu'option explicite.
 
-| Capacité | Service Google Cloud | Notes |
+| Capacité | Service Google Cloud | Remarques |
 |---|---|---|
 | Calcul | GKE Autopilot | Pod Node.js unique, `1000m` CPU / `1Gi` mémoire par défaut |
-| Base de données | aucune | Homepage n'a pas de base de données d'aucune sorte ; `database_type = "NONE"` |
-| Stockage d'objets | Cloud Storage (par défaut) **ou** un PVC de bloc | Par défaut : un bucket `storage` monté à `/app/config` via le pilote CSI GCS FUSE. Avec `stateful_pvc_enabled = true` : un PVC `standard-rwo` par pod (`5Gi` par défaut) au même chemin à la place, et la charge de travail devient un `StatefulSet` |
-| Cache et file d'attente | aucun | `enable_redis = false` est codé en dur dans `main.tf`, remplaçant la valeur par défaut du socle `true` |
+| Base de données | aucun | Homepage n'a aucune base de données d'aucune sorte ; `database_type = "NONE"` |
+| Stockage objet | Cloud Storage (par défaut) **ou** un PVC de blocs | Par défaut : un bucket `storage` monté sur `/app/config` via le pilote CSI GCS FUSE. Avec `stateful_pvc_enabled = true` : un PVC `standard-rwo` par pod (par défaut `5Gi`) sur le même chemin à la place, et la charge de travail devient un `StatefulSet` |
+| Cache & file d'attente | aucun | `enable_redis = false` est codé en dur dans `main.tf`, remplaçant la valeur par défaut du socle qui est `true` |
 | Secrets | aucun | Aucun secret n'est généré — Homepage n'a pas besoin de ses propres identifiants |
-| Ingress | Cloud Load Balancing | Service `LoadBalancer` par défaut, avec un domaine personnalisé optionnel + certificat géré ; `ClusterIP` est disponible pour les déploiements internes uniquement ou soumis à des quotas |
+| Ingress | Cloud Load Balancing | Service `LoadBalancer` par défaut, avec un domaine personnalisé optionnel + un certificat géré ; `ClusterIP` est disponible pour les déploiements internes ou limités par des quotas |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **Véritablement pré-construit — pas d'image personnalisée, pas de Cloud Build pour l'application.**
+- **Véritablement préconstruit — pas d'image personnalisée, pas de Cloud Build pour l'application.**
   `Homepage_Common` définit `image_source = "prebuilt"` et
   `container_build_config.enabled = false` ; `ghcr.io/gethomepage/homepage` est
-  déployé directement. `enable_image_mirroring = true` le copie toujours dans
-  Artifact Registry (évite les limites de débit de GHCR), mais c'est un miroir, pas un
-  build.
-- **Port 3000, chemin de santé `/api/healthcheck`.** Confirmé via un
-  déploiement en direct : `GET /api/healthcheck` renvoie un `200 "up"` non authentifié
-  une fois l'application prête (soutenu par la directive `HEALTHCHECK` de l'image).
+  déployé directement. `enable_image_mirroring = true` le copie tout de même dans
+  Artifact Registry (pour éviter les limites de taux de GHCR), mais il s'agit d'un miroir, pas d'un build.
+- **Port 3000, chemin de santé `/robots.txt`.** `/api/healthcheck` répond également
+  sur `200 "up"`, mais il refuse la vérification dès que `homepage_allowed_hosts`
+  nomme vos propres hôtes.
   `GET /` renvoie le véritable HTML du tableau de bord (confirmé : `<title>Homepage</title>`).
-- **Deux dispositions de stockage, choisies par `stateful_pvc_enabled`.** La valeur par défaut
+- **Deux dispositions de stockage, choisies par `stateful_pvc_enabled`.** Le mode par défaut
   (`false`) exécute un `Deployment` sans état avec le bucket GCS `storage`
-  monté à `/app/config` — identique en forme à `Homepage_CloudRun`.
-  Le définir `true` bascule vers un `StatefulSet` avec un véritable PVC de stockage en bloc
-  au même chemin à la place (le volume GCS est alors automatiquement
-  désactivé pour éviter un double montage). C'est une véritable différence délibérée
-  dictée par la plateforme — GKE a des PVC, Cloud Run non — pas une
-  incohérence entre les deux variantes. **Le mode PVC de bloc est ce qui a été
-  vérifié en direct pour ce module** (voir §3).
-- **Pas de base de données, pas de Redis — architecturalement inhabituel pour ce catalogue.**
-  Presque tous les autres modules d'application connectent une instance Cloud SQL et/ou
-  Redis via le socle ; Homepage n'a besoin ni de l'un ni de l'autre. Cela signifie également qu'il
-  n'a aucune des classes de bugs habituelles de câblage DSN, socket vs TCP, ou d'encodage d'URL de mot de passe
-  documentées ailleurs dans ce dépôt — il n'y a tout simplement pas de connexion à la base de données à
-  mal configurer.
-- **La sécurité multi-instance dépend du mode de stockage.** Dans le mode GCS
-  FUSE par défaut, `max_instance_count > 1` est véritablement sûr — chaque pod lit
-  le même bucket partagé en direct depuis le disque, sans cache en cours de processus. Avec
-  `stateful_pvc_enabled = true`, chaque ordinal de pod `StatefulSet` obtient son
-  **propre PVC séparé** (sémantique Kubernetes `volumeClaimTemplates`
-  standard) — l'exécution de plus d'un réplica dans ce mode donne à chaque pod une
-  configuration divergente indépendamment, pas un tableau de bord partagé. Gardez
-  `max_instance_count = 1` chaque fois que le PVC de bloc est activé.
-- **Pas d'authentification propre.** `HOMEPAGE_ALLOWED_HOSTS` par défaut à
-  `"*"` — cela ne filtre que la vérification de l'en-tête `Host` sur les appels de données de widget `/api/*` de Homepage, pas un véritable contrôle d'accès. Placez-le derrière IAP, un VPN ou un proxy inverse si vous devez restreindre qui peut y accéder.
+  monté sur `/app/config` — de forme identique à `Homepage_CloudRun`.
+  Définir ce paramètre à `true` bascule vers un `StatefulSet` doté d'un véritable PVC de stockage par blocs sur le même chemin (le volume GCS est alors automatiquement désactivé pour éviter un double montage). Il s'agit d'une différence authentique, délibérée et pilotée par la plateforme — GKE propose des PVC, Cloud Run non —, et non d'une incohérence entre les deux variantes. **Le mode PVC par blocs est celui qui a été vérifié en direct pour ce module** (voir la section §3).
+- **Pas de base de données, pas de Redis — inhabituel sur le plan architectural pour ce catalogue.**
+  Presque tous les autres modules d'application connectent une instance Cloud SQL et/ou Redis via le socle ; Homepage n'a besoin de ni l'un ni l'autre. Cela signifie également qu'il est exempt des problèmes habituels de configuration de DSN, de socket par rapport au TCP ou d'encodage du mot de passe dans l'URL documentés ailleurs dans ce dépôt — il n'y a tout simplement aucune connexion de base de données à configurer de manière erronée.
+- **La sécurité multi-instance dépend du mode de stockage.** En mode GCS FUSE par défaut, `max_instance_count > 1` est véritablement sûr — chaque pod lit
+  le même bucket partagé en direct depuis le disque, sans cache en mémoire. Avec
+  `stateful_pvc_enabled = true`, chaque ordinal de pod `StatefulSet` obtient
+  **son propre PVC distinct** (sémantique Kubernetes `volumeClaimTemplates`
+  standard) — exécuter plus d'un réplica dans ce mode attribue à chaque pod une configuration qui diverge de manière indépendante, au lieu d'un tableau de bord partagé. Conservez
+  `max_instance_count = 1` chaque fois que le PVC de blocs est activé.
+- **Pas d'authentification propre.** `HOMEPAGE_ALLOWED_HOSTS` utilise par défaut
+  `"*"` — cela limite uniquement la vérification de l'en-tête `Host` sur les appels de données de widgets `/api/*` de Homepage, et non un véritable contrôle d'accès. Placez-le derrière IAP, un VPN ou un proxy inverse si vous devez restreindre l'accès à celui-ci.
 
 ---
 
@@ -232,20 +198,11 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
 
 ---
 
-## 3. Comportement de l'application Homepage {#3-homepage-application-behaviour}
+## 3. Homepage Application Behaviour {#3-homepage-application-behaviour}
 
-- **Pas de job de schéma de base de données au premier déploiement.** Homepage n'a pas de base de données, donc
-  `initialization_jobs` est vide par défaut et aucun job n'est nécessaire.
-- **Pas d'assistant de configuration au premier démarrage.** Il n'y a pas de compte administrateur à créer et pas de
-  flux d'intégration — Homepage rend son tableau de bord à partir de la configuration
-  existante dans `/app/config` (les valeurs par défaut intégrées de l'image en amont sur un
-  déploiement frais, puisque le point d'entrée auto-initialise tout fichier manquant).
-  Personnalisez le tableau de bord en éditant directement les fichiers YAML (via le bucket GCS
-  ou `kubectl exec`, selon le mode de stockage — voir §2B) ou en
-  configurant `docker.yaml`/la découverte basée sur les étiquettes si vous le connectez à une
-  API Docker/Kubernetes.
-- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes deux
-  `GET /api/healthcheck` — un `200 "up"` non authentifié, confirmé en direct.
+- **Pas de job de schéma de base de données au premier déploiement.** Homepage n'a pas de base de données, donc `initialization_jobs` est vide par défaut et aucun job n'est nécessaire.
+- **Pas d'assistant de configuration au premier lancement.** Il n'y a pas de compte administrateur à créer ni de parcours d'accueil — Homepage génère son tableau de bord à partir de la configuration présente dans `/app/config` (les valeurs par défaut fournies par l'image amont lors d'un déploiement initial, le point d'entrée pré-remplissant automatiquement tout fichier manquant). Personnalisez le tableau de bord en modifiant directement les fichiers YAML (via le bucket GCS ou `kubectl exec`, selon le mode de stockage — voir la section 2B) ou en configurant la découverte par `docker.yaml`/étiquettes (labels) si vous la connectez à une API Docker ou Kubernetes.
+- **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent toutes les deux `GET /robots.txt`, qui renvoie 200 quoi que dise `homepage_allowed_hosts`.
 
 ### Vérifié en direct : StatefulSet + PVC de bloc {#verified-live-statefulset--block-pvc}
 
@@ -301,12 +258,12 @@ entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 | `enable_image_mirroring` | `true` | Miroir l'image pré-construite dans Artifact Registry (évite les limites de débit de GHCR) — pas un build. |
 | `enable_cloudsql_volume` | `false` | Homepage n'a pas de Cloud SQL — gardez `false`. |
 
-### Groupe 6 — Configuration du backend GKE {#group-6--gke-backend-configuration}
+### Group 6 — GKE Backend Configuration {#group-6--gke-backend-configuration}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `workload_type` | `null` (résout en `Deployment`) | Résout automatiquement en `StatefulSet` lorsque `stateful_pvc_enabled = true`. |
-| `service_type` | `LoadBalancer` | Homepage est un tableau de bord orienté navigateur ; utilisez `ClusterIP` pour un accès interne uniquement ou des projets soumis à des quotas (la propre vérification en direct de ce module a utilisé `ClusterIP`). |
+| `workload_type` | `null` (resolves to `Deployment`) | Se résout automatiquement à `StatefulSet` lorsque `stateful_pvc_enabled = true`. |
+| `service_type` | `LoadBalancer` | Homepage est un tableau de bord destiné aux navigateurs ; utilisez `ClusterIP` et `enable_custom_domain = false` pour un accès strictement interne ou pour des projets soumis à des contraintes de quotas (la vérification en direct de ce module a utilisé `ClusterIP`). |
 
 ### Groupe 7 — StatefulSet {#group-7--statefulset}
 
@@ -335,11 +292,11 @@ entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 |---|---|---|
 | `database_type` | `NONE` | Fixé par `Homepage_Common` — Homepage n'a pas de base de données SQL, point final. |
 
-### Groupe 10 — Observabilité et santé {#group-10--observability--health}
+### Group 10 — Observability & Health {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `startup_probe` / `liveness_probe` | HTTP `/api/healthcheck` | `200 "up"` non authentifié — une valeur par défaut précise correspondant à la directive `HEALTHCHECK` de l'image, transmise inchangée depuis `Homepage_Common`. |
+| `startup_probe` / `liveness_probe` | HTTP `/robots.txt` | Utilise `/robots.txt`, le seul chemin qui répond 200 quoi que dise `homepage_allowed_hosts` (`/api/healthcheck` refuse alors la vérification). |
 
 ---
 
@@ -360,27 +317,27 @@ entrée est héritée de [App_GKE](App_GKE.md) avec son comportement standard.
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 | Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `max_instance_count` avec `stateful_pvc_enabled = true` | Garder à `1` | Élevé | Chaque ordinal de pod StatefulSet obtient son propre PVC séparé (pas de stockage partagé) — la mise à l'échelle au-delà d'un réplica en mode PVC de bloc donne à chaque pod une configuration de tableau de bord divergente indépendamment, et non une configuration partagée cohérente. |
-| `stateful_pvc_mount_path` / `gcs_volumes` à `/app/config` | Laisser le montage automatique en place, quel que soit le mode utilisé | **Critique** | La suppression ou la mauvaise configuration de ce volume entraîne la perte de tous les fichiers de configuration YAML lors du prochain démarrage à froid ou du redéploiement du pod — Homepage n'a pas d'autre source de vérité. |
-| `HOMEPAGE_ALLOWED_HOSTS` | Laisser `*` à moins de connaître le nom d'hôte final, puis le restreindre | Moyen | Une valeur trop étroite renvoie des 400 pour chaque widget basé sur l'API (le shell de la page se charge toujours) si le nom d'hôte de la requête réelle ne correspond pas ; le traiter comme une véritable limite d'authentification est un faux sentiment de sécurité de toute façon. |
-| Chemin de la sonde | Laisser à `/api/healthcheck` | Élevé | Un chemin de sonde authentifié ou inexistant laisserait le pod en permanence `Ready=False` même si l'application a démarré correctement. |
-| `enable_redis` | Laisser le `false` codé en dur tel quel (ne pas tenter de le forcer via `environment_variables`) | Faible | Homepage n'a rien à mettre en cache ; l'activation de Redis gaspille une dépendance Memorystore/NFS-Redis sans aucun avantage. |
-| `workload_type = "Deployment"` avec `stateful_pvc_enabled = true` | Laisser `workload_type` non défini (`null`) | Faible | Une garde de validation au moment de la planification rejette purement et simplement cette combinaison — un modèle de PVC nécessite un StatefulSet. |
-| `service_type` | `LoadBalancer` sauf si soumis à des quotas | Moyen | `ClusterIP` nécessite `kubectl port-forward` pour l'accès — bien pour une utilisation interne ou des projets à quota limité (comme utilisé dans la propre vérification en direct de ce module), mais non accessible depuis un navigateur sans cela. |
+| `max_instance_count` avec `stateful_pvc_enabled = true` | Conserver sur `1` | Élevé | Chaque ordinal de pod StatefulSet obtient sa propre PVC distincte (pas de stockage partagé) — un passage à plus d'un réplica en mode bloc-PVC attribue à chaque pod une configuration de tableau de bord divergente au lieu d'un partage cohérent. |
+| `stateful_pvc_mount_path` / `gcs_volumes` sur `/app/config` | Laisser le montage automatique en place, quel que mode que vous utilisiez | **Critique** | La suppression ou une mauvaise configuration de ce volume entraîne la perte de tous les fichiers de configuration YAML lors du prochain démarrage à froid ou replanification du pod — Homepage n'a pas d'autre source de vérité. |
+| `HOMEPAGE_ALLOWED_HOSTS` | Laisser `*` sauf si vous connaissez le nom d'hôte final, puis durcir le paramètre | Moyen | Une valeur trop restrictive renvoie des erreurs 400 sur tous les widgets reposant sur une API (l'enveloppe de la page continue de se charger) si le nom d'hôte de la requête réelle ne correspond pas ; le considérer comme une véritable limite d'authentification donne dans tous les cas un faux sentiment de sécurité. |
+| Chemin de sonde | Conserver `/robots.txt` | Élevé | Un chemin de sonde authentifié ou inexistant maintiendrait le pod en état `Ready=False` de façon permanente alors même que l'application a démarré correctement. |
+| `enable_redis` | Ne pas toucher à la valeur codée en dur `false` (ne pas tenter de l'imposer via `environment_variables`) | Faible | Homepage n'a rien à mettre en cache ; activer Redis ajoute une dépendance Memorystore/NFS-Redis inutile. |
+| `workload_type = "Deployment"` avec `stateful_pvc_enabled = true` | Laisser `workload_type` non défini (`null`) | Faible | Une règle de validation au moment du plan rejette purement et simplement cette combinaison — un modèle de PVC (PVC template) nécessite un StatefulSet. |
+| `service_type` | `LoadBalancer` sauf contrainte de quota | Moyen | `ClusterIP` nécessite `kubectl port-forward` pour l'accès — convient pour un usage interne ou des projets aux quotas limités (comme utilisé lors de la vérification en direct de ce module), mais inaccessible depuis un navigateur sans cela. |
 
 ---
 
-Pour le comportement du socle référencé tout au long — Workload Identity,
-autoscaling, ingress et équilibrage de charge, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir d'images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Homepage
+Pour le comportement du socle mentionné tout au long de ce document — Workload Identity,
+autoscaling, ingress et répartition de charge, CI/CD, Cloud Armor, IAP, Binary
+Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez
+**[App_GKE](App_GKE.md)**. La configuration applicative spécifique à Homepage
 partagée avec la variante Cloud Run est décrite dans
 **[Homepage_Common](Homepage_Common.md)**.
 

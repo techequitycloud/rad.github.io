@@ -1,28 +1,17 @@
 ---
 title: "Cal.diy sur GKE Autopilot"
-description: "Référence de configuration pour le déploiement de Cal.diy sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Cal.diy sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/CalDiy_GKE.md @ d8297b62 sha256:ce6d76617b70 -->
+<!-- translated-from: docs/modules/CalDiy_GKE.md @ 3ab7d334 sha256:d162e6ac0e2f -->
 
 # Cal.diy sur GKE Autopilot {#caldiy-on-gke-autopilot}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/CalDiy_GKE.png" alt="Cal.diy sur GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Cal.diy est le fork auto-hébergeable sous licence MIT de Cal.com — la plateforme
-de planification open source utilisée par des millions de personnes dans le monde
-pour éliminer les allers-retours de coordination de réunions. Ce module déploie
-Cal.diy sur **GKE Autopilot** au-dessus de la fondation
-[App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée de
-Google Cloud et Kubernetes.
+Cal.diy est le fork auto-hébergé et sous licence MIT de Cal.com, la plateforme de planification open source utilisée par des millions de personnes dans le monde pour éliminer les allers-retours de coordination de réunions. Ce module déploie Cal.diy sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
-Ce guide se concentre sur les services cloud utilisés par Cal.diy et sur la
-manière de les explorer et de les exploiter depuis la console Google Cloud et la
-ligne de commande. Pour les mécanismes communs à chaque application GKE — Workload
-Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization,
-VPC Service Controls, sauvegardes et cycle de vie du déploiement —
-référez-vous au [guide de la fondation App_GKE](App_GKE.md) plutôt que de les
-répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Cal.diy ainsi que sur la manière de les explorer et de les exploiter depuis la Google Cloud Console et la ligne de commande. Pour les mécanismes communs à toutes les applications GKE (Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement), consultez le [guide du module socle App_GKE](App_GKE.md) plutôt que de les répéter ici.
 
 ---
 
@@ -69,15 +58,15 @@ Cal.diy existe spécifiquement en tant que fork auto-hébergeable, il n'y a donc
 - Un Hetzner CPX22 ou un droplet DigitalOcean (2 vCPU/4 Go, environ 24 $/mois) ou un GCP e2-standard-2 (2 vCPU/8 Go, environ 49 $/mois) exécuterait Cal.diy et sa base de données PostgreSQL — à peu près la même classe de machine que ce module utilise lui-même.
 - Sur un VPS nu, vous exécutez PostgreSQL, les sauvegardes, les correctifs de sécurité et les mises à niveau vous-même. Le module de RAD vous offre Cloud SQL géré, Secret Manager et Cloud Monitoring pour les frais de module plus l'utilisation de Google Cloud ci-dessus.
 
-### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Pausez-le gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Cal.diy s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — délie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un module, cela ne supprime pas Cloud SQL, une VM ou la ressource de calcul un par un : l'ensemble du projet s'arrête simplement.
+Si Cal.diy s'exécute dans **un projet géré pour vous par RAD**, supprimer l'ensemble du projet — plutôt que de supprimer uniquement ce module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, de manière récupérable, pendant 30 jours et, comme la facturation est déjà dissociée, aucuns frais ne sont facturés pendant cette période. Contrairement à la suppression d'un module unique, cela ne supprime pas Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : l'ensemble du projet s'arrête tout simplement.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après leur restauration. Par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application, et d'avoir stocké ces sauvegardes en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut demander à Google de récupérer le projet et de rattacher son compte de facturation, puis d'exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ce que cela nécessite.** Vous devez être propriétaire du projet (pas un projet dont RAD gère uniquement la facturation), le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement — et effacer à nouveau le seuil d'admission du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Un véritable manque : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage désactivée, il est donc très probable qu'il disparaisse dès que le projet est supprimé — même si le projet lui-même est récupérable pendant 30 jours. Copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer s'il y a quelque chose à conserver ; pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **La restauration est une vérification, pas une reconstruction.** Dans un délai de 30 jours, le propriétaire du projet peut demander à Google d'annuler la suppression du projet et de réassocier son compte de facturation, puis d'exécuter **Update** (Mise à jour) sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour retrouve les mêmes ressources déjà présentes, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte généralement aucun crédit.
+- **Ce dont vous avez besoin.** Vous devez être propriétaire du projet (et non d'un projet dont RAD gère uniquement la facturation), le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement — et franchir à nouveau le plancher d'admission du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et démonstrations). Selon Google, la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
+- **Une lacune importante : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression douce de Cloud Storage, telle que configurée par le module). Ne comptez donc pas dessus une fois le projet supprimé, même si le projet lui-même reste récupérable pendant 30 jours. Copiez une sauvegarde en dehors (sur Google Drive ou dans un bucket externe au projet) avant la suppression s'il y a des éléments importants à conserver ; pour une installation par défaut sans données irremplaçables, cela n'a pas d'importance.
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
@@ -98,39 +87,27 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegarde ; les prix changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Cal.diy s'exécute comme une charge de travail web Next.js (Node.js). Le déploiement
-relie un ensemble ciblé de services Google Cloud :
+Cal.diy s'exécute sous la forme d'une charge de travail web Next.js (Node.js). Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Capacité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | GKE Autopilot | Pods Next.js, 2 vCPU / 2 GiB par défaut, mise à l'échelle horizontale automatique |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — Cal.diy utilise Prisma ORM ciblant PostgreSQL |
+| Calcul | GKE Autopilot | Pods Next.js, 2 vCPU / 2 Gio par défaut, mise à l'échelle horizontale automatique |
+| Base de données | Cloud SQL for PostgreSQL 15 | Obligatoire — Cal.diy utilise l'ORM Prisma ciblant PostgreSQL |
 | Stockage d'objets | Cloud Storage | Un bucket `data` provisionné par défaut |
-| Secrets | Secret Manager | `NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` auto-générés |
+| Secrets | Secret Manager | `NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY` générés automatiquement |
 | Ingress | Cloud Load Balancing | LoadBalancer externe, domaine personnalisé facultatif + certificat géré |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixe ; la
-  sélection de MySQL ou `NONE` empêche le démarrage.
-- **Redis est désactivé par défaut.** Activez-le pour les déploiements multi-réplicas
-  afin de partager l'état de session entre les pods.
-- **L'affinité de session est `None` par défaut.** Cal.diy stocke les sessions
-  dans PostgreSQL (NextAuth.js), donc le routage persistant n'est pas requis — mais
-  l'activation de Redis est recommandée pour la production multi-réplicas.
-- **Trois jobs d'initialisation s'exécutent lors du premier déploiement :** `db-init`
-  (configuration PostgreSQL), `db-migrate` (migrations de schéma Prisma) et
-  `seed-app-store` (initialise la table du magasin d'applications Cal.diy). Tous sont
-  idempotents et s'exécutent séquentiellement.
-- **`NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY`** sont générés automatiquement et
-  stockés dans Secret Manager ; vous ne les définissez jamais en texte clair.
-- **`NEXT_PUBLIC_WEBAPP_URL` et `NEXTAUTH_URL`** sont définis sur la sentinelle `$(GKE_SERVICE_URL)`,
-  que `App_GKE` résout en l'adresse IP réelle du LoadBalancer ou le domaine
-  personnalisé au moment de l'apply.
-- **`calcom/cal.diy` n'a pas de tag `latest`** — toujours épingler `application_version` à
-  une version (par exemple, `v6.2.0`).
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixe ; sélectionner MySQL ou `NONE` provoque une erreur au démarrage.
+- **Redis est désactivé par défaut.** Activez-le pour les déploiements à réplicas multiples afin de partager l'état des sessions entre les pods.
+- **L'affinité de session est `None` par défaut.** Cal.diy stocke les sessions dans PostgreSQL (NextAuth.js), le routage persistant (sticky routing) n'est donc pas requis — mais l'activation de Redis est recommandée pour la production à réplicas multiples.
+- **Quatre jobs d'initialisation s'exécutent lors du premier apply :** `db-init` (configuration de PostgreSQL), `db-migrate` (migrations du schéma Prisma), `seed-app-store` (alimentation de la table de l'App Store Cal.diy) et `cal-prepare` (création du premier administrateur avant que le site ne soit public ; cette action est sans effet sur un site qui compte déjà des utilisateurs). Ils sont tous idempotents et s'exécutent de manière séquentielle.
+- **`NEXTAUTH_SECRET` et `CALENDSO_ENCRYPTION_KEY`** sont générés automatiquement et stockés dans Secret Manager ; vous ne les définissez jamais en clair.
+- **`NEXT_PUBLIC_WEBAPP_URL` et `NEXTAUTH_URL`** sont définis sur la sentinelle `$(GKE_SERVICE_URL)`, que `App_GKE` résout vers l'IP réelle du LoadBalancer ou le domaine personnalisé au moment de l'apply.
+- **`calcom/cal.diy` n'a pas de balise `latest`** — épinglez toujours `application_version` à une version publiée (par exemple, `v6.2.0`).
 
 ---
 
@@ -160,29 +137,20 @@ déploiement entre le nombre minimum et maximum de réplicas.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et
 du type de charge de travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Cal.diy stocke toutes les données de l'application (réservations, utilisateurs,
-plannings, intégrations) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les
-pods l'atteignent en privé via le sidecar **Cloud SQL Auth Proxy** sur un socket
-Unix, de sorte qu'aucune IP publique n'est exposée. Lors du premier déploiement, une
-séquence de Jobs d'initialisation crée la base de données et l'utilisateur, exécute
-les migrations de schéma Prisma et initialise le magasin d'applications.
+Cal.diy stocke toutes les données de l'application (réservations, utilisateurs, plannings, intégrations) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix, de sorte qu'aucune IP publique n'est exposée. Lors du premier déploiement, une séquence de jobs d'initialisation crée la base de données et l'utilisateur, exécute les migrations de schéma Prisma et initialise la boutique d'applications (app store).
 
-- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes,
-  les indicateurs et les métriques.
+- **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs et les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  # Open an interactive shell to inspect schema/data:
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_GKE, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
-Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret
-Secret Manager contenant le mot de passe sont tous affichés dans les
-[Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et
-la rotation des mots de passe, voir [App_GKE](App_GKE.md).
+Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour en savoir plus sur le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
 ### C. Cloud Storage {#c-cloud-storage}
 
@@ -219,22 +187,18 @@ Le nom du secret du mot de passe de la base de données se trouve dans les
 [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour l'intégration et la
 rotation de Secret Store CSI.
 
-### E. Réseau et ingress {#e-networking--ingress}
+### E. Networking & ingress {#e-networking--ingress}
 
-Par défaut, la charge de travail est exposée via une adresse IP externe de Cloud
-Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être
-activé, et une adresse IP statique peut être réservée afin que l'adresse survive aux
-redéploiements.
+Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé, et une IP statique peut être réservée pour que l'adresse persiste lors des redeploys.
 
-- **Console :** Services réseau → Équilibrage de charge ; Réseau VPC → Adresses IP.
+- **Console :** Network services → Load balancing ; VPC network → IP addresses.
 - **CLI :**
   ```bash
-  kubectl get ingress,svc -n "$NAMESPACE"
+  kubectl get gateway,svc -n "$NAMESPACE"
   gcloud compute addresses list --project "$PROJECT"
   ```
 
-Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les
-détails de l'adresse IP statique.
+Consultez [App_GKE](App_GKE.md) pour en savoir plus sur les domaines personnalisés, Cloud CDN et les adresses IP statiques.
 
 ### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
@@ -252,58 +216,70 @@ et des stratégies d'alerte facultatifs sont disponibles.
 
 ---
 
-## 3. Comportement de l'application Cal.diy {#3-caldiy-application-behaviour}
+## 3. Cal.diy Application Behaviour {#3-caldiy-application-behaviour}
 
-- **Séquence d'initialisation au premier déploiement.** Trois Jobs Kubernetes
-  s'exécutent avant le démarrage de l'application, dans l'ordre :
+- **Séquence d'initialisation du premier déploiement.** Trois jobs Kubernetes s'exécutent avant le
+  démarrage de l'application, dans l'ordre :
 
   | Job | Image | Objectif |
   |---|---|---|
-  | `db-init` | `postgres:15-alpine` | Crée la base de données et l'utilisateur PostgreSQL, accorde les privilèges |
+  | `db-init` | `postgres:15-alpine` | Crée la base de données PostgreSQL et l'utilisateur, et attribue les privilèges |
   | `db-migrate` | Image de l'application Cal.diy | Exécute `prisma migrate deploy` pour appliquer le schéma complet |
-  | `seed-app-store` | Image de l'application Cal.diy | Initialise la table `App` avec les intégrations disponibles |
+  | `seed-app-store` | Image de l'application Cal.diy | Remplit la table `App` avec les intégrations disponibles |
 
-  Les trois sont idempotents et peuvent être réexécutés en toute sécurité.
-  Inspectez leur statut :
+  Ces trois jobs sont idempotents et peuvent être relancés sans risque. Vérifiez leur état :
   ```bash
   kubectl get jobs -n "$NAMESPACE" --sort-by=.metadata.creationTimestamp
-  kubectl logs -n "$NAMESPACE" job/db-init
-  kubectl logs -n "$NAMESPACE" job/db-migrate
-  kubectl logs -n "$NAMESPACE" job/seed-app-store
+  kubectl logs -n "$NAMESPACE" job/<service-name>-db-init
+  kubectl logs -n "$NAMESPACE" job/<service-name>-db-migrate
+  kubectl logs -n "$NAMESPACE" job/<service-name>-seed-app-store
   ```
 
 - **Assemblage de `DATABASE_URL`.** Le script de point d'entrée assemble `DATABASE_URL` et
-  `DATABASE_DIRECT_URL` à partir des variables d'environnement `DB_*` au démarrage du
-  conteneur, puis lance le serveur Next.js. Cela rend la connectivité de la base de
-  données indépendante de la variante d'image (miroir de base ou construite par CI/CD)
-  déployée.
+  `DATABASE_DIRECT_URL` à partir des variables d'environnement `DB_*` au démarrage du conteneur, puis
+  lance le serveur Next.js. Cela rend la connectivité à la base de données indépendante de la
+  variante d'image (miroir de base ou construite par la CI/CD) déployée.
 
-- **Sonde de démarrage.** Les sondes de santé ciblent `/api/auth/session` (HTTP 200 lorsque
-  NextAuth est prêt). Une fenêtre de démarrage généreuse (`initial_delay=60s`,
-  `failure_threshold=12`, `period=10s` ≈ 2 minutes) permet à `db-migrate` et
-  `seed-app-store` de se terminer avant que l'application ne serve les requêtes.
+- **Sonde de démarrage.** Les sondes de santé ciblent `/api/auth/session` (HTTP 200 lorsque NextAuth
+  est prêt). Une large fenêtre de démarrage (`initial_delay=60s`,
+  `failure_threshold=12`, `period=10s` ≈ 2 minutes) laisse le temps à `db-migrate` et
+  `seed-app-store` de se terminer avant que l'application ne traite les requêtes.
 
-- **Câblage de l'URL publique.** `NEXT_PUBLIC_WEBAPP_URL` et `NEXTAUTH_URL` sont définis sur la
-  sentinelle `$(GKE_SERVICE_URL)` au moment du déploiement. `App_GKE` remplace cela par
-  l'adresse IP réelle du LoadBalancer ou le domaine personnalisé. Lors de l'utilisation
-  d'un domaine personnalisé, définissez `NEXT_PUBLIC_WEBAPP_URL` dans `environment_variables` sur l'URL du
-  domaine personnalisé afin que les rappels OAuth et les liens de réservation soient
-  corrects.
+- **Configuration de l'URL publique.** `NEXT_PUBLIC_WEBAPP_URL` et `NEXTAUTH_URL` sont définis sur
+  l'indicateur `$(GKE_SERVICE_URL)` lors du déploiement. `App_GKE` le remplace par
+  l'adresse IP effective du LoadBalancer ou par le domaine personnalisé. Si vous utilisez un domaine personnalisé, définissez
+  `NEXT_PUBLIC_WEBAPP_URL` dans `environment_variables` sur l'URL de ce domaine afin que
+  les redirections OAuth et les liens de réservation soient corrects.
 
-- **Email (SMTP).** Cal.diy utilise SMTP pour les confirmations de réservation, les
-  avis d'annulation, les rappels et les réinitialisations de mot de passe. Configurez
-  `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `EMAIL_FROM` dans `environment_variables` et
-  stockez `SMTP_PASSWORD` comme référence `secret_environment_variables` avant de passer en production.
+- **L'administrateur est créé pour vous.** Sur un nouveau site, le job `cal-prepare` crée le compte
+  à partir de `admin_email` avec un mot de passe généré avant que le site ne soit public. Récupérez le mot de passe dans le
+  secret désigné dans la sortie `admin_password_secret` :
 
-- **Les rappels nécessitent un appel cron externe.** Les réservations fonctionnent sans
-  jobs planifiés, mais cal.com n'envoie les rappels de réservation et de Workflow que
-  lorsque quelque chose appelle ses points de terminaison `/api/cron/*` avec la clé
-  partagée `CRON_API_KEY`. Sans clé, ces appels sont rejetés (401) et aucun rappel ne se
-  déclenche, alors que l'application semble par ailleurs saine. Pour activer les
-  rappels, définissez `cron_api_key` (stocké dans Secret Manager) **ET** ajoutez une
-  entrée `cron_jobs` qui appelle le point de terminaison.
+  ```bash
+  gcloud secrets versions access latest --project="$PROJECT" --secret="<admin_password_secret>"
+  ```
 
----
+  Connectez-vous à l'URL du service avec `admin_email` et ce mot de passe, puis modifiez-le. cal.com n'ouvre ses pages
+  d'administration qu'après l'activation de l'authentification à deux facteurs (**Settings → Security**) et une nouvelle
+  connexion. Un site possédant déjà des utilisateurs n'est pas modifié. Si un site a été installé avant l'existence de ce job et que
+  personne n'a ouvert sa page de configuration, le job crée l'administrateur lors de la mise à jour suivante.
+
+- **Les visiteurs ne peuvent pas s'inscrire.** Un nouveau site refuse les inscriptions ; c'est l'administrateur qui invite les utilisateurs.
+  Pour autoriser les inscriptions, ajoutez `NEXT_PUBLIC_DISABLE_SIGNUP = "false"` à `environment_variables`. Un site existant
+  est fermé de la même manière lors de sa mise à jour suivante ; les comptes existants sont conservés.
+
+- **E-mails (SMTP).** Cal.diy utilise le protocole SMTP pour les confirmations de réservation, les avis d'annulation,
+  les rappels et les réinitialisations de mot de passe. Définissez `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`,
+  `EMAIL_SERVER_USER` et `EMAIL_FROM` dans `environment_variables` et stockez
+  `EMAIL_SERVER_PASSWORD` en tant que référence `secret_environment_variables` avant la mise en production.
+  Les anciens noms `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` et `SMTP_PASSWORD` sont toujours
+  acceptés et transmis sous les nouveaux noms.
+
+- **Rappels et e-mails de workflow.** Deux jobs planifiés appellent les tâches programmées de cal.com à l'aide d'une
+  clé générée par le module dans Secret Manager : un toutes les 5 minutes (rappels, e-mails de workflow,
+  webhooks planifiés, file d'attente des tâches) et un par jour (nettoyage). Un rappel
+  est par conséquent envoyé avec un retard pouvant aller jusqu'à 5 minutes. Ils nécessitent des paramètres de messagerie fonctionnels.
+  Ne définissez `cron_api_key` que si vous souhaitez utiliser votre propre clé.
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
@@ -353,28 +329,28 @@ comportement et ses valeurs par défaut standard.
 | `enable_vertical_pod_autoscaling` | `false` | Laisser Autopilot ajuster automatiquement les requêtes de ressources. |
 | `timeout_seconds` | `300` | Nombre maximal de secondes pendant lesquelles l'équilibreur de charge attend une réponse du pod. |
 
-### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
+### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `environment_variables` | Squelette SMTP | Paramètres en texte clair. Définir `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `EMAIL_FROM` ici. Définir également `NEXT_PUBLIC_WEBAPP_URL` une fois qu'un domaine personnalisé est connu. |
-| `secret_environment_variables` | `{}` | Mappage de la variable d'environnement → nom du secret Secret Manager. Utiliser pour `SMTP_PASSWORD`. |
+| `environment_variables` | SMTP skeleton | Paramètres en texte brut. Définissez `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_FROM` ici. Définissez également `NEXT_PUBLIC_WEBAPP_URL` une fois qu'un domaine personnalisé est connu. |
+| `secret_environment_variables` | `{}` | Correspondance variable d'env → nom du secret Secret Manager. À utiliser pour `EMAIL_SERVER_PASSWORD`. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
-| `secret_rotation_period` | `2592000s` | Période de notification de rotation de Secret Manager. |
-| `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption. |
+| `secret_rotation_period` | `2592000s` | Période de notification de rotation pour Secret Manager. |
+| `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service (zéro downtime). |
 | `rotation_propagation_delay_sec` | `90` | Secondes à attendre après la rotation avant de redémarrer les pods. |
 
-### Groupe 6 — Backend et cluster GKE {#group-6--gke-backend--cluster}
+### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `gke_cluster_name` | `""` | Nom du cluster GKE ; auto-découvert si vide. |
-| `namespace_name` | `""` | Espace de noms Kubernetes ; auto-généré si vide. |
-| `service_type` | `LoadBalancer` | Comment le service est exposé. |
-| `workload_type` | `null` | Se résout automatiquement en `StatefulSet` lorsque le stockage par pod est activé. |
-| `session_affinity` | `None` | `None` recommandé — les sessions Cal.diy sont stockées dans PostgreSQL. |
-| `network_tags` | `['nfsserver']` | Tags de nœud/pod pour les règles de pare-feu VPC. |
-| `deployment_timeout` | `1800` | Nombre maximal de secondes pendant lesquelles Terraform attend la fin du déploiement. |
+| `gke_cluster_name` | `""` | Nom du cluster GKE ; découvert automatiquement s'il est vide. |
+| `namespace_name` | `""` | Espace de noms Kubernetes ; généré automatiquement s'il est vide. |
+| `service_type` | `LoadBalancer` | Mode d'exposition du Service. |
+| `workload_type` | `null` | Résout automatiquement vers `StatefulSet` lorsque le stockage par pod est activé. |
+| `session_affinity` | `None` | `None` recommandé — Les sessions Cal.diy sont stockées dans PostgreSQL. |
+| `network_tags` | `['nfsserver']` | Tags de nœud/pod pour les règles de pare-feu VPC. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine lui-même les tags de ses machines. |
+| `deployment_timeout` | `1800` | Nombre maximal de secondes que Terraform attend pour que le déploiement (rollout) se termine. |
 
 ### Groupe 7 — Stratégies de fiabilité {#group-7--reliability-policies}
 
@@ -401,19 +377,21 @@ comportement et ses valeurs par défaut standard.
 | `uptime_check_config` | désactivé | Test de disponibilité Cloud Monitoring facultatif. |
 | `alert_policies` | `[]` | Stratégies d'alerte métriques facultatives. |
 
-### Groupe 11 — Jobs et tâches planifiées {#group-11--jobs--scheduled-tasks}
+### Group 11 — Jobs & Scheduled Tasks {#group-11--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `initialization_jobs` | `[]` | Laisser vide pour utiliser les jobs intégrés `db-init`, `db-migrate` et `seed-app-store`. |
-| `cron_jobs` | `[]` | CronJobs Kubernetes récurrents. Nécessaire pour les rappels : en ajouter un qui appelle `/api/cron/*` avec `CRON_API_KEY` (voir `cron_api_key`). |
-| `additional_services` | `[]` | Services sidecar ou auxiliaires à exécuter à côté du conteneur principal. |
+| `initialization_jobs` | `[]` | Laissez vide pour utiliser les jobs `db-init`, `db-migrate` et `seed-app-store` intégrés. |
+| `cron_jobs` | `[]` | CronJobs Kubernetes récurrents. S'ajoutent aux deux jobs de rappel fournis par le module. |
+| `additional_services` | `[]` | Services sidecar ou auxiliaires à exécuter aux côtés du conteneur principal. |
 
-### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
+### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
 
-Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
+Intégration standard Cloud Build / Cloud Deploy d'App_GKE — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
+
+Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : le contenu actuel du site reste là où il est et n'est pas copié.
 
 ### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
@@ -455,13 +433,16 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `enable_postgres_extensions` | `false` | Installer les extensions PostgreSQL après le provisionnement. |
 | `postgres_extensions` | `[]` | Liste des extensions à installer (par exemple, `['uuid-ossp']`). |
 
-### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
+### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
-| `backup_retention_days` | `7` | Rétention ; augmenter à 30–90 pour la production/conformité. |
-| `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
+| `backup_retention_days` | `7` | Rétention ; augmentez à 30–90 pour la production ou la conformité. |
+| `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Options de restauration à partir d'une sauvegarde lors du déploiement. |
+| `restore_data_keys` | `{}` | Uniquement lors du premier déploiement d'un site sur lequel vous restaurez : les clés du site qui a effectué la sauvegarde. Voir ci-dessous. |
+
+**Clés après une restauration.** Une partie des données de cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` indique son nom) — `CALENDSO_ENCRYPTION_KEY` : les identifiants des agendas et applications connectés ainsi que les secrets de double facteur des utilisateurs. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration sur un site doté d'une autre clé s'arrête avant toute modification et indique la marche à suivre. Conservez cette valeur là où vous conservez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { CALENDSO_ENCRYPTION_KEY = "..." }`. Une clé n'est attribuée que lors de la création du secret du site ; sur un site existant, ce paramètre ne change rien. Détails : le guide App_GKE, section « Clés après une restauration ».
 
 ### Groupe 18 — Scripts SQL personnalisés {#group-18--custom-sql-scripts}
 
@@ -478,14 +459,16 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'équilibreur de charge. |
 
-### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
-| `enable_iap` | `false` | Exiger la connexion Google devant Cal.diy. |
-| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder. |
+| `enable_iap` | `false` | Exiger une connexion Google devant Cal.diy. |
+| `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder. |
 | `iap_oauth_client_id` / `iap_oauth_client_secret` | `""` | Requis lorsque l'IAP est activé (sensible). |
-| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. |
+| `iap_support_email` | `""` | Affiché sur l'écran de consentement OAuth. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
+
+> Une personne autorisée à accéder à une application protégée par IAP réussit également la connexion Google des autres applications protégées par IAP dans le même projet : n'en prévoyez qu'une par projet, ou les mêmes personnes pour toutes. Pour en savoir plus, consultez [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
 ### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
@@ -509,73 +492,69 @@ Intégration standard App_GKE Cloud Build / Cloud Deploy — voir
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen
-le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
-| `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
-| `service_cluster_ip` | ClusterIP interne au cluster. |
-| `stage_service_cluster_ips` | Mappage des ClusterIP pour les services spécifiques à chaque étape (Cloud Deploy). |
-| `service_external_ip` | IP externe du LoadBalancer (lorsqu'une IP statique est réservée). |
-| `service_url` | URL pour atteindre Cal.diy. |
+| `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
+| `service_cluster_ip` | ClusterIP intra-cluster. |
+| `stage_service_cluster_ips` | Table de correspondances des ClusterIP pour les services spécifiques aux environnements (Cloud Deploy). |
+| `service_external_ip` | IP du LoadBalancer externe (quand une IP statique est réservée). |
+| `service_url` | URL pour accéder à Cal.diy. |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` | Nom de la base de données de l'application. |
 | `database_user` | Utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Manager secret contenant le mot de passe de la base de données. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de la base de données. |
 | `database_host` / `database_port` | Point de terminaison de la base de données (127.0.0.1 via Auth Proxy) / port. |
 | `storage_buckets` | Buckets Cloud Storage créés. |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions disponibles. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` | Statut et canaux de surveillance. |
-| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'importation (facultatif). |
+| `monitoring_enabled` / `monitoring_notification_channels` | État de la surveillance et canaux. |
+| `initialization_jobs` / `db_import_job` | Noms des jobs de configuration et d'import (optionnel). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails de la CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `kubernetes_ready` | Indique si le cluster/la charge de travail est prêt(e). |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et statut CMEK. |
+| `kubernetes_ready` | Indique si le cluster / la charge de travail est prêt(e). |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État de VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | État de la journalisation d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le mot de passe généré du premier administrateur (admin_email). |
 
 ---
 
-## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
+## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Paramètre | Valeur judicieuse | Risque | Conséquence si incorrect |
+| Paramètre | Valeur recommandée | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
-| `database_type` | `POSTGRES_15` | Critique | Cal.diy nécessite PostgreSQL avec Prisma ORM ; MySQL ou `NONE` interrompt les migrations de schéma et le démarrage. |
-| `container_port` | `3000` | Critique | Le serveur Next.js de Cal.diy écoute sur le port 3000 ; toute autre valeur redirige mal les sondes de santé et le routage du trafic. |
+| `database_type` | `POSTGRES_15` | Critique | Cal.diy nécessite PostgreSQL avec Prisma ORM ; MySQL ou `NONE` provoque des erreurs lors des migrations de schéma et du démarrage. |
+| `container_port` | `3000` | Critique | Le serveur Next.js de Cal.diy écoute sur le port 3000 ; toute autre valeur perturbe les sondes de santé et le routage du trafic. |
 | `enable_cloudsql_volume` | `true` | Critique | Cal.diy se connecte à Cloud SQL via un socket Unix ; la désactivation supprime le socket et toutes les connexions à la base de données échouent. |
-| `application_database_name` / `_user` | défini une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données/l'utilisateur et orpheline les données existantes. |
-| `application_version` | version épinglée | Critique | `calcom/cal.diy` n'a pas de tag `latest` ; une version invalide fait échouer le pull de l'image. |
-| `enable_backup_import` | `false` sauf restauration | Critique | L'activation sans `backup_uri` valide fait échouer le job d'importation et peut écraser les données en direct lors des applys suivants. |
-| `NEXT_PUBLIC_WEBAPP_URL` | correspond à l'URL publique | Critique | Cal.diy l'intègre dans les chunks Next.js ; une non-concordance interrompt les callbacks OAuth et les liens de réservation. |
-| `NEXTAUTH_URL` | correspond à l'URL publique | Critique | NextAuth valide les URI de redirection OAuth par rapport à cela ; une non-concordance bloque toutes les connexions. |
-| `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers bruts sont des octets — bloque toute planification de pod. |
-| `container_resources.memory_limit` | `2Gi` minimum | Élevé | Le démarrage de Cal.diy (migration + amorçage de la base de données) nécessite ≥ 2 Gio ; OOM tue avant que l'application ne soit prête. |
-| `startup_probe.failure_threshold` | `12` (période de 10s ≈ 2 min) | Élevé | Une réduction trop agressive tue les pods avant que `db-migrate` et `seed-app-store` ne soient terminés. |
-| `enable_redis` | `true` pour multi-réplica | Élevé | Sans Redis, les sessions sont par pod ; les utilisateurs sont déconnectés lorsque les requêtes atterrissent sur différents pods. |
-| `redis_host` | requis lorsque `enable_redis=true` | Élevé | Un `redis_host` vide avec Redis activé injecte une URL mal formée ; les opérations de session échouent à l'exécution. |
-| `enable_pod_disruption_budget` | `true` lorsque `max > 1` | Moyen | Sans PDB, la maintenance du cluster peut expulser tous les pods simultanément. |
-| `pdb_min_available` vs `min_instance_count` | laisser de la marge | Moyen | `1`/`1` peut bloquer les mises à niveau de nœuds (un seul pod ne peut pas être expulsé). |
-| `enable_topology_spread` | activer pour la production | Moyen | Sans répartition, tous les réplicas peuvent s'exécuter dans une seule zone ; une défaillance de zone entraîne l'arrêt du service. |
-| `min_instance_count` | `1` | Moyen | Le démarrage initial de Cal.diy prend 3 à 5 minutes ; `0` avec mise à l'échelle à zéro ajoute une latence de démarrage à froid significative. |
-| `SMTP_HOST` / `EMAIL_FROM` | configuration SMTP réelle | Moyen | Sans SMTP valide, les confirmations de réservation, les rappels et les réinitialisations de mot de passe ne sont jamais livrés. |
-| `organization_id` | défini explicitement pour VPC-SC | Moyen | Le périmètre VPC-SC n'est activé que lorsque `organization_id` est défini ; `enable_vpc_sc = true` seul n'a aucun effet. |
+| `application_database_name` / `_user` | à définir une fois | Critique | Immuable après le premier déploiement ; le renommage recrée la base de données ou l'utilisateur et rend orphelines les données existantes. |
+| `application_version` | version épinglée | Critique | `calcom/cal.diy` n'a pas de tag `latest` ; une version invalide empêche le pull de l'image. |
+| `enable_backup_import` | `false` sauf en cas de restauration | Critique | Activer cette option sans un `backup_file` valide fait échouer le job d'import. La restauration ne s'effectue que dans une base de données vide. Sur un site en cours d'exécution, l'import s'arrête, rien n'est modifié et la mise à jour échoue. |
+| `NEXT_PUBLIC_WEBAPP_URL` | faire correspondre l'URL publique | Critique | Cal.diy intègre cette valeur dans les chunks Next.js ; une non-concordance perturbe les rappels OAuth et les liens de réservation. |
+| `NEXTAUTH_URL` | faire correspondre l'URL publique | Critique | NextAuth valide les URI de redirection OAuth par rapport à cette valeur ; une non-concordance bloque toutes les connexions. |
+| `quota_memory_requests` / `_limits` | unités binaires | Critique | Les entiers bruts correspondent à des octets, ce qui bloque toute planification de pods. |
+| `container_resources.memory_limit` | `2Gi` minimum | High | Le démarrage de Cal.diy (migration de la base de données + initialisation) nécessite ≥ 2 GiB ; des arrêts OOM se produisent avant que l'application ne soit prête. |
+| `startup_probe.failure_threshold` | `12` (période de 10s ≈ 2 min) | High | Une réduction trop agressive supprime les pods avant la fin de `db-migrate` et `seed-app-store`. |
+| `enable_redis` | `true` pour plusieurs réplicas | High | Sans Redis, les sessions sont propres à chaque pod ; les utilisateurs sont déconnectés lorsque leurs requêtes sont dirigées vers des pods différents. |
+| `redis_host` | requis si `enable_redis=true` | High | Un champ `redis_host` vide avec Redis activé injecte une URL malformée ; les opérations de session échouent à l'exécution. |
+| `enable_pod_disruption_budget` | `true` si `max > 1` | Moyen | Sans PDB, la maintenance du cluster peut expulser tous les pods simultanément. |
+| `pdb_min_available` vs `min_instance_count` | conserver une marge | Moyen | `1`/`1` peut bloquer les mises à niveau des nœuds (un pod unique ne peut pas être expulsé). |
+| `enable_topology_spread` | activer pour la production | Moyen | Sans répartition, tous les réplicas peuvent s'exécuter dans une seule zone ; une panne de zone entraîne l'interruption du service. |
+| `min_instance_count` | `1` | Moyen | Le premier démarrage de Cal.diy prend 3 à 5 minutes ; `0` avec une mise à l'échelle à zéro (scale-to-zero) ajoute une latence de démarrage à froid significative. |
+| `EMAIL_SERVER_HOST` / `EMAIL_FROM` | configuration SMTP réelle | Moyen | Sans SMTP valide, les confirmations de réservation, les rappels et les réinitialisations de mot de passe ne sont jamais envoyés. |
+| `organization_id` | définir explicitement pour VPC-SC | Moyen | Le périmètre VPC-SC n'est activé que lorsque `organization_id` est défini ; `enable_vpc_sc = true` seul n'a aucun effet. |
 
 ---
 
-Pour le comportement du socle référencé partout — IAM et Workload Identity,
-autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary
-Authorization, VPC-SC, sauvegardes et mise en miroir des images — voir
-**[App_GKE](App_GKE.md)**. La configuration d'application spécifique à Cal.diy partagée avec la
-variante Cloud Run est décrite dans **[CalDiy_Common](CalDiy_Common.md)**.
+Pour connaître le comportement du socle référencé tout au long de ce document — IAM et Workload Identity, mise à l'échelle automatique, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez la page **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Cal.diy partagée avec la variante Cloud Run est décrite dans **[CalDiy_Common](CalDiy_Common.md)**.
 
 <!-- related-guides -->
 

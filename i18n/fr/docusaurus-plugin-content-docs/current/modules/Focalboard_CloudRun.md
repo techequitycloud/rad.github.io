@@ -1,26 +1,17 @@
 ---
 title: "Focalboard sur Google Cloud Run"
-description: "Référence de configuration pour le déploiement de Focalboard sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
+description: "Référence de configuration pour déployer Focalboard sur Google Cloud Run avec le module RAD — variables, architecture, mise en réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Focalboard_CloudRun.md @ d8297b62 sha256:ac3f6ce2dde0 -->
+<!-- translated-from: docs/modules/Focalboard_CloudRun.md @ 3ab7d334 sha256:846cbc7f5822 -->
 
 # Focalboard sur Google Cloud Run {#focalboard-on-google-cloud-run}
 
 <img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/Focalboard_CloudRun.png" alt="Focalboard sur Google Cloud Run" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
-Focalboard est un serveur Kanban et de gestion de projets auto-hébergé et open source issu du
-projet Mattermost — un backend Go servant un frontend React construit pour gérer les tâches,
-les tableaux et les flux de travail. Ce module déploie Focalboard sur **Cloud Run v2** au-dessus de
-la fondation [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure
-Google Cloud partagée.
+Focalboard est un serveur open-source auto-hébergé de tableaux Kanban et de gestion de projets issu du projet Mattermost — un backend en Go servant une interface React intégrée pour gérer des tâches, des tableaux et des flux de travail. Ce module déploie Focalboard sur **Cloud Run v2** par-dessus le socle [App_CloudRun](App_CloudRun.md), qui provisionne et gère l'infrastructure Google Cloud partagée.
 
-Ce guide se concentre sur les services cloud utilisés par Focalboard et sur la manière de les explorer et de les exploiter
-depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à
-toute application Cloud Run — identité de service, ingress et équilibrage de charge, mise à l'échelle et
-concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls,
-sauvegardes et cycle de vie du déploiement — reportez-vous au
-[guide de la fondation App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
+Ce guide se concentre sur les services cloud utilisés par Focalboard et sur la manière de les explorer et de les exploiter depuis la console Google Cloud et la ligne de commande. Pour les mécanismes communs à toute application Cloud Run — identité de service, trafic entrant et équilibrage de charge, mise à l'échelle et concurrence, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC Service Controls, sauvegardes et cycle de vie du déploiement — consultez le [guide du socle App_CloudRun](App_CloudRun.md) plutôt que de les répéter ici.
 
 ---
 
@@ -72,17 +63,17 @@ Nous n'avons pas trouvé de plan commercial géré/SaaS spécifiquement pour Foc
 - **RAD n'est généralement pas moins cher en espèces qu'un VPS nu — la différence réside dans ce qui est géré pour vous.** Un prix de VPS n'inclut pas le temps de l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau du système d'exploitation ; le Cloud SQL géré par RAD (où cette application utilise une base de données), Secret Manager et la surveillance couvrent cela à la place.
 - **Focalboard est un outil open source, auto-hébergé de Kanban et de gestion de projets (une alternative à Trello/Asana/Notion) de Mattermost.** Cela détermine quelle colonne est importante : un fonctionnement prévisible et sans intervention est plus précieux pour la plupart des équipes utilisant ce type d'outil que de réduire de quelques dollars la facture mensuelle.
 
-### Mettre en pause gratuitement : supprimer un projet géré par RAD, le restaurer lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le quand vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
-Si Focalboard s'exécute dans **un projet géré par RAD pour vous**, vous avez une option au-delà de la mise à l'échelle : **supprimer l'ensemble du projet et le restaurer dans les 30 jours pour presque rien.** Cela convient bien mieux à un déploiement dont vous n'avez besoin qu'occasionnellement — pour préparer une certification, une démo, un besoin saisonnier — que de le faire fonctionner en continu.
+Si Focalboard s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une option allant au-delà de la réduction d'échelle : **supprimer l'intégralité du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un déploiement dont vous n'avez besoin que occasionnellement (préparation d'une certification, démonstration, besoin saisonnier) que de le laisser fonctionner en continu.
 
-> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, sera utilisable après sa restauration, de sorte que la restauration ne peut pas être considérée comme un moyen de récupérer un projet supprimé. Avant de supprimer, assurez-vous d'avoir effectué des sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue, ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
+> **Une restauration n'est pas garantie — conservez vos propres sauvegardes.** Les conditions de Google Cloud ne garantissent pas qu'un projet restauré, ou les ressources qu'il contient, seront utilisables après sa restauration ; par conséquent, la restauration ne peut pas être considérée comme un moyen fiable de récupérer un projet supprimé. Avant de procéder à la suppression, assurez-vous d'avoir effectué les sauvegardes appropriées des données et de la configuration de l'application et de les avoir stockées en dehors du projet. Si une restauration échoue ou si le projet restauré ne fonctionne pas, la solution de repli consiste à redéployer l'application (voir la section suivante) et à restaurer sa configuration et ses données à partir de ces sauvegardes.
 
-- **Comment ça marche.** La suppression d'un projet géré par RAD délie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne le supprime pas immédiatement : il le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà déliée, rien n'est facturé pendant qu'il attend. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, la VM ou Cloud Run un par un — l'ensemble du projet, et tout ce qu'il contient, s'arrête simplement.
-- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google de restaurer le projet et de rattacher son compte de facturation, puis vous demande d'exécuter **Mettre à jour** sur chaque déploiement pour confirmer que tout est revenu. Comme rien n'a été détruit individuellement, cette mise à jour trouve les mêmes ressources déjà présentes — c'est une vérification, pas une reconstruction, et une mise à jour ne facture jamais les frais de module à nouveau. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), donc une restauration ne coûte normalement aucun crédit.
-- **Ainsi, un mois d'utilisation occasionnelle peut coûter quelques dollars, et non les 201 $ US par mois pour le maintenir en fonctionnement.** Déployez Focalboard, utilisez-le pour une session, supprimez le projet. Restaurez-le la prochaine fois que vous en avez besoin, confirmez avec Mettre à jour, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez les frais de module qu'une seule fois et les heures pendant lesquelles il a été réellement actif.
-- **Ce que cela nécessite.** Vous devez posséder le projet (pas un projet que vous apportez et dont RAD ne gère que la facturation), et vous le restaurez vous-même dans les 30 jours — après cela, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le seuil du niveau (100 crédits pour le niveau sandbox que la plupart des utilisations d'étude/démo conviennent). Google indique que la plupart des services sont à nouveau pleinement fonctionnels dans les 36 heures suivant une restauration.
-- **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket a la suppression logicielle de Cloud Storage explicitement désactivée, il est donc très probable qu'il disparaisse dès que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde (vers Google Drive, ou un bucket en dehors du projet) avant de supprimer. Pour une installation par défaut sans rien d'irremplaçable, cela n'a pas d'importance.
+- **Comment cela fonctionne.** La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer le projet. Google ne le supprime pas immédiatement : il le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est facturé pendant cette période d'attente. Contrairement à la suppression d'un seul module, cela ne détruit pas Cloud SQL, la machine virtuelle ou Cloud Run un par un : l'ensemble du projet et tout ce qu'il contient s'arrête tout simplement.
+- **La restauration est une vérification, pas une reconstruction.** Dans les 30 jours, le propriétaire du projet peut le restaurer. RAD demande à Google d'annuler la suppression du projet et rattaché son compte de facturation, puis vous invite à exécuter **Update** sur chaque déploiement pour confirmer que tout est revenu. Étant donné qu'aucun élément n'a été détruit individuellement, cette mise à jour (Update) retrouve les mêmes ressources déjà présentes ; il s'agit d'une vérification, et non d'une reconstruction, et une mise à jour ne facture plus jamais les frais de module. Les mises à jour sont incluses dans le prix (5 par mois pour chaque déploiement), de sorte qu'une restauration ne coûte normalement aucun crédit.
+- **Un mois d'utilisation occasionnelle peut donc coûter quelques dollars, et non les 201 USD par mois nécessaires pour le laisser actif.** Déployez Focalboard, utilisez-le le temps d'une session, puis supprimez le projet. Restaurez-le la prochaine fois que vous en aurez besoin, confirmez avec Update, et supprimez-le à nouveau lorsque vous avez terminé. Vous ne payez que les frais de module une seule fois et les heures où il a réellement été actif.
+- **Ce dont vous avez besoin.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins pour lequel RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours, après quoi Google le supprime définitivement. La restauration est admise de la même manière que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier sandbox que la plupart des études et démonstrations utilisent). Selon Google, la plupart des services sont à nouveau entièrement opérationnels dans les 36 heures suivant une restauration.
+- **Une lacune importante : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression réversible Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors du projet (sur Google Drive ou dans un bucket externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
 ### Payer uniquement pendant l'utilisation, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
@@ -102,43 +93,40 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Vue d'ensemble {#1-overview}
+## 1. Overview {#1-overview}
 
-Focalboard s'exécute comme un conteneur Go unique sur Cloud Run v2. Le déploiement relie
+Focalboard s'exécute en tant que conteneur Go unique sur Cloud Run v2. Le déploiement associe
 un ensemble ciblé de services Google Cloud :
 
-| Capacité | Service Google Cloud | Notes |
+| Fonctionnalité | Service Google Cloud | Remarques |
 |---|---|---|
-| Calcul | Cloud Run v2 | Service Go sur le port 8000, 2 vCPU / 4 GiB par défaut ; autoscaling sans serveur avec mise à l'échelle à zéro |
-| Base de données | Cloud SQL pour PostgreSQL 15 | Requis — le moteur est fixe (`database_type = POSTGRES_15`) |
-| Stockage des pièces jointes | Cloud Storage (GCS FUSE) | Un bucket dédié monté à `/data` via gcsfuse afin que les pièces jointes téléchargées survivent aux redémarrages |
-| Secrets | Secret Manager | `FOCALBOARD_ADMIN_PASSWORD` auto-généré ; mot de passe de la base de données géré par la fondation |
-| Ingress | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
+| Calcul | Cloud Run v2 | Service Go sur le port 8000, 2 vCPU / 4 GiB par défaut ; mise à l'échelle automatique serverless avec réduction à zéro (scale-to-zero) |
+| Base de données | Cloud SQL for PostgreSQL 15 | Obligatoire — le moteur est figé (`database_type = POSTGRES_15`) |
+| Stockage des pièces jointes | Cloud Storage (GCS FUSE) | Un bucket dédié monté sur `/data` via gcsfuse pour que les pièces jointes importées persistent après les redémarrages |
+| Secrets | Secret Manager | `FOCALBOARD_ADMIN_PASSWORD` généré automatiquement ; mot de passe de base de données géré par le module socle |
+| Trafic entrant (Ingress) | URL Cloud Run / Cloud Load Balancing | URL `run.app` par défaut ; équilibreur de charge HTTPS externe optionnel + domaine personnalisé |
 
 **Valeurs par défaut judicieuses à connaître d'emblée :**
 
-- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est fixé par la couche
-  d'application partagée ; Focalboard n'a pas de chemin MySQL ou SQLite dans ce module.
-- **Focalboard lit `config.json`, pas les variables d'environnement, pour la connexion à la base de données.** Un
-  point d'entrée personnalisé régénère `/opt/focalboard/config.json` à partir des valeurs
-  `DB_*` injectées par la Fondation à chaque démarrage, de sorte qu'aucun DSN n'est
-  intégré à l'image.
-- **Les pièces jointes résident sur un bucket GCS monté avec gcsfuse à `/data`.** Cloud Run n'a pas
-  d'option PVC de bloc, donc `enable_gcs_storage_volume = true` monte le bucket de stockage à
-  l'emplacement `filespath` de Focalboard. Les *données* du tableau (cartes, tableaux, utilisateurs) résident dans PostgreSQL ;
-  seuls les fichiers téléchargés atterrissent sur le bucket.
-- **Aucun Redis n'est utilisé.** `enable_redis = false` — Focalboard conserve tout l'état du tableau dans
-  PostgreSQL et n'a pas besoin de cache ou de file d'attente externe.
-- **La mise à l'échelle à zéro est activée** (`min_instance_count = 0`, `max_instance_count = 5`).
-  Les démarrages à froid ajoutent quelques secondes de latence à la première requête après l'inactivité ; définissez
-  `min_instance_count = 1` pour maintenir une instance chaude.
+- **PostgreSQL 15 est obligatoire.** Le moteur de base de données est figé par la
+  couche applicative partagée ; Focalboard ne propose aucun chemin MySQL ou SQLite dans ce module.
+- **Focalboard lit `config.json`, et non des variables d'environnement, pour la connexion à la base de données.** Un point d'entrée (entrypoint) personnalisé régénère `/opt/focalboard/config.json` à partir des
+  valeurs `DB_*` injectées par le socle à chaque démarrage, afin qu'aucun DSN ne soit intégré (baked) dans l'image.
+- **Les pièces jointes résident dans un bucket GCS monté via gcsfuse sur `/data`.** Cloud Run ne propose pas
+  d'option de volume persistant (PVC) par blocs, donc `enable_gcs_storage_volume = true` monte le bucket de stockage au niveau
+  du répertoire de Focalboard `filespath`. Les *données* des tableaux (cartes, tableaux, utilisateurs) résident dans PostgreSQL ;
+  seuls les fichiers importés atterrissent sur le bucket.
+- **Aucun Redis n'est utilisé.** `enable_redis = false` — Focalboard conserve tout l'état des tableaux dans
+  PostgreSQL et ne requiert aucun cache ou file d'attente externe.
+- **La réduction à zéro (scale-to-zero) est activée** (`min_instance_count = 0`, `max_instance_count = 5`).
+  Les démarrages à froid (cold starts) ajoutent quelques secondes de latence à la première requête après une période d'inactivité ; définissez
+  `min_instance_count = 1` pour maintenir une instance active.
 - **L'image est un build personnalisé mis en miroir.** L'image officielle `mattermost/focalboard`
-  est encapsulée et mise en miroir dans Artifact Registry ; `application_version` par défaut à
-  `7.11.4`, et `latest` mappe à cette balise épinglée au moment du build (`latest` n'est pas une
-  balise Focalboard publiée).
-- **Authentification native, le premier utilisateur est le propriétaire.** `authMode = native` et les tableaux partagés publics sont
-  activés ; le premier compte enregistré via l'interface utilisateur devient le propriétaire de l'espace de travail. Il n'y a
-  pas d'administrateur pré-initialisé.
+  est enveloppée et mise en miroir dans Artifact Registry ; `application_version` utilise par défaut
+  `7.11.4`, et `latest` pointe vers ce tag épinglé au moment du build (`latest` n'est pas un
+  tag Focalboard publié).
+- **Authentification native, le premier utilisateur est propriétaire.** Le premier compte d'un nouveau site est créé avant que le site
+  ne soit public.
 
 ---
 
@@ -165,24 +153,21 @@ révision immuable ; le trafic peut être réparti entre les révisions pour des
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et
 la répartition du trafic.
 
-### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
-Focalboard stocke toutes les données du tableau (tableaux, cartes, blocs, utilisateurs, sessions) dans une instance
-Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte en privé — sur Cloud Run via
-l'IP privée du VPC avec `sslmode=require`, ou via le socket Unix du **Cloud SQL Auth Proxy**
-lorsque `enable_cloudsql_volume = true` ; aucune IP publique n'est exposée. Lors du premier déploiement, un
-job d'initialisation crée la base de données et le rôle de l'application.
+Focalboard stocke toutes les données des tableaux (tableaux, cartes, blocs, utilisateurs, sessions) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée — sur Cloud Run via l'IP privée du VPC avec `sslmode=require`, ou via le socket Unix **Cloud SQL Auth Proxy** lorsque `enable_cloudsql_volume = true` ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données de l'application et le rôle.
 
 - **Console :** SQL → sélectionnez l'instance pour les connexions, les sauvegardes, les indicateurs, les métriques.
 - **CLI :**
   ```bash
   gcloud sql instances list --project "$PROJECT"
   gcloud sql instances describe <instance-name> --project "$PROJECT"
-  gcloud sql connect <instance-name> --user=<db-user> --database=<db-name> --project "$PROJECT"
+  # To run SQL, use Cloud SQL Studio in the console (see App_CloudRun, "Finding Your Site's Names"):
+  # the database has no public address, so "gcloud sql connect" cannot reach it.
   ```
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de passe se trouvent dans les [Sorties](#5-outputs).
-Voir [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation des mots de passe.
+Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur le modèle de connexion, les sauvegardes et la rotation des mots de passe.
 
 ### C. Cloud Storage — bucket de pièces jointes {#c-cloud-storage--attachment-bucket}
 
@@ -246,39 +231,16 @@ Monitoring, avec des vérifications de disponibilité et des politiques d'alerte
 
 ---
 
-## 3. Comportement de l'application Focalboard {#3-focalboard-application-behaviour}
+## 3. Focalboard Application Behaviour {#3-focalboard-application-behaviour}
 
-- **Configuration de la base de données lors du premier déploiement.** Un job d'initialisation exécute `db-init.sh` en utilisant
-  `postgres:15-alpine`. Il crée de manière idempotente le rôle d'application (`LOGIN CREATEDB`)
-  et la base de données, accorde les privilèges et réaffecte le propriétaire du schéma `public` au rôle d'application
-  afin que Focalboard puisse exécuter ses migrations. Aucune extension Postgres n'est installée. Le
-  job peut être réexécuté en toute sécurité.
-- **Le vrai mot de passe du rôle est un secret dédié alphanumérique uniquement, pas `database_password_secret`.**
-  Le mot de passe de base de données standard de la flotte de la Fondation (jeu de caractères `_%@`) peut contenir un `%`
-  qui fait planter le pilote postgres Go de Focalboard — sa validation DSN basée sur `url.Parse`
-  et son connecteur `lib/pq` réel ne sont pas d'accord sur le décodage en pourcentage, de sorte qu'aucun
-  encodage unique de ce mot de passe ne satisfait les deux. `Focalboard_Common` génère un mot de passe distinct
-  (`secret-<resource_prefix>-focalboard-safe-db-password`), remplace le `DB_PASSWORD` du SERVICE par celui-ci, et le transmet à `db-init` comme
-  `FOCALBOARD_SAFE_DB_PASSWORD`, ce qui est le mot de passe du rôle réellement défini.
-  La sortie `database_password_secret` (§5) indique le nom du secret à l'échelle de la flotte, qui
-  ne s'authentifie pas auprès de ce rôle.
-- **Les migrations s'exécutent au démarrage.** Focalboard applique ses propres migrations de schéma à chaque
-  démarrage en tant qu'utilisateur de l'application, de sorte que la mise à niveau de `application_version` applique les modifications de schéma
-  sans étape de migration distincte.
-- **`config.json` est généré à l'exécution.** Focalboard n'a pas de remplacement de variable d'environnement pour la
-  connexion à la base de données ; le point d'entrée écrit `/opt/focalboard/config.json` à partir des variables
-  `DB_*` injectées à chaque démarrage. Sur Cloud Run, il se connecte via l'IP privée avec
-  `sslmode=require` (préférant `DB_IP`, car le socket Cloud SQL ne se matérialise pas toujours).
-- **Chemin de santé.** Les sondes de démarrage, de vivacité et de disponibilité ciblent `/` — l'interface utilisateur web, qui
-  renvoie 200 une fois que le serveur lie son port et termine les migrations. Prévoyez jusqu'à ~7-8
-  minutes au premier démarrage (délai initial de démarrage de 60 secondes + une fenêtre de nouvelle tentative de 15s×30).
-- **Configuration initiale.** Focalboard s'exécute en `authMode = native` ; ouvrez l'URL du service et
-  enregistrez le premier compte, qui devient le propriétaire de l'espace de travail. `enablePublicSharedBoards`
-  est activé, de sorte que les tableaux peuvent être partagés via des liens publics.
-- **Pièces jointes vs données.** Le contenu du tableau réside dans PostgreSQL ; seuls les fichiers téléchargés sont
-  écrits dans le bucket monté avec gcsfuse à `/data`. Si le montage du bucket est manquant,
-  les téléchargements échouent mais l'édition du tableau fonctionne toujours.
-- **Inspecter la configuration et les jobs en cours d'exécution :**
+- **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de `postgres:15-alpine`. Il crée de manière idempotente le rôle applicatif (`LOGIN CREATEDB`) et la base de données, accorde les privilèges et réattribue le propriétaire du schéma `public` au rôle de l'application afin que Focalboard puisse exécuter ses migrations. Aucune extension Postgres n'est installée. Le job peut être relancé sans risque.
+- **Le vrai mot de passe du rôle est un secret dédié composé uniquement de caractères alphanumériques, et non `database_password_secret`.** Le mot de passe de base de données standard de la flotte du socle (jeu de caractères `_%@`) peut contenir un `%` qui fait planter le pilote Go postgres de Focalboard — sa barrière de validation de DSN basée sur `url.Parse` et son connecteur `lib/pq` réel sont en désaccord sur le décodage des pourcentages, de sorte qu'aucun encodage unique de ce mot de passe ne satisfait les deux. `Focalboard_Common` génère un mot de passe séparé (`secret-<resource_prefix>-focalboard-safe-db-password`), remplace le `DB_PASSWORD` du SERVICE par celui-ci et le transmet à `db-init` en tant que `FOCALBOARD_SAFE_DB_PASSWORD`, ce qui correspond effectivement au mot de passe défini pour le rôle. La sortie `database_password_secret` (§5) indique le nom du secret à l'échelle de la flotte, qui ne s'authentifie pas auprès de ce rôle.
+- **Les migrations s'exécutent au démarrage.** Focalboard applique ses propres migrations de schéma à chaque démarrage en tant qu'utilisateur de l'application, de sorte que la mise à niveau de `application_version` applique les modifications de schéma sans étape de migration séparée.
+- **`config.json` est généré à l'exécution.** Focalboard ne dispose pas de variable d'environnement de substitution pour la connexion à la base de données ; le point d'entrée écrit `/opt/focalboard/config.json` à partir des variables injectées `DB_*` à chaque démarrage. Sur Cloud Run, il se connecte via l'IP privée avec `sslmode=require` (en privilégiant `DB_IP`, car la socket Cloud SQL ne se matérialise pas toujours).
+- **Chemin de santé.** Les sondes de démarrage, de vivacité et de disponibilité (readiness) ciblent `/` — l'interface Web, qui renvoie 200 une fois que le serveur lie son port et termine les migrations. Prévoyez jusqu'à environ 7 à 8 minutes lors du premier démarrage (délai initial de démarrage de 60 secondes + une fenêtre de nouvelle tentative de 15 s × 30).
+- **Configuration initiale.** `enablePublicSharedBoards` est activé, de sorte que les tableaux peuvent être partagés via des liens publics. Le premier compte d'un nouveau site est créé avant que le site ne soit public.
+- **Pièces jointes et données.** Le contenu des tableaux réside dans PostgreSQL ; seuls les fichiers importés sont écrits dans le bucket monté via gcsfuse à l'emplacement `/data`. Si le montage du bucket est absent, les imports échouent mais l'édition des tableaux continue de fonctionner.
+- **Inspecter la configuration en cours d'exécution et les jobs :**
   ```bash
   gcloud run services describe <service-name> --region "$REGION" \
     --format='value(spec.template.spec.containers[0].env)'
@@ -294,13 +256,15 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 spécifiques ou notables pour Focalboard sont listés ; toutes les autres entrées sont héritées de
 [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Groupe 3 — Identité de l'application {#group-3--application-identity}
+### Group 3 — Application Identity {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
-| `application_name` | `focalboard` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
-| `application_version` | `7.11.4` | Balise d'image Focalboard ; `latest` correspond à la balise épinglée `7.11.4` au moment du build. |
-| `display_name` | `Focalboard` | Nom lisible par l'homme affiché dans la console. |
+| `application_name` | `focalboard` | Nom de base des ressources. Ne le modifiez pas après le premier deploy. |
+| `application_version` | `7.11.4` | Tag de l'image Focalboard ; `latest` correspond au tag épinglé `7.11.4` lors du build. |
+| `admin_username` | `siteadmin` | Nom du premier compte. Utilisé une seule fois, sur un site sans aucun compte. |
+| `admin_email` | `admin@example.com` | Adresse du premier compte. Utilisée une seule fois ; définissez la vôtre. |
+| `display_name` | `Focalboard` | Nom explicite affiché dans la Console. |
 
 ### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
@@ -316,14 +280,14 @@ spécifiques ou notables pour Focalboard sont listés ; toutes les autres entré
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image `mattermost/focalboard` dans Artifact Registry. |
 | `cpu_always_allocated` | `false` | Facturation basée sur les requêtes (démarrage à froid). Focalboard n'a pas de workers en arrière-plan ni de serveur WebSocket, donc la mise à l'échelle à zéro est sûre. |
 
-### Groupe 12 — Backend de base de données {#group-12--database-backend}
+### Group 12 — Database Backend {#group-12--database-backend}
 
-| Variable | Valeur par défaut | Description |
+| Variable | Default | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — Focalboard nécessite PostgreSQL 15. |
-| `application_database_name` | `crappdb` | Nom de la base de données Cloud SQL, injecté comme `DB_NAME`. Immuable après le premier déploiement. |
-| `application_database_user` | `crappuser` | Utilisateur de la base de données de l'application, injecté comme `DB_USER`. Mot de passe auto-généré dans Secret Manager. |
-| `enable_auto_password_rotation` | `false` | Rotation optionnelle du mot de passe de la base de données. |
+| `application_database_name` | `crappdb` | Nom de la base de données Cloud SQL, injecté sous la forme `DB_NAME`. Immuable après le premier apply. |
+| `application_database_user` | `crappuser` | Utilisateur de la base de données de l'application, injecté sous la forme `DB_USER`. Mot de passe généré automatiquement dans Secret Manager. |
+| `enable_auto_password_rotation` | `false` | Non pris en charge par Focalboard, dont l'utilisateur de base de données possède son propre mot de passe : laissez cette option désactivée. |
 
 ### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
@@ -349,9 +313,9 @@ Toutes les autres entrées suivent le comportement et les valeurs par défaut st
 
 ---
 
-## 5. Sorties {#5-outputs}
+## 5. Outputs {#5-outputs}
 
-Retourné lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
+Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
 | Sortie | Description |
 |---|---|
@@ -359,22 +323,23 @@ Retourné lors d'un déploiement réussi — le moyen le plus rapide de localise
 | `service_url` | URL `run.app` par défaut du service. |
 | `service_location` | Région dans laquelle le service s'exécute. |
 | `stage_services` | Détails du service spécifiques à l'étape (Cloud Deploy). |
-| `load_balancer_ip` / `load_balancer_url` | IP / URL de l'équilibreur de charge HTTPS externe (lorsqu'il est activé). |
+| `load_balancer_ip` / `load_balancer_url` | IP / URL du répartiteur de charge (load balancer) HTTPS externe (lorsqu'activé). |
 | `database_instance_name` | Nom de l'instance Cloud SQL. |
 | `database_name` / `database_user` | Nom / utilisateur de la base de données de l'application. |
-| `database_password_secret` | Secret Secret Manager contenant le mot de passe standard de la base de données à l'échelle de la flotte — **pas** l'identifiant avec lequel le rôle Postgres de Focalboard s'authentifie (voir [Section 3](#3-focalboard-application-behaviour)) ; utilisez `secret-<resource_prefix>-focalboard-safe-db-password` à la place. |
+| `database_password_secret` | Secret Secret Manager contenant le mot de passe de base de données standard de la flotte — et **non** les identifiants avec lesquels le rôle Postgres de Focalboard s'authentifie (voir la [Section 3](#3-focalboard-application-behaviour)) ; utilisez plutôt `secret-<resource_prefix>-focalboard-safe-db-password`. |
 | `database_host` / `database_port` | Point de terminaison / port de la base de données. |
 | `storage_buckets` | Buckets Cloud Storage créés (le bucket de pièces jointes). |
 | `network_name` / `network_exists` / `regions` | Réseau VPC, présence, régions. |
 | `container_image` / `container_registry` | Image déployée et dépôt Artifact Registry. |
-| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | État de la surveillance, canaux, vérifications de disponibilité. |
+| `monitoring_enabled` / `monitoring_notification_channels` / `uptime_check_names` | Statut de surveillance, canaux, tests de disponibilité (uptime checks). |
 | `initialization_jobs` | Noms des jobs de configuration (`db-init`). |
 | `deployment_id` / `tenant_id` / `resource_prefix` | Identifiants de nommage. |
 | `project_id` / `project_number` | Identifiants de projet. |
-| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | État et détails CI/CD. |
+| `cicd_enabled` / `github_repository_url` / `github_repository_owner` / `github_repository_name` / `cicd_configuration` | Statut et détails CI/CD. |
 | `artifact_registry_repository` / `cloudbuild_trigger_name` / `cloudbuild_trigger_id` | Registre et déclencheur de build. |
-| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | État VPC-SC. |
-| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Journalisation d'audit et état CMEK. |
+| `vpc_sc_enabled` / `vpc_sc_perimeter_name` / `vpc_sc_dry_run_mode` | Statut VPC-SC. |
+| `audit_logging_enabled` / `artifact_registry_cmek_enabled` | Statut de la journalisation d'audit et de CMEK. |
+| `admin_password_secret` | Secret Secret Manager contenant le premier mot de passe généré de l'administrateur (nom d'utilisateur : admin_username, siteadmin par défaut). |
 
 ---
 
