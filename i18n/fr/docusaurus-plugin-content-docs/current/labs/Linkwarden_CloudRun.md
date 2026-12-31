@@ -64,7 +64,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Reconnaître les paramètres que ce module affiche mais n'utilise pas.
 - Exploiter, observer, dépannage et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer ceci vous-même au préalable — la plateforme détecte automatiquement si le service existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -83,7 +83,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La Tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET` et `AUTH_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour avec le mode avancé.** Sur la page **Déploiements** (**Deployments**), ouvrez votre déploiement, cliquez sur **Mettre à jour** (**Update**), cochez **Activer le mode avancé** (**Enable advanced mode**) pour afficher tous les groupes, modifiez les paramètres indiqués par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Sécurité des mises à jour.** Les champs signalés comme compatibles avec les mises à jour (colonne **Mise à jour sécurisée** (**Update-safe**) dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** déclenche un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Étape 2 — Appliquer* du lab avant de confirmer. Lorsque l'option **Appliquer la mise à jour sécurisée** (**Enforce Update Safe**) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -94,7 +94,7 @@ La Tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET` et `AUTH_SECRET`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Catalogue de solutions → Modules RAD** (**Solutions → Solution Catalog → RAD modules**) dans la navigation supérieure de la plateforme RAD, ouvrez **Linkwarden (Cloud Run)** dans la liste des **Modules de plateforme** (**Platform Modules**), et choisissez **Formulaire de configuration** (**Configuration Form**) sous *Comment souhaitez-vous configurer ce déploiement ?* (*How would you like to configure this deployment?*) (le formulaire s'ouvre sur l'**Assistant conversationnel** (**Conversational Assistant**) si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Déployer le module** (**Deploy Module**). Examinez le coût estimé dans la boîte de dialogue de **Confirmation du déploiement** (**Deployment Confirmation**) et cliquez sur **Soumettre** (**Submit**) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirmer** (**Confirm**)). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -125,7 +125,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `tenant_id` | `"demo"` | **Non** | Identifiant du tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex., prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond :
 
@@ -175,9 +175,9 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > Linkwarden avec son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -187,7 +187,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être
 accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -197,7 +197,7 @@ accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une règle de refus IAM (deny policy) permet uniquement à son propre compte de service et aux fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes pouvant toujours accéder aux ressources cloisonnées de cette application lorsque fence_enabled est activé : la personne qui le déploie et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -207,11 +207,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois règles d'alerte, à des modifications de libellés sur les ressources existantes et à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -237,7 +237,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le
   compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application du tenant ; le compte dédié
@@ -251,7 +251,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
   ressources de l'application et une règle de refus qui bloque tous les principaux à l'exception du compte dédié et de
   `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération
   pendant une période creuse. Le vider remet Linkwarden sur le compte partagé.
@@ -261,7 +261,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 - Après le basculement, enregistrez un nouveau lien et vérifiez qu'il est archivé : le compte dédié doit pouvoir
   écrire dans `gcs-$SERVICE-storage`, ce qui n'est sollicité que lorsque le worker écrit un fichier.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -275,14 +275,14 @@ est supprimé par l'apply.
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** versionner délibérément Linkwarden et tracer un changement de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** épingler `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · découvrir où vont le nom d'affichage et la description · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -300,20 +300,20 @@ est supprimé par l'apply.
   configurée — `support_users` du Lab 2 ou Lab 14).
 - `description` devient la description du service Cloud Run.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "<a Linkwarden release tag>"   # e.g. a vX.Y.Z tag published for linkwarden/linkwarden; was "latest"
 description         = "Linkwarden bookmarks and page archive (lab)"
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** (update) avec le mode avancé. Le changement de version exécute Cloud Build (environ 5 à 10 minutes) et
 crée une nouvelle révision ; lors de son premier démarrage, Linkwarden applique toutes les nouvelles migrations Prisma. Rien
 n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -335,14 +335,14 @@ Attendez-vous à une nouvelle référence d'image (ou condensé/digest), à une 
 Linkwarden répondant toujours par 200 à `/`. Vos liens sont toujours là (ils sont dans Cloud SQL), de
 même que leurs archives (elles sont dans le bucket de stockage, pas dans la révision).
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction (rebuild) nécessite un
   changement de version.
 - Avec `latest`, lisez le **condensé (digest)** de l'image à partir de la révision plutôt que de faire confiance au tag
   (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le
   formulaire n'émet aucun avertissement. Les deux sont intégrés dans chaque nom de ressource ; un changement crée un nouveau service,
@@ -350,7 +350,7 @@ même que leurs archives (elles sont dans le bucket de stockage, pas dans la ré
 - Une rétrogradation (downgrade) n'est pas prise en charge par les migrations Prisma ; effectuez une sauvegarde (Lab 7) avant de déplacer
   `application_version` dans un sens ou dans l'autre.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_version = "latest"
@@ -361,7 +361,7 @@ Le retour à `latest` déclenche un nouveau build.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Linkwarden pour son serveur web, son worker d'archivage et le processus Chromium sans interface graphique (headless),
 > maintenir le worker en activité et déployer en toute sécurité avec le fractionnement du trafic.
@@ -372,7 +372,7 @@ les révisions · comprendre pourquoi l'instance chaude est présente · voir qu
 en continu (`min_instance_count = 1` avec processeur toujours alloué) ·
 **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -403,7 +403,7 @@ sans le point d'entrée de ce module, qui est ce qui assemble `DATABASE_URL` et 
 conservez `custom`. `container_port` doit rester `3000`. `container_resources`, lorsqu'il est défini, remplace
 `cpu_limit` et `memory_limit`.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "2000m"   # web server, worker and Chromium share it
@@ -415,11 +415,11 @@ service_labels      = { tier = "bookmarks" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -436,7 +436,7 @@ votre annotation. Vérifiez ensuite qu'une instance reste chaude : attendez 20 m
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canary.** Listez les révisions, puis envoyez 10 % sur la plus récente et conservez 90 % sur
   la précédente, avec un tag stable pour chacune :
@@ -461,7 +461,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   l'instance est supprimée après environ 15 minutes d'inactivité et rien n'est archivé jusqu'à ce que la requête suivante n'en lance une. Aucune de ces options n'a été mesurée sur ce module.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` en dessous de `2Gi` : la description du module indique 2 Gio comme minimum pour le serveur web,
   le worker et Chromium réunis.
@@ -474,7 +474,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   instance, le même lien peut être archivé plusieurs fois. C'est pourquoi `max_instance_count`
   vaut 1 par défaut. Ce lab l'augmente intentionnellement ; le retour arrière le remet en l'état.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -492,7 +492,7 @@ Le retour arrière crée une révision supplémentaire et arrête la facturation
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quelles réseaux peuvent atteindre l'URL `run.app` de Linkwarden et exiger une
 > connexion Google avant que quiconque n'affiche la page de connexion de Linkwarden.
@@ -504,7 +504,7 @@ externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** 
 la Cloud Console (APIs & Services → OAuth consent screen) — gcloud ne peut plus en créer sur les nouveaux
 projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -514,7 +514,7 @@ projets. Une marque ne peut pas être supprimée une fois créée.
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs autorisés à accéder via l'IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés à accéder via l'IAP. (ex. : ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (sans configuration externe) :
 
@@ -523,11 +523,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Aucun nouveau changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été relancée sur ce module.
 
@@ -540,7 +540,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` renvoie 200.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -562,7 +562,7 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` r
   y compris chaque page que le worker récupère pour l'archiver. Vérifiez que le service renvoie toujours 200 et qu'un
   nouveau lien est toujours archivé.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais signifient des choses différentes : `404 Page not found` = ingress interne ;
   la page `Error 404 (Not Found)!!1` de Google = permission invoker manquante ; la propre page 404
@@ -572,7 +572,7 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` r
 - L'IAP se place également en amont de l'API de Linkwarden, de sorte que les extensions de navigateur et les applications mobiles qui l'appellent
   avec un jeton d'accès ne peuvent pas passer. Non testé sur ce module.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -586,7 +586,7 @@ Désactiver l'IAP restaure la liaison d'invocation publique.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre de manière sécurisée la configuration et les identifiants à Linkwarden, observer le module
 > empêcher les valeurs ressemblant à des identifiants d'apparaître en texte clair, et ajuster le worker d'archivage.
@@ -595,7 +595,7 @@ Désactiver l'IAP restaure la liaison d'invocation publique.
 variable au nom d'identifiant être convertie automatiquement en secret.
 **Temps :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -614,7 +614,7 @@ plus de pages Chromium en même temps. `disable_browser = true` définit `DISABL
 ignorer au worker tout ce qui nécessite le navigateur — captures d'écran, PDF et instantanés HTML — tandis que
 la sauvegarde, le taggage et les collections continuent de fonctionner. Les deux atteignent le conteneur lors de la révision suivante.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce que les projets gérés par RAD exigent) :
 
@@ -635,12 +635,12 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à un nouveau secret (pour `SMTP_PASSWORD`), à des attributions IAM sur les secrets et à une nouvelle révision.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été relancée sur ce module.
 
@@ -655,7 +655,7 @@ ont des lignes `value:` en clair ; `LINKWARDEN_LAB_SECRET` et `SMTP_PASSWORD` on
 (pas de texte en clair) ; un secret nommé `secret-$SERVICE-env-smtp-password-...` existe. `SMTP_PASSWORD` est
 seulement là pour montrer la conversion.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et réappliquez : `SMTP_PASSWORD` apparaît désormais
   en texte clair pour toute personne ayant un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
@@ -666,14 +666,14 @@ seulement là pour montrer la conversion.
 - Ne **référencez pas** `NEXTAUTH_SECRET` ici. Le module l'injecte déjà à partir de son propre secret ;
   le remplacer déconnecte tous les utilisateurs.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus lorsqu'une instance démarre. L'ajout d'une nouvelle version d'un secret référencé n'atteint
   Linkwarden que lors de la révision suivante ou du redémarrage de l'instance.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec une réplication
   automatique (globale) est refusé par la politique de localisation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -686,14 +686,14 @@ secret_propagation_delay                = 30
 
 Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete linkwarden-lab-marker --project="$PROJECT" --quiet`.
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de la base de données, en effectuer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le calendrier et la durée de rétention des sauvegardes · exécuter une sauvegarde à la demande et trouver le fichier · voir quel fichier une restauration lit réellement et ce qu'une sauvegarde de base de données ne contient pas.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage dans un bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -706,18 +706,18 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete linkwa
 
 **Ce que couvre une sauvegarde.** L'export de la base de données contient les utilisateurs, les collections, les liens et les tags. Les archives elles-mêmes — captures d'écran, PDF, instantanés HTML — sont des fichiers situés dans `gcs-$SERVICE-storage`, que l'export n'inclut pas. **Ce que lit une restauration.** L'import du socle lit `backup_file`, un nom de fichier simple situé dans le bucket de sauvegardes du module, de sorte que `enable_backup_import = true` restaure `gs://gcs-$SERVICE-backups/<backup_file>`. Rien n'y place automatiquement de fichier pour Linkwarden, vous devez donc d'abord télécharger le vôtre sous ce nom (consultez la section *Pour aller plus loin*).
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -733,18 +733,18 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives de `backups/` datant de plus de 21 jours et conserve les trois plus récentes), ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes après l'export.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Sauvegarder également les archives.** Copier le bucket de stockage en même temps que l'export, par exemple `gcloud storage cp -r "gs://gcs-$SERVICE-storage/*" "gs://<a bucket of yours>/linkwarden-archives/"`.
 - **Restauration (lecture depuis le code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Effectuez donc un deuxième déploiement avec un autre `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom de fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis configurez `enable_backup_import = false`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une base de données restaurée sans les fichiers d'archive correspondants donne des liens dont les archives sont manquantes.
 - Activer `enable_backup_import` sans avoir préalablement téléchargé le fichier génère un job d'import sans fichier à lire, ce qui provoque l'échec de l'apply.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -754,14 +754,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire pour le service, comprendre son rôle exact et appréhender (ou exécuter) le pipeline de build piloté par GitHub et de promotion via Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire ce paramètre depuis le service et ses éléments associés · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release de dev vers staging, puis prod.
 **Durée :** 20 min (Autorisation binaire) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -774,7 +774,7 @@ enable_backup_import  = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. Supprimer une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (sans configuration externe) :
 
@@ -791,11 +791,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -819,40 +819,40 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des différentes étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` nécessite une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que si la politique du projet exige des attestations ; ceci est configuré dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image de la même manière que le chemin direct.
 - Le token GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de Linkwarden dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour les scripts. Ce lab utilise le bucket par défaut `gcs-$SERVICE-data` du module, qui existe toujours et que Linkwarden n'utilise pas.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_custom_sql_scripts` | `false` | **No** | Exécute des scripts SQL personnalisés depuis un bucket GCS après le provisionnement. |
 | `custom_sql_scripts_bucket` | `""` | Yes | Bucket GCS contenant les scripts SQL personnalisés. |
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécute les scripts SQL personnalisés en tant qu'utilisateur racine de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue nettement.
 Ils utilisent leur propre table et ne touchent pas aux tables de Linkwarden :
@@ -870,11 +870,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -887,23 +887,23 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` situé sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec des privilèges globaux à l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Linkwarden derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu
 > d'applications web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -915,9 +915,9 @@ le CDN.
 transfèrement globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis /
 configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_cloud_armor` | `false` | **No** | Active le WAF Cloud Armor devant un équilibreur de charge HTTPS mondial (Global HTTPS Load Balancer). |
 | `admin_ip_ranges` | `[]` | Yes | Liste des plages CIDR IP autorisées pour l'accès administratif. |
@@ -932,7 +932,7 @@ configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécess
 fondation `Services_GCP`, les images résident dans le registre partagé que `Services_GCP` possède, que ces paramètres
 ne peuvent pas purger ; ils n'ont pas été testés lors du test de référence.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -941,13 +941,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (politique de sécurité, NEG, service backend, mappage d'URL, IP globale,
 certificat, proxy HTTPS, règles de transfèrement) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -974,7 +974,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 incluent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE et un bannissement basé sur le débit, et les deux
 URL de sonde renvoient **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `links.<your-domain>` pointant vers `LB_IP`, puis configurez
   `application_domains = ["links.<your-domain>"]`. Surveillez le certificat avec
@@ -985,7 +985,7 @@ URL de sonde renvoient **403**.
   `curl -sI "https://$LB_HOST/<that path>" | grep -i -E "age|cache"` sur des requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles du WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant d'en déduire que la politique ne fonctionne pas.
@@ -997,7 +997,7 @@ URL de sonde renvoient **403**.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1011,7 +1011,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un deuxième montage GCS Fuse sans perdre le montage d'archives de Linkwarden, et prouver que les archives sont durables.
 
@@ -1214,7 +1214,7 @@ dernière version du secret.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs uniques et récurrents autour de Linkwarden sans perdre le
 > job essentiel `db-init` du module.
@@ -1223,7 +1223,7 @@ dernière version du secret.
 signale la taille du bucket d'archives · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1234,7 +1234,7 @@ Le seul job par défaut du module est `db-init` ; vos propres jobs s'exécutent 
 migrations Prisma au démarrage du conteneur, il n'y a donc pas de job de migration. Le worker d'archivage n'est pas non plus un
 job : il s'exécute à l'intérieur du conteneur de service.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1253,12 +1253,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-archive-size` ainsi que le déclencheur du planificateur, et exécute la
 chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1285,14 +1285,14 @@ volume GCS nommé dans un job au même chemin que sur le service, de sorte que l
 Le montage du volume d'archives dans un job n'a pas été testé sur ce module ;
 `gcloud storage du -s "gs://gcs-$SERVICE-storage"` donne le même nombre sans montage.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée du cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Lisez le log de `db-init` : il attend la base de données, crée ou met à jour le rôle, crée la
   base de données si elle est absente et accorde au rôle la propriété du schéma `public` afin que les propres
   migrations de Linkwarden puissent créer les tables.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **en même temps que** le job intégré `db-init`. Un job portant le même nom **remplace** le job intégré, il doit donc faire le même travail.
 - `script_path` est relatif au répertoire du module, comme indiqué.
@@ -1300,7 +1300,7 @@ Le montage du volume d'archives dans un job n'a pas été testé sur ce module ;
   commande.
 - Les Cloud Run Jobs ont besoin d'au moins 1 vCPU / 512Mo ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1311,7 +1311,7 @@ Le `db-init` par défaut du module revient ; vos jobs et le déclencheur sont su
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre comment les sondes de Linkwarden sont configurées, obtenir un test de disponibilité qui vous envoie
 > une alerte et ajouter votre propre alerte de métrique.
@@ -1321,7 +1321,7 @@ un test de disponibilité · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `min_instance_count >= 1`
 pour le test de disponibilité (par défaut) et `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1340,7 +1340,7 @@ huit minutes pour les migrations et le premier démarrage du serveur web) ; la s
 secondes, 3 échecs. Linkwarden n'a pas de point de terminaison de santé dédié que le module utilise, c'est donc `/` ;
 les enregistrements GKE ont mesuré cela à 200.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4 (the default): a scale-to-zero service gets no uptime check
@@ -1359,12 +1359,12 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte,
 et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1382,7 +1382,7 @@ au nom d'hôte de l'équilibreur de charge si le Lab 10 est appliqué) ; une rè
 Dans la console, **Monitoring → Uptime checks** montre que le test réussit depuis plusieurs régions en
 quelques minutes.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est délibéré — un
   test ciblant un service à mise à l'échelle à zéro (scale-to-zero) indique soit qu'il est hors ligne pendant qu'il dort, soit le maintient chaud
@@ -1392,7 +1392,7 @@ quelques minutes.
 - Les sondes ne voient que le serveur web. Un worker mort laisse `/` répondre 200 tandis que les liens cessent
   d'être archivés ; surveillez plutôt les liens sans archives (Tâche 2, étape 4).
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité sur `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
   qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1401,7 +1401,7 @@ quelques minutes.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1412,14 +1412,14 @@ liveness_probe = {
 }
 ```
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module transmettrait à Linkwarden concernant Redis et pourquoi ce déploiement n'en a pas besoin.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** l'IP interne du serveur NFS partagé, qui héberge aussi Redis (indiquée ci-dessous).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1430,7 +1430,7 @@ liveness_probe = {
 
 **Linkwarden n'utilise pas Redis.** Son worker trouve les tâches à traiter en interrogeant PostgreSQL, et la configuration de Linkwarden ne définit aucune variable Redis. Le wrapper transmet toutefois ces quatre paramètres au module socle. Par conséquent, activer `enable_redis` pousse le module socle à injecter les variables `REDIS_*` dans la révision — ce que Linkwarden ignore. En raison de `enable_nfs = false`, la vérification du module au moment du plan nécessite un paramètre `redis_host` explicite lorsque vous activez Redis (l'enregistrement du test GKE a rencontré exactement ce cas de figure).
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```bash
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" \
@@ -1444,11 +1444,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1466,17 +1466,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Dans la configuration de base, la sortie est vide. `REDIS_HOST` correspond à l'adresse que vous avez définie ; Linkwarden continue de fonctionner car il ne lit pas ces variables.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true` avec `redis_host = ""` : le plan échoue, car `enable_nfs` est désactivé et le module requiert un hôte à injecter.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui lit uniquement `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur mais ne le modifient pas. Des valeurs erronées entraînent l'échec de la connexion de l'application, tandis que le déploiement réussit.
 - Définissez `enable_redis = false` pour les applications qui n'utilisent pas Redis.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1489,14 +1489,14 @@ Les variables `REDIS_*` disparaissent de la révision et le secret d'authentific
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20-30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier requiert `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne requiert rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1506,7 +1506,7 @@ Les variables `REDIS_*` disparaissent de la révision et le secret d'authentific
 | `organization_id` | `""` | Yes | ID de l'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **No** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1517,11 +1517,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update** (~3-5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1544,16 +1544,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors d'une première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1563,7 +1563,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la révision saine la plus récente) :
 
@@ -1594,7 +1594,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis la CLI ou le Logs Explorer :
 
@@ -1615,7 +1615,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance les plus probables. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1646,7 +1646,7 @@ Consultez la section *Configuration Pitfalls* du Guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (Corbeille) (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, la base de données et l'utilisateur de l'application, les secrets Secret Manager, les buckets GCS, les jobs Cloud Run et les images Artifact Registry. Les ressources gérées par **Services_GCP** (le VPC, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1666,7 +1666,7 @@ Si la suppression (destroy) échoue avec `resourceInUseByAnotherResource` sur le
 
 ---
 
-### Linkwarden-specific notes for Tasks 3–6 {#linkwarden-specific-notes-for-tasks-36}
+### Notes propres à Linkwarden pour les tâches 3 à 6 {#linkwarden-specific-notes-for-tasks-36}
 
 - **Mise à niveau de Linkwarden.** Avec la valeur par défaut `latest`, chaque nouveau build peut récupérer une nouvelle version. Éinglelez `application_version` à un tag de version (Lab 3) et déplacez-le délibérément ; l'image applique les migrations Prisma au premier démarrage de la nouvelle révision. Effectuez d'abord une sauvegarde de la base de données et une copie du bucket d'archives (Lab 7) : une migration ne peut pas être annulée par un retour arrière (rollback) de la révision.
 - **`NEXTAUTH_SECRET` n'est pas destiné à la rotation.** Il signe les sessions ; une nouvelle valeur déconnecte tous les utilisateurs.
@@ -1677,7 +1677,7 @@ Si la suppression (destroy) échoue avec `resourceInUseByAnotherResource` sur le
 - **La connexion redirige vers le mauvais hôte.** `NEXTAUTH_URL` pointe vers un endroit inaccessible pour le navigateur — généralement après que le Lab 10 a fermé l'URL `run.app`. Définissez-le, avec le suffixe `/api/v1/auth`, dans `environment_variables` (Lab 6).
 - **Suppression (Tear-down).** La suppression du déploiement supprime la base de données Linkwarden **et** efface `gcs-$SERVICE-storage` ainsi que toutes les archives qu'il contient (le bucket est créé avec `force_destroy`). Effectuez d'abord un export et copiez le bucket (Lab 7).
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
@@ -1724,7 +1724,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `mysql_plugins` | `[]` | Oui | Liste des plugins MySQL à installer dans la base de données de l'application après le provisionnement. Nécessite enable_mysql_plugins = true et un database_type MySQL. Plugins courants : 'audit_log', 'validate_password'. |
 | `job_execution_wait_timeout` | `900` | Oui | Nombre maximal de secondes pendant lesquelles un déploiement attend qu'un job d'initialisation ou de configuration de base de données se termine avant d'interrompre l'opération. Délimite les provisionneurs qui exécutent des jobs via `gcloud run jobs execute --wait`. Définissez cette valeur au moins sur le temps d'attente de la tâche du job (max_retries + 1), plus une marge. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

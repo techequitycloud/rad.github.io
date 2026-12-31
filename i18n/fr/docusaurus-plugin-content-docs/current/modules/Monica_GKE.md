@@ -373,7 +373,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-### Group 17 — Backup & Restore {#group-17--backup--restore}
+### Groupe 17 — Sauvegarde et restauration {#group-17--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

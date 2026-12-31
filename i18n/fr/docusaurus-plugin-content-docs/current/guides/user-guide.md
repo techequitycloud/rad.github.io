@@ -11,7 +11,7 @@ description: "Guide de l'utilisateur de la plateforme RAD — création d'une so
 
 Ce guide s'adresse à toute personne utilisant RAD pour déployer et gérer des modules cloud (rôle **User** par défaut). Vous débutez sur RAD ? Commencez par [Utiliser RAD](using-rad.md).
 
-## What you can do {#what-you-can-do}
+## Ce que vous pouvez faire {#what-you-can-do}
 
 - Répondez à quatre questions simples sur **Build Solution with AI** pour laisser RAD déterminer les applications dont vous avez besoin, estimer le coût total et les déployer.
 - Parcourez le catalogue de modules dans **Solutions → Solution Catalog → RAD modules** et déployez des modules prêts à l'emploi via un formulaire guidé.
@@ -87,7 +87,7 @@ Ce que coûtent les services partagés :
 
 Ce qui s'exécute dans un projet géré par RAD — services Cloud Run, bases de données, stockage — utilise Google Cloud, et RAD paie Google pour cela. Cette utilisation est facturée sur vos crédits **achetés** tels que Google les rapporte, et **Crédits** > **Transactions du projet** l'affiche par projet. Si votre solde acheté, moins l'utilisation non encore facturée, tombe en dessous du minimum pour l'objectif du projet — ou si vous devez des crédits — RAD désactive la facturation du projet : ses services s'arrêtent, mais vos données sont conservées. L'achat de crédits la réactive.
 
-## Finding a module {#finding-a-module}
+## Trouver un module {#finding-a-module}
 
 Ouvrez **Solutions**, choisissez l'onglet **Solution Catalog** et sélectionnez **RAD modules** dans le filtre de type pour parcourir le catalogue de modules. Les modules s'affichent sous forme de cartes.
 
@@ -127,7 +127,7 @@ Vos propres solutions (**Solution Catalog → My solutions**) se composent sous 
 - **Delete** supprime uniquement la solution enregistrée. Cela n'affecte en rien l'infrastructure que vous avez déjà déployée — supprimez-la depuis la page **Deployments**.
 - RAD connecte les composants entre eux uniquement lorsqu'il existe une connexion connue entre ces deux applications. Si deux composants n'ont pas de connexion de ce type, la carte l'indique au lieu de deviner — ils se déployeront tout de même, charge à vous de les relier vous-même s'ils doivent communiquer.
 
-## Managing your deployments {#managing-your-deployments}
+## Gérer vos déploiements {#managing-your-deployments}
 
 Cliquez sur **Deployments** pour afficher vos déploiements. Chaque ligne indique le module, l'ID de déploiement, une **note en étoiles** modifiable, la date de création, la durée, le statut et l'action. Il n'y a pas de colonne de projet ni de crédits — ouvrez un déploiement pour accéder à son projet et à son onglet **Builds** afin de voir ce que chaque build a consommé.
 
@@ -159,7 +159,7 @@ Depuis la vue détaillée, vous pouvez également :
 
   Un déploiement faisant partie d'une solution ne peut être supprimé ou purgé qu'à partir de la page de la solution.
 
-### When a deployment fails {#when-a-deployment-fails}
+### Quand un déploiement échoue {#when-a-deployment-fails}
 
 - **Une cause connue vous est expliquée.** Lorsque RAD identifie la raison pour laquelle une étape a échoué (facturation désactivée sur le projet, permission manquante, service Google Cloud pas encore activé, etc.), l'étape en échec sous **Build Status** indique ce qui s'est mal passé et la marche à suivre. L'e-mail d'échec mentionne la même cause et la même correction, ce qui vous permet souvent de savoir quoi faire avant même d'ouvrir la page.
 - **Corrections suggérées.** Pour un échec non reconnu par RAD, **Suggest fixes** sous **Build Status** interroge l'IA sur les causes probables et les étapes à essayer, déterminées à partir de la sortie d'erreur du build après masquage de vos secrets. Cette fonction requiert des crédits achetés sur votre compte (ou un rôle d'administrateur/support), à ceci près qu'en l'absence de crédits achetés, elle vous est offerte sur vos premiers builds en échec de vos propres déploiements (actuellement trois, et le panneau indique le nombre restant ; hors labs) ; un build compte une seule fois peu importe le nombre de demandes, et un échec déjà reconnu par RAD n'en consomme aucun. Il est possible que RAD l'ait déjà préparé à l'ouverture de la page et, lorsqu'il est prêt quelques instants après l'échec, l'e-mail d'échec transmet également les causes probables et les premières étapes. Les suggestions pouvant être erronées, vérifiez-les avant d'agir. Les demandes sont comptabilisées dans votre [quota quotidien d'IA](#ai-requests-each-day).
@@ -167,7 +167,7 @@ Depuis la vue détaillée, vous pouvez également :
 - **Avant de demander de l'aide**, RAD vous présente ce qu'il sait déjà (voir **Build Status** ci-dessus), vous évitant d'attendre une réponse que vous auriez pu obtenir immédiatement.
 - **Suppression des services partagés.** La suppression des services partagés d'un projet (**Services_GCP**) peut échouer tant que Google libère les adresses réseau utilisées par Cloud Run — cela prend environ 20 à 30 minutes après le retrait de la dernière application. RAD relance cette suppression automatiquement, au plus tôt 30 minutes plus tard et au maximum deux fois, vous envoie un e-mail pour vous en informer, et **Build Status** indique le moment de la prochaine tentative. Vous n'avez aucune action à effectuer.
 
-### When a deployment seems stuck {#when-a-deployment-seems-stuck}
+### Quand un déploiement semble bloqué {#when-a-deployment-seems-stuck}
 
 Si un déploiement reste bloqué dans les statuts **Queued**, **Pending**, **Working** ou **Deleting** sans modification pendant une heure, sa page propose **Check status**. RAD interroge Cloud Build pour savoir si un build est toujours en cours d'exécution pour ce déploiement :
 
@@ -178,7 +178,7 @@ Si un déploiement reste bloqué dans les statuts **Queued**, **Pending**, **Wor
 
 Pour **noter un module**, retournez dans la liste **Deployments** et cliquez sur les étoiles de la ligne correspondante — la note ne se définit pas depuis la page de détails, et vous ne pouvez noter que les déploiements que vous avez vous-même créés.
 
-## Credits {#credits}
+## Crédits {#credits}
 
 Ouvrez la page **Credits** pour gérer votre solde.
 
@@ -315,6 +315,6 @@ Vos tickets se trouvent dans l'onglet **Mes tickets**, à côté de **Envoyer un
 
 Si vous n'avez plus besoin d'aide pour un ticket qui n'est pas fermé, développez-le et choisissez **Retirer le ticket**, puis confirmez. Le ticket est fermé et apparaît comme **Retiré**, et le support voit que vous l'avez retiré, donc personne ne continue à y travailler. Il n'est pas supprimé : il reste dans votre liste. Vous pouvez ouvrir un nouveau ticket à tout moment.
 
-## Inviting others {#inviting-others}
+## Inviter d'autres personnes {#inviting-others}
 
 Votre lien de parrainage se trouve sur votre **Profile** (Profil), dans la section **Refer and earn** (la page **Credits** (crédits) dispose également d'un bouton **Referral link** qui vous y emmène). Les personnes qui s'inscrivent via ce lien sont associées à votre compte, et vous gagnez des crédits de parrainage pour elles dès qu'elles ont vérifié leur adresse e-mail et qu'elles ont soit déployé ou mis à jour avec succès une application qui leur est propre (un lab ou un projet client ne compte pas), soit acheté des crédits dans les 90 jours suivant leur inscription, sous réserve de toute limite mensuelle fixée par la plateforme. Cette section indique le nombre de filleuls qui vous ont rapporté des crédits ce mois-ci et au total (il s'agit uniquement d'un décompte, sans jamais révéler leur identité). Elle est masquée uniquement lorsque la plateforme a désactivé les récompenses de parrainage.

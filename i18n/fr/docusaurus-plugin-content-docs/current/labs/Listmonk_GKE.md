@@ -56,7 +56,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Joindre une WAF Cloud Armor qui bloque les attaques SQLi/XSS et limite le taux de requêtes, et voir ce que `enable_cdn` fait et ne fait pas | 35 min | Oui (politique Armor, équilibreur de charge) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit du projet ; analyser un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de journaux) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -65,7 +65,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Reconnaître les paramètres que ce module affiche mais n'utilise pas, ainsi que ceux qui ne s'appliquent qu'au moment de la création de la charge de travail.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Filestore, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -111,7 +111,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 `NS`, `SERVICE`, `PREFIX` et les noms de secrets sont vides tant que le premier déploiement n'est pas terminé ; réexécutez le bloc après la Tâche 1. La Tâche 1 ajoute `HOST` et `URL` (l'adresse HTTPS publique). Plusieurs labs ci-dessous ont été écrits pour le formulaire générique du socle et font référence à `LB_IP` ; sur ce module, l'équivalent est l'adresse de la Gateway, de sorte que la Tâche 1 définit également `LB_IP` sur cette valeur.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Déploiements** (Deployments), cliquez sur **Mettre à jour** (Update), cochez **Activer le mode avancé** (Enable advanced mode) pour afficher tous les groupes, modifiez uniquement les paramètres nommés par le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les fragments HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Compatible ou non avec la mise à jour (Update-safe).** Le tableau des paramètres de chaque lab comporte une colonne **Mise à jour sécurisée** (Update-safe) issue des propres métadonnées du module. Un champ signalé comme sécurisé pour la mise à jour peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce signal affiche un avertissement avant que vous ne le modifiiez, car le changement peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Appliquer la sécurité des mises à jour** (Enforce Update Safe), les champs non signalés sont en lecture seule — c'est la plateforme qui protège un déploiement de production, il ne s'agit pas d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -122,7 +122,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle (baseline) correspond aux valeurs par défaut du module. Le Groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc traité ici plutôt que dans son propre lab.
 
@@ -156,7 +156,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (ex. prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Listmonk est opérationnel via la passerelle :
 
@@ -212,23 +212,23 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes désignées et appliquer des étiquettes d'imputation des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun au-delà des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des destinataires des alertes de surveillance. |
 | `resource_labels` | `{}` | Oui | Étiquettes clé-valeur appliquées à toutes les ressources créées par ce module. |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -238,11 +238,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les étiquettes soient **mises à jour en place** sur l'espace de noms, le Deployment, les objets de compte de service et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -264,17 +264,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux étiquettes présentes sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/health" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de processeur.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les étiquettes doivent être des clés/valeurs en minuscules (règles des étiquettes GCP). Une étiquette invalide fait échouer l'apply sur la première ressource GCP qui la rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -285,14 +285,14 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** versionner Listmonk de manière délibérée et savoir quels champs d'identité ce module ignore.
 
 **Vous allez :** modifier la version `application_version` et observer un nouveau build et un nouveau déploiement · confirmer ce que la version sélectionne · voir quels champs de nommage sont inactifs.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -310,18 +310,18 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 Ce lab utilise `latest`. Il construit la même version que `v6.2.0` sous un autre tag d'image, de sorte que vous voyez un nouveau build et un nouveau déploiement, et rien n'est mis à niveau.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version      = "latest"             # was "v6.2.0" — same release, new image tag
 application_display_name = "Listmonk (lab)"
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Le changement de version exécute Cloud Build (environ 3 à 5 minutes), puis le pod est remplacé (`RollingUpdate` : le nouveau pod démarre avant que l'ancien ne s'arrête).
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -334,30 +334,30 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/health"                  # 200
 
 Vos listes et abonnés survivent : ils résident dans Cloud SQL, et non dans le pod. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, de sorte qu'une image reconstruite sous un tag réutilisé est tout de même téléchargée.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `admin_username = "lab-admin"` et appliquez : l'administrateur existant conserve le nom `admin`.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Une version plus récente peut mettre à niveau votre base de données.** À chaque démarrage, le script de démarrage exécute `--install --idempotent` puis `--upgrade`, ce qui ne fait rien lorsque la base de données est à jour. Ainsi, un `application_version` plus récent peut mettre à niveau la base de données lorsque le nouveau pod démarre. Le passage de la version 5.1.0 à la version 6.2.0 a été testé : un abonné, une campagne et un paramètre modifié ont été conservés. Une mise à niveau ne peut pas être annulée sans sauvegarde, effectuez donc d'abord un export (Lab 17) et lisez le journal du pod si le nouveau pod ne devient jamais Ready — avec `RollingUpdate`, l'ancien pod continue de servir entre-temps.
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un nouvel espace de noms, une nouvelle base de données et de nouveaux secrets — incluant un nouveau jeton d'API — et rend les anciens orphelins.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_version      = "v6.2.0"
 application_display_name = "Listmonk"
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** comprendre pourquoi Listmonk s'exécute avec exactement un réplica, le dimensionner et apprendre quels paramètres d'exécution sont appliqués uniquement lors de la création de la charge de travail.
 
 **Vous allez :** consulter les paramètres de réplication et confirmer que l'autoscaler se maintient à un seul réplica · modifier la taille du pod et observer son remplacement · voir le plan refuser un minimum supérieur au maximum.
 **Temps :** 25 min · **Coût :** le pod plus grand est facturé pour sa taille jusqu'à ce que vous fassiez un retour arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -385,7 +385,7 @@ PodDisruptionBudget (Lab 9). Dimensionnez plutôt Listmonk verticalement via `co
 `container_port` doit rester à 9000 (la configuration de Listmonk définit
 `LISTMONK_app__address = "0.0.0.0:9000"`).
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 1
@@ -398,11 +398,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour (Update)**. L'apply se termine avec succès (vert). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -417,18 +417,18 @@ kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 
 Attendu : un HPA fixé à 1 et un seul réplica. Les colonnes de ressources affichent les tailles que vous avez définies (Autopilot peut arrondir une taille à la valeur supérieure autorisée) : les pods sont remplacés par la nouvelle taille. *Extrait du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la protection du plan (plan guard) :** définissez `min_instance_count = 2` avec `max_instance_count = 1`. La mise à jour
   échoue lors de la phase de plan car le minimum dépasse le maximum.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **N'augmentez pas `max_instance_count` au-dessus de 1.** Un second réplica fait échouer par intermittence, avec une erreur 403, chaque utilisateur d'API que vous créez vous-même — un échec qui ressemble à une perte de données.
 - `service_annotations` et `service_labels` ne s'appliquent qu'à **la création** sur un déploiement en cours d'exécution : apply vert, pas de différence (diff), pas de modification.
 - Sur Autopilot, vous payez pour les **requêtes (requests)**. Si vous ne définissez pas les requêtes, elles deviennent égales aux limites.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count  = 1
@@ -438,14 +438,14 @@ container_resources = { cpu_limit = "1000m", memory_limit = "512Mi" }
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre en toute sécurité des configurations et des secrets au pod — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation GKE Secret Manager, et valeurs en clair ayant l'apparence de secrets automatiquement extraites de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · observer une valeur nommée comme un jeton se transformer en `secretKeyRef` · consulter le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -455,7 +455,7 @@ container_resources = { cpu_limit = "1000m", memory_limit = "512Mi" }
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer (ex. : 30). |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation des secrets. Définissez sur null pour désactiver (ex. : '2592000s'). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica dans votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -478,11 +478,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour (Update)**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (rolled). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -515,18 +515,18 @@ sa base de données et se modifient dans l'interface d'administration.
 
 Un pod dont tous les conteneurs sont `Running` constitue en soi une preuve ici : un élément `secretKeyRef` impossible à résoudre empêche un pod de démarrer.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes effectue une rotation toutes les **120 s** environ, de sorte qu'en ~1 à 2 minutes, `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus **en cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom comportant un double underscore (`LAB__KEY`) et observez la synchronisation le rejeter.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échouera.
 - `secret_rotation_period` n'effectue aucune rotation — il planifie uniquement des notifications.
 - Les valeurs ayant fait l'objet d'une rotation atteignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -536,14 +536,14 @@ secret_propagation_delay     = 30
 
 Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --project="$PROJECT" --quiet`.
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** Définir la manière dont la charge de travail est exposée dans le cluster et comment elle se met à jour, et isoler l'espace de noms (namespace) avec une NetworkPolicy sans couper le trafic réel.
 
 **Vous allez :** basculer l'affinité de session · définir le délai de grâce (grace period) · activer la segmentation réseau et prouver que l'application sert toujours des requêtes et accède toujours à sa base de données.
 **Durée :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -555,7 +555,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `session_affinity` | `"ClientIP"` | Oui | Affinité de session pour le Service Kubernetes. Utilisez 'ClientIP' ou 'None'. |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de démarrer le nouveau). Laissez à null pour l'inférer : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 session_affinity                 = "None"   # no effect with one pod, but visible on the Service
@@ -563,11 +563,11 @@ termination_grace_period_seconds = 45       # time for an in-flight campaign bat
 enable_network_segmentation      = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Le Service est mis à jour sur place, une NetworkPolicy est créée, et la modification du modèle de pod déclenche un rollout. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -591,17 +591,17 @@ la liste d'autorisation de la politique — voir la section *Watch out for*.
 
 La NetworkPolicy autorise explicitement les plages du répartiteur de charge (load balancer) et des sondes de santé, le trafic client sur le port du conteneur (un répartiteur de charge L4 préserve l'adresse IP du client), le DNS, HTTPS vers les Google APIs, l'egress vers l'IP privée réelle de Cloud SQL et vers l'hôte Redis.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `deployment_strategy = "Recreate"` et effectuez une modification de version : l'ancien pod s'arrête avant que le nouveau ne démarre, il y a donc une courte interruption mais jamais deux processus Listmonk en même temps. La valeur par défaut `RollingUpdate` est inférée car NFS est désactivé.
 - `service_type` n'a aucun effet visible lorsque la Gateway est active : le Service est de toute façon créé en tant que `ClusterIP` (Lab 19). Accédez-y directement avec `kubectl port-forward -n "$NS" svc/"$SERVICE" 8080:80`.
 - `namespace_name = "lab-shared"` (sur un déploiement neuf) place l'application dans un espace de noms que vous nommez ; `NS` et `SERVICE` diffèrent alors.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - N'activez la segmentation qu'après avoir cartographié le trafic réel de l'application. Le module couvre la base de données, Redis, le DNS, les Google APIs et le LB ; tout le reste est bloqué — pour Listmonk, cela inclut **le SMTP vers votre fournisseur de messagerie** sur les ports 25, 465 ou 587, ce qui arrêterait l'envoi des campagnes. Non testé sur ce module.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 session_affinity                 = "ClientIP"
@@ -611,14 +611,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Attribuer à chaque réplica son propre disque persistant par blocs en basculant la charge de travail vers un StatefulSet, et prouver que les données survit au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en un StatefulSet avec un PVC HDD de 10 Gio · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod, et relire le marqueur depuis le pod de remplacement.
 **Durée :** 35 min · **Coût :** un disque persistant standard de 10 Gio par réplica (conservé jusqu'à ce que vous le supprimiez) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -635,7 +635,7 @@ enable_network_segmentation      = false
 n'écrit rien dans `/srv/appdata` ; le fichier marqueur ci-dessous est le vôtre. Le seul chemin dans lequel Listmonk
 écrit réellement est `/listmonk/uploads` (media) — voir *Explore further*.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -649,7 +649,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1000            # the Listmonk image runs as root (USER root), so this is not needed to write
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire avertit : `workload_type` et `stateful_pvc_enabled` ne peuvent pas être mis à jour en toute sécurité. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. ~10 minutes. Ensuite :
 
@@ -657,7 +657,7 @@ Le formulaire avertit : `workload_type` et `stateful_pvc_enabled` ne peuvent pas
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -675,20 +675,20 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- cat /srv/appdata/marker.txt   # 
 curl -s -o /dev/null -w "%{http_code}\n" "$URL/health"   # 200: still serving
 ```
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Pointez plutôt le disque vers le chemin des médias de Listmonk : `stateful_pvc_mount_path = "/listmonk/uploads"`. Le montage de bucket par défaut (Lab 14) cède alors sa place et les téléversements effectués sous **Campaigns → Media** sont conservés sur le disque et non dans le bucket. Vérifié dans un plan (plan), et non sur un site en cours d'exécution.
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue de concert avec les options de taille et de chemin associées si elles sont absentes.
 - Avec un plus grand nombre de réplicas, chaque pod du StatefulSet obtiendrait son **propre** PVC — le stockage par pod n'est pas du stockage partagé. Listmonk doit de toute façon rester à un seul réplica (Lab 4).
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` ne s'applique qu'au moment de la création sur un StatefulSet : le modifier ultérieurement s'applique en vert mais ne change rien.
 - Modifier `stateful_pvc_storage_class` par la suite n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans écart dans le plan (plan diff).
 - La classe par défaut est basée sur des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; passer l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un bogue du fournisseur). Le changement a généralement bien eu lieu : exécutez de nouveau **Update** sans modification ; l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = "Deployment"       # back to Deployment
@@ -704,14 +704,14 @@ stateful_fs_group              = 0
 
 Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). **Les PVC ne sont pas supprimés avec le StatefulSet** — supprimez-les pour éviter de continuer à payer : `kubectl delete pvc -n "$NS" -l app="$APP"` (ou `kubectl delete pvc data-$SERVICE-0 -n "$NS"`).
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** comprendre comment le module protège la disponibilité lors des perturbations volontaires, et pourquoi un Listmonk à réplica unique ne dispose pas de PodDisruptionBudget.
 
 **Vous allez :** confirmer qu'aucun PDB n'existe avec les valeurs par défaut · comprendre pourquoi · voir l'impact d'une mise à niveau de nœud sur une application à un seul pod.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -720,7 +720,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 **Un PDB nécessite au moins deux réplicas pour être utile.** Avec `pdb_min_available = "1"` et un seul réplica, un PDB autoriserait zéro perturbation volontaire et bloquerait chaque évacuation de nœud ainsi que chaque mise à niveau GKE. Le socle omet donc le PDB dès que `max_instance_count` vaut 1 — ce qui est toujours le cas sur Listmonk, car un deuxième réplica corrompt les identifiants d'API créés par l'utilisateur (Lab 4). Ainsi, `enable_pod_disruption_budget` est activé par défaut mais ne crée rien ici.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_pod_disruption_budget = true
@@ -729,11 +729,11 @@ pdb_min_available            = "1"
 
 Ce sont les valeurs par défaut ; il n'y a rien à modifier pour une application à réplica unique.
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 Aucun apply n'est nécessaire. Si vous lancez quand même un apply, rien n'est créé.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -742,30 +742,30 @@ kubectl get pdb -n "$NS"                                              # No resou
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.replicas}{" "}{.spec.strategy.type}{"\n"}'   # 1 RollingUpdate
 ```
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Lors d'une mise à niveau de nœud Autopilot, le pod unique est évacué et replanifié ; attendez-vous à une courte coupure pendant que le nouveau pod démarre et exécute ses étapes de démarrage. La stratégie de mise à jour étant `RollingUpdate`, un *déploiement* (rollout, mise à jour de version) ne présente pas cette coupure — le nouveau pod devient Ready avant que l'ancien ne s'arrête.
 - Planifiez vos campagnes en dehors de la fenêtre de maintenance du cluster si quelques minutes d'indisponibilité comptent.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - N'augmentez pas `max_instance_count` pour obtenir un PDB : le problème du cache des utilisateurs d'API (Lab 4) est pire qu'un redémarrage rapide.
 - Un `pdb_min_available` égal au nombre de répliques bloquerait toute évacuation ; le module refuse cette combinaison au moment du plan pour les applications qui effectuent un scale.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Rien à annuler.
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** comprendre les sondes de Listmonk et la vérification de santé de la Gateway qu'elles alimentent, puis ajouter une surveillance synthétique et basée sur des métriques sur un chemin valide.
 
 **Vous allez :** lire les sondes actives et la vérification de santé de la Gateway · identifier quelle variable de sonde est active sur ce module · créer un test de disponibilité (uptime check) sur le chemin de santé public de Listmonk · ajouter une règle d'alerte personnalisée.
 **Temps :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** la variable `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -778,7 +778,7 @@ Rien à annuler.
 
 Toutes deux utilisent par défaut **TCP** sur le port 9000. Leur champ `path` indique `/api/health`, mais une sonde TCP ignore le chemin — ce qui importe, car `/api/health` nécessite une authentification et répond par 403. Ne basculez aucune des deux sondes en HTTP sur ce chemin : kubelet marquerait le pod comme non prêt (unready) et la Gateway renverrait une erreur 503. Si vous souhaitez une sonde HTTP, utilisez `/health`, l'endpoint public de Listmonk. `uptime_check_config` est un contrôle HTTP et **utilise** bien son chemin, et sa valeur par défaut est également `/api/health` — un test de disponibilité laissé sur la valeur par défaut échouerait donc indéfiniment. Définissez-la sur `/health`.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 uptime_check_config = {
@@ -797,11 +797,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Un test de disponibilité et une règle d'alerte sont créés ; le pod n'est pas modifié. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -820,18 +820,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Basculez la sonde de vivacité en HTTP sur le chemin public et observez qu'elle devient une sonde `httpGet` et un contrôle de santé HTTP : `health_check_config = { enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 30, timeout_seconds = 5, period_seconds = 30, failure_threshold = 3 }`. Exécutez la sonde comme le ferait kubelet (Tâche 2, étape 3). Non testé sur ce module.
 - Un contrôle TCP prouve seulement qu'un service écoute sur le port 9000 ; le test de disponibilité sur `/health` prouve que Listmonk répond en HTTP sur l'ensemble du parcours.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Ne donnez jamais à une sonde le chemin `/api/health` avec le type `HTTP`.** Elle renvoie une erreur 403 : le pod ne devient jamais prêt (démarrage) ou redémarre en boucle (vivacité), et la Gateway renvoie 503.
 - Modifiez les sondes dans `health_check_config` et `startup_probe_config` sur ce module — il ne possède pas de variable `liveness_probe`.
 - Un `gcloud compute backend-services get-health` affichant `EMPTY` n'est pas informatif ; c'est la réponse HTTP à travers la Gateway qui constitue le signal.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/health" }
@@ -840,14 +840,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié, et un service annexe que l'application contacte via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs init (avec le remplacement à l'identique du job `db-init` par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un service annexe `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Temps :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -855,7 +855,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Oui | Tâches planifiées récurrentes déployées sous forme de CronJobs Kubernetes. |
 | `additional_services` | `[]` | **Non** | Déploiements Kubernetes supplémentaires aux côtés de l'application principale. La suppression d'une entrée dotée d'un persistent_volume entraîne la suppression de ce disque et de ses données. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -902,11 +902,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. Nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un rollout de l'application (qui intègre `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. Comptez environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -926,13 +926,13 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'wget -q -S -O /dev/null "$NGINX_
 # a 200 status line
 ```
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Retirez `execute_on_apply = true` de `lab-base` et relancez l'apply (modifiez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` force Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → chaîné → profond). Un cinquième niveau ou un cycle provoque l'échec du plan en nommant les jobs mal positionnés.
 - Définissez `suspend = true` sur le CronJob et vérifiez que `kubectl get cronjob` indique `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **en même temps** que le job intégré `db-init`. Un job portant le même nom **remplace** le job intégré et doit donc accomplir la même tâche.
 - Les jobs ne sont recréés que lorsque leur définition ou le script monté change ; un apply sans modification laisse les jobs terminés tranquilles.
@@ -940,7 +940,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'wget -q -S -O /dev/null "$NGINX_
 - Le job `db-init` crée le rôle et la base de données de Listmonk. Une liste sans ce job laisse un déploiement neuf sans utilisateur de base de données, empêchant Listmonk de démarrer. L'installation du schéma et l'initialisation des utilisateurs d'API ne sont pas des jobs — elles s'exécutent dans le script de démarrage du pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 initialization_jobs = []           # back to the module's own db-init
@@ -948,14 +948,14 @@ cron_jobs           = []
 additional_services = []
 ```
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son comportement, et comprendre comment sont configurés le pipeline Cloud Build déclenché par GitHub et le pipeline de promotion Cloud Deploy.
 
 **Ce que vous allez faire :** activer Binary Authorization et consulter la configuration du cluster ainsi que la stratégie du projet · constater que la stratégie par défaut ne bloque rien · parcourir les paramètres CI/CD et Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous possédez un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token) (`repo`, `admin:repo_hook`) ou une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -968,7 +968,7 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image conteneur pour Binary Authorization. Cela ne bloque rien en soi : la stratégie par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les vérifie et que la stratégie du projet exige des attestations. Ces deux éléments sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true
@@ -976,11 +976,11 @@ enable_binary_authorization = true
 # "ALWAYS_ALLOW" audits everything and blocks nothing
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour** (le formulaire avertit que ce paramètre n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La stratégie du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -995,7 +995,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la stratégie par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que lorsque la stratégie du projet exige des attestations **et** que le cluster vérifie les images. Ces deux éléments sont définis dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un token, vous configureriez :
 
@@ -1008,17 +1008,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** builder et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Une stratégie plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur de la stratégie, y compris pour les retours arrière.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La stratégie Binary Authorization est un **élément unique à l'échelle du projet** (singleton) : la durcir affecte l'ensemble des charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé lors du plan (plan time) — les releases proviennent exclusivement du pipeline.
 - Avec Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 enable_binary_authorization = false
@@ -1026,14 +1026,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** activer le montage NFS partagé, vérifier que les fichiers qu'il contient survivent au remplacement d'un pod, et observer comment le NFS modifie la stratégie de déploiement et fournit Redis.
 
 **Ce que vous allez faire :** activer le NFS sur un chemin de votre choix · écrire, redémarrer, lire · comparer `NFS_SERVER_IP` avec `REDIS_HOST` · voir la stratégie de mise à jour basculer vers `Recreate`.
 **Durée :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1045,7 +1045,7 @@ enable_binary_authorization = false
 
 **Listmonk n'utilise pas le partage.** Il conserve ses données dans PostgreSQL et écrit les médias dans `/listmonk/uploads`, que ce module rend durable en y montant par défaut le bucket `uploads` (Lab 14), et non un partage NFS. Le NFS est désactivé par défaut. L'activer relève de l'exercice technique — et constitue le prérequis du Lab 15, car l'hôte Redis par défaut est le serveur NFS. `nfs_instance_name` et `nfs_instance_base_name` nomment le serveur NFS à utiliser ou à créer ; ne les modifiez pas sur un socle `Services_GCP` (foundation).
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_nfs      = true
@@ -1053,11 +1053,11 @@ nfs_mount_path  = "/srv/shared"        # anywhere Listmonk does not already use
 nfs_volume_name = "lab-nfs-vol"
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (avertissement : `enable_nfs` n'est pas update-safe). Le modèle de pod (pod template) change, la stratégie de mise à jour devient `Recreate`, et le pod est remplacé — entraînant une courte interruption de service. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1077,17 +1077,17 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$R
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `enable_redis = true` sans `redis_host` alors que le NFS est désactivé : le plan échoue, car l'hôte Redis par défaut **est** le serveur NFS.
 - Avec `nfs_mount_path = "/listmonk/uploads"`, le montage de bucket par défaut (Lab 14) cède sa place et les médias sont conservés sur le partage à la place (vérifié dans un plan, pas sur un site en cours d'exécution). Le montage de bucket est la configuration par défaut et ne nécessite pas de NFS.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Montez le partage là où l'application **écrit réellement**. Un montage au mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seul un cycle écriture-redémarrage-lecture permet de le prouver.
 - Avec le NFS activé, chaque déploiement arrête l'ancien pod avant de démarrer le nouveau : les montées de version s'accompagnent d'une courte interruption de service qui n'existait pas auparavant.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_nfs      = false
@@ -1099,7 +1099,7 @@ La stratégie revient à `RollingUpdate`. Le fichier marqueur reste sur le parta
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** voir le bucket `uploads` du module monté là où Listmonk écrit ses médias, prouver qu'un fichier uploadé survit au remplacement d'un pod, et chiffrer les buckets avec une clé gérée par le client.
 
@@ -1108,7 +1108,7 @@ uploader une image dans Listmonk et la retrouver dans le bucket · remplacer le 
 charge toujours · activer éventuellement CMEK.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1130,7 +1130,7 @@ omis uniquement lorsque votre propre entrée, un partage NFS ou un disque persis
 les uploads sont alors conservés à cet endroit (vérifié dans un plan Terraform, pas sur un site en cours d'exécution). Ce lab montre le montage
 et le prouve.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 gcs_volumes = []                       # leave empty: the module mounts gcs-<service>-uploads at /listmonk/uploads by default
@@ -1140,12 +1140,12 @@ gcs_volumes = []                       # leave empty: the module mounts gcs-<ser
 L'image Listmonk s'exécute en tant que root, les options de montage par défaut suffisent donc pour écrire ; une application s'exécutant
 en tant qu'utilisateur non root aurait également besoin des options de montage `uid`/`gid`.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Rien à appliquer pour le montage : il est présent par défaut et le pod s'exécute déjà avec le sidecar GCS
 Fuse. Exécutez **Update** uniquement si vous avez activé CMEK. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 Le montage par défaut et le cycle upload-redémarrage-lecture ont été testés sur un site Listmonk GKE réel le 25 décembre 2026. L'option CMEK n'a pas été exécutée sur ce module.
 
@@ -1165,14 +1165,14 @@ kubectl rollout restart "$WL" -n "$NS" && kubectl rollout status "$WL" -n "$NS" 
 Rechargez **Media** et ouvrez l'image : elle doit toujours s'afficher. Testé sur un site réel le 25 décembre
 2026 : le fichier était toujours présent, identique, après un redémarrage et après un second apply.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Avec le code précédent, qui ne montait pas le bucket, les mêmes opérations d'upload et de redémarrage faisaient perdre le
   fichier : l'enregistrement du média survivait mais pas le fichier.
 - Avec `manage_storage_kms_iam = true`, vérifiez
   `gcloud storage buckets describe "gs://gcs-$SERVICE-uploads" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - L'ajout de vos propres entrées `gcs_volumes` conserve le montage par défaut. L'une de vos entrées montée sur
   `/listmonk/uploads` prend sa place, et les uploads vont alors dans votre bucket (vérifié dans un plan Terraform,
@@ -1187,7 +1187,7 @@ Rechargez **Media** et ouvrez l'image : elle doit toujours s'afficher. Testé su
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un
   socle `Services_GCP`, dont le registre partagé gère sa propre politique.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 gcs_volumes            = []
@@ -1199,14 +1199,14 @@ GCP ; une clé que vous avez créée reste (inutilisée) dans le projet.
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** pointer l'application vers un serveur Redis et comprendre exactement quelles variables le module injecte, avec et sans mot de passe.
 
 **Vous allez :** modifier le port Redis · définir `redis_auth` et voir `REDIS_URL` disparaître et `REDIS_AUTH` apparaître sous forme de secret.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun — l'étape 1 active également NFS, car l'hôte Redis par défaut est le serveur NFS et Listmonk est livré avec NFS désactivé.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1215,7 +1215,7 @@ GCP ; une clé que vous avez créée reste (inutilisée) dans le projet.
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis (par ex. '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification Redis. Laisser vide si non requis. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://host:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement simple et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe n'est jamais placé dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc la construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_redis = true
@@ -1224,11 +1224,11 @@ redis_port   = "6380"                      # visible change in the pod env
 redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Le secret explicit-secrets est mis à jour et le pod est remplacé (NFS impose la stratégie `Recreate`). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1247,17 +1247,17 @@ Comparez avec la ligne de base, où Redis est désactivé et où aucune variable
 la description `enable_redis` du module le précise. Considérez ce lab comme la lecture de la
 configuration injectée par le socle.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'est le bon paramètre pour les applications qui n'utilisent pas Redis.
 - Pointez `redis_host` vers l'adresse IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour utiliser un service Redis géré.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Une application qui lit `REDIS_URL` doit le construire elle-même une fois que `redis_auth` est défini, car le module cesse de composer une URL afin de ne pas y intégrer le mot de passe.
 - Pointer `redis_host` vers une adresse inexistante se déploie sans erreur et l'échec ne se produit qu'au sein de l'application. Lorsque la segmentation réseau (Lab 6) est activée, la NetworkPolicy autorise le trafic sortant (egress) vers l'hôte Redis configuré.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 enable_redis = false
@@ -1268,14 +1268,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** voir quels paramètres de base de données nomment réellement la base de données de Listmonk, ajouter des alias de variables d'environnement et exécuter une véritable rotation de mot de passe sans interrompre Listmonk.
 
 **Vous allez :** confirmer que `application_database_name`/`user` ne renomment rien · ajouter des variables d'environnement d'alias pour l'hôte, l'utilisateur, le nom et le port · activer la rotation automatique des mots de passe, la déclencher et confirmer que Listmonk se reconnecte.
 **Durée :** 40 min · **Coût :** faible (un job Cloud Run de rotation, un service de répartition et un déclencheur Eventarc) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1301,7 +1301,7 @@ redis_auth   = ""
 - `database_type` doit rester `POSTGRES_15` : le script de démarrage et le job `db-init` utilisent tous deux `psql`, et Listmonk ne prend en charge que PostgreSQL. `enable_mysql_plugins` et `mysql_plugins` ne s'appliquent pas ; Listmonk n'a besoin d'aucune extension PostgreSQL.
 - Listmonk n'a pas besoin des alias `DB_*` ; ceux ci-dessous illustrent uniquement le mécanisme. Laissez `db_password_env_var_name` vide : le nom propre que lui donne Listmonk, `LISTMONK_db__password`, contient un double underscore, que la synchronisation des secrets GKE rejette, et le script de démarrage associe de toute façon `DB_PASSWORD` à celui-ci.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 application_database_name      = "labgkedb"          # set to prove it is inert
@@ -1314,11 +1314,11 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 120
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Le pod bascule avec les nouvelles variables d'environnement ; le job de rotation, le répartiteur et le déclencheur sont créés. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1350,17 +1350,17 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: token rad-api:$TOKEN
 
 Les étapes `psql` du script de démarrage et Listmonk lui-même se connectent avec le nouveau mot de passe ; l'appel d'API lit la base de données.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - `database_type = "NONE"` avec `enable_cloudsql_volume = true` fait échouer le plan — lisez l'erreur, mais n'appliquez pas de `NONE` fonctionnel : Listmonk ne peut pas s'exécuter sans PostgreSQL.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours d'exécution.** Cela écrit une nouvelle version de secret tandis que la base de données conserve l'ancien mot de passe — chaque connexion échoue jusqu'à ce que `db-create` soit réexécuté. Utilisez plutôt la rotation.
 - Après une rotation, le pod conserve le mot de passe avec lequel il a démarré jusqu'à ce qu'il redémarre ; redémarrez après l'intervalle de synchronisation (l'étape ci-dessus s'en charge).
 - La rotation modifie **uniquement** le mot de passe de la base de données. Le mot de passe administrateur et le jeton `rad-api` sont des secrets distincts et ne font pas l'objet d'une rotation.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 application_database_name      = "listmonk"
@@ -1377,14 +1377,14 @@ La désactivation de la rotation supprime le job, le répartiteur et le déclenc
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Planifier l'exportation de la base de données, effectuer une sauvegarde à la demande et restaurer un fichier de sauvegarde dans la base de données.
 
 **Vous allez :** modifier la planification du CronJob de sauvegarde et la rétention · exécuter un export immédiat et trouver le fichier dans le bucket de sauvegarde · voir quel fichier une restauration lit.
 **Durée :** 25 min · **Coût :** faible (stockage dans le bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Rien ne prépare d'exemple de sauvegarde pour Listmonk.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1395,7 +1395,7 @@ La désactivation de la rotation supprime le job, le répartiteur et le déclenc
 | `backup_schedule` | `"0 2 * * *"` | Oui | Expression Cron pour la sauvegarde automatisée de la base de données. Laissez vide pour désactiver. (ex. : '0 2 * * *') |
 | `backup_retention_days` | `7` | Oui | Nombre de jours de conservation des fichiers de sauvegarde. (ex. : 7) |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
@@ -1404,11 +1404,11 @@ backup_retention_days = 21
 
 **Quel fichier une restauration lit.** L'importation lit `backup_file`, un nom de fichier brut dans `gs://gcs-$SERVICE-backups/` — sur ce module, il se présente sous la forme, par défaut `backup.sql`, de sorte que `enable_backup_import = true` restaure `gs://gcs-$SERVICE-backups/backup.sql`. Rien ne prépare ce fichier pour Listmonk ; consultez la section *Pour aller plus loin*. La sauvegarde couvre uniquement la base de données — abonnés, listes, campagnes, modèles et paramètres — et non les médias importés (Lab 14).
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour**. La planification du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1422,18 +1422,18 @@ kubectl wait --for=condition=complete job/lab-export-now -n "$NS" --timeout=600s
 gcloud storage ls -l "gs://gcs-$SERVICE-backups/"            # a new timestamped export
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Téléchargez l'export que vous venez de faire (`gcloud storage cp gs://gcs-$SERVICE-backups/<file> .`) et examinez son contenu.
 - **Restauration (à lire dans le code, non exécutée sur ce module).** Une sauvegarde s'effectue uniquement dans une base de données **vide** ; sur un site contenant déjà des données, l'importation s'arrête et ne modifie rien. Effectuez donc un second déploiement avec un autre `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom de fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis configurez `enable_backup_import = false`. Redémarrez le pod par la suite pour que le script de démarrage réapplique `app.root_url` et l'utilisateur `rad-api` aux lignes restaurées.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"* (contient déjà … tables, la sauvegarde n'a donc pas été restaurée), et la mise à jour échoue. Configurez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - `backup_file` est un nom de fichier, pas un URI `gs://`.
 - Supprimez votre job manuel par la suite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1443,14 +1443,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre importe · les exécuter en tant qu'utilisateur de l'application · lire les logs du Job prouvant l'ordre.
 **Durée :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à celui-ci.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1459,7 +1459,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1478,11 +1478,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job des scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été relancée sur ce module.
 
@@ -1494,18 +1494,18 @@ kubectl logs -n "$NS" job/"$SERVICE"-custom-sql-scripts --all-containers
 kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLETIONS 1/1
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez un script quelconque afin que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés en toute sécurité.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent quand root est nécessaire.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Les scripts s'exécutent dans l'ordre alphabétique des **noms de fichiers** ; préfixez-les par `01-`, `02-`…
 - Conservez vos tables séparées de celles de Listmonk : son installateur est propriétaire de ce schéma.
 - Les scripts doivent exister avant l'update ; un préfixe manquant fait en sorte que le Job ne trouve rien.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1517,14 +1517,14 @@ Supprimez ensuite le bucket préparé (la tâche 6 le liste également) : `gclou
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre l'équilibreur de charge Gateway API derrière lequel Listmonk s'exécute déjà, le déplacer vers votre propre domaine si vous en avez un, et contrôler son IP statique.
 
 **Vous allez :** inspecter la Gateway, le certificat et la sonde de santé créés par la ligne de base · éventuellement basculer vers votre propre domaine et observer les liens de Listmonk suivre ce changement · apprendre ce que fait le renommage de l'IP statique.
 **Durée :** 30 min · **Coût :** un équilibreur de charge d'application externe global et une IP statique globale — déjà inclus dans la ligne de base · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1534,7 +1534,7 @@ Supprimez ensuite le bucket préparé (la tâche 6 le liste également) : `gclou
 | `reserve_static_ip` | `true` | Oui | Provisionne une IP externe statique globale pour l'équilibreur de charge. Recommandé pour la production. |
 | `static_ip_name` | `""` | **Non** | Nom de l'adresse IP statique. Laissez vide pour générer automatiquement. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate
@@ -1544,11 +1544,11 @@ reserve_static_ip    = true
 
 **Ce sont les valeurs par défaut de Listmonk : la ligne de base s'exécute déjà derrière la Gateway** (tâche 1, étape 3), de sorte que les appliquer ne change rien. Utilisez ce lab pour inspecter la Gateway, puis soit la déplacer vers votre propre domaine (`application_domains = ["lists.example.com"]`, puis un enregistrement `A` pointant vers l'IP de la Gateway), soit, dans la section *Explore further*, la désactiver. Les liens publics de Listmonk suivent `GKE_SERVICE_URL` : le script de démarrage l'écrit dans `app.root_url` à chaque démarrage de pod.
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 Uniquement si vous définissez un domaine : **Update** (avertissement : `enable_custom_domain` n'est pas update-safe). La Gateway `$PREFIX-gateway`, HTTPRoute, `HealthCheckPolicy`, `GCPBackendPolicy` et l'IP globale `$SERVICE-gateway-ip` existent déjà ; un certificat pour votre domaine est ajouté. ~10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été relancée sur ce module.
 
@@ -1566,19 +1566,19 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $GKE_SERVICE_URL'          
 
 Après un changement de domaine, redémarrez le pod et vérifiez que la ligne de log `Setting app.root_url to …` mentionne le nouvel hôte.
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - **Confirmer qu'il n'y a pas de seconde porte.** `kubectl get svc "$SERVICE" -n "$NS"` montre `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé en tant que `ClusterIP`, de sorte que rien n'atteint les pods en contournant IAP ou Cloud Armor. `NodePort` n'est pas converti et ses ports de nœud ne sont pas derrière la Gateway — évitez-le avec IAP ou Cloud Armor.
 - **Désactiver la Gateway** avec `enable_custom_domain = false` : le Service devient un véritable `LoadBalancer` avec sa propre IP et `GKE_SERVICE_URL` suit la nouvelle adresse au prochain démarrage du pod. Les liens `app.root_url` de Listmonk le suivent lors de ce démarrage, et les navigateurs y accèdent en HTTP simple — non testé sur ce module.
 - **Renommage de l'IP statique (non update-safe) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat et nouvelle URL publique pour Listmonk.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Changer l'adresse publique déplace l'URL propre de Listmonk avec elle. Les liens de désabonnement, d'acceptation (opt-in) et d'archivage dans les e-mails **déjà envoyés** pointent vers l'ancienne adresse et cessent de fonctionner.
 - Utilisez la forme avec des **tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec des points résout également mais n'a pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_domain = true
@@ -1591,14 +1591,14 @@ C'est la ligne de base. Si vous avez désactivé la Gateway, la réactiver crée
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes désignés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est obsolète) ; la Gateway active (`enable_custom_domain = true` du lab 19, ou `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les vérifications au moment du plan (plan-time) de l'étape 2 se déclenchent sans elle.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1609,13 +1609,13 @@ C'est la ligne de base. Si vous avez désactivé la Gateway, la réactiver crée
 | `iap_oauth_client_secret` | `""` | Oui | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Oui | E-mail de support affiché sur l'écran de consentement OAuth. Requis lorsque enable_iap est défini sur true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (API et services → Écran de consentement OAuth) : configurez-le (type *Internal* si votre projet est dans une organisation, sinon *External*), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (API et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1630,7 +1630,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client et le secret : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* (Lorsque enable_iap est défini sur true, iap_oauth_client_id et iap_oauth_client_secret doivent tous deux être fournis. Sans identifiants, IAP est désactivé silencieusement et l'application est exposée sans authentification.) — ainsi que la vérification associée pour une identité autorisée. Remplissez-les ensuite et faites un **Update**. Environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1644,18 +1644,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous arrivez sur la propre page de connexion de Listmonk. Un utilisateur ne figurant pas sur la liste voit une page d'accès refusé par IAP.
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - **IAP bloque également les liens d'abonné.** Les liens d'abonnement, de désabonnement et d'archivage dans les e-mails, ainsi que le formulaire d'abonnement public, passent tous par la Gateway. Par conséquent, les abonnés qui ne figurent pas sur la liste se voient refuser l'accès par IAP. Les intégrations appelant l'API avec le jeton `rad-api` ne possèdent pas non plus d'identité Google. IAP convient à un Listmonk interne, et non à un outil qui envoie des e-mails au public.
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés en même temps.)
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est active, un Service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir le guide *Explore further* du lab 19) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il ouvre donc également d'autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisation vide est refusée au moment du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_iap              = false
@@ -1669,14 +1669,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un pare-feu applicatif (WAF) Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la Gateway avec un certificat `nip.io` même sans le lab 19) · trouver la stratégie associée au service backend de la Gateway · voir les sondes d'attaques SQLi/XSS passer de 200 à 403 · activer Cloud CDN hors bande (out-of-band).
 **Durée :** 35 min (propagation des règles ~5 à 10 min) · **Coût :** une stratégie Cloud Armor (frais mensuels + par règle) et l'équilibreur de charge mondial · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1685,7 +1685,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et attache toujours son propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune stratégie n'est attachée. |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur le backend Ingress de GKE. S'applique uniquement lorsque enable_custom_domain est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 ```hcl
 enable_cloud_armor = true
@@ -1693,11 +1693,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Update** (avertissement : `enable_cloud_armor` n'est pas sécurisé contre les mises à jour). Si la Gateway n'était pas déjà active (lab 19 annulé), elle est créée maintenant avec un certificat `nip.io`, et l'IP de l'équilibreur de charge régional est libérée. Environ 10 minutes, plus le temps de génération du certificat.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1727,19 +1727,19 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-18}
+#### Pour aller plus loin {#explore-further-18}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/health"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles du WAF.
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - Les règles mettent **5 à 10 minutes** à se propager ; un code 200 immédiat sur une sonde d'attaque ne signifie pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de stratégie — seule la stratégie propre au module est toujours attachée.
 - Armor protège uniquement la Gateway. Une IP L4 externe restante sur le Service (*Explore further* du lab 19) n'est pas protégée.
 - Un paramètre CDN que vous ajoutez hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors d'une réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_cloud_armor = false
@@ -1749,7 +1749,7 @@ enable_cdn         = false
 
 La stratégie est détachée et supprimée ; si aucune autre fonctionnalité des groupes 19 à 21 ne maintient la Gateway, celle-ci est supprimée et une adresse IP d'équilibreur de charge régional est à nouveau réservée (relisez `LB_IP`).
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module crée — ou refuse honnêtement de créer — un périmètre VPC Service Controls.
 
@@ -1915,7 +1915,7 @@ Consultez la section *Configuration Pitfalls* (Pièges de configuration) du Guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône **Trash** (Corbeille) (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD « oublie » ainsi le déploiement). Cela supprime tout ce que le module a créé : la charge de travail
 Kubernetes et l'espace de noms, la base de données et l'utilisateur, les secrets Secret Manager, les buckets GCS,
@@ -1949,7 +1949,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
 
 ---
 
-### Listmonk-specific notes for Tasks 3–6 {#listmonk-specific-notes-for-tasks-36}
+### Notes propres à Listmonk pour les tâches 3 à 6 {#listmonk-specific-notes-for-tasks-36}
 
 - **Mise à niveau de Listmonk.** Définissez `application_version` sur une version plus récente (Lab 3). Le script
   de démarrage met à niveau la base de données au démarrage du nouveau pod. Une mise à niveau ne peut pas être annulée sans
@@ -1967,7 +1967,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
   campagnes —, ainsi que le bucket `uploads`. Effectuez d'abord un export (Lab 17) et copiez les médias :
   `gcloud storage cp -r "gs://gcs-$SERVICE-uploads" ./listmonk-uploads`.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne sont jamais affichés sur le formulaire ; la plateforme les définit.
 
@@ -2001,7 +2001,7 @@ Ceux-ci ne sont jamais affichés sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré. Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget temporel pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB, et non du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, donc le premier job après une période d'inactivité attend qu'un nœud soit approvisionné et cette attente est déduite de ce budget avant que tout travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le socle (Foundation) ; main.tf ne le transmet pas, donc la valeur par défaut propre à App_GKE s'applique — le même modèle inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

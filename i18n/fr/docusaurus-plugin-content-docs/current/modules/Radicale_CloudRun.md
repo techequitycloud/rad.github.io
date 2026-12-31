@@ -321,7 +321,7 @@ partagée avec la variante GKE est décrite dans **[Radicale_Common](Radicale_Co
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Radicale sur Cloud Run](../labs/Radicale_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Radicale sur GKE Autopilot](Radicale_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

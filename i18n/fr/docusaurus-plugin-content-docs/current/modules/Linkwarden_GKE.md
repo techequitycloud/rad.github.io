@@ -124,7 +124,7 @@ Les pods Linkwarden sont planifiés sur Autopilot, qui facture le CPU et la mém
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment fonctionnent Autopilot, l'autoscaling et le cycle de vie des charges de travail.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Linkwarden stocke toutes les données de l'application (favoris, collections, étiquettes, utilisateurs, métadonnées d'archives) dans une instance gérée Cloud SQL for PostgreSQL 15. Le sidecar cloud-sql-proxy (activé via `enable_cloudsql_volume = true`) écoute sur `127.0.0.1` ; le point d'entrée cloud s'y connecte `DATABASE_URL` avec `sslmode=disable`. Lors du premier déploiement, un job d'initialisation crée la base de données de l'application et l'utilisateur ; Linkwarden exécute ensuite son propre `prisma migrate deploy` à chaque démarrage de conteneur.
 
@@ -178,7 +178,7 @@ Le service est exposé via un service Kubernetes `LoadBalancer` doté d'une IP s
 
 Consultez [App_GKE](App_GKE.md).
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les logs des conteneurs affluent vers Cloud Logging ; les métriques de GKE et de Cloud SQL affluent vers Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des règles d'alerte facultatifs.
 
@@ -346,7 +346,7 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 Pour le comportement du socle mentionné tout au long de ce document — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images — consultez **[App_GKE](App_GKE.md)**. La configuration applicative spécifique à Linkwarden partagée avec la variante Cloud Run est décrite dans **[Linkwarden_Common](Linkwarden_Common.md)**.
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Linkwarden sur GKE Autopilot](../labs/Linkwarden_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [Linkwarden sur Google Cloud Run](Linkwarden_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

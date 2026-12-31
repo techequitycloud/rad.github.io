@@ -91,7 +91,7 @@ catalogue Google) :
   séparé à administrer, donc l'écart ici est principalement le stockage et la
   commodité opérationnelle plutôt que l'entretien de la base de données.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Karakeep s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir (une pause entre deux cours, un creux saisonnier ou tout simplement l'incertitude quant à votre besoin le mois prochain), c'est la meilleure option, et elle ne coûte presque rien.
 
@@ -152,7 +152,7 @@ source avant de vous fier à un chiffre.
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Karakeep s'exécute en tant que charge de travail web Next.js, associée à un Service sidecar Meilisearch obligatoire pour la recherche. Contrairement à la plupart des applications de ce catalogue, elle n'utilise **aucune base de données relationnelle externe** — tout l'état réside dans une base de données SQLite intégrée ainsi que dans les fichiers téléchargés sur le volume NFS partagé de la plateforme :
 
@@ -249,7 +249,7 @@ Deux secrets sont générés automatiquement : `NEXTAUTH_SECRET` et `MEILI_MASTE
 
 ---
 
-## 3. Karakeep Application Behaviour {#3-karakeep-application-behaviour}
+## 3. Comportement de l'application Karakeep {#3-karakeep-application-behaviour}
 
 - **Pas de job de configuration de base de données au premier déploiement.** Karakeep gère son propre schéma SQLite en interne au démarrage.
 - **La recherche dépend de l'accessibilité du sidecar.** Si le service Meilisearch ne parvient pas à démarrer, la recherche cesse silencieusement de fonctionner, tandis que l'ajout de favoris continue.
@@ -264,7 +264,7 @@ plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour
 Karakeep sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec son comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -273,7 +273,7 @@ Karakeep sont listés ; toutes les autres entrées sont héritées de
 | `registration` | `auto` | Qui peut créer un compte. `auto` : fermé sur un nouveau site, inchangé sur un site existant. `closed` : personne ne s'inscrit. `open` : toute personne connaissant l'adresse. |
 | `admin_email` | `admin@example.com` | Adresse du premier compte. Utilisé une seule fois ; définissez la vôtre. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -297,7 +297,7 @@ Karakeep sont listés ; toutes les autres entrées sont héritées de
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sortie | Description |
 |---|---|
@@ -311,7 +311,7 @@ Karakeep sont listés ; toutes les autres entrées sont héritées de
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

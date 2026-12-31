@@ -78,7 +78,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Coder s'exécute sous la forme d'un unique binaire Go (`coder server`) dans un conteneur sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -125,7 +125,7 @@ Coder s'exécute comme un service Cloud Run v2 avec un CPU toujours alloué et u
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Coder stocke l'ensemble des données — utilisateurs, organisations, modèles, état des espaces de travail, file d'attente des jobs de provisionnement et clés de signature — dans une instance Cloud SQL pour PostgreSQL 15 managée. Le service se connecte via une IP privée avec `sslmode=require` (le DSN au format URL de Coder ne peut pas transporter le chemin de socket Unix) ; le job `db-init` crée la base de données applicative et le rôle lors du premier apply.
 
@@ -200,7 +200,7 @@ Les logs de conteneur (structurés, vers STDOUT) sont acheminés vers Cloud Logg
 
 ---
 
-## 3. Coder Application Behaviour {#3-coder-application-behaviour}
+## 3. Comportement de l'application Coder {#3-coder-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job `db-init` (`postgres:15-alpine`) se connecte en tant que superutilisateur `postgres` et crée de manière idempotente le rôle Coder (`LOGIN CREATEDB`), crée la base de données, accorde tous les privilèges et réattribue la propriété du schéma `public` au rôle de l'application (les migrations de Coder y créent tous les objets). Le job s'exécute à chaque apply et peut être relancé en toute sécurité.
 - **Exécution des migrations au démarrage.** Coder applique ses propres migrations de schéma à chaque démarrage de `coder server` — les mises à niveau de version ne nécessitent aucune étape de migration manuelle. Le premier démarrage sur une base de données vide prend plus de temps ; la sonde de démarrage (startup) autorise jusqu'à environ 8 minutes avant d'abandonner.
@@ -244,7 +244,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -302,7 +302,7 @@ Comportement standard d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). E
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -339,7 +339,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -369,7 +369,7 @@ Retournées lors d'un déploiement réussi — le moyen le plus rapide de locali
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 Les validations au moment du plan dans `validation.tf` permettent de détecter en amont les pires combinaisons : ordre min/max des instances, Redis sans hôte, moteurs autres que PostgreSQL, et un sidecar proxy Cloud SQL avec `database_type = "NONE"`.
 

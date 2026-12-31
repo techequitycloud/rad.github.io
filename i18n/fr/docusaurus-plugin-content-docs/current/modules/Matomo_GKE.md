@@ -76,7 +76,7 @@ L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre p
 - **Conservez vos données d'abord.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, pensez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions), pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont restitués au formateur.
 - **Environnements gérés (Managed Environments), pour les sociétés de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il alimente, et règle directement avec le client. Si le portefeuille s'épuise, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire remet le projet et les déploiements deviennent ceux du client.
@@ -87,7 +87,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud issus de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits journaliers issus de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration et ce qu'il advient des objets Cloud Storage sans suppression différée (soft delete). Les prix changent ; consultez chaque source avant de vous fier à un chiffre.
 
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Matomo s'exécute en tant que charge de travail Web PHP/Apache unique construite à partir de l'image officielle Matomo avec le script de démarrage de ce module. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -137,7 +137,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Matomo workload {#a-gke-autopilot--the-matomo-workload}
+### A. GKE Autopilot — la charge de travail Matomo {#a-gke-autopilot--the-matomo-workload}
 
 Les pods Matomo sont planifiés sur Autopilot, qui facture le processeur et la mémoire
 que les pods demandent réellement. Étant donné que la charge de travail s'appuie sur NFS, le déploiement (Deployment) utilise la
@@ -157,7 +157,7 @@ volume NFS et la même base de données partagée, provoquant un interblocage).
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type
 de charge de travail (Deployment vs StatefulSet) sont gérés.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 Matomo stocke toutes les données analytiques (sites, visites, tables de logs, rapports, utilisateurs)
 dans une instance Cloud SQL pour MySQL 8.0 gérée. Les pods l'atteignent via le
@@ -179,7 +179,7 @@ Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Man
 mot de passe se trouvent tous dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour
 le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
 
-### C. Cloud Storage & file persistence {#c-cloud-storage--file-persistence}
+### C. Cloud Storage et persistance des fichiers {#c-cloud-storage--file-persistence}
 
 Un bucket **Cloud Storage** dédié (suffixe par défaut `data`) est provisionné
 automatiquement et l'accès est accordé au compte de service de la charge de travail. Par ailleurs,
@@ -212,7 +212,7 @@ projetés dans les pods via le pilote Secret Store CSI.
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing
 (`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse
@@ -229,7 +229,7 @@ activé.
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails
 de l'IP statique.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods vont vers Cloud Logging ; les métriques GKE et Cloud SQL vont vers
 Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels sont disponibles.
@@ -243,7 +243,7 @@ Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques 
 
 ---
 
-## 3. Matomo Application Behaviour {#3-matomo-application-behaviour}
+## 3. Comportement de l'application Matomo {#3-matomo-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute un script en utilisant
   `mysql:8.0-debian`. Il se connecte à Cloud SQL (via la socket du sidecar Auth Proxy,
@@ -286,13 +286,13 @@ Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls
 les paramètres spécifiques ou notables pour Matomo sont répertoriés ; chaque autre saisie est héritée
 de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -300,7 +300,7 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 | `application_version` | `6-apache` | Tag de l'image officielle Matomo sur laquelle baser le build. `6-apache` est le Matomo 6 le plus récent, `5-apache` le Matomo 5 le plus récent. |
 | `allow_matomo_major_upgrade` | `false` | Permet à un site existant de passer à la version majeure suivante de Matomo. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -315,7 +315,7 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 | `upload_max_filesize` | `64M` | Téléversement unique maximal (par ex. importation de fichier de log). Doit être ≤ `post_max_size`. |
 | `post_max_size` | `64M` | Taille maximale du corps POST. Doit être ≥ `upload_max_filesize`. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -323,21 +323,21 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 | `workload_type` | `null` → `Deployment` | Déploiement (basé sur NFS, stratégie `Recreate`). |
 | `session_affinity` | `ClientIP` | Routage persistant (sticky routing) pour qu'un client atteigne le même pod. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` | TCP `/`, délai de 30 s, période de 15 s, 40 échecs (~10,5 min) | Surcharges spécifiques à Matomo avec un seuil généreux pour le premier amorçage de la population NFS + connexion DB. |
 | `liveness_probe` | HTTP `/`, délai de 300 s, période de 60 s, 3 échecs | Confirme qu'Apache/PHP dessert les requêtes (200 une fois Matomo installé). |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | NFS est activé par défaut afin que `config.ini.php`, les plugins et les ressources générées persistent et soient partagés. |
 | `nfs_mount_path` | `/var/www/html` | Racine Web (document root) de Matomo ; le script de démarrage copie Matomo vers un volume vide. |
 
-### Group 15 — Redis {#group-15--redis}
+### Groupe 15 — Redis {#group-15--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -345,7 +345,7 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 | `redis_host` | `""` | Laisser vide pour utiliser par défaut l'IP Redis co-hébergée du serveur NFS ; définir explicitement pour Memorystore. |
 | `redis_port` | `6379` | Port Redis standard. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -353,7 +353,7 @@ de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standa
 | `application_database_name` | `matomo` | Nom de la base de données, injecté en tant que `MATOMO_DATABASE_DBNAME`. Immuable après le premier déploiement. |
 | `application_database_user` | `matomo` | Utilisateur de la base de données de l'application, injecté en tant que `MATOMO_DATABASE_USERNAME` ; mot de passe généré automatiquement dans Secret Manager. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -364,7 +364,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide
 de localiser et d'explorer les ressources en cours d'exécution.
@@ -398,7 +398,7 @@ de localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service
 > dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -441,7 +441,7 @@ décrite dans **[Matomo_Common](Matomo_Common.md)**.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Matomo sur GKE Autopilot](../labs/Matomo_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Matomo sur Google Cloud Run](Matomo_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

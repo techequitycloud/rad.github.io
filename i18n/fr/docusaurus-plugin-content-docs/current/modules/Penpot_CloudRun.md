@@ -825,7 +825,7 @@ Toutes les variables configurables par l'utilisateur, triées par groupe d'UI pu
 
 ## Destruction des ressources {#destroying-resources}
 
-### Known Deletion Issue: Serverless IPv4 Address Release {#known-deletion-issue-serverless-ipv4-address-release}
+### Problème de suppression connu : libération de l'adresse IPv4 serverless {#known-deletion-issue-serverless-ipv4-address-release}
 
 Lors de la destruction d'un déploiement Cloud Run, vous pouvez rencontrer une erreur similaire à :
 

@@ -160,7 +160,7 @@ entre les envois de messages.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et
 la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Gotify stocke toutes les données de l'application (messages, applications, clients, utilisateurs) dans une instance Cloud SQL for PostgreSQL 15 gérée. Le service se connecte en mode privé via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application ; Gotify applique ensuite son propre schéma via l'auto-migration GORM lors du premier démarrage.
 
@@ -339,7 +339,7 @@ spécifiques ou notables pour Gotify sont listés ; toutes les autres entrées s
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration Cloud Build / Cloud Deploy standard pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -374,9 +374,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixé — Gotify utilise PostgreSQL géré. |
 | `application_database_name` | `gotify` | Nom de la base de données. Immuable après le premier déploiement. |
@@ -421,11 +421,11 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Obtenues lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |

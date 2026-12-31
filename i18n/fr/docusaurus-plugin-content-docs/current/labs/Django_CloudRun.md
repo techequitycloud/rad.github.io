@@ -63,7 +63,7 @@ Ce lab a été assemblé à partir de tests du code du socle partagé et de dép
 - Reconnaître les paramètres affichés par ce module mais non utilisés.
 - Exploiter, observer, dépannage et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de déployer cela vous-même au préalable — la plateforme détecte automatiquement si le module existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée** (billing enabled).
@@ -82,7 +82,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les données indiquées par le lab et validez. La mise à jour exécute le même pipeline de plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Sécurité des mises à jour.** Les champs signalés comme sécurisés pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** génère un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -93,7 +93,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Django (Cloud Run)** dans la liste des modules de la plateforme (**Platform Modules**), et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue de confirmation du déploiement (**Deployment Confirmation**) et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, terminez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -121,7 +121,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Django est actif :
 
@@ -168,16 +168,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Django sous son propre compte de service avec le moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -187,7 +187,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -197,11 +197,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -227,20 +227,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` a posteriori réaffecte chaque job et le service ; effectuez cette opération lors d'une période calme. Le vider remet Django sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -256,14 +256,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre une montée de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -272,7 +272,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 | `application_description` | see `variables.tf` | Yes | Brève description de l'objectif de l'application. Remplit le champ de description du service Cloud Run et la documentation de la plateforme. (ex. : 'Django Application - High-level Python Web framework') |
 | `application_version` | `"latest"` | Yes | Tag de version appliqué à l'image conteneur et utilisé pour le suivi du déploiement. Incrémentez cette valeur pour déclencher la construction d'une nouvelle image et une révision. (ex. : 'v1.0.0', 'latest', 'stable') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Django (lab)"                  # free text, safe to change any time
@@ -280,13 +280,13 @@ application_description  = "Django module lab walkthrough"
 application_version      = "lab-1"                         # was latest — forces a new build + revision
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version exécute Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Rien n'est détruit.
 
 Dans ce module, `application_version` n'est qu'un **tag** d'image : le Dockerfile est construit à partir de la même configuration Django quelle que soit la valeur, et rien ne lie une version de Django à celle-ci (`requirements.txt` demande `Django>=5.0,<6.0`). Une nouvelle valeur reconstruit donc le même code sous un nouveau tag, ce qui en fait un moyen pratique de forcer un nouveau build.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -310,30 +310,30 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 Django répond toujours à `curl -s "$SERVICE_URL/health/"` avec `{"status": "ok"}` sur la nouvelle révision.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et réappliquez : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute à partir du tag. Lisez plutôt le **digest** de l'image à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche pas d'avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; un changement crée un service, une base de données, des buckets et des secrets flambant neufs, tout en rendant les anciens orphelins ou en les détruisant.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Django Application"` et la description par défaut. Laissez `application_version` à la valeur incrémentée (revenir à `latest` déclenche un autre build), ou remettez-la comme avant si vous préférez.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Django, supprimer les démarrages à froid et déployer en toute sécurité avec le fractionnement du trafic.
 
 **Vous allez :** augmenter le processeur et la mémoire · maintenir une instance active · autoriser une deuxième instance · étiqueter et fractionner le trafic entre les révisions · voir quels champs d'exécution sont en direct.
 **Durée :** 30–40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance active en permanence ; avec le processeur basé sur les requêtes, vous payez sa mémoire lorsqu'elle est inactive et le processeur uniquement pendant les requêtes · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -359,7 +359,7 @@ Restaurez `application_display_name = "Django Application"` et la description pa
 **Remarques spécifiques au module.** Le processeur et la mémoire sont définis via un seul objet, `container_resources` ; ce wrapper ne possède pas de champs `cpu_limit`/`memory_limit` séparés ni de champ `cpu_always_allocated`, le processeur est donc toujours basé sur les requêtes ici. Cela convient au projet d'exemple, qui ne comporte aucun travail en arrière-plan.
 `container_build_config` est appliqué par-dessus les propres paramètres de build de la configuration Django (le Dockerfile dans le répertoire `scripts` de la configuration Django) ; laissez-le sur `{ enabled = true }` à moins de pointer le build vers votre propre code Django. `container_image` (l'image `hello` de Cloud Run) n'est utilisé qu'avec `container_image_source = "prebuilt"`.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 container_resources = { cpu_limit = "2000m", memory_limit = "1Gi" }   # 2 vCPU for heavier views
@@ -370,11 +370,11 @@ service_labels      = { tier = "web" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -391,7 +391,7 @@ ainsi que votre étiquette et votre annotation. Confirmez ensuite qu'une instanc
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec une balise stable pour chacune :
 
@@ -411,7 +411,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health/"
 - **Processeur basé sur les requêtes avec une instance active.** Avec `min_instance_count = 1`, l'instance reste active mais le processeur est bridé entre les requêtes. Le projet d'exemple n'effectue aucun travail en dehors d'une requête, cela ne génère donc aucun coût notable. Si vous ajoutez du travail en arrière-plan (Celery, un planificateur intégré), ce wrapper ne peut pas lui fournir un processeur permanent — exécutez-le plutôt sous forme de job planifié (Lab 13).
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` doit rester supérieur ou égal à 512Mi : Cloud Run de 2e génération refuse toute valeur inférieure.
 - `container_port` doit rester à 8080 — la commande Gunicorn de l'image effectue la liaison sur `0.0.0.0:8080`.
@@ -420,7 +420,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health/"
 - `min_instance_count = 1` est ce qui rend le test de disponibilité du Lab 14 possible ; revenir à 0 supprime le test de disponibilité.
 - Augmenter `max_instance_count` au-delà de 1 est sans risque pour le projet d'exemple : les sessions sont stockées dans la base de données (par défaut dans Django) et la configuration d'exemple ne prévoit aucun état en mémoire. Les médias téléchargés se trouvent sur le partage NFS commun, de sorte que chaque instance voit les mêmes fichiers.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 container_resources  = { cpu_limit = "1000m", memory_limit = "512Mi" }
@@ -439,14 +439,14 @@ La restauration (revert) crée une révision supplémentaire et permet à nouvea
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Django et exiger une connexion Google avant que quiconque ne voie Django.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -456,7 +456,7 @@ La restauration (revert) crée une révision supplémentaire et permet à nouvea
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'user:email@example.com' ou 'serviceAccount:sa@project.iam.gserviceaccount.com'. Les utilisateurs doivent posséder un compte Google. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés à accéder à l'application via l'IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'group:name@example.com'. Préférable aux utilisateurs individuels pour la gestion des accès au niveau d'une équipe. Au moins l'un des paramètres iap_authorized_users ou iap_authorized_groups doit être spécifié lorsque l'IAP est activé. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe nécessaire) :
 
@@ -465,11 +465,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -482,7 +482,7 @@ curl -s "$SERVICE_URL/health/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/health/` renvoie 200.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -499,13 +499,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/hea
 - **Barrières de sécurité, sans marque :** définissez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. Le plan échoue avant qu'un quelconque changement ne soit effectué. C'est voulu : l'activation de l'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Django inaccessible à tout le monde.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Django (par exemple le SMTP) via Cloud NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais signifient des choses différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'invoker manquante ; le 404 propre à Django = mauvais chemin.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 - L'IAP ajoute une connexion Google en amont de Django ; la propre connexion de Django (le cas échéant) s'applique toujours en aval.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -522,14 +522,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -539,7 +539,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est requise. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours, '7776000s' pour 90 jours) |
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes, après la création ou la mise à jour d'un secret, avant de procéder aux opérations dépendantes. Permet à la réplication globale de Secret Manager de se terminer avant que l'application n'essaie de lire la valeur du secret. Augmentez cette valeur si les déploiements échouent avec des erreurs de secret introuvable. Plage valide : 0 à 300. (par ex., 30) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -561,11 +561,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -588,25 +588,25 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de la base de données, en lancer une à la demande et restaurer un dump dans la base de données.
 
@@ -680,7 +680,7 @@ Si vous avez exécuté une restauration, définissez `enable_backup_import = fal
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
@@ -762,14 +762,14 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le propre bucket `gcs-$SERVICE-data` du module.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -785,7 +785,7 @@ serveur NFS : `nfs_instance_name` cible une VM NFS existante par son nom au lieu
 `nfs_instance_base_name` nomme la VM intégrée créée uniquement lorsqu'aucun serveur NFS `Services_GCP` n'existe.
 Sur un socle `Services_GCP`, laissez les deux sur leurs valeurs par défaut ; ce lab ne les modifie pas.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue bruyamment :
 
@@ -802,11 +802,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -819,17 +819,17 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` : la configuration Django installe déjà `pg_trgm`, c'est donc une opération sans effet (no-op) — essayez une autre extension pour voir quelles instructions nécessitent `use_root = true`.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
@@ -838,7 +838,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; fait
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Django derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application web,
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -848,7 +848,7 @@ Django sur un nom d'hôte `nip.io` automatique · prouver que les sondes XSS et 
 le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -860,7 +860,7 @@ le CDN.
 | `delete_untagged_images` | `true` | Oui | Lorsque défini sur true, supprime automatiquement les images de conteneur non étiquetées (couches orphelines et artefacts de build intermédiaires) du référentiel Artifact Registry créé de manière intégrée. N'affecte que les images associées au nom d'application de ce déploiement — les autres images du même référentiel ne sont pas touchées. (ex. : true)  REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée. Dans un déploiement de socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à 30 (valeur de Services_GCP). |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées du référentiel Artifact Registry créé de manière intégrée. Les images comprises dans le décompte max_images_to_retain sont toujours conservées quel que soit leur âge. N'affecte que les images associées au nom d'application de ce déploiement — les autres images du même référentiel ne sont pas touchées. Définissez sur 0 pour désactiver la suppression basée sur l'âge. (ex. : 30)  REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée. Dans un déploiement de socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à 30 (valeur de Services_GCP). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -869,13 +869,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -901,7 +901,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health/"                 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles
 comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE et un blocage basé sur le taux, et les deux URL de sonde renvoient **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `django.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["django.<your-domain>"]`. Surveillez le certificat avec
@@ -912,7 +912,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
   lors de requêtes répétées (WhiteNoise sert les fichiers statiques de l'admin depuis l'image).
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -922,7 +922,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -939,7 +939,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et un point de montage GCS Fuse, et prouver que les fichiers enregistrés par Django sous `MEDIA_ROOT` surviennent après une nouvelle révision (survivent à une nouvelle révision).
 
@@ -1129,7 +1129,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rota
 
 ---
 
-### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
+### Lab 13 — Tâches cron, services additionnels et sidecars (Groupe 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
 
 > **Objectif :** exécuter des tâches planifiées en parallèle de Django en tant que job Cloud Run déclenché par Cloud Scheduler.
 
@@ -1310,14 +1310,14 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module indique à Django concernant Redis, et confirmer que l'exemple de projet ne l'utilise pas.
 
 **Ce que vous allez faire :** lire les variables Redis injectées · changer le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1328,7 +1328,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 **Ce que Django fait avec Redis : rien.** Les descriptions promettent Redis comme backend de session et de cache de Django, mais le fichier `settings.py` de l'exemple ne configure ni `CACHES` ni `SESSION_ENGINE`, et aucun client Redis n'est installé dans l'image — les sessions utilisent la base de données et le cache est celui par défaut de Django par processus. Activer Redis injecte des variables que rien ne lit. Pour l'utiliser, ajoutez `django-redis` (ou le cache Redis intégré de Django) à votre propre code et lisez `REDIS_URL`.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1336,11 +1336,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1358,17 +1358,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a aucun hôte vers lequel se replier.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application qui ne peut pas se connecter tandis que le déploiement réussit.
 - Laissez `enable_redis = false` (la valeur par défaut) à moins que votre propre code Django ne lise ces variables.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1380,14 +1380,14 @@ Les variables Redis et le secret d'authentification sont supprimés.
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1397,7 +1397,7 @@ Les variables Redis et le secret d'authentification sont supprimés.
 | `organization_id` | `""` | Oui | ID d'organisation numérique ; requis pour les projets imbriqués dans des dossiers. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud (Cloud Audit Logs) détaillés pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de l'événement ADMIN_WRITE par défaut. Recommandé pour les environnements sensibles en matière de conformité. Augmente le volume des journaux et les coûts de stockage Cloud Logging associés. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1408,11 +1408,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1435,16 +1435,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de sa première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1609,7 +1609,7 @@ Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les défin
 | `sql_instance_base_name` | `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | `""` | **Non** | Cible une instance spécifique au lieu d'effectuer une découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

@@ -81,7 +81,7 @@ jamais une session de lab ou un projet client).
   rotation des secrets — Cloud SQL, Secret Manager et la surveillance de RAD
   couvrent cela pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage phare d'un projet géré par RAD : cela ne coûte absolument rien lorsqu'il est en pause.
 La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet — conformément à la suppression douce (soft delete) récupérable de 30 jours propre à Google. Contrairement à la suppression d'un seul module, cela ne supprime **pas** un par un Cloud SQL, une machine virtuelle ou la ressource de calcul : tout le projet s'arrête simplement et rien n'est facturé pendant son attente, la facturation étant déjà dissociée.
@@ -139,7 +139,7 @@ et les estimations de crédits quotidiens ;
 [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects)
 pour les revendications de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Hasura s'exécute dans un conteneur Haskell unique sur Cloud Run v2. Le déploiement relie
 un ensemble ciblé de services Google Cloud :
@@ -210,7 +210,7 @@ révisions pour des déploiements sécurisés.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Hasura stocke son catalogue de métadonnées (tables suivies, relations, autorisations, déclencheurs d'événements) **ainsi que** vos données applicatives dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données applicative et l'utilisateur ; Hasura installe son schéma de métadonnées au premier démarrage.
 
@@ -335,7 +335,7 @@ Hasura sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails autorisés à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -346,7 +346,7 @@ Hasura sont listés ; toutes les autres entrées sont héritées de
 | `application_database_name` | `hasura` | Nom de la base de données PostgreSQL. Immuable après le premier déploiement. |
 | `application_database_user` | `hasura` | Utilisateur de la base de données applicative. Mot de passe généré automatiquement dans Secret Manager. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -391,7 +391,7 @@ Hasura sont listés ; toutes les autres entrées sont héritées de
 | `backup_retention_days` | `7` | Rétention ; augmentez pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration Cloud Build / Cloud Deploy standard pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -426,9 +426,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — Hasura nécessite PostgreSQL. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
@@ -472,11 +472,11 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |

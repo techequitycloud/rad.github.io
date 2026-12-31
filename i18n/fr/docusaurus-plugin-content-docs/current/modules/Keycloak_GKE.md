@@ -207,7 +207,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Keycloak workload {#a-gke-autopilot--the-keycloak-workload}
+### A. GKE Autopilot — la charge de travail Keycloak {#a-gke-autopilot--the-keycloak-workload}
 
 Les pods Keycloak sont planifiés sur Autopilot, qui facture le CPU et la mémoire
 effectivement demandés par les pods. Keycloak est sans état (`workload_type` utilise par
@@ -223,7 +223,7 @@ défaut `Deployment` et non `StatefulSet`) puisque tout l'état persistant rési
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Keycloak stocke toutes les données applicatives (domaines, clients, utilisateurs, groupes,
 sessions) dans une instance Cloud SQL for PostgreSQL 15 gérée. Les pods s'y connectent
@@ -271,7 +271,7 @@ secrets sont projetés dans les pods via le pilote CSI Secret Store.
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store
 CSI.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing
 (`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse
@@ -379,9 +379,9 @@ Keycloak sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut
 standards.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `keycloak` | Nom de base des ressources. Ne modifiez pas cette valeur après un premier déploiement. |
 | `application_version` | `26.8.4` | Tag d'image Keycloak intégré dans le `kc.sh build` personnalisé. Ne rétrogradez jamais — les migrations de schémas sont unidirectionnelles. Depuis la version par défaut 26.8, un mauvais mot de passe à l'adresse de jeton renvoie le statut 400 (`invalid_grant`) au lieu de 401 auparavant ; vérifiez les applications qui se basent sur ce code. |
@@ -447,7 +447,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

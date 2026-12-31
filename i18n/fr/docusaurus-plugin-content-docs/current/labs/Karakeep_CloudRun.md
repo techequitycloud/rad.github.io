@@ -107,7 +107,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `PREFIX`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Karakeep (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -137,7 +137,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Vérifiez que Karakeep répond. Il dispose d'un point de terminaison de santé public, et le chemin racine redirige vers la page de connexion :
 
@@ -193,16 +193,16 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Karakeep avec son propre compte de service bénéficiant du moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -212,7 +212,7 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -222,11 +222,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -252,20 +252,20 @@ gcloud secrets get-iam-policy "secret-$PREFIX-karakeep-nextauth-secret" --projec
   --format="value(bindings.members)" | tr ';' '\n' | grep karakeep-lab-sa
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du bucket de sauvegardes pour voir l'attribution par bucket :
   `gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-backups"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne chaque job et le service ; effectuez cette opération pendant une période creuse. Effacer cette valeur ramène Karakeep sur le compte partagé. La nouvelle identité doit être en mesure de lire `NEXTAUTH_SECRET` et `MEILI_MASTER_KEY` ; si ce n'est pas le cas, le démarrage de la révision échoue et le trafic reste sur la précédente. Le partage NFS est monté par la plateforme et non par l'identité, il n'est donc pas affecté.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -280,14 +280,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom de l'application et l'associer à une version (release) précise de Karakeep de votre choix.
 
 **Vous allez :** définir un nom d'affichage et une description · épingler `application_version` et suivre la nouvelle image et révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -296,7 +296,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 | `application_description` | `"Karakeep bookmark manager on Cloud Run"` | Oui | Brève description de l'objectif de l'application (par exemple, « Karakeep sur Cloud Run »). |
 | `application_version` | `"latest"` | Oui | Version (release) de Karakeep à exécuter, sous la forme d'un tag exact de son image. « latest » correspond à la version testée « 0.36.0 », garantissant qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez les modifications. Un tag mobile tel que « release » suit chaque nouvelle version sans test préalable et n'est pas recommandé. |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Karakeep (lab)"                # free text
@@ -311,11 +311,11 @@ application_version      = "<an exact Karakeep release tag, e.g. 0.36.0>"
 - `application_version` est le tag de `ghcr.io/karakeep-app/karakeep` à déployer. La valeur `latest` est convertie vers la version testée `0.36.0` ; toute autre valeur est utilisée telle quelle (les tags de Karakeep ne comportent **aucun** préfixe `v`). Il n'y a pas de build : l'image est mise en miroir dans le registre du projet sous ce tag. L'image Meilisearch est épinglée séparément dans le module (`v1.41.0`) et ne suit pas ce champ.
 - `application_name` (`karakeep`) constitue la base de chaque nom de ressource — voir la section *Attention*.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Un changement de version met en miroir la nouvelle image et crée un nouveau révision ; la description met à jour le service sur place. Les données de Karakeep se trouvent sur le partage NFS, et non dans le conteneur, de sorte qu'un nouveau révision les conserve — et Karakeep migre son schéma SQLite au démarrage.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -327,11 +327,11 @@ gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$R
 
 Connectez-vous ensuite à nouveau : votre compte et vos favoris sont toujours là. *Changement de version et nouveau révision vérifiés le `App_CloudRun` ; le groupe 3 a également été appliqué sur Karakeep dans le rapport de test du 2026-08-15 et a réussi ; non relancé pour ce guide.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Les paramètres d'administration de Karakeep affichent la version du serveur en cours d'exécution ; comparez-la avec le tag que vous avez défini.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **`latest` désigne la version testée `0.36.0`.** Une nouvelle mise en miroir ultérieure (toute mise à jour qui résout à nouveau l'image) n'apporte pas de version plus récente de Karakeep. Pour passer à une version plus récente, copiez d'abord les données (Lab 7) et définissez le tag exact de cette version.
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'émet aucun avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un service, des secrets et un répertoire NFS flambant neufs, et rend orphelins ou détruit les anciens — vos favoris restent dans l'ancien répertoire.
@@ -339,7 +339,7 @@ Connectez-vous ensuite à nouveau : votre compte et vos favoris sont toujours l�
 - Un tag qui n'existe pas provoque l'échec de la mise en miroir de l'image ; le service conserve son révision précédent.
 - Le retour à un `application_version` plus ancien après une mise à niveau n'a pas été testé : le schéma SQLite a peut-être déjà été migré vers l'avant. Copiez d'abord les données (Lab 7).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Karakeep"
@@ -349,14 +349,14 @@ application_version      = "latest"
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le conteneur de Karakeep, comprendre pourquoi son travail en arrière-plan a besoin d'une instance chaude et pourquoi une seule instance constitue la limite.
 
 **Vous allez :** augmenter le CPU et la mémoire et maintenir une instance chaude · étiqueter et annoter le service · lire la commutation de source d'image · comprendre pourquoi la mise à l'échelle (scaling out) n'est pas sûre.
 **Durée :** 25–35 min · **Coût :** faible (uniquement lorsqu'une instance est maintenue chaude) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -389,7 +389,7 @@ application_version      = "latest"
 - `container_build_config` est lu uniquement par un build personnalisé.
 - `deploy_application = false` provisionne tout, à l'exception des services Cloud Run.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -400,11 +400,11 @@ service_labels      = { tier = "bookmarks" }
 service_annotations = { "lab/owner" = "<your-name>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Un nouveau révision est créé (les ressources, la mise à l'échelle, les étiquettes et les annotations font partie du modèle). Les données NFS ne sont pas modifiées ; l'ancien révision s'arrête une fois que le nouveau est prêt. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -416,14 +416,14 @@ alloué), `execution-environment: gen2`, `timeoutSeconds: 600`, ainsi que votre 
 *Vérifié sur `App_CloudRun` ; non re-exécuté sur
 Karakeep.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - Surveillez le nombre d'instances avec Monitoring → Metrics Explorer (explorateur de métriques),
   `run.googleapis.com/container/instance_count` pour le service : avec `min_instance_count = 0`,
   il chute à 0 environ 15 minutes après votre dernière visite ; avec 1, il reste à 1.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour voir la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **N'augmentez pas `max_instance_count` et n'utilisez pas `traffic_split`** — les deux placent deux processus Karakeep
   sur les mêmes fichiers SQLite. Même à 1, Cloud Run démarre une nouvelle révision **avant** que l'ancienne ne
@@ -437,7 +437,7 @@ Karakeep.*
 - `cpu_always_allocated` est hérité par le service Meilisearch associé (ainsi que par tout service ajouté au
   lab 13), qui ne dispose pas de son propre mode de facturation.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -453,7 +453,7 @@ service_annotations  = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** permettre à Karakeep d'atteindre son service de recherche, contrôler quels réseaux peuvent atteindre l'URL
 > `run.app`, et exiger une connexion Google avant quiconque n'accède à Karakeep.
@@ -465,7 +465,7 @@ l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le proj
 console Cloud (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux
 projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -475,7 +475,7 @@ projets. Une marque ne peut pas être supprimée une fois créée.
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 **Tout d'abord, rendez la recherche accessible.** `MEILI_ADDR` est le nom d'hôte `run.app`
 public du service Meilisearch, et ce service n'accepte que le trafic interne. Avec le paramètre
@@ -500,11 +500,11 @@ Essayez ensuite le trafic entrant (aucune configuration externe) :
 ingress_settings   = "internal"           # only VPC / Google-internal callers
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise sur place (in-place), environ 2 minutes. Aucun changement de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -517,7 +517,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api/health` répond à nouveau à `200`. *Vérifié sur `App_CloudRun` ; non re-exécuté sur Karakeep.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -539,7 +539,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
 - L'extension de navigateur et les applications mobiles de Karakeep appellent la même URL avec une clé d'api ; derrière l'IAP,
   elles reçoivent à la place une redirection de connexion Google. *Non testé.*
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic entrant interne ;
   page `Error 404 (Not Found)!!1` de Google = autorisation d'appel (invoker) manquante ; réponse propre de Karakeep =
@@ -550,7 +550,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
 - L'IAP ajoute une connexion Google devant Karakeep ; Karakeep demande toujours sa propre connexion derrière.
   Cela convient à un Karakeep privé réservé à une équipe ; cela ne convient pas à une utilisation depuis les applications mobiles.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -564,14 +564,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -581,7 +581,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation des secrets gérés par Secret Manager. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours) |
 | `secret_propagation_delay` | `30` | Yes | Temps en secondes à attendre après la création d'un secret avant de continuer. Plage valide : 0–300. (par ex., 30) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -603,11 +603,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min). Les variables propres du module (`DATA_DIR`, `NEXTAUTH_URL`, `MEILI_ADDR` et les deux secrets) sont conservées aux côtés des vôtres.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -628,14 +628,14 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`. *Vérifié sur `App_CloudRun` ; non re-exécuté sur Karakeep.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` par `"604800s"` (7 jours) et vérifiez le secret créé par le module pour `LAB_PASSWORD` : `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name.basename())" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour voir la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 - **Le premier compte est créé avant que le site ne soit public.** Sur un site ne comportant aucun compte, le script de démarrage crée l'administrateur (`admin_email`, par défaut `admin@example.com`) avec le mot de passe généré issu du secret Secret Manager se terminant par `-admin-password`. Les comptes existants ne sont jamais modifiés ; s'ils ne peuvent pas être lus, le serveur web ne démarre pas. L'inscription est fermée sur un nouveau site ; un site existant conserve son paramètre. L'entrée `registration` détermine : `auto`, `open` ou `closed`. L'administrateur ajoute des utilisateurs depuis la page d'administration.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -646,13 +646,13 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
   configure (labs 11 à 13).
 - **Ne définissez jamais `PORT`.** Cloud Run le définit à partir de `container_port` et rejette une révision qui le définit.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** voir ce que la sauvegarde planifiée du socle archive sur un module sans
 > base de données, et comment effectuer vous-même une copie des données de Karakeep.
@@ -662,7 +662,7 @@ fait ici · apprendre ce qu'un import fait ici · copier le répertoire de donn�
 un job.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -685,17 +685,17 @@ toujours les trois plus récentes. `enable_backup_import = true` n'est plus refu
 l'étape 3 indique ce qu'il fait ici. `backup_source` et `backup_format` ne sont lus que par un import, tout
 comme `backup_file`.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps its archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; le service n'est pas touché. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
@@ -735,7 +735,7 @@ les fichiers SQLite ne soient pas en cours d'écriture. Supprimez à nouveau l'e
 extrait l'archive dans `/data` pendant que le service est ramené à zéro. *Code uniquement ; non testé
 ici. Le job s'exécute avec le compte du service, auquel le socle accorde l'accès aux propres buckets de l'application.*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `backup_retention_days` ne s'applique qu'aux archives du job de sauvegarde dans `backups/` : une copie que vous placez vous-même dans le bucket de sauvegardes n'est jamais supprimée par lui. Copiez ailleurs pour une conservation à long terme.
 - Le bucket de sauvegardes est supprimé avec le déploiement (`force_destroy`). Téléchargez une copie avant de
@@ -744,7 +744,7 @@ ici. Le job s'exécute avec le compte du service, auquel le socle accorde l'acc�
 - L'index Meilisearch ne figure pas dans l'archive et n'a pas besoin d'y être : Karakeep peut le reconstruire
   à partir de `db.db`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -754,14 +754,14 @@ initialization_jobs   = []      # if you added the copy job
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -775,7 +775,7 @@ initialization_jobs   = []      # if you added the copy job
 | `cicd_enable_cloud_deploy` | `false` | Yes | Détermine si le déclencheur CI/CD Cloud Build crée des versions Google Cloud Deploy (true) ou met directement à jour le service Cloud Run (false). |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -796,11 +796,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -829,31 +829,31 @@ L'autorisation binaire (Binary Authorization) s'applique également au service M
 chaque service frère (sibling) `additional_services`, et pas seulement sur le service principal. Vérifiez avec
 `gcloud run services describe "$SERVICE-meilisearch" --project="$PROJECT" --region="$REGION" --format=yaml | grep -i binary-authorization`.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur spécifié dans la politique, y compris lors des retours arrière.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service et ses propres jobs. Le fait de savoir si chaque étape bénéficie de son propre service frère Meilisearch et de son propre répertoire NFS sur Karakeep n'a pas été testé ; deux étapes sur un même répertoire SQLite constitueraient deux rédacteurs (writers). Vérifiez les volumes des services de l'étape et `DATA_DIR` avant de configurer une étape.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données et que le module les refuse au lieu de ne rien faire silencieusement.
 
 **Vous allez :** soumettre la fonctionnalité et lire le refus au moment du plan · découvrir le rôle des deux champs NFS renseignés dans ce groupe.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -876,7 +876,7 @@ trois éléments sont transmis au socle (`Karakeep_CloudRun/main.tf:104-106`). P
 `nfs_instance_name` vers un serveur différent déplace Karakeep sur un partage vide — ses données restent sur
 l'ancien. Laissez-les sur leurs valeurs par défaut.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -884,17 +884,17 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Rien n'est modifié. `custom_sql_scripts_use_root` est lu uniquement par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement affiche l'échec du plan et le service continue de servir sa révision actuelle
 (`curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/health"` → `200`). *La protection est assurée par la
 validation du socle ; la configuration « sans base de données » est validée sur `App_CloudRun`.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -904,7 +904,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Karakeep derrière un équilibreur de charge HTTPS mondial avec un pare-feu
 > d'applications Web, un CDN optionnel et un nom d'hôte doté d'un certificat géré.
@@ -912,7 +912,7 @@ custom_sql_scripts_path   = ""
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · atteindre Karakeep sur un nom d'hôte automatique `nip.io` · prouver que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Durée :** 30–45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -924,7 +924,7 @@ custom_sql_scripts_path   = ""
 | `delete_untagged_images` | `true` | Yes | Lorsque cette valeur est à true, supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de Services_GCP, soit 30. |
 | `image_retention_days` | `30` | Yes | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définir à 0 pour désactiver la suppression basée sur l'âge. (ex. : 30)  REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de Services_GCP, soit 30. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -933,13 +933,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -962,7 +962,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` vaut `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un banniérage basé sur le taux, et les deux URLs de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Karakeep.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `bookmarks.<your-domain>` pointant vers `LB_IP`, puis configurez `application_domains = ["bookmarks.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le protocole HTTP sur le port 80 redirige vers HTTPS tout en préservant l'hôte :
@@ -970,7 +970,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` vaut `
 - Vérifiez les accès au CDN avec `curl -sI "https://$LB_HOST/" | grep -i -E "age|cache"` lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -983,7 +983,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` vaut `
 - Ne combinez pas le CDN avec IAP (Lab 5).
 - Le service Meilisearch n'est pas placé derrière l'équilibreur de charge ; il reste interne.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -997,14 +997,14 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** prouver que l'état de Karakeep réside sur le partage NFS et survit à une nouvelle révision, et ajouter le montage d'un bucket GCS sans perturber l'existant.
 
 **Vous allez :** lire le montage NFS et `DATA_DIR` depuis la révision · lire le partage à partir d'un job · effectuer une modification → nouvelle révision → relecture · ajouter un bucket et un montage GCS Fuse.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un anneau de clés KMS et des clés ; elles n'ont pas été exercées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1018,7 +1018,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 **Comment Karakeep utilise ce groupe.** `enable_nfs = true` monte le partage NFS partagé (le serveur NFS Services_GCP, ou celui créé par le socle) sur `nfs_mount_path`, `/data`. Le module définit également `DATA_DIR` sur la **même variable** (`karakeep.tf`, `module_env_vars`), de sorte que Karakeep écrit ses fichiers SQLite et ses ressources sur le partage quel que soit l'endroit où vous déplacez le point de montage. Karakeep n'ajoute aucun bucket propre (`storage_buckets` reste vide), par conséquent `gcs_volumes` ne sert qu'à ajouter des montages ici.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1039,11 +1039,11 @@ cron_jobs = [{
 
 Le job cron (un champ du Groupe 13) est l'outil de relecture : Cloud Run ne propose pas de shell pour accéder au service, mais un job qui monte le même partage peut en lister le contenu.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-lab-files`, le job ainsi que son déclencheur Scheduler, et une nouvelle révision dotée du montage supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1066,11 +1066,11 @@ gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
 
 Reconnectez-vous : votre compte et le signet sont toujours là, et la prochaine exécution de `data-check` affiche `db.db` avec une heure de modification plus récente. (Le **Update** suivant supprime à nouveau la variable `LAB_RESTART` ; cela est sans conséquence.) *Non exécuté sur Cloud Run pour ce guide ; le test équivalent de remplacement de pod a réussi sur la variante GKE lors d'un test précédent.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets du module à l'aide d'une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-lab-files" --format="value(default_kms_key)"`. Cela ne chiffre pas le partage NFS.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **`enable_nfs = false` entraîne une perte de données silencieuse.** `DATA_DIR` est toujours défini sur `nfs_mount_path`, mais rien n'y est monté ; par conséquent, Karakeep écrit sa base de données sur le disque en mémoire de l'instance et démarre à vide à chaque nouvelle instance. L'apply réussit et le service est sain. Vos anciennes données sont toujours sur le partage ; réactiver NFS les restitue.
 - **SQLite sur NFS nécessite un rédacteur unique.** C'est pourquoi `max_instance_count` est figé à 1 (Lab 4). Maintenez cette valeur et évitez les mises à jour rapides et consécutives, car chaque déploiement (rollout) fait se chevaucher brièvement deux révisions.
@@ -1079,7 +1079,7 @@ Reconnectez-vous : votre compte et le signet sont toujours là, et la prochaine 
   vaut true par défaut).
 - Modifier `nfs_mount_path` déplace **à la fois** le montage et `DATA_DIR`, si bien que Karakeep suit le mouvement — mais le répertoire sur le partage reste le même, aucune donnée n'est donc perdue.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []     # DELETES gs://gcs-<SERVICE>-lab-files and its objects
@@ -1089,7 +1089,7 @@ cron_jobs       = []
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » du module, relire le champ actif unique et observer les sécurités qui garantissent la cohérence du reste.
 
@@ -1097,7 +1097,7 @@ cron_jobs       = []
 plan refuser la rotation et les extensions · apprendre quels champs de ce groupe n'ont aucun effet sur ce module.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1137,7 +1137,7 @@ aucune base de données, aucun utilisateur, aucun secret de mot de passe ni aucu
   injecte la propre URL `https://…run.app` du service sous le nom que Karakeep utilise pour les
   redirections de connexion. Laissez-la telle quelle.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Rien à modifier pour le champ actif — relisez-le à l'étape 3. Ensuite, séparément, soumettez chacun de
 ceux-ci et lisez l'erreur du plan (rien n'est modifié) :
@@ -1147,11 +1147,11 @@ enable_auto_password_rotation = true     # refused: needs a database engine
 enable_postgres_extensions    = true     # refused: needs a PostgreSQL engine
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Les deux échouent au plan avec les messages *"enable_auto_password_rotation = true requires database_type to be set to a valid database engine (not "NONE")"* et *"enable_postgres_extensions = true requires database_type to be a PostgreSQL variant …"*.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1165,7 +1165,7 @@ du service, et aucun volume Cloud SQL ni mot de passe. *`database_type = "NONE"`
 `enable_cloudsql_volume = false` est prouvé sur `App_CloudRun` ; le groupe 12 a également été appliqué sur Karakeep dans
 l'enregistrement de test du 15-08-2026 et a réussi.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **`NEXTAUTH_URL` est toujours l'adresse `run.app`.** Avec Cloud Armor activé (Lab 10), l'URL `run.app`
   est fermée et les utilisateurs arrivent via le nom d'hôte de l'équilibreur de charge, mais `NEXTAUTH_URL` ne
@@ -1176,7 +1176,7 @@ l'enregistrement de test du 15-08-2026 et a réussi.*
   fonctionnalités au-delà de leurs contrôles alors que le socle ne provisionne toujours aucune base de données ; laissez-la sur
   `NONE`.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1185,7 +1185,7 @@ enable_postgres_extensions    = false
 
 ---
 
-### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
+### Lab 13 — Tâches cron, services additionnels et sidecars (Groupe 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
 
 > **Objectif :** exécuter votre propre travail aux côtés de Karakeep — des jobs ponctuels, un job planifié et un
 > service frère supplémentaire — et voir comment l'URL d'un service frère atteint le conteneur principal, en utilisant le
@@ -1195,7 +1195,7 @@ enable_postgres_extensions    = false
 ajouter un job nocturne qui lit le partage NFS · ajouter votre propre service frère et voir son URL injectée.
 **Temps :** 30–40 min · **Coût :** faible (un service supplémentaire, passage à l'échelle à zéro) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1215,7 +1215,7 @@ remplissant les valeurs par défaut pour tout ce que vous omettez (1 vCPU / 512 
 `execute_on_apply = false`). Les jobs peuvent monter le partage NFS avec `mount_nfs = true`, mais ne doivent
 le lire que pendant que le service est en cours d'exécution.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1243,13 +1243,13 @@ additional_services = [{
 `execute_on_apply = true` est défini explicitement car la configuration de Karakeep lui attribue par défaut
 `false` pour vos jobs.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-data-check` avec son déclencheur
 de planificateur, et `$SERVICE-hello`, puis exécute les deux jobs d'initialisation dans l'ordre. Meilisearch n'est pas touché. Le
 service principal reçoit une nouvelle révision comportant `LAB_HELLO_URL`. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1272,13 +1272,13 @@ l'URL de leur homologue. *Ordre des jobs et planificateur vérifiés sur `Odoo_C
 vérifié sur `App_CloudRun` ; homologue fourni par le module
 exercé sur N8N_AI ; non réexécuté sur Karakeep.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Les deux homologues utilisent par défaut l'accès interne (ingress), de sorte que `curl` depuis votre ordinateur portable obtient une erreur 404
   liée à l'accès interne. La capacité de Karakeep à les joindre dépend de sa sortie (egress) (Lab 5).
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **L'index Meilisearch est perdu dès que son instance disparaît.** Il n'a pas de volume et
   `min_instance_count = 0`, donc après une période d'inactivité, il passe à l'échelle zéro et la recherche suivante démarre
@@ -1289,7 +1289,7 @@ exercé sur N8N_AI ; non réexécuté sur Karakeep.*
   seul auteur par conception.
 - Une entrée `additional_services` hérite de `cpu_always_allocated` du service principal et fait l'objet d'une sonde HTTP sur `/` par défaut ; choisissez une image qui y répond.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1302,7 +1302,7 @@ sans `LAB_HELLO_URL`.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes de Karakeep, identifier quelles variables de sonde sont actives, puis ajouter un test de disponibilité
 > et votre propre alerte.
@@ -1312,7 +1312,7 @@ sans `LAB_HELLO_URL`.
 **Temps :** 20 min · **Coût :** faible (une instance active et le test de disponibilité) · **Prérequis :**
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1336,7 +1336,7 @@ configuration de l'application, donc **les modifier n'a aucun effet sur la révi
 `startup_probe` et `liveness_probe`**. (La variante GKE fonctionne dans l'autre sens :
 là-bas, `health_check_config` est celle qui est active.)
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 liveness_probe = {                                   # the live liveness probe
@@ -1361,12 +1361,12 @@ renvoie `200` (mesuré sur la variante GKE), il convient donc à la fois à la s
 **Conserver `min_instance_count = 1` (Lab 4).** C'est la valeur par défaut de Karakeep ; le socle
 ne crée aucun test de disponibilité sur un service passant à l'échelle zéro. Avec 1, une instance est facturée en continu.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour**. Une nouvelle révision (la sonde de vivacité fait partie du modèle), le test de disponibilité, son
 alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1379,12 +1379,12 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur Karakeep.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Remplacez `health_check_config.path` par `/nope` et appliquez (apply) : la sonde de vivacité de la révision
   utilise toujours le chemin `liveness_probe`. C'est le champ inerte, ce qui est démontré.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Un test de disponibilité sur `/` indique que le service est arrêté indéfiniment, car il reçoit une redirection.
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
@@ -1396,7 +1396,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 liveness_probe = {
@@ -1417,7 +1417,7 @@ alert_policies      = []
 **Vous allez :** trouver le réseau qu'utilise la révision aujourd'hui · l'épingler par son nom · voir l'effet d'un nom inconnu.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1425,7 +1425,7 @@ alert_policies      = []
 
 `network_name` est le seul champ de ce groupe. Laissé vide, le socle découvre le réseau unique géré par Services_GCP dans le projet et y rattache la révision pour le trafic sortant (accès VPC direct / Direct VPC egress). Épinglez-le lorsque le projet contient plusieurs réseaux de ce type ; les modes d'entrée et de sortie sont abordés dans le lab 5.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Trouvez le réseau qu'utilise le service aujourd'hui :
 
@@ -1438,11 +1438,11 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 network_name = "<the network shown above>"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)**. Épingler le même réseau que celui qu'utilise déjà le service ne change rien sur la révision. Environ 1 à 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1453,17 +1453,17 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/health"     # 200
 *Vérifié sur `App_CloudRun` ; non réexécuté sur
 Karakeep.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Soumettez un nom de réseau qui n'existe pas et lisez l'erreur du plan ; rien ne change.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Fixer un réseau qui n'est pas celui de Services_GCP désactive la découverte du serveur NFS partagé et
   d'autres ressources partagées. **Karakeep dépend de ce serveur NFS pour l'intégralité de ses données** : sur un autre
   réseau, il obtiendrait un serveur NFS différent (ou nouveau) et démarrerait à vide.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 network_name = ""
@@ -1478,7 +1478,7 @@ network_name = ""
 **Vous allez :** activer Redis et lire les variables injectées · observer la protection au moment du plan lorsqu'aucun hôte Redis n'est présent · le désactiver à nouveau.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1491,7 +1491,7 @@ trois champs sont transmis au socle, donc les activer injecte bien les variables
 conteneur les ignore tout simplement. `redis_auth` ne figure pas sur ce formulaire : le wrapper ne le transmet pas,
 aucun mot de passe n'est donc jamais injecté.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis = true
@@ -1499,11 +1499,11 @@ redis_host   = ""          # empty: the foundation falls back to the shared NFS 
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)**. `enable_redis` ne prend pas en compte les mises à jour sans recréation : attendez-vous à une nouvelle révision dotée des variables supplémentaires (environ 2 minutes).
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1514,18 +1514,18 @@ Attendu : `REDIS_HOST` égal à `NFS_SERVER_IP` (l'IP de la VM NFS — Karakeep 
 serveur, la valeur de repli le trouve donc toujours), `REDIS_PORT = 6379` et `REDIS_URL = redis://<ip>:6379`.
 Le comportement de Karakeep est inchangé. *Vérifié sur `App_CloudRun` ; non réexécuté sur Karakeep.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Karakeep conserve sa file d'attente de jobs dans SQLite (`queue.db`), et non dans Redis, il n'y a donc rien à basculer.
 - Dans un projet sans serveur NFS détectable et avec `enable_nfs = false`, `enable_redis = true` avec un `redis_host` vide
   échoue lors du plan (plan) : *"enable_redis = true with an empty redis_host requires either an explicit
   redis_host, enable_nfs = true, or a discoverable NFS server …"*.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `redis_host` et `redis_port` décrivent un serveur ; ils n'en créent ni n'en reconfigurent un.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_redis = false
@@ -1535,14 +1535,14 @@ redis_port   = "6379"
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1552,7 +1552,7 @@ redis_port   = "6379"
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager de VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **No** | Active Cloud Audit Logs de manière détaillée pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1563,11 +1563,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 # Audit logging is real
@@ -1588,18 +1588,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Les deux secrets de Karakeep sont lus au démarrage de chaque instance. Si la journalisation d'audit est activée, recherchez les entrées `AccessSecretVersion` pour `secret-$PREFIX-karakeep-nextauth-secret` dans Logs Explorer après un démarrage à froid — les entrées d'accès aux données n'existent que lorsque la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
 *Vérifié sur `App_CloudRun`, avec la journalisation d'audit et le chemin de contournement VPC-SC ; non réexécuté sur Karakeep.*
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1617,7 +1617,7 @@ admin_ip_ranges      = []
 **Vous allez :** ajouter un rôle · le relire sur le compte · le supprimer.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1628,18 +1628,18 @@ s'exécute la révision (celui partagé par les tenants, ou le compte dédié du
 API Google, il n'en a donc pas besoin ; ce champ existe pour les applications qui en ont l'utilité. Il est transmis au
 socle (`Karakeep_CloudRun/main.tf:150`).
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 additional_cloudrun_sa_roles = ["roles/monitoring.viewer"]
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update** (le formulaire prévient : non sécurisé pour une mise à jour). Une liaison IAM est ajoutée ; le service n'est pas
 modifié. Environ 1 à 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 SA=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1650,12 +1650,12 @@ gcloud projects get-iam-policy "$PROJECT" --flatten="bindings[].members" \
 
 *Code uniquement ; non testé dans le cadre d'un test enregistré.*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Le rôle est accordé à l'ensemble du compte. Avec le compte partagé par les tenants, chaque application du
   tenant l'obtient — préférez d'abord le compte dédié (Lab 2).
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 additional_cloudrun_sa_roles = []
@@ -1800,7 +1800,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit. Certaines ne sont déclarées que pour refléter le socle : `Karakeep_CloudRun/main.tf` ne les transmet pas, donc leur modification n'a aucun effet — ces lignes le mentionnent.
 

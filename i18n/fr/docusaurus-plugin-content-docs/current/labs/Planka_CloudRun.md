@@ -116,7 +116,7 @@ export REGION="us-central1"          # the region you deploy into
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspect the service and its revisions:**
 

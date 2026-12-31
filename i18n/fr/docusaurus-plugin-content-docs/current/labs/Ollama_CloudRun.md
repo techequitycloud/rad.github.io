@@ -156,7 +156,7 @@ in_vpc() {
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -188,7 +188,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Confirmer qu'il est interne.** Depuis votre poste de travail :
 
@@ -235,16 +235,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource à des fins de rapport de coûts et exécuter Ollama avec son propre compte de service à moindre privilège dans un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -254,7 +254,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -264,11 +264,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -297,14 +297,14 @@ non réexécuté sur Ollama.* Le bucket de modèles est l'un des buckets propres
 ressources attribuées au compte dédié (*code uniquement sur Ollama*). Le service ne nécessite aucun secret,
 il n'y a donc ici aucune attribution de lecture par secret à effectuer.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lire la politique IAM du bucket pour consulter l'attribution par bucket :
   `gcloud storage buckets get-iam-policy "gs://$MODELS_BUCKET" --format=json | grep -B2 ollama-lab-sa`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne l'ensemble des jobs et le service ; effectuez
   cette opération lors d'une période creuse. La vider permet de rattachher à nouveau Ollama au compte partagé.
@@ -314,7 +314,7 @@ il n'y a donc ici aucune attribution de lecture par secret à effectuer.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -327,14 +327,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la description du déploiement, et suivre un changement de version jusqu'à une image nouvellement mise en miroir et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et la description du service · épingler `application_version` à une version exacte d'Ollama et observer sa mise en miroir ainsi que son déploiement · identifier quel nom ne doit jamais changer.
 **Temps :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -350,7 +350,7 @@ description du service Cloud Run. **`application_version` correspond au tag de l
 met en miroir `ollama/ollama:<application_version>` dans Artifact Registry sous le même tag ; il ne
 construit jamais d'image.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Ollama (lab)"                    # free text, safe to change any time
@@ -358,14 +358,14 @@ description              = "Ollama lab deployment"           # recorded on the C
 application_version      = "0.3.14"                          # an exact tag from Docker Hub's ollama/ollama page
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version réexécute la mise en miroir de l'image (une étape Cloud Build
 qui copie l'image, sans build Dockerfile) et crée un nouveau réplica ; les champs de nommet update le
 service en place. Rien n'est détruit, et les modèles présents dans le bucket ne sont pas affectés. Prévoyez 10 à 15
 minutes — la mise en miroir copie une image volumineuse.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # The revision runs the mirrored tag
@@ -389,12 +389,12 @@ in_vpc "curl -sS $SERVICE_URL/api/version"                          # {"version"
 (exécution représentative du 18-11-2026).* Le modèle que vous avez extrait (pulled) lors de la tâche 2 est toujours répertorié par
 `/api/tags` — il réside dans le bucket, et non dans l'image.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Avec `application_version = "latest"`, le tag est réutilisé ; il est donc impossible de déterminer ce qui s'exécute à partir du seul tag. Lisez plutôt le **digest** de l'image à partir du réplica (`gcloud run revisions describe <rev> --project="$PROJECT" --region="$REGION" --format="value(status.imageDigest)"`).
 - Relancez un apply avec la *même* version : aucun nouveau réplica n'est créé.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire ne génère aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; une modification crée un service et des buckets entièrement neufs, tout en rendant orphelins ou en détruisant les anciens — y compris le bucket de modèles et l'ensemble des modèles qu'il contient.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
@@ -402,14 +402,14 @@ in_vpc "curl -sS $SERVICE_URL/api/version"                          # {"version"
 - Le bucket de modèles est nommé d'après le préfixe du **locataire** (tenant), et non d'après le nom du service. Deux déploiements Ollama dotés de `application_name` différents au sein du même locataire tenteraient tous deux de s'approprier `<tenant-prefix>-models`.
 - Les versions plus récentes d'Ollama peuvent modifier le format de modèle sur disque ou l'API ; préférez épingler une version que vous avez testée plutôt que de laisser `latest` en production.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Ollama LLM Server"` ainsi que la valeur par défaut de `description`. Conservez le
 tag `application_version` épinglé ou réinitialisez-le à `"latest"` (ce qui générera une mise en miroir et un réplica supplémentaires).
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner l'instance Ollama pour le modèle que vous servez, choisir entre une instance active en permanence et la mise à l'échelle à zéro (scale-to-zero), et déployer en toute sécurité grâce au fractionnement du trafic.
 
@@ -418,7 +418,7 @@ tag `application_version` épinglé ou réinitialisez-le à `"latest"` (ce qui g
 **Temps :** 30 à 40 min · **Coût :** oui — la configuration par défaut maintient déjà une instance de 4 vCPU / 8 GiB active
 24h/24 ; augmenter sa taille accroît ce coût · **Prerequisites :** un modèle extrait (tâche 2).
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -445,7 +445,7 @@ pendant qu'une requête (une génération, un pull) est en cours et bridé entre
 à Ollama, dont le travail s'effectue à l'intérieur des requêtes ; `OLLAMA_KEEP_ALIVE=24h` maintient un modèle chargé en
 mémoire entre celles-ci.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "8000m"    # 8 vCPU — the module's guidance for 7B models
@@ -456,12 +456,12 @@ service_labels      = { tier = "inference" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Le nouveau réplica monte le
 même compartiment, les modèles déjà téléchargés sont donc toujours présents. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -474,7 +474,7 @@ Attendu : `cpu: 8000m` (ou `'8'`), `memory: 16Gi`, `minScale: '1'`, `maxScale: '
 *Vérifié sur `App_CloudRun`, Groupe 4 ; non
 réexécuté sur Ollama.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Réduction à zéro.** Définissez `min_instance_count = 0`, attendez 20 minutes sans trafic, puis chronométrez une
   génération avec `in_vpc "time curl -sS $SERVICE_URL/api/generate -d '…'"`. La première requête
@@ -499,7 +499,7 @@ réexécuté sur Ollama.*
   moyen de tester un nouveau `application_version` avec le même stockage de modèles.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **La mémoire doit pouvoir contenir le modèle.** Un modèle plus grand que la mémoire disponible échoue à se charger ou provoque l'arrêt et le redémarrage du
   réplica. La page de la bibliothèque d'Ollama répertorie la taille de chaque modèle ; prévoyez une marge.
@@ -514,7 +514,7 @@ réexécuté sur Ollama.*
 - `container_protocol` n'a rien à gagner ici : Ollama utilise le protocole HTTP/1.1. Conservez `http1`.
 - `container_port` (Groupe 0) est inerte ; le port, 11434, provient de la configuration d'Ollama.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "4000m"
@@ -546,7 +546,7 @@ IAP nécessite un écran de consentement OAuth (une marque, qui ne peut pas êtr
 **organisation** GCP, des droits Access Context Manager au niveau de l'organisation et un `admin_ip_ranges` non vide. Dans
 les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -568,7 +568,7 @@ les projets gérés par RAD, les champs VPC-SC sont masqués.
 
 **Ollama n'a pas de système de connexion.** Quiconque atteint le port 11434 peut lister, télécharger et supprimer des modèles ainsi que lancer des inférences aux frais de votre projet. Sur Cloud Run, les seuls remparts entre un appelant et l'API sont **ingress** et, optionnellement, **IAP**. Les textes des variables indiquent que IAP est « requis » avec `all`, mais **ce wrapper n'impose rien** : contrairement à Ollama_GKE, il n'y a pas de vérification au moment du plan. Ainsi, `ingress_settings = "all"` sans IAP, ou `enable_cloud_armor = true` sans IAP, publie l'API sur Internet (*code uniquement — à lire depuis le wrapper ; aucun Ollama_CloudRun `validation.tf` n'existe*).
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Conservez les paramètres d'accès tels quels et modifiez d'abord uniquement ceux présentant le moins de risques :
 
@@ -583,11 +583,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"] # VPC-SC skips when empty
 # organization_id    = "<your-org-id>"       # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # 1. The boundary, from outside and from inside
@@ -607,20 +607,20 @@ gcloud access-context-manager perimeters list --policy="<policy-id>" 2>/dev/null
 
 *Internal ingress → `404 Page not found` depuis l'extérieur a été vérifié sur `App_CloudRun`, Groupe 15, et observé sur ce module dans la référence 2026-09-14. La journalisation d'audit et le contournement de VPC-SC ont été vérifiés sur `App_CloudRun`, Groupe 18 ; non réexécutés sur Ollama.* Comparez avec les sorties du déploiement : `vpc_sc_enabled`, `vpc_sc_perimeter_name`, `vpc_sc_dry_run_mode`, `audit_logging_enabled`. Lorsque VPC-SC a été ignoré, `vpc_sc_enabled = false` et le nom du périmètre est vide **bien que vous ayez défini `enable_vpc_sc = true`** — fiez-vous à la sortie et à la liste des périmètres, et non à l'entrée.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP (configuration externe).** Avec un écran de consentement en place, `ingress_settings = "all"`, `enable_iap = true` et `iap_authorized_users = ["<your-email>"]` activent l'IAP intégré de Cloud Run et **suppriment** l'attribution de rôle invoker `allUsers`. Soumettre `enable_iap = true` sans utilisateurs, ou dans un projet sans marque OAuth, échoue au plan et ne modifie rien. *Ces deux protections ont été vérifiées sur `App_CloudRun`, Groupe 16 ; IAP en soi relève d'une configuration externe et n'y a pas été activé.* La subtilité pour Ollama : ses appelants sont des programmes, pas des navigateurs. Chaque appelant — y compris ceux situés à l'intérieur du VPC — a alors besoin d'une identité autorisée et d'un jeton, de sorte qu'IAP ne convient que si vos applications clientes peuvent en présenter un.
 - **Équilibreur de charge Cloud Armor.** `enable_cloud_armor = true` crée un équilibreur de charge HTTPS global doté d'une règle WAF et d'un certificat `<ip-dashed>.nip.io`, et bascule ingress sur `internal-and-cloud-load-balancing`. *Vérifié sur `App_CloudRun`, Groupe 17.* Pour Ollama, cela rend l'API **publique via l'équilibreur de charge** ; le WAF filtre les schémas d'attaque, pas les appelants. À combiner uniquement avec IAP, ou avec `admin_ip_ranges` et vos propres règles de refus. `enable_cdn = true` sans Cloud Armor échoue au plan ; le CDN n'apporte rien pour une API d'inférence.
 - **Ce que ferait `all` seul.** `ingress_settings = "all"` conserve `allUsers` comme invoker, de sorte que l'URL `run.app` répond à n'importe qui sur Internet. Ne l'appliquez pas en dehors d'un projet jetable ; si vous le faites, annulez immédiatement.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine le trafic sortant propre à Ollama (y compris les téléchargements de modèles) via le VPC et son Cloud NAT. Cela ne modifie pas qui peut appeler Ollama.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - **Les appelants ont besoin d'un egress `ALL_TRAFFIC`, pas Ollama.** Un service client dans le même projet qui conserve le paramètre par défaut `PRIVATE_RANGES_ONLY` joint le nom `run.app` via Internet et obtient l'erreur 404 d'ingress interne. Définissez `ALL_TRAFFIC` sur l'**appelant** (comme le fait `in_vpc`).
 - `vpc_sc_dry_run = false` lors de sa première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - `enable_iap` et `enable_cloud_armor` ne gèrent pas les mises à jour en toute sécurité : ils remplacent les liaisons d'accès et créent ou détruisent l'équilibreur de charge.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings     = "internal"
@@ -635,14 +635,14 @@ admin_ip_ranges      = []
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -654,7 +654,7 @@ admin_ip_ranges      = []
 | `enable_auto_password_rotation` | `false` | Yes | Déployer la rotation automatisée des mots de passe. Non applicable pour Ollama (pas de base de données). |
 | `rotation_propagation_delay_sec` | `90` | Yes | Secondes à attendre après la rotation du mot de passe avant de redémarrer le service (par exemple 90). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -676,11 +676,11 @@ service_labels               = { tier = "inference" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -706,25 +706,25 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 
 **La rotation du mot de passe ne s'applique pas.** `enable_auto_password_rotation` fait pivoter le mot de passe d'un utilisateur Cloud SQL, et il n'y a pas de base de données : soumettre `true` fait échouer le plan avec l'erreur *"enable_auto_password_rotation = true requires database_type to be set to a valid database engine (not "NONE")."* `rotation_propagation_delay_sec` n'est lu que par cette rotation. *La protection se trouve dans le `validation.tf` du socle ; l'absence de base de données sur Cloud Run est vérifiée sur `App_CloudRun`.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` à `"604800s"` (7 jours) et vérifiez le secret créé par le module avec `gcloud secrets describe <the LAB_PASSWORD secret> --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` programme uniquement une notification ; rien n'est pivoté.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** voir ce que fait le job de sauvegarde du socle sur Ollama, qui n'a pas de base de données, et
 > protéger ce qui compte — le bucket des modèles.
@@ -732,7 +732,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 **Vous allez :** trouver le job de sauvegarde des fichiers et confirmer qu'il n'a pas de planification · comprendre ce qu'un import fait ici · identifier ce qui mérite d'être protégé dans un déploiement Ollama.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -747,17 +747,17 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 Rien ne lance le job : `backup_schedule` est `""` ici, il n'y a donc pas de planificateur. Définir une planification crée `$SERVICE-backup-schedule`, et chaque modèle est alors stocké deux fois. Le socle crée toujours le bucket `gcs-$SERVICE-backups`, vide jusqu'à l'exécution du job, et `backup_retention_days` n'a rien à supprimer sur ce site : le job de sauvegarde supprime les archives plus anciennes que ce nombre de jours, et un site composé uniquement de buckets n'en a aucune ; la copie en cours d'exécution dans `files/` n'est jamais purgée. `enable_backup_import
 = true` n'est plus refusé au moment du plan (la fin de l'étape 3 indique son rôle ici) ; `backup_source`, `backup_file` et `backup_format` ne sont lus que lors d'un import.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps archives (this site has none)
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde est modifié ; le service n'est pas touché. ~2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~db-export"   # nothing
@@ -779,12 +779,12 @@ Ne soumettez pas `enable_backup_import = true` sur ce site en cours d'exécution
 
    *Code uniquement.*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Le bucket des modèles est créé avec `force_destroy = true` : **la suppression du déploiement supprime tous les modèles qu'il contient** (tâche 6).
 - Laissez `backup_schedule` vide, sauf si vous souhaitez une deuxième copie de chaque modèle : un planning démarre `$SERVICE-files-export`, ce qui copie le bucket des modèles dans le bucket de sauvegarde.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -792,14 +792,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, voir ce qu'il fait et ne fait pas, et comprendre ce que signifieraient un build piloté par GitHub et un pipeline Cloud Deploy pour un module qui ne génère jamais d'image.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -812,7 +812,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | see `variables.tf` | **No** | Phases de promotion ordonnées pour le pipeline Cloud Deploy. Supprimer une phase de la liste supprime la base de données et les buckets de cette phase. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -831,11 +831,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -861,18 +861,18 @@ Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de 
 
 **CI/CD sur un module précompilé.** Ollama est déployé à partir de l'image amont (upstream) mise en miroir ; il n'y a pas de code source à compiler dans ce module. Un déclencheur (trigger) compile tout ce que votre dépôt contient, cela n'a donc de sens que si votre dépôt héberge un Dockerfile conçu `FROM ollama/ollama:<tag>` (par exemple pour inclure des modèles directement dans l'image). *Code uniquement sur Ollama.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Filet de sécurité.** Soumettre `enable_cicd_trigger` sans `enable_cloud_deploy = true` provoque l'échec de la phase de plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur fonctionnel, définissez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des environnements `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`). Chaque environnement est un service Ollama distinct, mais chacun monte le **même** bucket de modèles (son nom ne comporte pas de composant d'environnement) — *code uniquement*.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque environnement possède son propre service et ses propres jobs. Un déploiement précompilé Cloud Deploy met en miroir son image comme le chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
@@ -888,7 +888,7 @@ qui les actualise · relire les deux · constater que l'apply refuse le SQL pers
 **Durée :** 25 à 30 min · **Coût :** faible (exécution de jobs ; chaque instance de job est facturée pendant son exécution) ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -909,7 +909,7 @@ outil utile dans l'image : il n'a ni `curl`, ni `wget`, ni `python3`, et son `/b
 `set -o pipefail` et la syntaxe spécifique à bash échouent. `custom_sql_scripts_*` nécessitent une base de données et ne font rien
 ici.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 initialization_jobs = [{
@@ -936,13 +936,13 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée le job `lab-pull` et l'exécute pendant l'apply (l'apply attend sa fin), puis
 crée le job `lab-refresh` doté d'un déclencheur Cloud Scheduler. ~5 à 10 minutes, la majeure partie étant consacrée au
 téléchargement.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE"
@@ -961,12 +961,12 @@ dans la référence de base (baseline) du 14-09-2026.*
 Soumettez ensuite `enable_custom_sql_scripts = true` et lisez l'erreur du plan : *"enable_custom_sql_scripts
 = true requires database_type to be set to a valid database engine (not "NONE")."*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Exécuter immédiatement le job planifié au lieu d'attendre : `gcloud scheduler jobs run <the lab-refresh scheduler name> --project="$PROJECT" --location="$REGION"`, puis lire son exécution avec `gcloud run jobs executions list`.
 - Lire les logs d'une exécution ayant échoué : `gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$SERVICE-lab-pull\"" --project="$PROJECT" --limit=50 --format="value(textPayload)"`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Ne nommez aucun de vos propres jobs `model-pull`.** Cela remplacerait le job automatique.
 - **Les jobs Cloud Run disposent d'un plancher de 512 Mio / 1 vCPU.** Maintenez chaque job à ou au-dessus de ce seuil.
@@ -974,7 +974,7 @@ Soumettez ensuite `enable_custom_sql_scripts = true` et lisez l'erreur du plan :
   ayant échoué — pensez toujours à le `kill`, comme ci-dessus.
 - Plusieurs jobs tirant du contenu dans le stockage en même temps (ou un job tirant du contenu pendant que le service en tire également) n'ont pas été testés ; espacez-les dans le temps.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 initialization_jobs = []
@@ -985,14 +985,14 @@ Les jobs et le planificateur sont supprimés ; les modèles qu'ils ont tirés re
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** relire le bucket des modèles et son point de montage GCS Fuse, prouver qu'un modèle tiré survit à une nouvelle révision, et ajouter un bucket ainsi qu'un deuxième point de montage sans perdre le montage des modèles.
 
 **Vous allez :** inspecter le bucket et le point de montage · effectuer une opération d'écriture, de redémarrage et de lecture sur le magasin de modèles · ajouter un bucket et un deuxième point de montage de manière sécurisée · découvrir deux paramètres auxquels faire attention.
 **Temps :** 25 min · **Coût :** faible (stockage dans les buckets) · **Prérequis / configuration externe :** un modèle tiré (tâche 2). Les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1013,7 +1013,7 @@ Les jobs et le planificateur sont supprimés ; les modèles qu'ils ont tirés re
 - `gcs_volumes` : vos entrées sont **ajoutées** au montage des modèles. Le nom `ollama-models` appartient au module : une de vos entrées portant ce nom est ignorée, utilisez donc un autre nom. *Lisez le code.*
 - `create_cloud_storage = false` ignore **tous** les buckets du module, y compris le bucket des modèles, alors que le service continue de le monter par son nom — la révision ne parviendrait pas à démarrer (*code uniquement*). Laissez-le sur `true`.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 storage_buckets = [
@@ -1025,11 +1025,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Crée `gcs-$SERVICE-modelfiles` et déploie une nouvelle révision avec les deux volumes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep -E "${PREFIX}"
@@ -1049,18 +1049,18 @@ in_vpc "curl -sS $SERVICE_URL/api/tags"          # the Task 2 model is still lis
 
 (La **Mise à jour** suivante supprime à nouveau la variable `LAB_RESTART` ; c'est sans conséquence.) *Les volumes GCS fournis par le module ainsi qu'un cycle écriture–redémarrage–lecture ont été vérifiés sur `Odoo_CloudRun`, Groupe 11 ; sur ce module, la référence (baseline) du 2026-09-14 a observé le modèle tiré listé par `/api/tags` depuis le bucket.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://$MODELS_BUCKET" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **La suppression du déploiement supprime tous les modèles** (`force_destroy = true`).
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket ainsi que son contenu.
 - `enable_nfs` n'ajoute rien pour Ollama : rien ne pointe vers le partage à moins de déplacer également `OLLAMA_MODELS`, ce qui n'a pas été testé. Cela nécessite également la VM NFS partagée.
 - L'élément `public_access_prevention` du bucket des modèles est `inherited`, et non `enforced` : il est privé, sauf si une politique d'organisation ou de projet, ou une tierce personne, accorde un accès public. Ne le faites pas.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 storage_buckets = []
@@ -1071,14 +1071,14 @@ Ceci supprime `gcs-$SERVICE-modelfiles` et revient au propre montage de modèles
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » d'Ollama et les vérifications au moment de la planification (plan-time) qui garantissent sa cohérence.
 
 **Vous allez :** confirmer l'absence de base de données, de socket et de job de base de données · constater que les sécurités du socle refusent les fonctionnalités de base de données · apprendre pourquoi `database_type` doit rester `NONE`.
 **Temps :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1092,16 +1092,16 @@ aucun socket `/cloudsql`. `database_password_length` n'est lu que lorsqu'un mot 
 inerte. Les alias `db_*_env_var_name` (Groupe 0) sont transmis au socle mais n'ont aucune
 valeur de base de données à exposer.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 Rien à modifier. Vous pouvez éventuellement soumettre `enable_auto_password_rotation = true` (Groupe 6) pour observer le
 déclenchement d'une règle de validation (guard).
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Aucune modification n'est nécessaire pour la relecture. Une vérification de garde échoue lors du plan et ne modifie rien.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1117,20 +1117,20 @@ injecter des variables `DB_*` vides ou de substitution ; Ollama ne les lit pas. 
 `App_CloudRun` avec `database_type = "NONE"`
 et `enable_cloudsql_volume = false` ; non rejoué sur Ollama.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - N'essayez pas d'"ajouter" une base de données en modifiant `database_type` : le formulaire n'autorise que `NONE`, et
   Ollama n'utilise rien de tel.
 - Les règles de garde qui refusent `enable_custom_sql_scripts` et
   `enable_auto_password_rotation` avec `NONE` (Labs 6, 9) reposent sur les mêmes vérifications du socle.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 Rien à annuler.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire et ajuster les sondes d'Ollama, comprendre pourquoi le test de disponibilité (uptime check) ne peut pas exister sur un service interne,
 > et ajouter votre propre alerte sur métrique.
@@ -1139,7 +1139,7 @@ Rien à annuler.
 **Temps :** 20 min · **Coût :** faible (règle d'alerte) · **Prérequis :** `support_users` (Lab 2) si
 vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1162,7 +1162,7 @@ La sonde de démarrage autorise 30 s + 20 × 15 s ; la sonde de vivacité effect
 Artifact Registry intégré (inline) ; sur un socle Services_GCP, le registre partagé gère sa propre politique de nettoyage
 et ces paramètres n'ont aucun effet.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 liveness_probe = {
@@ -1181,11 +1181,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 Génère une nouvelle révision suite à la modification de la sonde et crée votre règle d'alerte. Durée : environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1202,13 +1202,13 @@ des sondes via la configuration du module, les règles de test de disponibilité
 vérifié sur `App_CloudRun` et
 `Odoo_CloudRun` ; non rejoué sur Ollama.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Surveillez l'échec éventuel d'une sonde dans les logs de la révision : `gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\" AND textPayload:\"probe\"" --project="$PROJECT" --limit=20 --format="value(timestamp,textPayload)"`.
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision — ce qui confirme quels champs sont actifs.
 - Pour surveiller une instance Ollama interne, configurez une alerte sur les erreurs des **appelants** ou sur la baisse à zéro de `run.googleapis.com/container/instance_count`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Maintenez les sondes sur un chemin peu coûteux (`/` ou `/api/version`). Ne sondez jamais `/api/generate` ou `/api/chat` :
   cela déclencherait une inférence à chaque sonde.
@@ -1216,7 +1216,7 @@ vérifié sur `App_CloudRun` et
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), utilisez un centile
   `per_series_aligner`, comme indiqué ci-dessus.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 liveness_probe = {
@@ -1241,7 +1241,7 @@ limitée.
 sur les ressources de CPU et de mémoire du service pendant le téléchargement) · **Prérequis / configuration externe :** aucun —
 le job télécharge les données depuis le registre de modèles Ollama via l'Internet.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1259,20 +1259,20 @@ arrière-plan, attend qu'`ollama list` réponde, exécute `ollama pull <default_
 `default_model` sur un déploiement en cours modifie le job, qui s'exécute donc à nouveau lors de cet **Update** ;
 les modèles téléchargés précédemment restent dans le bucket.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 default_model              = "qwen2.5:0.5b"   # about 400 MB — quick to pull on CPU
 model_pull_timeout_seconds = 1200
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Update**. Crée `$SERVICE-model-pull` et l'exécute ; le journal de déploiement affiche `Executing Job:`
 et `✓ Job completed successfully`. Un petit modèle prend une ou deux minutes ; un modèle de 7B, plusieurs
 minutes ou plus.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-model-pull" --project="$PROJECT" --region="$REGION" \
@@ -1291,7 +1291,7 @@ bucket ; et le modèle dans `/api/tags` avec une génération qui répond. *Le j
 `qwen2.5:0.5b` (397 821 319 octets, `Q4_K_M`) — sur cette variante Cloud Run téléchargée dans son propre
 bucket.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Télécharger un modèle que le service ne peut pas contenir : définissez un `default_model` plus grand que ce que `memory_limit` permet.
   Le **pull** réussit (il s'agit uniquement d'un téléchargement), mais une génération qui l'utilise échoue ou redémarre
@@ -1300,7 +1300,7 @@ bucket.*
 - Définir `model_pull_timeout_seconds = 300` avec un modèle de plusieurs gigaoctets : le job est arrêté à l'expiration du
   délai d'attente de la tâche, relancé deux fois, et l'apply échoue. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Le job s'exécute à nouveau chaque fois que sa définition change** — un nouveau `default_model`, un nouveau délai d'attente, de nouveaux vCPU ou de la
   mémoire. Télécharger à nouveau un modèle déjà présent dans le stockage est rapide (seules les couches manquantes sont téléchargées).
@@ -1312,7 +1312,7 @@ bucket.*
   l'image n'a pas de `curl`). Si vous copiez le script dans votre propre job, conservez-le en POSIX `sh` et testez
   la disponibilité (readiness) avec `ollama list`.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 default_model              = ""
@@ -1446,7 +1446,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit. Dans ce wrapper, seuls les
 métadonnées du module, les deux variables d'identité et les cinq alias `db_*_env_var_name` sont transmis au

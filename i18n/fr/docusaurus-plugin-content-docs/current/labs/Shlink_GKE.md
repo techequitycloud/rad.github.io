@@ -121,7 +121,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -157,7 +157,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Health.** `/rest/health` est public et non authentifié ; c'est le chemin des sondes de démarrage, de vivacité et de disponibilité (readiness) ainsi que de la vérification de santé de la Gateway, qui nécessite un `200` littéral :
 
@@ -223,23 +223,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Yes | Adresses électroniques des destinataires des alertes de surveillance. |
 | `resource_labels` | `{}` | Oui | Étiquettes clé-valeur appliquées à toutes les ressources créées par ce module. |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -249,11 +249,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -275,17 +275,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés sont présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/rest/health" >/dev/null; done`) pour voir les graphiques de requêtes et de processeur bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -296,14 +296,14 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de Shlink sans perturber aucun nom de ressource, et savoir quels champs d'identité n'ont aucun effet sur ce module.
 
 **Vous allez :** définir un nom d'affichage et une description et découvrir où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir comment `application_version` choisit la version de Shlink.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** Le `support_users` du lab 2 permet l'existence du tableau de bord, qui est l'endroit où s'affiche le nom d'affichage.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -319,18 +319,18 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 - `application_version` **choisit la version de Shlink**. C'est le tag de l'image `shlinkio/shlink` à partir de laquelle le build démarre, et le tag de l'image construite. Un tag qui n'existe pas fait échouer le build, et le site en cours d'exécution reste tel qu'il était. Passer à une version plus récente peut mettre à niveau la base de données, ce qui ne peut pas être annulé sans sauvegarde. La valeur par défaut, `latest`, est un tag mobile : un rebuild sur celui-ci peut apporter une version plus récente.
 - `admin_username` n'est **pas utilisé**. Shlink n'a pas de comptes d'utilisateurs — l'accès se fait par clé d'API — et la configuration de Shlink accepte la valeur sans jamais la lire.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Shlink (lab)"                      # shows up in the dashboard title
 application_description  = "Shlink lab deployment"             # documentation only
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -339,18 +339,18 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SERVICE — names did not move
 ```
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Tag de version :** définissez `application_version = "5.2.1"`, un tag fixe qui correspondait à la même image que `latest` lorsque ce guide a été écrit. Vérifiez d'abord ce que vous exécutez (`curl -s "$URL/rest/health"`) : s'il est plus récent que 5.2.1, utilisez ce numéro à la place et ne revenez pas à une version plus ancienne. Effectuez d'abord un export de base de données (Lab 17). Surveillez **Cloud Build → History** pour un nouveau build, puis confirmez le nouveau tag : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. `curl -s "$URL/rest/health"` indique le même numéro de version. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, de sorte qu'une image reconstruite sous un tag réutilisé est tout de même récupérée.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Une modification de version déclenche un rebuild de l'image — cela teste Cloud Build autant que le module. Si le build échoue, par exemple sur un tag qui n'existe pas, la charge de travail conserve l'image précédente.
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans chaque nom de ressource ; une modification crée un nouvel espace de noms, une nouvelle base de données et de nouveaux secrets, et rend obsolètes les anciens — y compris chaque URL courte.
 - La configuration de base utilise `RollingUpdate` (pas de NFS), de sorte que le nouveau pod démarre avant que l'ancien ne s'arrête. Le script de démarrage de Shlink exécute les migrations de base de données en attente sur le nouveau pod pendant que l'ancien continue de servir.
 - Un apply qui reconstruit une image sous un tag inchangé ne garantit pas le remplacement du pod en cours d'exécution. Si le condensé (digest) d'image dans `kubectl get pod … -o jsonpath='{.status.containerStatuses[0].imageID}'` n'a pas changé, exécutez `kubectl rollout restart "$WL" -n "$NS"`.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Shlink"
@@ -360,14 +360,14 @@ application_version      = "latest"     # only if you changed it; another build,
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Contrôler le nombre de pods en cours d'exécution et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et apprendre quels paramètres d'exécution ne sont appliqués que lors de la création de la charge de travail.
 
 **Vous allez :** augmenter le seuil minimal et maximal du HPA et observer l'apparition d'un deuxième pod · allonger le délai d'expiration de l'équilibreur de charge · modifier la taille du pod et voir son remplacement · constater que le plan refuse un VPA avec un minimum supérieur à 1.
 **Temps :** 30 min · **Coût :** chaque pod supplémentaire est facturé pour ses demandes de processeur/mémoire (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -391,7 +391,7 @@ application_version      = "latest"     # only if you changed it; another build,
 - `container_port` reste 8080 quelle que soit la valeur saisie (voir le tableau). `container_image` est utilisé uniquement avec `container_image_source = "prebuilt"`, ce qui supprimerait également le wrapper du point d'entrée — et avec lui le `DEFAULT_DOMAIN` dérivé, de sorte que les URLs courtes perdent à nouveau leur hôte à moins que vous ne définissiez `DEFAULT_DOMAIN` vous-même (Lab 5).
 - Le délai d'expiration du backend (backend timeout) (`timeout_seconds`) et l'autoscaling vertical des pods (vertical pod autoscaling) ne sont pas disponibles sur ce module : le premier est une variable de câblage de la plateforme que le wrapper ne transmet pas (Annexe), le second n'est pas déclaré du tout.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts
@@ -402,11 +402,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le HPA est mis à jour sur place et met à l'échelle le Deployment à 2 pods en une minute ou deux. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -421,18 +421,18 @@ kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 
 Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressources affichent les tailles que vous avez définies (Autopilot peut arrondir une taille à la valeur autorisée) : les pods sont remplacés par la nouvelle taille. *Lu à partir du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Image préconstruite :** `container_image_source = "prebuilt"` avec un `container_image` vide fait échouer le plan — essayez-le pour voir le message. Une véritable image préconstruite doit écouter sur `container_port` et répondre au chemin de la sonde, sinon le déploiement n'atteint jamais l'état Ready.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` sont applicables **uniquement à la création** sur un déploiement en cours d'exécution : apply vert, pas de diff, aucun changement.
 - Sur Autopilot, vous payez pour les **requêtes**. Laisser les requêtes non définies les rend égales aux limites.
 - `max_instance_count` × les connexions à la base de données par pod doit rester inférieur à la limite `max_connections` de Cloud SQL.
 - Shlink ne conserve aucun état dans le pod, de sorte que les réplicas supplémentaires ne nécessitent pas de stockage partagé ; chaque réplica dessert les mêmes URL courtes à partir de PostgreSQL.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count = 1
@@ -444,14 +444,14 @@ L'HPA redimensionne le déploiement à un seul pod.
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement simples · observer une valeur nommée comme un token devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -461,7 +461,7 @@ L'HPA redimensionne le déploiement à un seul pod.
 | `secret_propagation_delay` | `30` | Yes | Secondes à attendre après la création d'un secret avant de continuer. (ex. : 30) |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation des secrets. Définissez sur null pour désactiver. (par ex. '2592000s') |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -484,11 +484,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -513,20 +513,20 @@ gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotatio
 
 Un pod qui est `2/2 Running` constitue en soi une preuve ici : un `secretKeyRef` indémoulable empêche un pod de démarrer.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue environ toutes les **120 s**, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double soulignement (`LAB__KEY`) et observez le rejet de la synchronisation.
 - **Les propres paramètres de Shlink se trouvent également ici.** Shlink lit sa configuration à partir des variables d'environnement. `DEFAULT_DOMAIN` défini ici (par exemple un domaine court personnalisé) l'emporte sur la valeur dérivée par le point d'entrée ; `IS_HTTPS_ENABLED` de même. Un `GEOLITE_LICENSE_KEY` (clé MaxMind, externe) active la géolocalisation des visites — placez-la dans `secret_environment_variables`. Aucun de ces éléments n'a été utilisé sur ce module.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait aucune rotation — il planifie uniquement des notifications.
 - Les valeurs mises à jour atteignent le Secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'en cas de redémarrage.
 - **Ne définissez jamais `DB_NAME`, `DB_USER` ou `DB_HOST` ici.** Le socle injecte les valeurs réelles associées au locataire (tenant) ; les remplacer par le nom court `shlink` amène Shlink à se connecter avec un rôle qui n'a jamais été créé (`password authentication failed`).
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -538,14 +538,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** Définir la manière dont la charge de travail est exposée dans le cluster et dont elle se déploie, et isoler l'espace de noms avec une NetworkPolicy sans couper le trafic légitime.
 
 **Vous allez :** commuter l'affinité de session · définir le délai de grâce (grace period) et la stratégie de mise à jour · activer la segmentation réseau et prouver que Shlink dessert toujours le trafic et atteint toujours sa base de données.
 **Durée :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** le maillage de services (service mesh) nécessite Cloud Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD ; les CIDR `prereq_*` s'appliquent uniquement à un cluster intégré (et non au chemin du socle de ce lab).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -557,7 +557,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `session_affinity` | `"ClientIP"` | Yes | Affinité de session pour le Service Kubernetes. Utilisez 'ClientIP' ou 'None'. |
 | `deployment_strategy` | `null` | **No** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de démarrer le nouveau). Laissez null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. La description du formulaire indique qu'elle n'est pas référencée ; elle l'est — `main.tf` la transmet au socle, de sorte qu'une valeur ici définit bien la stratégie. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 session_affinity                 = "None"       # spread requests across pods
@@ -568,11 +568,11 @@ enable_network_segmentation      = true
 
 Les ports de Service supplémentaires et le délai d'expiration du déploiement (rollout timeout) ne sont pas disponibles sur ce module : `extra_service_ports` est déclaré mais non transmis (Annexe) et il n'y a pas de variable `deployment_timeout`. De toute façon, Shlink dessert tout sur un seul port.
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Le Service est mis à jour sur place, une NetworkPolicy est créée, et la modification du modèle de pod déclenche un déploiement (désormais `Recreate`, d'où un court intervalle). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -593,18 +593,18 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/lab-first"                       
 
 La NetworkPolicy autorise explicitement les plages de l'équilibreur de charge et des sondes de santé, le trafic client sur le port du conteneur (un équilibreur de charge L4 préserve l'adresse IP du client), le DNS, HTTPS vers les Google APIs, l'accès sortant vers l'adresse IP privée réelle de Cloud SQL et vers l'hôte Redis.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez à nouveau `deployment_strategy = null` et redémarrez : la stratégie déduite est `RollingUpdate`, car NFS est désactivé. Shlink n'a pas besoin de `Recreate` — son état se trouve dans PostgreSQL, et non sur un volume partagé.
 - `service_type` ne produit aucune différence visible tant que la Gateway est active (le Service est `ClusterIP` dans les deux cas) ; cela n'importe que si vous désactivez la Gateway (Lab 19).
 - `namespace_name = "lab-shared"` (sur un déploiement frais) place l'application dans un espace de noms que vous nommez ; `NS` et `SERVICE` diffèrent alors.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - N'activez la segmentation qu'après avoir cartographié le trafic réel de l'application. Le module couvre la base de données, Redis, le DNS, les Google APIs et l'équilibreur de charge ; tout le reste (une API tierce sur un port autre que 443, un autre espace de noms) est bloqué.
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors de l'apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 session_affinity                 = "ClientIP"
@@ -615,14 +615,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Attribuer à chaque réplica son propre disque de blocs persistant en faisant passer la charge de travail à un StatefulSet, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en un StatefulSet avec un PVC HDD de 10 GiB · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod et relire le marqueur depuis le pod de remplacement.
 **Temps :** 35 min · **Coût :** un disque persistant standard de 10 GiB par réplica (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -635,7 +635,7 @@ enable_network_segmentation      = false
 | `stateful_update_strategy` | `null` | Yes | Stratégie de mise à jour pour le StatefulSet. Utilisez 'RollingUpdate' ou 'OnDelete'. |
 | `stateful_fs_group` | `0` | Yes | GID défini comme fsGroup au niveau du pod dans le contexte de sécurité du StatefulSet. Définissez sur 0 pour laisser non défini. |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -649,7 +649,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1001            # Shlink runs as uid 1001; any non-zero GID makes the PVC writable
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent pas être mis à jour en toute sécurité. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. ~10 minutes. Ensuite :
 
@@ -657,7 +657,7 @@ Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent p
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -677,20 +677,20 @@ curl -s "$URL/rest/health"; echo                 # still serving
 
 Shlink ne conserve rien sur ce disque — son état se trouve dans PostgreSQL — ce lab démontre donc le mécanisme plutôt qu'un besoin réel de Shlink.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Avec `enable_nfs = true` (Lab 13), essayez de définir `stateful_pvc_mount_path` égal à `nfs_mount_path` : le plan échoue — *"A container cannot mount two volumes at one path."*
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue en même temps que les paramètres de taille et de chemin associés s'ils sont manquants.
 - Augmentez `min_instance_count` à 2 : un deuxième pod `$SERVICE-1` ne démarre qu'après que `-0` est Ready (`OrderedReady`) et obtient son **propre** PVC `data-$SERVICE-1` — le stockage par pod n'est pas un stockage partagé (utilisez NFS, Lab 13, pour cela).
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` ne s'applique qu'à la création sur un StatefulSet : le modifier ultérieurement applique un changement vert sans effet réel.
 - Modifier `stateful_pvc_storage_class` ultérieurement n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans différence dans le plan.
 - La classe par défaut utilise des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; passer l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue occasionnellement avec le message *« Missing Resource Identity After Update »* (un bogue du provider). Le changement a généralement bien eu lieu : relancez **Update** sans modification, l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = null       # back to Deployment
@@ -708,21 +708,21 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** Maintenir l'application accessible pendant les perturbations volontaires telles que les mises à niveau de nœuds Autopilot, et répartir les réplicas sur plusieurs domaines de défaillance.
 
 **Vous allez :** exécuter deux réplicas avec un PDB qui autorise exactement une éviction · apprendre quelles valeurs de PDB bloquent indéfiniment les drainages (drains).
 **Durée :** 20 min · **Coût :** un second pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `enable_pod_disruption_budget` | `true` | Oui | Crée un objet Kubernetes PodDisruptionBudget pour limiter l'indisponibilité des pods lors des interruptions volontaires. |
 | `pdb_min_available` | `"1"` | Yes | Nombre minimal de pods qui doivent rester disponibles pendant les perturbations. Accepte un nombre entier ou un pourcentage (par exemple, '1', '50%'). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -733,11 +733,11 @@ pdb_min_available            = "1"    # 1 of 2 must stay up -> 1 disruption allo
 
 Les contraintes de répartition topologique (topology spread constraints) ne sont pas déclarées sur ce module, la valeur par défaut du socle (désactivée) s'applique donc.
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Le PDB est mis à jour et le HPA passe l'échelle à 2. Environ 5 minutes. Sur un StatefulSet (si vous avez conservé le lab 7), vous risquez de voir l'erreur « Missing Resource Identity » du provider — relancez **Update**.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -746,17 +746,17 @@ kubectl get pdb "$PREFIX-pdb" -n "$NS"                     # MIN AVAILABLE 1  AL
 kubectl get pods -n "$NS" -l app="$APP" -o wide            # two pods; note the NODE column
 ```
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` vaut `0` — 50 % d'un réplica arrondi à l'unité donne un, de sorte qu'un seul pod ne peut jamais être évincé volontairement.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant chaque réplica bloquerait définitivement le drainage des nœuds.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque tout drainage et toute mise à niveau de GKE. Prévoyez une marge.
 - `pdb_min_available = "1"` sur un seul réplica autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1. **La base de référence est précisément dans cet état** (`min_instance_count = 1`, `max_instance_count = 3`) : le PDB existe et `kubectl get pdb` indique `ALLOWED DISRUPTIONS 0` jusqu'à ce qu'un deuxième pod s'exécute.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 min_instance_count = 1
@@ -766,7 +766,7 @@ pdb_min_available  = "1"
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajuster les sondes qui déterminent quand un pod est démarré, vivant et prêt, et ajouter une surveillance synthétique et basée sur des métriques.
 
@@ -778,7 +778,7 @@ De même, `startup_probe_config` devient la sonde de démarrage. Toutes deux uti
 renvoie littéralement `200` sans authentification — ce qu'exige la vérification de santé de la Gateway.
 **Durée :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :** le composant `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -787,7 +787,7 @@ renvoie littéralement `200` sans authentification — ce qu'exige la vérificat
 | `uptime_check_config` | voir `variables.tf` | **No** | Configuration du test de disponibilité Cloud Monitoring. |
 | `alert_policies` | `[]` | Oui | Alertes personnalisées : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN` ; utilisez `ALIGN_RATE` pour les compteurs). |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 startup_probe_config = {
@@ -824,11 +824,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le modèle de pod est modifié (déploiement d'un nouveau rollout), un test de disponibilité et une règle d'alerte sont créés. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -848,19 +848,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** montre que le test réussit depuis plusieurs régions.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `/rest/health` prouve moins qu'il n'y paraît : il a renvoyé 200 dans l'historique alors que la base de données était vide. Pour obtenir une preuve que Shlink peut servir son produit, surveillez une URL courte que vous avez créée (`/lab-first`, attendez-vous à `302`) avec vos propres outils — le test de disponibilité du module s'attend à un code 2xx.
 - Cassez intentionnellement la sonde de vivacité (`path = "/nope"`) : l'application renvoie 404, kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, et `kubectl get pods` montre que les redémarrages augmentent. Rétablissez la situation rapidement.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un test de disponibilité n'est créé que lorsque l'endpoint dispose d'un hôte public stable : un service LoadBalancer avec `reserve_static_ip = true` (testé en tant que `<ip>.nip.io` sur HTTP), un domaine personnalisé ou la Gateway avec `enable_custom_domain = true` (la base de référence). Sur une IP éphémère ou un service ClusterIP, le test est ignoré silencieusement.
 - Conservez un budget de démarrage généreux : le premier démarrage d'un nouveau pod exécute le programme d'installation de Shlink ainsi que toutes les migrations en attente avant que le serveur n'écoute.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 - Un chemin de sonde qui renvoie 3xx ou 204 satisfait kubelet mais fait échouer la vérification de santé de la Gateway (qui nécessite un 200 littéral) dès que vous atteignez le lab 19.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 startup_probe_config = { enabled = true, path = "/rest/health", initial_delay_seconds = 30, timeout_seconds = 5, period_seconds = 10, failure_threshold = 30 }
@@ -871,14 +871,14 @@ alert_policies       = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs de configuration ponctuelle dans un ordre contrôlé, un CronJob planifié, et un service compagnon que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'initialisation (avec un remplacement équivalent du composant par défaut `db-init`) · ajouter un CronJob et l'exécuter à la demande · ajouter un composant `nginx` connexe et l'appeler depuis l'intérieur du conteneur Shlink.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -886,7 +886,7 @@ alert_policies       = []
 | `cron_jobs` | `[]` | Yes | Tâches planifiées récurrentes déployées en tant que CronJobs Kubernetes. |
 | `additional_services` | `[]` | **No** | Deployments Kubernetes supplémentaires aux côtés de l'application principale. La suppression d'une entrée dotée d'un persistent_volume entraîne la suppression de ce disque ainsi que de ses données. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -930,11 +930,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -954,20 +954,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- php -r 'echo substr(file_get_contents(g
 # <!DOCTYPE html>...      (the Shlink image is PHP; it has no python3)
 ```
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son paramètre `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` amène Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **aux côtés** du composant intégré `db-init`. Un job portant le même nom **remplace** le composant intégré, il doit donc accomplir la même tâche. Le chemin relatif `script_path = "scripts/db-init.sh"` ci-dessus se résout à l'intérieur du **socle**, de sorte que le job redéfini exécute le composant générique `db-init.sh` du socle, et non celui de Shlink.
 - Les jobs ne sont recréés que lorsque leur définition ou leur script monté change ; un apply sans modification laisse les jobs terminés tranquilles.
 - Les pods compagnons comptent pour une ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 initialization_jobs = [{
@@ -983,14 +983,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son fonctionnement et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter les paramètres du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1003,17 +1003,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la politique du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1041,17 +1041,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez à l'aide de `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, envoyez un commit (push) et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) ainsi qu'un espace de noms par étape ; les promotions vers `prod` nécessitent une approbation.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Une politique qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestataire de la politique, y compris lors des retours arrière. `Services_GCP` possède son propre attestataire, l'image de cette application est donc refusée tant qu'il ne l'a pas signée également. Ne testez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 enable_binary_authorization = false
@@ -1059,7 +1059,7 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS partagé dans le pod Shlink, prouver que les fichiers qui s'y trouvent surviennent au remplacement d'un pod, et reconnaître que la VM NFS fournit également Redis.
 
@@ -1069,7 +1069,7 @@ Shlink n'a pas besoin de NFS — son état se trouve dans PostgreSQL, c'est pour
 `false`. Ce lab illustre le mécanisme.
 **Temps :** 20 min · **Coût :** nul (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1079,7 +1079,7 @@ Shlink n'a pas besoin de NFS — son état se trouve dans PostgreSQL, c'est pour
 | `nfs_instance_name` | `""` | **Non** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour une découverte automatique. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour une VM GCE NFS intégrée (inline) lorsqu'aucun serveur existant n'est trouvé. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_nfs      = true
@@ -1087,11 +1087,11 @@ nfs_mount_path  = "/srv/shared"        # where a sidecar or script would write s
 nfs_volume_name = "lab-nfs-vol"
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (avertissement : `enable_nfs` ne tolère pas les mises à jour sans interruption). Le modèle de pod change et, avec le NFS monté, la stratégie de mise à jour inférée devient `Recreate`, ce qui entraîne une courte interruption. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1109,17 +1109,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.strategy.type}{"\n"}'      # Recr
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définir `enable_redis = true` tout en définissant `enable_nfs = false` et sans `redis_host` : le plan échoue, car l'hôte Redis par défaut **est** le serveur NFS. Des valeurs `NFS_SERVER_IP` et `REDIS_HOST` égales signifient que le NFS est indispensable (load-bearing), même si le partage est vide.
 - Avec `enable_nfs = false` (et Redis désactivé ou pointé ailleurs), la stratégie inférée devient `RollingUpdate` — vérifiez `.spec.strategy.type`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Montez le partage là où l'application **écrit réellement**. Un montage au mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seule une séquence écriture–redémarrage–lecture le prouve.
 - Les stockages basés sur des verrous (SQLite, LevelDB, bbolt, LMDB) se comportent mal sur NFS ; utilisez un disque par pod (Lab 7) pour ceux-ci.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 nfs_mount_path              = "/mnt/nfs"
@@ -1131,14 +1131,14 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non-root et le chiffrer à l'aide d'une clé gérée par le client (CMEK).
 
 **Vous allez :** créer un bucket `assets` avec versionnage · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1151,7 +1151,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez sur 0 pour désactiver. (ex. : 30) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 create_cloud_storage = true
@@ -1171,11 +1171,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne résistent pas aux mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1192,20 +1192,20 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le conteneur — la dernière commande le prouve.
 Shlink ne lit ni n'écrit directement dans ce bucket ; le lab exerce le mécanisme.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Supprimez les options `uid`/`gid`/mode et réécrivez. Sur un Deployment, le montage appartient alors à root et le processus Shlink (uid-1001) obtient généralement `Permission denied` — le pilote GKE Fuse ne définit pas de propriétaire inscriptible par défaut pour les utilisateurs non root. (Sur un StatefulSet avec `stateful_fs_group` activé, le fsGroup le rend inscriptible par le groupe à la place — c'est ainsi que cela a fonctionné lors des tests.)
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - `storage_buckets` **ne** tolère **pas** la mise à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 gcs_volumes            = []
@@ -1217,7 +1217,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** Activer Redis et comprendre exactement quelles variables le module injecte, avec et sans mot de passe — et pourquoi Shlink ne les utilise pas.
 
@@ -1229,7 +1229,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 Par conséquent, `enable_redis = true` modifie l'environnement du pod mais pas le comportement de Shlink, malgré la description de la variable. Pour que Shlink utilise Redis, vous devez configurer `REDIS_SERVERS` vous-même via
 `environment_variables` (Lab 5) — ce n'est pas exercé dans ce module. Ce lab inspecte uniquement la configuration injectée.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1238,7 +1238,7 @@ Par conséquent, `enable_redis = true` modifie l'environnement du pod mais pas l
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis (par ex. '6379'). |
 | `redis_auth` | `""` | Yes | Mot de passe d'authentification Redis. Laissez vide si aucun n'est requis. La définition d'une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement simple et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se trouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même avec le mot de passe intégré. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_nfs   = true                       # provides the Redis host (or set redis_host)
@@ -1247,11 +1247,11 @@ redis_port   = "6380"                      # visible change in the pod env
 redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour**. Le secret explicite est mis à jour et le pod est redémarré (rolling). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1265,18 +1265,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 
 Sans `redis_auth`, `REDIS_URL=redis://<nfs-ip>:6379` serait présent et `REDIS_AUTH` absent ; la configuration de base de Shlink n'en contient aucun.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'est le paramètre adapté pour Shlink tel qu'il est fourni.
 - `enable_redis = true` avec `enable_nfs = false` et sans `redis_host` entraîne l'échec du plan : *"When enable_redis is true, either redis_host must be set or enable_nfs must be true."*
 - Pointez `redis_host` vers l'adresse IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour utiliser un Redis géré.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Une application qui lit `REDIS_URL` doit le construire elle-même une fois que `redis_auth` est défini, car le module cesse de composer une URL plutôt que d'y intégrer le mot de passe.
 - Pointer `redis_host` vers une adresse inexistante se déploie correctement et l'échec ne se produit qu'au sein de l'application. Lorsque la segmentation réseau (Lab 6) est activée, la NetworkPolicy autorise le trafic sortant (egress) vers l'hôte Redis configuré.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 enable_redis = false
@@ -1287,14 +1287,14 @@ enable_nfs   = false     # if you turned it on only for this lab
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** Découvrir quels paramètres de base de données nomment réellement la base de données de Shlink, attribuer des noms supplémentaires à ses variables de connexion et exécuter une rotation réelle de mot de passe.
 
 **Vous allez :** confirmer que `application_database_name`/`user` ne renomment rien · ajouter des variables d'environnement alias pour l'hôte, l'utilisateur, le nom, le port et le mot de passe · activer la rotation automatique des mots de passe, la déclencher et confirmer que Shlink se reconnecte.
 **Temps :** 40 min · **Coût :** faible (un Cloud Run Job de rotation, un service de répartition et un déclencheur Eventarc) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1326,7 +1326,7 @@ enable_nfs   = false     # if you turned it on only for this lab
 - Shlink n'a pas besoin d'extensions PostgreSQL ; `enable_mysql_plugins`/`mysql_plugins` ne s'appliquent pas.
   **Ne modifiez pas `database_type`** : `DB_DRIVER` est fixé à `postgres`.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 application_database_name      = "labgkedb"          # set to prove it is inert
@@ -1340,12 +1340,12 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 120
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Le pod effectue son redémarrage progressif (roll) avec les nouvelles variables d'environnement ; le job de rotation `<service>-pw-rotator`, son
 répartiteur (dispatcher) et le déclencheur Eventarc sont créés. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `Odoo_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1379,12 +1379,12 @@ Shlink lit `DB_PASSWORD` dans l'environnement au démarrage du processus, de sor
 connecte avec le mot de passe mis en rotation. Utilisez l'appel API, et non `/rest/health`, comme preuve : l'endpoint de santé
 n'indique pas si la connexion à la base de données fonctionne.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - `database_type = "NONE"` avec `enable_cloudsql_volume = true` fait échouer le plan (plan) — lisez l'erreur, mais n'appliquez pas un `NONE` fonctionnel : Shlink ne peut pas fonctionner sans PostgreSQL.
 - Consultez la vue du proxy sur les nouvelles connexions : `kubectl logs -n "$NS" "$WL" -c cloud-sql-proxy --tail=20`.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **Redémarrer après une rotation.** Le pod en cours conserve le mot de passe avec lequel il a démarré ; dès que l'ancien
   mot de passe est désactivé, les nouvelles connexions à la base de données issues de ce pod peuvent échouer jusqu'à son redémarrage.
@@ -1394,7 +1394,7 @@ n'indique pas si la connexion à la base de données fonctionne.
   méthode prise en charge pour modifier le mot de passe.
 - Sur GKE, toutes les variables d'hôte de base de données, y compris l'alias d'hôte, se résolvent en `127.0.0.1` (le proxy).
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 application_database_name      = "shlink"
@@ -1412,14 +1412,14 @@ Désactiver la rotation supprime le job, le répartiteur et le déclencheur ; le
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Planifier l'exportation de la base de données, effectuer une sauvegarde à la demande et restaurer un fichier de sauvegarde dans la base de données.
 
 **Vous allez :** modifier la planification du CronJob de sauvegarde et la rétention · exécuter un export immédiat et trouver le fichier dans le bucket de sauvegarde · voir quel fichier lit une restauration.
 **Temps :** 25 min · **Coût :** faible (stockage du bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Rien ne prépare de sauvegarde d'exemple pour Shlink (le socle prépare `backup.sql` uniquement à partir du répertoire de scripts d'un module, et celui de Shlink n'en contient pas).
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1430,7 +1430,7 @@ Désactiver la rotation supprime le job, le répartiteur et le déclencheur ; le
 | `backup_schedule` | `"0 2 * * *"` | Oui | Expression Cron pour la sauvegarde automatisée de la base de données. Laisser vide pour désactiver (ex. '0 2 * * *'). |
 | `backup_retention_days` | `7` | Yes | Nombre de jours de conservation des fichiers de sauvegarde (par exemple 7). |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
@@ -1441,11 +1441,11 @@ backup_retention_days = 21
 de `gs://gcs-$SERVICE-backups/` ; avec la valeur par défaut `backup.sql` et rien de préparé, il n'y a
 rien à restaurer. La section *Pour aller plus loin* (Explore further) montre la restauration de votre propre export.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour**. La planification du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour sur place. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1462,18 +1462,18 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"            # a new timestamped
 L'export contient l'intégralité de l'état de Shlink — URLs courtes, visites et clés API —, traitez donc le
 bucket comme sensible.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Téléchargez l'export que vous venez de faire (`gcloud storage cp gs://gcs-$SERVICE-backups/<file> .`) et examinez son contenu — c'est le dump que vous restoreriez avec `enable_backup_import = true` et `backup_file = "<file>"` (le nom brut, et non une URI `gs://`). Remettez `enable_backup_import` à `false` immédiatement après, sous peine de voir la restauration s'exécuter à nouveau chaque fois que le Job d'importation est recréé.
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - `backup_file` est un nom de fichier, et non une URI `gs://`.
 - Supprimez votre Job manuel ensuite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1483,14 +1483,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** Exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre importe · les exécuter en tant qu'utilisateur de l'application · lire les logs du Job prouvant l'ordre.
 **Temps :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (Étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à celui-ci.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1499,7 +1499,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL en tant qu'utilisateur racine de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1518,11 +1518,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1534,18 +1534,18 @@ kubectl logs -n "$NS" job/"$SERVICE"-custom-sql-scripts --all-containers
 kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLETIONS 1/1
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez n'importe quel script pour que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent quand root est nécessaire.
 - N'utilisez pas de scripts pour modifier les tables propres de Shlink : son programme d'installation et ses migrations gèrent ce schéma. Gardez les tables de lab séparées (comme ci-dessus) et supprimez-les ensuite (`DROP TABLE lab_order_check;` dans un script ultérieur).
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les avec `01-`, `02-`...
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fait en sorte que le Job ne trouve rien.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1557,7 +1557,7 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Comprendre l'équilibreur de charge Gateway API derrière lequel Shlink s'exécute déjà, le déplacer vers votre propre domaine et voir les URLs courtes de Shlink suivre cette adresse.
 
@@ -1567,7 +1567,7 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 Le socle intègre déjà `enable_custom_domain = true`, la Gateway existe donc depuis la Tâche 1. Pour un
 raccourcisseur d'URL, le domaine a plus d'importance que d'habitude : il fait partie de chaque URL courte générée par Shlink.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1577,7 +1577,7 @@ raccourcisseur d'URL, le domaine a plus d'importance que d'habitude : il fait pa
 | `reserve_static_ip` | `true` | Oui | Provisionne une IP externe statique globale pour l'équilibreur de charge. Recommandé pour la production. |
 | `static_ip_name` | `""` | **Non** | Nom de l'adresse IP statique. Laissez vide pour une génération automatique. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate
@@ -1590,11 +1590,11 @@ Ce sont les valeurs du socle ; les appliquer ne change rien. Pour utiliser votre
 vers l'IP de la Gateway. L'élément `GKE_SERVICE_URL` injecté devient `https://s.example.com`, le
 pod fait un retour arrière (rollback), et le point d'entrée en dérive `DEFAULT_DOMAIN=s.example.com`.
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mettez à jour** uniquement si vous avez modifié quelque chose. Sur le socle, vous pouvez déjà voir une IP globale `$SERVICE-gateway-ip`, une Gateway `$PREFIX-gateway`, un HTTPRoute `$PREFIX-route`, un `HealthCheckPolicy`, un `GCPBackendPolicy`, et les objets Certificate Manager `$SERVICE-cert-nipio` / `$SERVICE-cert-map`. Un nouveau domaine y ajoute un certificat ; prévoyez jusqu'à une heure pour qu'il devienne `ACTIVE` une fois que le DNS pointe vers la Gateway.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1620,21 +1620,21 @@ curl -s "https://$HOST/rest/v3/short-urls/lab-first" -H "X-Api-Key: $API_KEY" \
 
 Une nouvelle Gateway peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à 15 minutes après avoir signalé `PROGRAMMED`, et l'émission du certificat prend généralement 10 à 60 minutes. Ne diagnostiquez pas le module durant cette période.
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - **Confirmer l'absence de seconde porte d'entrée.** `kubectl get svc "$SERVICE" -n "$NS"` affiche désormais `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé comme `ClusterIP`, de sorte que rien n'atteint les pods contournant IAP ou Cloud Armor. L'ancienne IP L4 est libérée lorsque vous activez la Gateway, et une nouvelle lui est attribuée si vous la désactivez à nouveau. `NodePort` n'est pas converti et ses ports de nœud ne sont pas derrière la Gateway — évitez-le avec IAP ou Cloud Armor.
 - La Gateway étant active, ajoutez `uptime_check_config = { enabled = true, path = "/rest/health" }` (Lab 10) : le test sonde `https://<a-b-c-d>.nip.io/rest/health`.
 - **Renommage de l'IP statique (non compatible avec une mise à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat, et par conséquent **nouvelles URL courtes**. Shlink compose `shortUrl` lors de sa lecture, de sorte que les slugs existants se réaffichent sur le nouvel hôte après le redémarrage du pod ; les liens déjà distribués sur l'ancien hôte cessent de fonctionner. Vérifiez avec `gcloud compute addresses list --filter="name=lab-gke-ip"`.
 - Définissez `network_tags = ["lab-tag", "nfsserver"]` et confirmez que rien ne change (`kubectl get nodes -o wide` ne montre aucune nouvelle balise, NFS est toujours monté).
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Activer ou désactiver la Gateway modifie l'adresse publique : activée, l'IP du LB régional est libérée ; désactivée, une nouvelle IP régionale est réservée. Pour Shlink, cela modifie également chaque URL courte — et la Gateway étant désactivée, l'URL du service devient simplement `http://<ip>.nip.io`, le point d'entrée définit donc `IS_HTTPS_ENABLED=false`.
 - Pour garder des URL courtes stables malgré ces changements, épinglez `DEFAULT_DOMAIN` à un domaine vous appartenant via `environment_variables` (Lab 5) ; le point d'entrée ne modifie pas une valeur définie par l'opérateur.
 - Utilisez la forme **avec tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points résout également l'adresse mais n'a pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_domain = true
@@ -1648,14 +1648,14 @@ l'hôte `nip.io` (relisez `HOST` et `URL` comme dans la Tâche 1). Supprimez tou
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (`enable_custom_domain = true` du lab 19, ou `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les gardes de la phase de plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1666,13 +1666,13 @@ l'hôte `nip.io` (relisez `HOST` et `URL` comme dans la Tâche 1). Supprimez tou
 | `iap_oauth_client_secret` | `""` | Yes | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Oui | E-mail de support affiché sur l'écran de consentement OAuth. Requis lorsque enable_iap est à true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Internal* (Interne) si votre projet se trouve dans une organisation, sinon *External* (Externe)), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1687,7 +1687,7 @@ iap_support_email       = "<your-email>"
 
 Testez d'abord **sans** l'ID/le secret client : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* (Lorsque enable_iap est vrai, iap_oauth_client_id et iap_oauth_client_secret doivent tous deux être fournis. Sans identifiants, l'IAP est désactivée silencieusement et l'application est exposée sans authentification.) — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et cliquez sur **Update** (Mettre à jour). Comptez environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1708,17 +1708,17 @@ redirigé vers l'URL longue. Un utilisateur ne figurant pas sur la liste voit s'
 doit se connecter avec un compte Google autorisé, et les clients d'API qui n'envoyent que `X-Api-Key` sont
 également redirigés. Cela convient à un service de raccourcissement privé et interne, mais pas public.
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - Essayez `enable_cdn = true` avec l'IAP activée : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés ensemble.)
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - L'IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir le lab 19 *Pour aller plus loin*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière l'IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée lors du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_iap              = false
@@ -1732,14 +1732,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la Gateway avec un certificat `nip.io` même sans le lab 19) · trouver la politique associée au service backend de la Gateway · observer le passage de 200 à 403 des sondes SQLi/XSS · activer le CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une politique Cloud Armor (frais mensuels + par règle) et le répartiteur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1748,7 +1748,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune politique n'est associée. |
 | `enable_cdn` | `false` | Yes (Oui) | Active Cloud CDN sur le backend de l'Ingress GKE. S'applique uniquement lorsque enable_custom_domain est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 ```hcl
 enable_cloud_armor = true
@@ -1756,11 +1756,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Update** (avertissement : `enable_cloud_armor` ne supporte pas les mises à jour). Si la Gateway n'était pas déjà active (Lab 19 annulé), elle est créée maintenant avec un certificat `nip.io`, et l'IP du LB régional est libérée. ~10 minutes, plus le temps d'obtention du certificat.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1790,19 +1790,19 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-18}
+#### Pour aller plus loin {#explore-further-18}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/rest/health"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de politique — seule la politique propre du module est toujours associée.
 - Armor ne protège que la Gateway. Une IP L4 externe restante sur le Service (section *Pour aller plus loin* du Lab 19) n'est pas protégée.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_cloud_armor = false
@@ -1814,14 +1814,14 @@ La stratégie est détachée et supprimée. La Gateway est conservée, car le pa
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume de Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1831,7 +1831,7 @@ La stratégie est détachée et supprimée. La Gateway est conservée, car le pa
 | `organization_id` | `""` | Yes (Oui) | ID d'organisation GCP pour la politique VPC-SC. Découvert automatiquement s'il est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_audit_logging = true
@@ -1842,11 +1842,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1861,17 +1861,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et les violations en mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-19}
+#### Pour aller plus loin {#explore-further-19}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les configurations d'audit sont **à l'échelle du projet** : elles affectent la journalisation (et le coût) pour chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_audit_logging = false
@@ -2026,7 +2026,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 
 **Notes de suppression spécifiques à Shlink.** La suppression du déploiement supprime la base de données, de sorte que chaque URL courte et son historique de visites disparaissent avec elle, et les liens déjà partagés cessent de se résoudre. Exportez-les d'abord (Lab 17) si vous risquez d'en avoir besoin. L'hôte `nip.io` disparaît avec l'adresse IP globale ; un domaine qui vous appartient continue de pointer vers une adresse libérée tant que vous ne supprimez pas son enregistrement DNS. Une suppression (destroy) GKE peut échouer une première fois avec le message *"can't delete certificate map that is referenced by a target proxy"* pendant que le contrôleur de Gateway supprime le proxy de manière asynchrone ; dans l'enregistrement du 10-09-2026, un simple nouveau lancement a permis de finaliser l'opération.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

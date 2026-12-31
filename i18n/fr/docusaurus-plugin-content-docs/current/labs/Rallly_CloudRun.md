@@ -9,7 +9,7 @@ description: "Hands-on lab: deploy Rallly on Cloud Run in your own Google Cloud 
 
 📖 **[Configuration Guide](https://docs.radmodules.dev/docs/modules/Rallly_CloudRun)**
 
-## Overview {#overview}
+## Vue d'ensemble {#overview}
 
 **Durée estimée :** parcours principal (tâches 1 à 2) environ 40 à 50 minutes, dont une grande partie à attendre le premier déploiement ; chaque lab de fonctionnalité 10 à 40 minutes ; l'ensemble des labs de bout en bout prend environ 7 à 8 heures.
 
@@ -19,20 +19,20 @@ Rallly est un outil de planification et de sondage de groupe open source (une al
 
 Ce lab concerne l'exploitation du **module Cloud Run et de la plateforme Google Cloud**, et non les fonctionnalités de sondage de Rallly. C'est un ensemble de labs en un : tout le monde déploie et vérifie une base de référence, puis vous choisissez les labs de fonctionnalité qui vous intéressent dans le menu ci-dessous.
 
-### How this lab is organised {#how-this-lab-is-organised}
+### Comment ce lab est organisé {#how-this-lab-is-organised}
 
 - **Partie 1 — Cœur (Tâches 1 à 2).** Déployer une base de référence avec les valeurs par défaut et la vérifier, y compris un premier sondage. Tout le monde effectue cette étape.
 - **Partie 2 — Labs de fonctionnalités.** Un lab par groupe de variables sur le formulaire de déploiement, numéroté par groupe (Lab 4 = Groupe 4). Après la base de référence, ils sont indépendants les uns des autres et peuvent être exécutés dans n'importe quel ordre. Chacun indique son objectif, sa durée, son coût et ses prérequis, puis vous guide à travers les étapes de configuration, d'apply, de vérification, d'exploration et de retour arrière.
 - **Partie 3 — Exploiter, observer, dépanner, nettoyer (Tâches 3 à 6).**
 
-### What was tested, and how {#what-was-tested-and-how}
+### Ce qui a été testé et comment {#what-was-tested-and-how}
 
 Ce lab a été élaboré à partir de tests du code du socle partagé et de déploiements antérieurs de ce catalogue. Tous les pas n'ont pas été réexécutés sur ce module. Chaque étape de *Vérification* indique sur quoi elle s'appuie :
 
 - *Vérifié sur* un autre module : l'étape y a été exécutée, et ce module utilise le même code de socle.
 - *Code uniquement* : l'étape décrit ce que fait le code et n'a pas été exécutée.
 
-### Lab menu {#lab-menu}
+### Menu des labs {#lab-menu}
 
 | Lab | Groupe | Objectif (ce que vous saurez faire) | Durée | Ajoute un coût ? | Configuration externe |
 |---|---|---|---|---|---|
@@ -52,7 +52,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 | [Lab 14](#lab-14--observability--health-group-14) | 14 | Lire la sonde de démarrage TCP et la sonde de vivacité désactivée de Rallly, créer un test de disponibilité et ajouter une politique d'alerte personnalisée | 20 min | Faible | None |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit détaillée et tenter de configurer un périmètre VPC-SC, en vérifiant s'il a réellement été créé | 20 à 30 min | Oui (volume de journaux) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -61,7 +61,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 - Reconnaître les paramètres affichés par ce module mais non utilisés.
 - Exploiter, observer, dépanner et nettoyer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -80,7 +80,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La Tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour avec le mode avancé.** Sur la page **Deployments** (déploiements), ouvrez votre déploiement, cliquez sur **Update** (mettre à jour), cochez **Enable advanced mode** (activer le mode avancé) pour afficher tous les groupes, modifiez les données indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Modifications sans risque vs risquées.** Les champs signalés comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** déclenche un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** (imposer la sécurité des mises à jour) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -91,7 +91,7 @@ La Tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** (catalogue de solutions > modules RAD) dans la navigation supérieure de la plateforme RAD, ouvrez **Rallly (Cloud Run)** dans la liste des **Platform Modules** (modules de la plateforme), et choisissez **Configuration Form** (formulaire de configuration) sous *How would you like to configure this deployment?* (comment souhaitez-vous configurer ce déploiement ?) (le formulaire s'ouvre sur l'**assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module** (déployer le module). Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** (confirmation du déploiement) et cliquez sur **Submit** (soumettre) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm** (confirmer)). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -123,7 +123,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant du tenant utilisé pour nommer les ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex., prod, dev, t1) — la limite est imposée par la limite de 30 caractères des ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme solution de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que la révision est prête (Ready) et que Rallly répond :
 
@@ -163,16 +163,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Rallly sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · lire le fonctionnement de la barrière IAM-deny facultative et les raisons pour lesquelles elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** nul · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) ; un propriétaire (Owner) de projet ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -182,7 +182,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM ne permet qu'à son propre compte de service et aux fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources isolées de cette application lorsque fence_enabled est activé : quiconque déploie l'application et les administrateurs d'urgence (break-glass). (par ex., ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -192,11 +192,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -222,20 +222,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format="value(status.conditions[0].status)"   # True
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparer avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet aux secrets de chaque application du tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lire la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (procédure pas à pas en lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est absent, il **échoue au moment du plan (plan time)** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principals à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup redirige chaque job et le service ; effectuez cette modification au cours d'une période creuse. La vider ramène Rallly sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié au périmètre de l'application) ; le compte partagé du tenant ne l'est pas.
 - `support_users` constituent de véritables attributions IAM sur le projet, et pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -248,14 +248,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant avec le compte par
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** versionner Rallly de manière délibérée, suivre un changement de version jusqu'à une nouvelle image et une nouvelle révision, et attribuer à Rallly votre propre URL publique.
 
 **Vous allez :** épingler `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · voir où vont les champs de nommage · configurer `base_url` et le relire à partir de la révision.
 **Durée :** 15 à 20 min · **Coût :** nul · **Prérequis / configuration externe :** `base_url` avec un domaine personnalisé nécessite un domaine que vous contrôlez et une route vers le service (Lab 10).
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -273,7 +273,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant avec le compte par
 - `base_url` définit `NEXT_PUBLIC_BASE_URL` et `NEXTAUTH_URL`. Une valeur vide indique l'URL `https://<service>-<project-number>.<region>.run.app` calculée par le wrapper. Rallly génère chaque lien de sondage, e-mail d'invitation et rappel de connexion à partir de celle-ci.
 - `display_name` est transmis à la fondation comme nom d'affichage de l'application (tableaux de bord et vues de la plateforme) ; `description` est transmis à la fois comme description du service et comme description de l'application pour la fondation. Aucun des deux ne modifie quoi que ce soit à l'intérieur de Rallly. La valeur par défaut `description` indique toujours *"Open Source Survey and Experience Management"* ainsi que son exemple *"Headless CMS and Backend-as-a-Service"* — du texte provenant d'autres produits ; remplacez-le par le vôtre.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "<a Rallly release tag>"         # a tag published for lukevella/rallly; was "latest"
@@ -281,11 +281,11 @@ description         = "Team scheduling polls (lab)"
 # base_url          = "https://polls.<your-domain>"    # only once that host reaches this service
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** (Update) avec le mode avancé. Le changement de version exécute Cloud Build et crée une nouvelle révision ; lors de son premier démarrage, Rallly applique d'éventuelles nouvelles migrations Prisma. Rien n'est détruit. Une modification de `base_url` seule crée une nouvelle révision sans nécessiter de build.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -306,7 +306,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendez-vous à une nouvelle référence d'image (ou digest), à une nouvelle révision à 100 %, et à ce que le sondage de votre tâche 2 soit toujours présent : il réside dans Cloud SQL, et non dans la révision.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez (re-apply) avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction (rebuild) nécessite un changement de version.
 - Avec `latest`, lisez le **digest** de l'image à partir de la révision plutôt que de vous fier au tag (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
@@ -317,13 +317,13 @@ Attendez-vous à une nouvelle référence d'image (ou digest), à une nouvelle r
 
   Les invités n'ont pas besoin de compte pour répondre à un sondage.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un nouveau service, une nouvelle base de données et de nouveaux secrets tout en rendant les anciens orphelins — chaque sondage reste bloqué dans l'ancienne base de données.
 - **Définissez `base_url` uniquement sur une URL qui accède déjà à ce service.** Les liens contenus dans toutes les invitations déjà envoyées conservent l'ancienne adresse.
 - Une rétrogradation (downgrade) n'est pas prise en charge par les migrations Prisma ; effectuez une sauvegarde (Lab 7) avant de déplacer `application_version` dans un sens ou dans l'autre.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_version = "latest"
@@ -333,14 +333,14 @@ description         = "<the default shown on the form>"
 
 Le retour à `latest` déclenche un nouveau build.
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Rallly, supprimer les démarrages à froid (cold starts) et déployer en toute sécurité avec le fractionnement du trafic.
 
 **Vous allez :** augmenter le CPU/la mémoire · conserver une instance active · autoriser une seconde instance · taguer et fractionner le trafic entre révisions · voir quels champs runtime sont modifiables en cours d'exécution.
 **Temps :** 30–40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance facturée 24h/24 · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans recréer | Ce qu'elle fait |
 |---|---|---|---|
@@ -366,7 +366,7 @@ Le retour à `latest` déclenche un nouveau build.
 
 **Notes spécifiques au module.** `container_build_config` remplace les paramètres de build propres à la configuration de Rallly uniquement pour les clés dont vous définissez une valeur non vide ; la valeur par défaut (`enabled = true`) conserve le Dockerfile et le contexte du module. `container_image_source = "prebuilt"` déployerait l'image amont sans le point d'entrée de ce module, qui est ce qui assemble `DATABASE_URL` et l'URL de base — conservez `custom`. `container_port` doit rester `3000`. La description de `cpu_always_allocated` mentionne « survey responses », « webhooks » et « integrations » ; ce texte appartient à un autre produit. Rallly envoie ses e-mails tout en traitant la requête qui les déclenche, de sorte que la valeur par défaut basée sur les requêtes lui convient.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit          = "2000m"   # 2 vCPU: faster page renders and Prisma start-up
@@ -378,11 +378,11 @@ service_labels     = { tier = "polls" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Comptez environ 3 à 5 minutes, plus le temps de démarrage de Rallly.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -398,7 +398,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '2
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / déploiement canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -418,13 +418,13 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 - `cpu_always_allocated = true` maintient le CPU entre les requêtes. Le module attribue cette valeur par défaut à `false` car Rallly sert ses pages à la demande ; activez-le uniquement si vous ajoutez un traitement qui doit s'exécuter sans requête.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` inférieur à 2 Gio : la propre description du module indique que 512 Mio font planter Rallly au démarrage. Conservez au moins `2Gi`. *Non mesuré ici.*
 - `container_port` doit rester sur 3000 ; Rallly y écoute.
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du Lab 14 ; revenir à 0 le supprime.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -441,7 +441,7 @@ La rétrogradation crée une révision supplémentaire et met fin à la facturat
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Rallly, exiger une connexion Google avant que quiconque ne voie Rallly, et doter Rallly d'un compte de messagerie qui envoie réellement ses codes de connexion.
 
@@ -449,7 +449,7 @@ La rétrogradation crée une révision supplémentaire et met fin à la facturat
 **Durée :** 15 min (ingress/egress) ; +15 min pour SMTP ; +15 min pour IAP · **Coût :** aucun ·
 **Prérequis / configuration externe :** SMTP nécessite un compte de messagerie autorisant la soumission SMTP (pour Gmail, un mot de passe d'application ; ou les identifiants SMTP d'un fournisseur transactionnel). IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (API et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -467,7 +467,7 @@ La rétrogradation crée une révision supplémentaire et met fin à la facturat
 
 **Ce que font réellement les paramètres SMTP dans ce module.** Tant que `smtp_host` n'est pas vide, la configuration de Rallly injecte `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` et `SMTP_SECURE`, et stocke `smtp_password` — ou, si vous le laissez vide, une **valeur aléatoire de 32 caractères** — dans un secret `…-rallly-smtp-password` livré en tant que `SMTP_PWD`. `mail_from` devient à la fois `NOREPLY_EMAIL` et `SUPPORT_EMAIL`, et ces deux éléments sont injectés **que** `smtp_host` soit défini ou non (valeur par défaut `noreply@rallly.local`), malgré la mention « Utilisé uniquement lorsque smtp_host est défini » de la description. Les valeurs par défaut — `smtp.gmail.com`, un utilisateur vide et un mot de passe aléatoire — semblent donc configurées mais ne peuvent pas s'authentifier, de sorte qu'aucun e-mail ne quitte Rallly. Définir `smtp_host = ""` supprime les variables SMTP et le secret.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -476,11 +476,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise sur place, environ 2 minutes. Aucun nouveau changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -493,7 +493,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `$SERVICE_URL/` répond comme à la tâche 2.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **E-mail fonctionnel** (nécessite un compte de messagerie) :
 
@@ -519,7 +519,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `$SER
 - **Garde-fous, sans marque :** définissez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. L'apply échoue avant que quoi que ce soit ne soit modifié. C'est voulu : activer IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Rallly injoignable par quiconque.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Rallly (y compris SMTP) via Cloud NAT. Vérifiez que le service répond toujours.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; page `Error 404 (Not Found)!!1` de Google = autorisation invoker manquante ; page 404 propre à Rallly = mauvais chemin.
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec le `enable_cdn` du Lab 10.
@@ -527,7 +527,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `$SER
 - De nombreux fournisseurs refusent une adresse `mail_from` que vous n'avez pas vérifiée auprès d'eux ; l'envoi échoue alors même que l'authentification a réussi.
 - `smtp_host` décrit comme activant les « alertes de réponse aux sondages » est un texte provenant d'un autre produit ; Rallly utilise les e-mails pour les codes de connexion et les notifications de sondage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -541,14 +541,14 @@ Désactiver IAP restaure la liaison invoker publique. Conservez vos paramètres 
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** acheminer la configuration et les identifiants vers le conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en texte clair portant un nom d'identifiant en secret · ajouter une annotation de service personnalisée et des étiquettes de service.
 **Durée :** 20–30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -558,7 +558,7 @@ Désactiver IAP restaure la liaison invoker publique. Conservez vos paramètres 
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation pour les secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est requise. Spécifié sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (ex. : '2592000s' pour 30 jours, '7776000s' pour 90 jours) |
 | `secret_propagation_delay` | `30` | Yes | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de poursuivre les opérations dépendantes. Permet à la réplication globale de Secret Manager de se terminer avant que l'application n'essaie de lire la valeur du secret. Augmentez cette valeur si les déploiements échouent avec des erreurs de secret introuvable. Plage valide : 0–300. (ex. : 30) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies de restriction de localisation de l'organisation) :
 
@@ -580,11 +580,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -609,30 +609,30 @@ Rallly ignore les variables `LAB_*` et `API_KEY` ; elles illustrent uniquement l
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence secrète y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 10), rien n'est soumis à une rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de base de données, en effectuer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le planning et la rétention des sauvegardes · exécuter une sauvegarde à la demande et trouver le fichier · voir quel fichier une restauration lit réellement.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage dans un bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -645,18 +645,18 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 **Quel fichier une restauration lit.** L'importation lit `backup_file`, un nom de fichier simple situé dans le bucket de sauvegardes du module (par défaut `backup.sql`) ; ainsi, `enable_backup_import = true` restaure `gs://gcs-$SERVICE-backups/<backup_file>`. Rien ne prépare ce fichier pour Rallly ; téléchargez d'abord votre dump sous ce nom (voir la section *Pour aller plus loin*). L'ancien champ `backup_uri` est masqué et inutilisé.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -672,17 +672,17 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau planning, à une unique règle de cycle de vie qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives dans `backups/` plus anciennes que cette période et conserve les trois plus récentes), ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes après l'export.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclenchez le parcours planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'injecte que dans une base de données **vide** ; sur un site contenant des données, l'importation s'arrête et ne modifie rien. Par conséquent, effectuez un second déploiement avec un autre `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom du fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`. Rallly applique toute migration Prisma plus récente lors de son prochain démarrage.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un dump restauré dans un déploiement différent emporte les sondages et les utilisateurs, mais les sessions signées avec le `NEXTAUTH_SECRET` de l'ancien déploiement n'y sont pas valides ; tout le monde doit se reconnecter.
 - Activer `enable_backup_import` sans avoir préalablement téléchargé `backup.sql` génère un job d'importation sans fichier à lire.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -691,14 +691,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire pour le service, observer ses actions et ses limites, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre depuis le service et ses éléments associés · observer une protection au moment du plan sur les options de Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une version de dev vers staging puis prod.
 **Durée :** 20 min (autorisation binaire) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un jeton d'accès personnel (portée `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -711,7 +711,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. Chaque étape crée une cible Cloud Deploy et un service Cloud Run associé. Les noms des étapes deviennent des noms de profil Skaffold et doivent être uniques. Définissez require_approval = true pour imposer une validation manuelle avant la promotion. Utilisé uniquement lorsque enable_cloud_deploy est à true. Pipeline par défaut : dev → staging → prod (prod nécessite une approbation). Exemple : [&#123; name = "dev", require_approval = false, auto_promote = true }, &#123; name = "prod", require_approval = true }]. La suppression d'une étape de la liste supprime la base de données et les buckets correspondants. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique s'applique à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (sans configuration externe) :
 
@@ -730,11 +730,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -758,31 +758,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Protection.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
 - **Cloud Deploy** *(externe)* : lorsque le déclencheur fonctionne, définissez `enable_cloud_deploy = true` et inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"`. Ce module ne déclare **pas** `cicd_enable_cloud_deploy`, la valeur par défaut du socle (`false`) s'applique donc : le pipeline de livraison est créé, mais les builds de la CI/CD n'y sont pas acheminés et ne créent aucune version. La promotion à travers les étapes ne peut par conséquent pas être pilotée depuis le formulaire de ce module. *Non testé sur ce module.*
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; ce paramètre se trouve dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second parcours de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du parcours direct.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données Rallly dans le cadre d'un déploiement.
 
 **Vous allez :** stocker deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour les scripts. Ce lab utilise le bucket par défaut `gcs-$SERVICE-data` du module, qui existe tant que `create_cloud_storage` et la liste `storage_buckets` par défaut sont conservés.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -799,7 +799,7 @@ déploiement crée lorsqu'aucune n'est trouvée. Ils n'ont d'importance que si v
 (Lab 11 ; il est désactivé par défaut ici). Laissez les deux vides sur un socle `Services_GCP`,
 lequel fournit le serveur.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Stocker deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue de manière explicite.
 Ils utilisent leur propre table et ne touchent pas aux tables de Rallly :
@@ -817,11 +817,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                  # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job `$SERVICE-custom-sql` (~2 à 3 min) ; l'apply échoue si un script échoue.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -834,18 +834,18 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis à `01-create.sql` avant `02-insert.sql`, et à aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-ext.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - Ne modifiez pas les tables propres de Rallly de cette manière : ses migrations Prisma gèrent ce schéma.
 - `use_root = true` exécute du SQL arbitraire avec des privilèges globaux à l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket et le chemin ; faites un apply. Supprimez les fichiers
 stockés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données ; supprimez-la
@@ -853,14 +853,14 @@ depuis Cloud SQL Studio si vous le souhaitez.
 
 ---
 
-### Lab 10 — Cloud Armor & CDN (Group 10) {#lab-10--cloud-armor--cdn-group-10}
+### Lab 10 — Cloud Armor et CDN (Groupe 10) {#lab-10--cloud-armor--cdn-group-10}
 
 > **Objectif :** placer un équilibreur de charge HTTPS global (Global HTTPS Load Balancer) doté d'un WAF Cloud Armor et d'un CDN en amont du service, et prouver que le WAF bloque les attaques.
 
 **Vous allez :** voir la protection CDN-sans-Armor se déclencher · provisionner l'équilibreur de charge, la règle et un certificat nip.io sans configuration · confirmer que la règle est associée et que le CDN est activé · observer une sonde XSS se transformer en une erreur 403 · voir l'URL directe `run.app` fermée.
 **Temps :** 30 à 40 min (l'émission du certificat prend 10 à 30 min) · **Coût :** **oui** — les règles de transfert, une IP globale et la règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun ; un domaine personnalisé est optionnel et nécessite le contrôle du DNS.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -869,7 +869,7 @@ depuis Cloud SQL Studio si vous le souhaitez.
 | `application_domains` | `[]` | Oui | Liste des noms de domaine personnalisés à associer à l'équilibreur de charge Cloud Armor. Le module provisionne des certificats SSL gérés par Google pour chaque domaine. Le DNS doit être configuré pour pointer vers l'IP de l'équilibreur de charge avant que les certificats ne puissent être provisionnés. Utilisé uniquement lorsque enable_cloud_armor est à true. (ex. : ['app.example.com', 'www.example.com']) |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur l'équilibreur de charge HTTPS global pour mettre en cache les ressources statiques et les réponses d'API aux emplacements de périphérie (edge locations) de Google. Réduit la latence pour les utilisateurs finaux et décharge le trafic du service Cloud Run. Utilisé uniquement lorsque enable_cloud_armor est à true. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 1. *(Vérification de la protection.)* Soumettez `enable_cdn = true` seul : le plan échoue — il n'y a pas d'équilibreur de charge auquel attacher le CDN.
 2. Définissez :
@@ -881,11 +881,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]   # a SPECIFIC trusted range (documentat
 # application_domains = ["app.<your-domain>"]   # optional: then add a DNS A record to the LB IP
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Crée environ 17 ressources (~5 à 8 min). Le trafic entrant (ingress) du service change, l'URL `run.app` se ferme donc.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -920,7 +920,7 @@ curl -s -o /dev/null -w "OK:   %{http_code}\n" "https://$LB_HOST/"              
 
 Une page Rallly via l'équilibreur de charge prouve la chaîne — LB → Cloud Armor → NEG sans serveur (serverless NEG) → Cloud Run → Cloud SQL. Les sondes de santé (health checks) du backend ne sont pas prises en charge pour les NEG sans serveur, la réponse HTTP constitue donc le seul signal.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - `curl -sI "http://$LB_HOST/"` renvoie une redirection vers `https://$LB_HOST/` — en préservant l'hôte. Un appel par IP nue provoque une non-concordance de certificat ; utilisez toujours l'hôte nip.io.
 - Rallly construit ses liens de sondage et ses rappels de connexion à partir de `NEXT_PUBLIC_BASE_URL`/`NEXTAUTH_URL`,
@@ -931,13 +931,13 @@ Une page Rallly via l'équilibreur de charge prouve la chaîne — LB → Cloud 
 - Derrière l'équilibreur de charge, `X-Forwarded-For` contient votre IP suivie de l'ajout de l'équilibreur de charge ; seule l'entrée **la plus à droite** est digne de confiance.
 - Récupérez la même ressource statique deux fois (un chemin `/_next/static/…` issu de la source de la page) et cherchez un en-tête `Age` pour observer la mise en cache par le CDN ; les pages et les réponses d'API de Rallly sont dynamiques.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Ne laissez pas une requête vers l'URL directe `run.app` servir de signal de santé — elle est fermée par conception une fois que l'équilibreur de charge est activé.
 - Le certificat d'un domaine personnalisé reste `PROVISIONING` tant que son enregistrement DNS A ne pointe pas vers `$LB_IP`.
 - Ne placez jamais `0.0.0.0/0` dans `admin_ip_ranges` ; cela dispense tout le monde du WAF.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cdn         = false
@@ -949,7 +949,7 @@ L'équilibreur de charge, le certificat, l'IP et la règle sont détruits et le 
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et un point de montage GCS Fuse, et prouver qu'un fichier écrit dans le point de montage survit à une nouvelle révision.
 
@@ -1113,7 +1113,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rota
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs uniques et récurrents autour de Rallly sans perdre le
 > job essentiel `db-init` du module.
@@ -1122,7 +1122,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rota
 vérifie les réponses Rallly · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1135,7 +1135,7 @@ l'administrateur sur un site sans comptes et ne fait rien sur les autres). Vos p
 avec eux ; un job portant le même nom en remplace un autre. Le schéma de Rallly lui-même provient de `prisma migrate deploy` au démarrage du
 conteneur, et non d'un job.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1154,12 +1154,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-rallly-ping` et son déclencheur scheduler, et exécute la
 chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1183,7 +1183,7 @@ Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne (`lab
 scheduler est `ENABLED` avec votre cron, et l'exécution manuelle consigne dans les logs `rallly-ok` (`curl -f` échoue sur
 une erreur 4xx/5xx, utilisez donc un chemin qui a répondu proprement lors de la tâche 2).
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job scheduler devient `PAUSED`.
 - Le script `db-init` se termine en envoyant une requête POST `quitquitquit` à un proxy Cloud SQL sur
@@ -1191,14 +1191,14 @@ une erreur 4xx/5xx, utilisez donc un chemin qui a répondu proprement lors de la
   de sorte que chaque exécution `db-init` passe environ une minute dans cette boucle après `DB Init complete.` avant de
   s'arrêter ; c'est normal, il ne s'agit pas d'un blocage.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs répertoriés dans `initialization_jobs` s'exécutent **en parallèle** des éléments intégrés `db-init` et `rallly-first-admin`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
 - `script_path` est relatif au répertoire du module, comme indiqué.
 - Les jobs d'initialisation contournent le point d'entrée (entrypoint) du conteneur Rallly ; ce sont des conteneurs simples avec votre commande.
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512 Mo ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1209,7 +1209,7 @@ Le paramètre par défaut `db-init` du module revient ; vos jobs et le déclench
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre comment les sondes de Rallly sont configurées, obtenir un test de disponibilité (uptime check) qui vous alerte,
 > et ajouter votre propre alerte sur métrique.
@@ -1220,7 +1220,7 @@ sur un chemin qui répond 200 · ajouter une alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1241,7 +1241,7 @@ sonde de vivacité est **désactivée**. Les commentaires du code du module en d
 ne renvoie un code 2xx qu'une fois que Rallly indique qu'il est pleinement opérationnel, si bien qu'une sonde de démarrage HTTP à cet endroit ne réussirait jamais et qu'une sonde de vivacité HTTP redémarrerait un conteneur sain. La valeur `path = "/api/status"` qui
 subsiste à l'intérieur de l'objet de sonde TCP est ignorée. *Ces observations proviennent des commentaires du module, et non de ce lab.*
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1256,12 +1256,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1279,7 +1279,7 @@ le Lab 10 est appliqué) ; une règle `$SERVICE-rallly-request-volume`. Dans la 
 **Monitoring → Uptime checks** (Tests de disponibilité) montre que le test réussit depuis plusieurs régions en quelques
 minutes.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est intentionnel — un
   test sur un service passant à zéro instance (scale-to-zero) indique soit qu'il est arrêté pendant qu'il dort, soit le maintient actif
@@ -1287,7 +1287,7 @@ minutes.
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision — confirmant ainsi quels champs
   sont actifs.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Le chemin de disponibilité par défaut est `/`. Aucun enregistrement n'indique ce que renvoie le point de terminaison `/` de Rallly ; si la tâche 2 a affiché une
   redirection à cet endroit, un test de disponibilité sur `/` échouera alors que Rallly est sain. Choisissez un chemin qui répond
@@ -1297,7 +1297,7 @@ minutes.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1305,14 +1305,14 @@ alert_policies      = []
 min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 ```
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Temps :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1322,7 +1322,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 | `organization_id` | `""` | Oui | ID d'organisation numérique ; requis pour les projets imbriqués dans un dossier. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de l'événement ADMIN_WRITE par défaut. Recommandé pour les environnements soumis à des exigences de conformité. Augmente le volume des journaux et les coûts de stockage Cloud Logging associés. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1333,11 +1333,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1360,16 +1360,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'apparaît que lorsque la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP est absente des niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré afin d'éviter de bloquer les administrateurs hors du système.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1379,7 +1379,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée un réplica (masculine) immuable ; le trafic bascule vers le plus récent et le plus sain) :
 
@@ -1410,7 +1410,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux :
 
@@ -1431,7 +1431,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1542,7 +1542,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `postgres_extensions` | `[]` | Oui | Liste des extensions PostgreSQL à installer dans la base de données de l'application après le provisionnement via un job Cloud Run. Nécessite enable_postgres_extensions = true et un database_type de type PostgreSQL. Extensions courantes : 'postgis' (géospatial), 'uuid-ossp' (génération d'UUID), 'pg_trgm' (recherche textuelle par trigrammes), 'pgcrypto' (fonctions cryptographiques). Non référencé — la liste des extensions est dérivée de la configuration du module d'application (local.selected_module.postgres_extensions) lorsqu'il est appelé depuis un module wrapper, et non directement de cette variable. Le paramétrage de cette variable lors du déploiement autonome d'App_CloudRun n'a aucun effet sur le déploiement. |
 | `prereq_subnet_cidr_override` | `""` | **Non** | CIDR du sous-réseau principal du VPC **intégré** (inline, mode autonome uniquement). Vide = un /24 unique dérivé par déploiement. Ignoré sur un socle `Services_GCP`, ce lab ne le modifie donc pas. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

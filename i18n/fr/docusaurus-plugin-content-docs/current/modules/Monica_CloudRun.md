@@ -67,7 +67,7 @@ La suppression ne permet de réaliser des économies que si Monica devait autrem
 
 **Conservez d'abord les données :** les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui ; par conséquent, copiez la dernière sauvegarde à l'extérieur avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation) :** un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour son propre compte. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements gérés (pour les cabinets de conseil) :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il alimente, et règle directement avec le client. Si le portefeuille s'épuise, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire remet le projet et les déploiements deviennent ceux du client.
@@ -75,7 +75,7 @@ La suppression ne permet de réaliser des économies que si Monica devait autrem
 
 **Sources (8 octobre 2026) :** tarifs publics de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits journaliers ; https://cloud.google.com/resource-manager/docs/delete-restore-projects pour les mécanismes de mise en pause et de restauration ; https://www.monicahq.com/en/pricing pour le prix du concurrent mentionné.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Monica s'exécute sous la forme d'un conteneur PHP/Laravel (image officielle Apache) sur Cloud Run v2. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -106,7 +106,7 @@ Monica s'exécute sous la forme d'un conteneur PHP/Laravel (image officielle Apa
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Monica service {#a-cloud-run--the-monica-service}
+### A. Cloud Run — le service Monica {#a-cloud-run--the-monica-service}
 
 Monica s'exécute en tant que service Cloud Run v2 qui adapte automatiquement sa capacité en fonction de la charge de requêtes entre le nombre minimal et maximal d'instances. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des déploiements en douceur.
 
@@ -120,7 +120,7 @@ Monica s'exécute en tant que service Cloud Run v2 qui adapte automatiquement sa
 
 Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 Monica stocke toutes les données applicatives (contacts, activités, rappels, entrées de journal, utilisateurs) dans une instance gérée Cloud SQL pour MySQL 8.0. Sur Cloud Run, le service se connecte par défaut sur l'**adresse IP privée de l'instance** (`enable_cloudsql_volume = false`) ; aucune adresse IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée la base de données de l'application ainsi que l'utilisateur et accorde les privilèges ; le point d'entrée du conteneur exécute ensuite les migrations Laravel.
 
@@ -148,7 +148,7 @@ Un bucket **Cloud Storage** dédié (suffixe `monica-uploads`) est provisionné 
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les options GCS Fuse et CMEK.
 
-### D. Redis (optional cache) {#d-redis-optional-cache}
+### D. Redis (cache facultatif) {#d-redis-optional-cache}
 
 Redis est **désactivé par défaut** (`enable_redis = false`). Lorsqu'il est activé, le socle injecte `REDIS_HOST`/`REDIS_PORT` ; laisser `redis_host` vide alors que NFS est activé utilise l'adresse IP de la machine virtuelle du serveur NFS comme point de terminaison Redis (la machine virtuelle NFS hébergeant également Redis).
 
@@ -175,7 +175,7 @@ Un secret cryptographique est généré automatiquement et stocké dans Secret M
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Le service est accessible via son URL `run.app` par défaut. Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, Cloud CDN et Cloud Armor peut être superposé ; les paramètres de trafic entrant (ingress) et la sortie VPC contrôlent la connectivité.
 
@@ -188,7 +188,7 @@ Le service est accessible via son URL `run.app` par défaut. Un équilibreur de 
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les journaux des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL affluent vers Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des règles d'alerte optionnels.
 
@@ -200,7 +200,7 @@ Les journaux des conteneurs affluent vers Cloud Logging ; les métriques de Clou
 
 ---
 
-## 3. Monica Application Behaviour {#3-monica-application-behaviour}
+## 3. Comportement de l'application Monica {#3-monica-application-behaviour}
 
 - **Configuration de la base de données lors du premier déploiement.** Un job d'initialisation exécute `db-init.sh` en utilisant `mysql:8.0-debian`. Il se connecte via le socket Cloud SQL (lorsqu'il est monté) ou l'adresse IP privée, et crée de manière idempotente la base de données et l'utilisateur de l'application, accorde les privilèges et vérifie que l'utilisateur de l'application peut se connecter. Le job peut être relancé en toute sécurité.
 - **Les migrations s'exécutent automatiquement au démarrage.** Le point d'entrée de l'image officielle de Monica exécute `php artisan migrate --force` à chaque démarrage de conteneur — il n'y a pas de job de migration séparé. Le schéma est créé au premier démarrage (après `db-init`) et mis à niveau automatiquement lorsque vous mettez à jour `application_version`.
@@ -218,11 +218,11 @@ Les journaux des conteneurs affluent vers Cloud Logging ; les métriques de Clou
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Monica sont répertoriés ; toutes les autres entrées sont héritées de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -230,7 +230,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `display_name` | _(défini)_ | Nom explicite affiché dans la console. |
 | `application_version` | `latest` | Tag de l'image Monica ; épinglez une version spécifique en production. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -243,7 +243,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `container_port` | `80` | L'image Apache de Monica écoute sur le port 80. |
 | `enable_cloudsql_volume` | `false` | Cloud Run se connecte à MySQL en TCP sur IP privée ; le socket Auth Proxy est désactivé. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -252,7 +252,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 
 **Clés après une restauration.** Une partie des éléments conservés par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` le nomme) — `APP_KEY` : les secrets d'authentification multifacteur des utilisateurs et les mots de passe des abonnements aux carnets d'adresses. Cette clé ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte, et une restauration dans un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit tout en expliquant la marche à suivre. Conservez cette valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et transmettez-la au site dans lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est récupérée qu'au moment de la création du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_CloudRun, section « Clés après une restauration ».
 
-### Group 10 — Storage & Filesystem {#group-10--storage--filesystem}
+### Groupe 10 — Stockage et système de fichiers {#group-10--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -261,7 +261,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `create_cloud_storage` | `true` | Provisionne le bucket `monica-uploads` (ainsi que tout bucket présent dans `storage_buckets`). |
 | `gcs_volumes` | `[]` | Montages de volumes GCS Fuse optionnels (nécessite gen2). |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -269,14 +269,14 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `db_name` | `monica` | Nom de base de la base de données (préfixé par le locataire lors du déploiement). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `monica` | Nom de base de l'utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `scheduler_schedule` | `0 * * * *` | Fréquence d'exécution du programmateur de Monica (`php artisan schedule:run`) : e-mails de rappel et de prise de contact, nettoyage quotidien. Laisser vide pour désactiver. |
 | `cron_jobs` | `[]` | Vos propres tâches planifiées, ajoutées après le programmateur de Monica. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -295,7 +295,7 @@ Toutes les autres entrées suivent le comportement standard d'[App_CloudRun](App
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -324,7 +324,7 @@ Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -350,7 +350,7 @@ Pour tout ce qui concerne le comportement du socle mentionné tout au long de ce
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Monica sur Cloud Run](../labs/Monica_CloudRun.md) — déployez-la étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Monica sur GKE Autopilot](Monica_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

@@ -74,7 +74,7 @@ L'option ci-dessus ne s'applique qu'aux projets gérés par RAD ; **dans votre p
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés reviennent au formateur.
 - **Environnements gérés (Managed Environments), pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation s'arrête et les données sont conservées, de sorte que personne ne reçoit de frais imprévus. À la fin, le partenaire remet le projet et les déploiements deviennent ceux du client.
@@ -85,7 +85,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud provenant de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration et ce qu'il advient des objets Cloud Storage sans suppression logique (soft delete) ; [Grafana Cloud](https://grafana.com/pricing/). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Loki s'exécute sous la forme d'un pod binaire Go unique, en **mode monolithique** (`-target=all`, le mode par défaut de Loki, qui exécute tous les composants internes — distributeur, ingester, querier, compactor — dans un seul processus). Le déploiement connecte un ensemble restreint de services Google Cloud centrés sur GCS :
 
@@ -113,7 +113,7 @@ Loki s'exécute sous la forme d'un pod binaire Go unique, en **mode monolithique
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définies. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#6-outputs) du déploiement.
 
-### A. GKE Autopilot — the Loki workload {#a-gke-autopilot--the-loki-workload}
+### A. GKE Autopilot — la charge de travail Loki {#a-gke-autopilot--the-loki-workload}
 
 Loki s'exécute sous la forme d'un pod unique sur Autopilot, déployé par défaut en tant que `Deployment`. Étant donné que `max_instance_count` est effectivement épinglé à `1`, ce workload ne se déploie pas horizontalement — son « autoscaling » concerne en réalité le dimensionnement des ressources (`cpu_limit`, `memory_limit`), et non le nombre de réplicas.
 
@@ -153,7 +153,7 @@ Aucun secret n'est généré pour Loki — `Loki_Common` déclare `secret_ids = 
   gcloud secrets list --project "$PROJECT"
   ```
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, le workload est exposé via une IP de Service `LoadBalancer` externe (`service_type = "LoadBalancer"`), de sorte que les clients acheminant des logs en dehors du cluster peuvent y pousser des flux. Un domaine personnalisé avec un certificat géré par Google peut être activé, et `reserve_static_ip = true` (valeur par défaut) maintient l'adresse stable lors des redéploiements.
 
@@ -166,7 +166,7 @@ Par défaut, le workload est exposé via une IP de Service `LoadBalancer` extern
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les IP statiques.
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 La sortie standard (stdout/stderr) des pods (les logs du processus de Loki lui-même, et non les logs qu'il *ingère*) est acheminée vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring.
 
@@ -197,7 +197,7 @@ Ce module déploie Loki **sans interface web intégrée** — Loki est une tête
 
 ---
 
-## 4. Loki Application Behaviour {#4-loki-application-behaviour}
+## 4. Comportement de l'application Loki {#4-loki-application-behaviour}
 
 - **Mise en modèle de la configuration au démarrage du pod, et non via des migrations de base de données.** `Loki_Common` intègre un modèle de configuration dans l'image avec un unique espace réservé, `__LOKI_GCS_BUCKET__`. Le point d'entrée du conteneur remplace le nom réel du bucket (injecté en tant que variable d'environnement `LOKI_GCS_BUCKET`) par `sed` et écrit le résultat dans `/etc/loki/local-config.yaml` avant le démarrage de Loki — il n'y a pas d'étape de schéma au premier démarrage à attendre.
 - **Aucun job d'initialisation nécessaire.** Loki n'a pas de base de données à amorcer, de sorte que `initialization_jobs` est vide par défaut et ce module n'en injecte jamais.
@@ -217,21 +217,21 @@ Ce module déploie Loki **sans interface web intégrée** — Loki est une tête
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Loki sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le workload et les ressources régionales. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `loki` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | `"latest"` résout vers l'argument de build (build ARG) épinglé `LOKI_VERSION` (`3.6.12`) — **et non** le paramètre générique `APP_VERSION`, que le socle forcerait autrement vers un tag Loki `latest` inexistant. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -240,7 +240,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `container_resources` | `{ cpu_limit="1000m", memory_limit="512Mi" }` | Augmentez la mémoire pour les ensembles de labels à haute cardinalité ou une charge de requêtes importante. |
 | `enable_cloudsql_volume` | `false` | Désactivé — Loki n'a pas de base de données. |
 
-### Group 6 — GKE Cluster {#group-6--gke-cluster}
+### Groupe 6 — Cluster GKE {#group-6--gke-cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -248,37 +248,37 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `workload_type` | `Deployment` | Suffisant puisque l'état durable de Loki est GCS, et non un disque local. |
 | `session_affinity` | `None` | Aucune affinité de pod requise à l'échelle par défaut d'un réplica unique. |
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `null` (désactivé) | Optionnel : basculer vers un PVC de bloc par pod (monté sur `/var/cache/loki`) pour assurer la durabilité locale du cache d'index entre les redémarrages. Non requis — l'état durable de Loki est GCS. |
 
-### Group 11 — Workload Automation {#group-11--workload-automation}
+### Groupe 11 — Automatisation des charges de travail {#group-11--workload-automation}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Loki n'a pas besoin de job d'initialisation. |
 
-### Group 14 — Cloud Storage {#group-14--cloud-storage}
+### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `storage_buckets` | `[]` | Buckets supplémentaires au-delà du bucket `storage` provisionné automatiquement que Loki utilise réellement pour les chunks et l'index. |
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Loki n'a pas d'utilisation intégrée de Redis ; ceci n'est présent que pour des raisons d'exhaustivité et de mise en miroir du socle. |
 
-### Group 16 — Database Configuration {#group-16--database-configuration}
+### Groupe 16 — Configuration de la base de données {#group-16--database-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `NONE` | Fixé — le stockage durable de Loki est le bucket GCS, et non Cloud SQL. Toutes les autres variables de base de données du Groupe 16 sont inactives. |
 
-### Group 19 — Custom Domain & Networking {#group-19--custom-domain--networking}
+### Groupe 19 — Domaine personnalisé et réseau {#group-19--custom-domain--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -288,7 +288,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 ---
 
-## 6. Outputs {#6-outputs}
+## 6. Sorties {#6-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -313,7 +313,7 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 7. Configuration Pitfalls & Sensible Defaults {#7-configuration-pitfalls--sensible-defaults}
+## 7. Pièges de configuration et valeurs par défaut judicieuses {#7-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -342,7 +342,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Loki sur GKE Autopilot](../labs/Loki_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Loki sur Google Cloud Run](Loki_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

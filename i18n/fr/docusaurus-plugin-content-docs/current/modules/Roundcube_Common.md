@@ -75,7 +75,7 @@ Consultez [App_Common](App_Common.md) pour le modèle de secrets partagés.
 
 ---
 
-## 3. Database engine and bootstrap {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
 Roundcube s'exécute sur **Cloud SQL for MySQL 8.0** (`MYSQL_8_0`). La base de données contient
 les propres données de Roundcube — préférences, contacts et données de session — mais jamais les e-mails.
@@ -109,7 +109,7 @@ Le nom de l'instance, de la base de données et de l'utilisateur se trouvent dan
 
 ---
 
-## 4. Container image and entrypoint {#4-container-image-and-entrypoint}
+## 4. Image de conteneur et point d'entrée {#4-container-image-and-entrypoint}
 
 L'image personnalisée est un build léger `FROM roundcube/roundcubemail:<ROUNDCUBE_VERSION>`
 — la variante `-apache`, car la variante `-fpm` n'a pas de serveur web propre.
@@ -159,7 +159,7 @@ et par conséquent aucune nouvelle révision, de sorte qu'un tag glissant (rolli
 
 ---
 
-## 5. Core application settings {#5-core-application-settings}
+## 5. Paramètres principaux de l'application {#5-core-application-settings}
 
 Cette couche définit l'environnement de base ; toute clé transmise par la variante appelante dans
 `environment_variables` fusionne par-dessus et l'emporte :
@@ -195,7 +195,7 @@ les limites de ressources et les nombres d'instances transmis depuis la variante
 
 ---
 
-## 6. Health probe behaviour {#6-health-probe-behaviour}
+## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
 Les deux sondes ciblent la racine du document, où Roundcube sert son formulaire de connexion :
 
@@ -210,7 +210,7 @@ reprennent les mêmes paramètres.
 
 ---
 
-## 7. Object storage {#7-object-storage}
+## 7. Stockage objet {#7-object-storage}
 
 Cette couche ne déclare **pas** son propre bucket de stockage (la sortie `storage_buckets`
 est `[]`) et ne remplit pas `gcs_volumes` par défaut. Roundcube ne conserve aucune donnée
@@ -227,6 +227,6 @@ guide de la plateforme : **[Roundcube_CloudRun](Roundcube_CloudRun.md)**.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Roundcube on Google Cloud Run](Roundcube_CloudRun.md) — cette configuration déployée sur Cloud Run.

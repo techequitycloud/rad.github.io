@@ -60,7 +60,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 | [Lab 17](#lab-17--redis-cache-group-17) | 17 | Identifier précisément les variables Redis injectées par le module (SparkyFitness ne les utilise pas) et observer l'impact de la configuration de `redis_auth` sur ces dernières | 15 min | Non | Aucune |
 | [Lab 18](#lab-18--vpc-service-controls--audit-logging-group-18) | 18 | Activer la journalisation d'audit détaillée, tenter de configurer un périmètre VPC-SC et vérifier s'il a effectivement été créé | 20–30 min | Oui (volume de logs) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -69,7 +69,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 - Reconnaître les paramètres que ce module affiche mais n'utilise pas, et identifier lequel des deux conteneurs reçoit un paramètre donné.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même au préalable : la plateforme détecte automatiquement si le projet cible existe déjà et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -106,7 +106,7 @@ for c in json.load(sys.stdin)['spec']['template']['spec']['containers']:
 }
 ```
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour en mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les saisies indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -117,7 +117,7 @@ for c in json.load(sys.stdin)['spec']['template']['spec']['containers']:
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **SparkyFitness (Cloud Run)** depuis la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel si vous possédez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue de confirmation du déploiement (**Deployment Confirmation**) et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -150,7 +150,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé pour nommer les ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet : réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères des identifiants de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que l'application Web est servie. `/` est le serveur nginx du frontend et ne nécessite aucune connexion :
 
@@ -194,16 +194,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le rapport des coûts et exécuter SparkyFitness sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20–25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — le seul propriétaire d'un projet ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -213,7 +213,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources cloisonnées de cette application lorsque fence_enabled est activé : quiconque déploie l'application, ainsi que les administrateurs de secours (break-glass). (par ex., ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -223,11 +223,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -255,19 +255,19 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application du tenant ; le compte dédié est limité aux secrets de cette application, de sorte qu'il ne peut pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret : `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les permissions de l'identité qui procède au déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **l'opération échoue au moment du plan** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne chaque job et le service ; effectuez cette opération lors d'une période calme. Effacer cette valeur replace SparkyFitness sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (le compte est rattaché à l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` sont de véritables attributions IAM sur le projet, et non de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -280,14 +280,14 @@ La réversion du compte crée une nouvelle révision s'exécutant sous l'identit
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre le passage à une nouvelle version jusqu'à la création d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -308,7 +308,7 @@ La réversion du compte crée une nouvelle révision s'exécutant sous l'identit
 - `application_name` fait partie du nom de chaque ressource (service, jobs, secrets, buckets) ; elle n'est pas
   définie comme update-safe pour cette raison.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "SparkyFitness (lab)"                 # dashboard title
@@ -320,13 +320,13 @@ Choisissez un tag qui existe pour **à la fois** `codewithcj/sparkyfitness` et
 `codewithcj/sparkyfitness_server` sur Docker Hub ; la description de la variable indique que les tags
 commencent par `v` ; un simple `X.Y.Z` n'existe pas.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** avec le mode avancé. L'image du frontend est mise en miroir avec le nouveau tag, l'image du backend
 est reconstruite par Cloud Build (plusieurs minutes) sous un nouveau tag, et une nouvelle révision est déployée. Lors de son
 premier démarrage, le backend applique les éventuelles nouvelles migrations. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -350,14 +350,14 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 Reconnectez-vous ensuite : votre compte et l'entrée de la Tâche 2 sont toujours là, car ils résident dans
 Cloud SQL, et non dans l'un ou l'autre conteneur.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Relancez l'apply avec la *même* version : le tag du backend est inchangé, le wrapper ignore donc le build
   ("Backend sidecar image already present") et aucune modification du backend n'est déployée.
 - Avec `latest`, les deux images utilisent la version testée `v1.14.1`. Pour confirmer ce qui s'exécute,
   lisez le condensé (digest) de la révision (`gcloud run revisions describe <rev> --project="$PROJECT" --region="$REGION" --format=yaml | grep -i digest`).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement.** Toutes deux sont intégrées dans
   le nom de chaque ressource ; une modification crée un nouveau service, une nouvelle base de données et de nouveaux secrets — incluant un nouveau
@@ -367,7 +367,7 @@ Cloud SQL, et non dans l'un ou l'autre conteneur.
 - Les migrations du backend ne rétrogradent pas ; effectuez un export (Lab 9) avant de modifier la
   version.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "SparkyFitness"
@@ -377,7 +377,7 @@ application_version = "latest"     # triggers another backend build
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner les deux conteneurs SparkyFitness, éliminer les démarrages à froid (cold starts) et déployer en toute sécurité
 > avec la répartition du trafic — et apprendre quels champs d'exécution (runtime) ce module n'utilise pas.
@@ -388,7 +388,7 @@ et répartir le trafic entre les révisions · confirmer que `cpu_limit` ne chan
 pour les deux conteneurs) active 24h/24, et avec `cpu_always_allocated = true`, elle est facturée
 comme étant toujours active (always-on) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -429,7 +429,7 @@ wrapper définit lui-même la majeure partie de leur dimensionnement :
 - `enable_image_mirroring` met en miroir l'image du frontend dans Artifact Registry. L'image du backend
   est construite dans Artifact Registry dans tous les cas.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # deliberately changed: see Verify (nothing moves)
@@ -440,11 +440,11 @@ service_labels       = { tier = "fitness" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -467,7 +467,7 @@ déroulé avec succès (vert). Confirmez ensuite qu'une instance reste active : 
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et maintenez 90 % sur
   la précédente, avec un tag stable pour chacune :
@@ -489,7 +489,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
   `SPARKY_FITNESS_FRONTEND_URL` propre à SparkyFitness reste l'URL `run.app` principale, connectez-vous donc via celle-ci.
 - Essayez `min_instance_count = 4` avec `max_instance_count = 3` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - SparkyFitness exécute des jobs planifiés à l'intérieur du conteneur. Avec `cpu_always_allocated = false` (la
   valeur par défaut), ils se mettent en pause entre les requêtes et s'exécutent en retard ou pas du tout. Pour que les traitements s'exécutent à l'heure, définissez ce paramètre sur
@@ -499,7 +499,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 - `min_instance_count = 1` est ce qui rend un test de disponibilité (uptime check) possible (Lab 16) ; repasser à 0
   le supprime.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -515,14 +515,14 @@ Le retour arrière (revert) crée une révision supplémentaire et arrête la fa
 
 ---
 
-### Lab 5 — Module settings (Group 5) {#lab-5--module-settings-group-5}
+### Lab 5 — Paramètres du module (Groupe 5) {#lab-5--module-settings-group-5}
 
 > **Objectif :** exécuter SparkyFitness tel que vous prévoyez de l'exploiter — inscription fermée, administrateur désigné, bon niveau de journalisation et fuseau horaire adéquat — et relire chaque paramètre depuis le conteneur backend.
 
 **Vous allez :** fermer l'auto-inscription · attribuer les droits d'administrateur à votre compte · augmenter le niveau de journalisation et définir le fuseau horaire · voir où chaque valeur atterrit et quel conteneur la reçoit.
 **Durée :** 15–20 min · **Coût :** aucun · **Prérequis / configuration externe :** le compte de la tâche 2 (son adresse e-mail va dans `admin_email`).
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -537,7 +537,7 @@ Le retour arrière (revert) crée une révision supplémentaire et arrête la fa
 
 **Où vont ces paramètres.** Chaque paramètre de ce groupe devient une simple variable d'environnement du **sidecar backend** uniquement (les noms figurent dans le tableau) ; le conteneur frontend n'en reçoit aucun. Ils sont lus au démarrage du backend, de sorte que chaque modification prend effet via la nouvelle révision créée par l'apply. `app_db_user` nomme un rôle que le **backend** crée dans la base de données au démarrage ; le `db-init` du socle ne le crée pas. Contrairement au rôle de base de données principal, ce nom est utilisé exactement tel quel — il n'est pas préfixé par le nom du tenant ou du service.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 ```hcl
 registration    = "closed"                    # "open" lets everybody register
@@ -547,11 +547,11 @@ timezone        = "Europe/London"             # any TZ database name
 public_api_docs = false                       # leave the API docs behind login
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Une nouvelle révision ; le backend redémarre avec le nouvel environnement et, au démarrage, accorde les droits d'administrateur à `admin_email`. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Code uniquement* — ce groupe relève de la configuration propre de SparkyFitness et aucun module de référence ne l'exerce ; la transmission dans le conteneur emprunte le même chemin de variables d'environnement simples vérifié sur `App_CloudRun`.
 
@@ -568,19 +568,19 @@ Vérifiez ensuite le comportement, et pas seulement la variable :
 
 Ces comportements proviennent de SparkyFitness lui-même et n'ont pas été mesurés sur ce module.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Définissez `public_api_docs = true` et ouvrez `$SERVICE_URL/api/api-docs` déconnecté, puis remettez-le en place ensuite — la référence de l'API est alors lisible par toute personne disposant de l'URL.
 - Listez les rôles de base de données dans **Cloud SQL Studio** (Lab 13) : vous y trouverez à la fois le rôle du socle (nommé d'après le service) et le rôle `<database user>_app` créé par le backend.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - **Sur un site qui possède déjà des comptes, `admin_email` doit en désigner un qui existe déjà.** Ce n'est que sur un nouveau site que le script de démarrage en crée un (`admin@example.com` si le champ est vide). Laisser ce champ à `""` émet tout de même `SPARKY_FITNESS_ADMIN_EMAIL` en tant que variable vide.
 - **Laissez `app_db_user` vide.** Les rôles dans Cloud SQL appartiennent à l'instance entière, de sorte que chaque site obtient un rôle nommé d'après son propre utilisateur de base de données. Deux sites portant le même nom ne peuvent pas le partager : le second ne démarre pas.
 - Ne renommez pas `app_db_user` sur un déploiement en cours d'exécution : le backend démarre en utilisant un nouveau rôle et l'ancien est abandonné dans la base de données.
 - `allow_private_network_cors = true` est destiné aux réseaux privés auto-hébergés ; sur une URL publique `run.app`, cela ne fait qu'élargir ce que les navigateurs sont autorisés à appeler.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 registration    = "auto"      # stays closed on a site made with this version
@@ -592,14 +592,14 @@ public_api_docs = false
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre correctement la configuration et les identifiants au conteneur, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter de simples variables d'environnement · référencer un secret Secret Manager existant · observer la conversion d'une variable simple portant un nom d'identifiant en secret · ajouter une annotation de service personnalisée et des étiquettes de service.
 **Durée :** 20–30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -609,7 +609,7 @@ public_api_docs = false
 | `secret_propagation_delay` | `30` | Yes | Nombre de secondes à attendre après la création d'un secret avant de continuer. Plage valide : 0–300. |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation pour les secrets gérés par Secret Manager. (par ex. '2592000s' for 30 days) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation restreignant l'emplacement) :
 
@@ -631,11 +631,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -658,19 +658,19 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Sur le conteneur **frontend**, `LAB_PASSWORD` est devenu une référence de secret, comme sur tous les modules. Sur le **sidecar backend**, cela n'a pas été le cas : ce wrapper transmet au backend sa propre copie de `environment_variables` sous forme de simples valeurs de sidecar, ce qui contourne l'étape de détection des identifiants du socle. Par conséquent, `LAB_PASSWORD = not-a-real-secret` est lisible par quiconque peut décrire le service. **Sur ce module, placez chaque identifiant dans `secret_environment_variables`** — ceux-ci atteignent les deux conteneurs sous forme de références de secret. Les deux variables de `environment_variables` atteignent les deux conteneurs ; SparkyFitness ne lit que celle du backend.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et observez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` provoque l'échec de l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'affecte pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` programme uniquement une notification. Sans `enable_auto_password_rotation` (Lab 13), rien n'est soumis à rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis lancez un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret créé par le module `LAB_PASSWORD` est supprimé par l'apply.
 
@@ -929,14 +929,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 10 — CI/CD & GitHub Integration (Group 10) {#lab-10--cicd--github-integration-group-10}
+### Lab 10 — CI/CD et intégration GitHub (Groupe 10) {#lab-10--cicd--github-integration-group-10}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'elle fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion via Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses équivalents · observer une règle de validation (guard rail) au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Temps :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Cost** (Coût) : aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portée `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -949,7 +949,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique l'exige via des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -966,11 +966,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le trigger (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -994,31 +994,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un trigger dont le nom contient votre tenant et le nom de l'application, ainsi qu'un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Règles de validation (Guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le trigger opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, y compris pour les retours arrière.
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement pré-intégré Cloud Deploy met en miroir son image comme le chemin direct.
 - Le token GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le trigger et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 11 — Custom Initialisation & SQL (Group 11) {#lab-11--custom-initialisation--sql-group-11}
+### Lab 11 — Initialisation personnalisée et SQL (Groupe 11) {#lab-11--custom-initialisation--sql-group-11}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Temps :** 20–30 min · **Cost** (Coût) : aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le bucket `gcs-$SERVICE-media` du Lab 12 ; recréez-le à partir de l'étape 1 du Lab 12 si vous avez effectué un retour arrière, ou utilisez n'importe quel bucket du projet.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1027,7 +1027,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre provoque un échec explicite :
 
@@ -1044,11 +1044,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. Crée et exécute le job (~2–3 min).
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1061,24 +1061,24 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et réexécutez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Chaque `.sql` situé sous le préfixe s'exécute à chaque apply où le job est exécuté — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges de l'ensemble de l'instance sur une instance **partagée**.
 - Ne créez pas de tables que les migrations de SparkyFitness utiliseront par la suite : le backend migre son schéma à chaque démarrage. Conservez les objets du lab dans des tables clairement nommées telles que `lab_order`.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-media/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
 ---
 
-### Lab 12 — Cloud Storage & NFS (Group 12) {#lab-12--cloud-storage--nfs-group-12}
+### Lab 12 — Cloud Storage et NFS (Groupe 12) {#lab-12--cloud-storage--nfs-group-12}
 
 > **Objectif :** ajouter des buckets et un point de montage GCS FUSE, voir dans quel conteneur les montages atterrissent et comprendre ce que SparkyFitness conserve réellement en dehors de PostgreSQL.
 
@@ -1251,7 +1251,7 @@ rotation_propagation_delay_sec = 90
 
 Le job de rotation, le répartiteur (dispatcher), le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
-### Lab 14 — Cloud Armor, Domains & Artifact Registry (Group 14) {#lab-14--cloud-armor-domains--artifact-registry-group-14}
+### Lab 14 — Cloud Armor, domaines et Artifact Registry (Groupe 14) {#lab-14--cloud-armor-domains--artifact-registry-group-14}
 
 > **Objectif :** placer SparkyFitness derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu
 > d'applications web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -1263,7 +1263,7 @@ le CDN.
 règle de transfert globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis /
 configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1275,7 +1275,7 @@ configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécess
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. 0 pour désactiver.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_cloud_armor  = true
@@ -1284,14 +1284,14 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (politique de sécurité, NEG, service backend, mappage d'URL, IP globale,
 certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes
 de plus.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1318,7 +1318,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE et un blocage basé sur le taux, et les deux
 URL de sonde renvoient **403**.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `fitness.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["fitness.<your-domain>"]`. Surveillez le certificat avec
@@ -1329,7 +1329,7 @@ URL de sonde renvoient **403**.
   requêtes répétées ; ce que nginx marque comme pouvant être mis en cache détermine ce que le CDN conserve.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la politique ne fonctionne pas.
@@ -1342,7 +1342,7 @@ URL de sonde renvoient **403**.
 - Le test de disponibilité (Lab 16) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec IAP (Lab 8).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1356,7 +1356,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 15 — Initialization Jobs & Health Checks (Group 15) {#lab-15--initialization-jobs--health-checks-group-15}
+### Lab 15 — Jobs d'initialisation et contrôles de santé (Groupe 15) {#lab-15--initialization-jobs--health-checks-group-15}
 
 > **Objectif :** voir ce qui s'exécute avant le démarrage de SparkyFitness, ajouter votre propre job et constater qu'il s'exécute aux côtés du propre job `db-init` de SparkyFitness.
 
@@ -1364,7 +1364,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 avant le service · voir ce que la liste remplace · restaurer la valeur par défaut.
 **Durée :** 20 à 25 min · **Coût :** négligeable · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1389,7 +1389,7 @@ Attendez-vous à `postgres:15-alpine` et à un script contenant `ALTER ROLE … 
 du job déployé est la seule vérification fiable ici : un job portant le même nom mais contenant l'exemple de
 la fondation planifierait et s'appliquerait tout aussi proprement.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 initialization_jobs = [
@@ -1398,12 +1398,12 @@ initialization_jobs = [
 ]
 ```
 
-#### Step 3 — Apply {#step-3--apply}
+#### Étape 3 — Appliquer {#step-3--apply}
 
 **Mise à jour**. `lab-hello` est créé à côté de `db-init` et exécuté avant que le service ne soit
 mis à jour (~3 min).
 
-#### Step 4 — Verify {#step-4--verify}
+#### Étape 4 — Vérifier {#step-4--verify}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1416,12 +1416,12 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                # still 
 
 Attendez-vous à `$SERVICE-lab-hello` à côté de `$SERVICE-db-init`.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `execute_on_apply = false` sur `lab-hello` : le job est toujours créé, mais l'apply ne
   l'exécute plus ; exécutez-le vous-même avec `gcloud run jobs execute "$SERVICE-lab-hello" --project="$PROJECT" --region="$REGION" --wait`.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **Ne nommez jamais l'un de vos jobs `db-init`.** Sans
   le `db-init` de SparkyFitness, le rôle admin manque de `CREATEROLE`, et le backend échoue à chaque démarrage
@@ -1429,7 +1429,7 @@ Attendez-vous à `$SERVICE-lab-hello` à côté de `$SERVICE-db-init`.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512 Mio ; les jobs d'initialisation se terminent avant que le service ne soit mis à jour
   sur Cloud Run.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 initialization_jobs = []
@@ -1437,14 +1437,14 @@ initialization_jobs = []
 
 Le job `lab-hello` est supprimé ; le `db-init` de SparkyFitness demeure.
 
-### Lab 16 — Observability & Health (Group 16) {#lab-16--observability--health-group-16}
+### Lab 16 — Observabilité et santé (Groupe 16) {#lab-16--observability--health-group-16}
 
 > **Objectif :** lire les sondes qu'utilise réellement SparkyFitness, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter votre propre alerte sur métrique — tout en constatant que les quatre champs de sonde de ce groupe ne modifient rien.
 
 **Vous allez :** lire les sondes actives sur les deux conteneurs · modifier un champ de sonde et constater qu'aucun changement n'a lieu · créer un test de disponibilité sur `/` · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité ; une instance toujours active est requise — voir ci-dessous) · **Prérequis :** `min_instance_count >= 1` (lab 4) pour le test de disponibilité, et `support_users` (lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1457,7 +1457,7 @@ Le job `lab-hello` est supprimé ; le `db-init` de SparkyFitness demeure.
 
 **Ce que font réellement les champs de sonde dans ce module : rien.** Le wrapper remplace les sondes du frontend par ses propres valeurs fixes — une sonde de démarrage TCP sur le port 80 (toutes les 5 s, jusqu'à 20 échecs) et aucune sonde de vivacité —, de sorte qu'nginx est prêt dès qu'il écoute, que le backend soit encore en train de migrer ou non. Le conteneur secondaire du backend reçoit la sonde de démarrage TCP fixe du socle sur `container_port` (3010) ; le frontend ne démarre qu'après le succès de cette sonde. Ni `startup_probe`, ni `liveness_probe`, ni `startup_probe_config`, ni `health_check_config` ne parviennent à l'un ou l'autre des conteneurs, quelles que soient leurs descriptions, et il n'y a aucune sonde HTTP `/api/health` nulle part dans la révision. `uptime_check_config` et `alert_policies` sont actifs.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1478,12 +1478,12 @@ liveness_probe = {           # deliberately changed: see Verify (nothing moves)
 
 Le test de disponibilité utilise `/` car l'enregistrement du 2026-09-08 a mesuré que le frontend y répondait par 200. Le chemin par défaut de la variable, `/api/health`, est le point de terminaison de santé du backend atteint via nginx ; le fait qu'il réponde par 200 via l'URL publique n'a pas été enregistré.
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1501,18 +1501,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Attendu : le frontend possède une sonde de démarrage `tcpSocket` sur le port 80 et `liveness= None` ; le backend possède une sonde de démarrage `tcpSocket` sur le port 3010 et aucune sonde de vivacité ; un test de disponibilité `$SERVICE-uptime-check` sur `/` ciblant l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le lab 14 est appliqué) ; une politique `$SERVICE-sparkyfitness-request-volume`. Dans la console, **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit en quelques minutes.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est voulu — un test ciblant un service à mise à l'échelle à zéro (scale-to-zero) signale soit qu'il est arrêté pendant son sommeil, soit le maintient actif et le facture silencieusement comme toujours allumé.
 - Pointez le test de disponibilité sur `/api/health` et observez s'il réussit ; cela répond à la question ouverte ci-dessus pour votre déploiement.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Ne pointez pas un test de disponibilité sur `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte qu'un test externe échouerait indéfiniment alors que le service est sain.
 - Un test de disponibilité réussi sur `/` prouve uniquement qu'nginx répond ; il ne prouve pas que le backend ou la base de données est opérationnel.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/health" }
@@ -1524,14 +1524,14 @@ Rétablissez également `liveness_probe` à sa valeur par défaut par souci de p
 
 ---
 
-### Lab 17 — Redis Cache (Group 17) {#lab-17--redis-cache-group-17}
+### Lab 17 — Cache Redis (Groupe 17) {#lab-17--redis-cache-group-17}
 
 > **Objectif :** voir exactement ce que le module indique à l'application concernant Redis, et comment la définition d'un mot de passe modifie ce comportement.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1540,7 +1540,7 @@ Rétablissez également `liveness_probe` à sa valeur par défaut par souci de p
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis (par exemple « 6379 »). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide pour les instances non authentifiées. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement simple et CESSE d'injecter REDIS_URL, de sorte que le mot de passe n'est jamais placé dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis = true
@@ -1548,11 +1548,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1569,17 +1569,17 @@ show_env '^REDIS_|^NFS_SERVER_IP$'
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Des valeurs erronées entraînent l'incapacité de l'application à se connecter tandis que le déploiement réussit.
 - **SparkyFitness n'utilise pas Redis.** Avec `enable_redis = true`, les variables sont injectées dans les deux conteneurs (le backend hérite des variables d'infrastructure du socle), et rien ne les lit. Conservez `enable_redis = false` ; n'exécutez ce lab que pour observer le comportement du socle.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 redis_port = "6379"
@@ -1590,14 +1590,14 @@ redis_auth = ""
 
 ---
 
-### Lab 18 — VPC Service Controls & Audit Logging (Group 18) {#lab-18--vpc-service-controls--audit-logging-group-18}
+### Lab 18 — VPC Service Controls et journalisation d'audit (Groupe 18) {#lab-18--vpc-service-controls--audit-logging-group-18}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Temps :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1607,7 +1607,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active Cloud Audit Logs détaillés pour tous les services GCP du projet. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1618,11 +1618,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 14 on this form; VPC-SC s
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le log affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1645,16 +1645,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans Logs Explorer — elle n'existe qu'avec la journalisation d'audit activée.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1664,7 +1664,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la plus récente et saine) :
@@ -1698,7 +1698,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux (logs)** — depuis la CLI ou Logs Explorer :
 
@@ -1724,7 +1724,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de
 diagnostiques au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur
@@ -1796,7 +1796,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 **SparkyFitness et suppression.** La suppression retire la base de données nommée d'après le service et son rôle administrateur, mais le rôle `<database user>_app` est créé par le backend, et non par Terraform, et s'applique à l'ensemble de l'instance, il peut donc rester sur l'instance Cloud SQL partagée. Effectuez d'abord un export (Lab 9) si vous souhaitez conserver les données.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Elles ne s'affichent jamais dans le formulaire ; la plateforme les définit.
 
@@ -1846,7 +1846,7 @@ Elles ne s'affichent jamais dans le formulaire ; la plateforme les définit.
 | `sql_instance_base_name` | `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | `""` | **Non** | Cibler une instance spécifique au lieu d'effectuer une découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

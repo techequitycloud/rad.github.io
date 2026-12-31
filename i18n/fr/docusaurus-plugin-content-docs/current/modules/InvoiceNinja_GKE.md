@@ -66,7 +66,7 @@ Ce que cela implique : vous devez être propriétaire du projet (et non d'un pro
 
 Une véritable lacune : les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket conserve les objets supprimés pendant seulement 7 jours (suppression logicielle Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. L'exportation nocturne propre d'Invoice Ninja de la base de données et des documents téléchargés est conservée dans ce bucket ; copiez-le au préalable si vous souhaitez obtenir un instantané restaurable au-delà des 30 jours propres au projet.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois la fenêtre de 30 jours ci-dessus écoulée, la solution de repli consiste à supprimer complètement Invoice Ninja et à le redéployer ultérieurement.
 
@@ -74,7 +74,7 @@ Dans votre propre projet, ou une fois la fenêtre de 30 jours ci-dessus écoulé
 - **Quand est-ce intéressant :** la suppression ne fait réaliser des économies que si Invoice Ninja risquait par ailleurs de rester inutilisé pendant environ 4 jours ou plus dans votre propre projet (environ 2 jours ou plus dans un projet géré par RAD). La base de données et le serveur de fichiers NFS représentent la majeure partie du coût de fonctionnement ici ; par conséquent, la seule suppression d'Invoice Ninja permet d'économiser l'intégralité de la facture ci-dessus, sauf si un autre élément du projet les partage.
 - **Conservez vos données en priorité.** Des sauvegardes nocturnes sont écrites dans un bucket au sein du déploiement, et ce bucket est supprimé avec lui — extrayez la dernière sauvegarde (vers Google Drive ou un bucket que vous conservez) avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur lance une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il alimente, et règle les comptes directement avec le client. Si le solde du portefeuille baisse, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de prélèvement imprévu. À la fin, le partenaire transfère le projet et les déploiements deviennent ceux du client.
@@ -84,7 +84,7 @@ Dans votre propre projet, ou une fois la fenêtre de 30 jours ci-dessus écoulé
 
 ---
 
-## Standard Configuration Reference {#standard-configuration-reference}
+## Référence de la configuration standard {#standard-configuration-reference}
 
 Les zones de configuration suivantes sont fournies par le module sous-jacent `App_GKE`.
 
@@ -110,7 +110,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 
 ---
 
-## How InvoiceNinja GKE Relates to App GKE {#how-invoiceninja-gke-relates-to-app-gke}
+## Lien entre InvoiceNinja GKE et App GKE {#how-invoiceninja-gke-relates-to-app-gke}
 
 `InvoiceNinja GKE` transmet toutes les variables à `App GKE` et ajoute un sous-module `InvoiceNinja Common` qui fournit des valeurs par défaut et une configuration d'application spécifiques à Invoice Ninja. Les principaux effets sont les suivants :
 
@@ -127,7 +127,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 
 ---
 
-## Group 1: Project & Identity {#group-1-project--identity}
+## Groupe 1 : Projet et identité {#group-1-project--identity}
 
 Identique à `App_GKE`.
 
@@ -138,7 +138,7 @@ Identique à `App_GKE`.
 
 ---
 
-## Group 2: Deployment Identity {#group-2-deployment-identity}
+## Groupe 2 : Identité de déploiement {#group-2-deployment-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -148,7 +148,7 @@ Identique à `App_GKE`.
 
 ---
 
-## Group 3: Application Identity {#group-3-application-identity}
+## Groupe 3 : Identité de l'application {#group-3-application-identity}
 
 **Valeurs par défaut spécifiques à Invoice Ninja :**
 
@@ -163,7 +163,7 @@ Identique à `App_GKE`.
 
 ---
 
-## Group 4: Runtime & Scaling {#group-4-runtime--scaling}
+## Groupe 4 : Exécution et mise à l'échelle {#group-4-runtime--scaling}
 
 **Valeurs par défaut et comportement spécifiques à Invoice Ninja :**
 
@@ -184,7 +184,7 @@ Les variables `deploy_application`, `container_image`, `container_build_config`,
 
 ---
 
-## Group 5: Environment Variables & Secrets {#group-5-environment-variables--secrets}
+## Groupe 5 : Variables d'environnement et secrets {#group-5-environment-variables--secrets}
 
 **Variables d'environnement injectées automatiquement et spécifiques à Invoice Ninja :**
 
@@ -229,7 +229,7 @@ secret_environment_variables = {
 
 ---
 
-## Group 6: Backup & Maintenance {#group-6-backup--maintenance}
+## Groupe 6 : Sauvegarde et maintenance {#group-6-backup--maintenance}
 
 **Valeurs par défaut spécifiques à Invoice Ninja :**
 
@@ -253,7 +253,7 @@ secret_environment_variables = {
 
 ---
 
-## Group 7: CI/CD & GitHub Integration {#group-7-cicd--github-integration}
+## Groupe 7 : CI/CD et intégration GitHub {#group-7-cicd--github-integration}
 
 Identique à `App_GKE`. Variables disponibles : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`.
 
@@ -263,7 +263,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## Group 9: Reliability Policies {#group-9-reliability-policies}
+## Groupe 9 : Politiques de fiabilité {#group-9-reliability-policies}
 
 Identique à `App_GKE`.
 
@@ -273,7 +273,7 @@ Variables disponibles : `enable_pod_disruption_budget` (par défaut `true`), `pd
 
 ---
 
-## Group 10: GKE Backend Configuration {#group-10-gke-backend-configuration}
+## Groupe 10 : Configuration du backend GKE {#group-10-gke-backend-configuration}
 
 **Valeurs par défaut et comportement spécifiques à Invoice Ninja :**
 
@@ -290,7 +290,7 @@ Variables disponibles : `enable_pod_disruption_budget` (par défaut `true`), `pd
 
 ---
 
-## Group 11: Jobs & Scheduled Tasks {#group-11-jobs--scheduled-tasks}
+## Groupe 11 : Jobs et tâches planifiées {#group-11-jobs--scheduled-tasks}
 
 **Jobs d'initialisation par défaut d'Invoice Ninja :**
 
@@ -311,7 +311,7 @@ Des **services additionnels** (conteneurs sidecar) sont également disponibles v
 
 ---
 
-## Group 13: Observability & Health {#group-13-observability--health}
+## Groupe 13 : Observabilité et santé {#group-13-observability--health}
 
 **Valeurs par défaut des sondes spécifiques à Invoice Ninja :**
 
@@ -344,7 +344,7 @@ L'initialisation PHP-FPM d'Invoice Ninja, le démarrage de Laravel et la migrati
 
 ---
 
-## Group 14: Resource Quota {#group-14-resource-quota}
+## Groupe 14 : Quota de ressources {#group-14-resource-quota}
 
 Identique à `App_GKE`.
 
@@ -386,7 +386,7 @@ Variables disponibles : `enable_resource_quota`, `quota_cpu_requests`, `quota_cp
 
 ---
 
-## Group 18: Database Configuration {#group-18-database-configuration}
+## Groupe 18 : Configuration de la base de données {#group-18-database-configuration}
 
 **Valeurs par défaut et restrictions spécifiques à Invoice Ninja :**
 
@@ -415,7 +415,7 @@ Variables disponibles : `enable_resource_quota`, `quota_cpu_requests`, `quota_cp
 
 ---
 
-## Group 19: Custom Domain & Static IP {#group-19-custom-domain--static-ip}
+## Groupe 19 : Domaine personnalisé et adresse IP statique {#group-19-custom-domain--static-ip}
 
 Identique à `App_GKE`.
 
@@ -437,7 +437,7 @@ Identique à `App_GKE`.
 | `static_ip_name` | `""` | Nom de l'IP réservée. Généré automatiquement lorsqu'il est laissé vide. |
 | `network_tags` | `["nfsserver"]` | Tags réseau appliqués aux nœuds GKE. Le tag `nfsserver` est requis pour les règles de pare-feu NFS lorsque `enable_nfs = true`. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le cluster détermine les tags de ses machines. |
 
-## Group 20: Identity-Aware Proxy (IAP) {#group-20-identity-aware-proxy-iap}
+## Groupe 20 : Identity-Aware Proxy (IAP) {#group-20-identity-aware-proxy-iap}
 
 Lorsque `enable_iap = true`, IAP exige une authentification d'identité Google avant que les utilisateurs ne puissent accéder à Invoice Ninja. Utile pour restreindre le système de facturation aux employés authentifiés.
 
@@ -466,7 +466,7 @@ Lorsque `enable_iap = true`, IAP exige une authentification d'identité Google a
 
 ---
 
-## Redis Cache {#redis-cache}
+## Cache Redis {#redis-cache}
 
 Redis est **requis pour les déploiements de production d'Invoice Ninja** et est activé par défaut. Invoice Ninja utilise Redis pour trois rôles essentiels :
 
@@ -505,7 +505,7 @@ kubectl logs -n NAMESPACE -l app=invoiceninja --tail=50 | grep -i queue
 
 ---
 
-## Group 22: VPC Service Controls {#group-22-vpc-service-controls}
+## Groupe 22 : VPC Service Controls {#group-22-vpc-service-controls}
 
 Identique à `App_GKE`.
 
@@ -531,7 +531,7 @@ Ces variables sont spécifiques à Invoice Ninja et ne sont pas présentes dans 
 
 ---
 
-## Stateful Workloads {#stateful-workloads}
+## Charges de travail avec état {#stateful-workloads}
 
 Pour les déploiements où un stockage persistant par pod est requis en plus du NFS (par exemple, chaque pod met en cache localement les PDF générés avant de les charger), Invoice Ninja GKE prend en charge le mode StatefulSet.
 
@@ -549,7 +549,7 @@ La définition de `stateful_pvc_enabled = true` résout automatiquement `workloa
 
 ---
 
-## Module Outputs {#module-outputs}
+## Sorties du module {#module-outputs}
 
 `InvoiceNinja GKE` expose les sorties suivantes :
 
@@ -574,7 +574,7 @@ La définition de `stateful_pvc_enabled = true` résout automatiquement `workloa
 
 ---
 
-## Exploring with the GCP Console {#exploring-with-the-gcp-console}
+## Explorer avec la console GCP {#exploring-with-the-gcp-console}
 
 **GKE Workloads**
 - Accédez à **Kubernetes Engine** → **Workloads** (Charges de travail).

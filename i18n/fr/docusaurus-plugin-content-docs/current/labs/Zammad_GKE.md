@@ -123,7 +123,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -156,7 +156,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **Non** | L'ID du projet GCP où les ressources sont déployées. (ex. 'mon-projet-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Connectez-vous en tant qu'administrateur.** Lors de son premier démarrage, avant que le site ne soit public, le conteneur crée l'administrateur `admin@example.com` avec un mot de passe généré. Les **Sorties** du déploiement affichent `admin_password_secret`, le nom du secret Secret Manager qui le contient :
 
@@ -208,23 +208,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Oui | Libellés clé-valeur appliqués à toutes les ressources. (ex. &#123; environment = "dev", team = "support" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -234,11 +234,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -260,17 +260,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés sont présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/" >/dev/null; done`) pour voir les panneaux de requête et de processeur (CPU) bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -281,13 +281,13 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** versionner Zammad délibérément et savoir quels champs d'identité ce module ignore.
 
 **Vous allez :** épingler `application_version` et observer un nouveau build et un déploiement progressif (rollout) · confirmer que `application_display_name` ne change rien et que `application_description` atteint le tableau de bord. **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -302,17 +302,17 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 - `application_display_name` n'est **pas utilisé** : la configuration de Zammad ne fournit aucun nom d'affichage, de sorte que le socle revient à sa propre valeur par défaut quel que soit ce que vous saisissez ici. Le champ distinct `display_name` (Groupe 0) n'est référencé nulle part.
 - `application_description` est actif : le wrapper l'intègre dans la configuration de Zammad, de sorte qu'il atteint le socle (et la description du job `db-init`).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "<a newer Zammad tag>"   # a tag published for zammad/zammad; was "7.3.1"
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Le changement de version exécute Cloud Build, puis le pod est remplacé (Recreate pendant que le NFS est monté, entraînant une coupure de plusieurs minutes) ; lors de son premier démarrage, `zammad-init` applique les éventuelles nouvelles migrations.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -325,18 +325,18 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/"      # 200 once zammad-init has
 
 Vos tickets et vos utilisateurs sont préservés : ils résident dans Cloud SQL, et non dans le pod. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, de sorte qu'une image reconstruite sous un tag réutilisé est tout de même récupérée (pulled).
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_display_name = "Lab Zammad"` et faites un apply : le titre du tableau de bord (Lab 2) reste inchangé — ce qui confirme que le champ est inerte sur ce module.
 - **L'image reconstruite peut ne pas atteindre le pod.** L'enregistrement de test a révélé qu'une reconstruction sous un tag inchangé signalait un succès sans remplacer le pod. Si le condensé (digest) de l'image dans la commande ci-dessus n'a pas changé, exécutez `kubectl rollout restart "$WL" -n "$NS"`.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans chaque nom de ressource ; une modification crée un nouvel espace de noms (namespace), une nouvelle base de données et de nouveaux secrets, tout en rendant les précédents orphelins.
 - Une modification de version reconstruit l'image ; si le build échoue, la charge de travail conserve l'image précédente.
 - Les migrations Zammad ne peuvent pas être inversées ; effectuez une sauvegarde (Lab 17) avant de modifier la version, et lisez les notes de version amont (upstream) pour les étapes de versions majeures.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_version = "7.3.1"
@@ -344,14 +344,14 @@ application_version = "7.3.1"
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Contrôler le nombre de pods en cours d'exécution et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et apprendre quels paramètres d'exécution ne sont appliqués que lors de la création de la charge de travail.
 
 **Vous allez :** augmenter le seuil minimal et maximal du HPA et observer l'apparition d'un deuxième pod · allonger le délai d'expiration de l'équilibreur de charge · modifier la taille du pod et voir son remplacement · constater que le plan refuse un VPA avec un minimum supérieur à 1.
 **Temps :** 30 min · **Coût :** chaque pod supplémentaire est facturé pour ses demandes de processeur/mémoire (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -380,7 +380,7 @@ rester `3000`, là où le serveur Rails de Zammad écoute.
 La valeur par défaut est un seul pod, car chaque pod exécute le planificateur de Zammad et Zammad s'attend à en trouver exactement un.
 Ce lab augmente volontairement la limite pour montrer le HPA. Pendant que deux pods s'exécutent, la récupération des e-mails et les jobs planifiés s'exécutent une fois par pod. Rétablissez la valeur initiale à la fin.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts (and a second scheduler)
@@ -389,11 +389,11 @@ timeout_seconds    = 600        # LB backend timeout (visible from Lab 19 on)
 container_resources = { cpu_limit = "3000m", memory_limit = "6Gi" }   # the pods are replaced with this size (see Verify)
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le HPA est mis à jour sur place et met à l'échelle le Deployment à 2 pods en une minute ou deux. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -408,12 +408,12 @@ kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 
 Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressources affichent les tailles que vous avez définies (Autopilot peut arrondir une taille à la valeur autorisée) : les pods sont remplacés par la nouvelle taille. *Lu à partir du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Démontrer la protection du plan (plan guard) :** définissez `enable_vertical_pod_autoscaling = true` tout en activant `min_instance_count = 2`. La mise à jour échoue au plan avec le message *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Essayez ensuite `min_instance_count = 1` avec le VPA activé : l'apply réussit, `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa`, et `kubectl get hpa -n "$NS"` affiche **No resources found**.
 - **Image pré-construite :** `container_image_source = "prebuilt"` avec l'image simple `zammad/zammad` ignore le script de démarrage qui mappe les variables de base de données et démarre le planificateur, de sorte que le pod ne peut pas joindre PostgreSQL. Laissez-le `custom`.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` sont applicables **uniquement à la création** sur un déploiement en cours d'exécution : apply vert, pas de diff, aucun changement.
 - Sur Autopilot, vous payez pour les **requêtes**. Laisser les requêtes non définies les rend égales aux limites.
@@ -425,7 +425,7 @@ Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressou
   la récupération des e-mails et les jobs planifiés s'exécutent une fois par pod (par exemple, le même e-mail récupéré deux fois). Ce
   comportement n'a pas été mesuré. N'augmentez cette valeur que si vous l'acceptez.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count  = 1
@@ -439,14 +439,14 @@ L'HPA redimensionne le déploiement à un seul pod.
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement simples · observer une valeur nommée comme un token devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -456,7 +456,7 @@ L'HPA redimensionne le déploiement à un seul pod.
 | `secret_rotation_period` | `"2592000s"` | Oui | Planning de rotation des secrets. (par ex., '2592000s' pour 30 jours) |
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création ou la mise à jour d'un secret. (par ex., 30) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -479,11 +479,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -511,18 +511,18 @@ lus depuis l'environnement (par exemple `ZAMMAD_SCHEDULER_DB_POOL`, la taille du
 
 Un pod dont tous les conteneurs sont `Running` constitue en soi un indice ici : un `secretKeyRef` irrésoluble empêche un pod de démarrer.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue environ toutes les **120 s**, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double soulignement (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait aucune rotation — il planifie uniquement des notifications.
 - Les valeurs mises à jour atteignent le Secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'en cas de redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -541,7 +541,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 **Vous allez :** commuter l'affinité de session · définir le délai de grâce et le délai d'expiration du déploiement (rollout timeout) · activer la segmentation réseau et prouver que Zammad dessert toujours le trafic et accède toujours à sa base de données et à Redis.
 **Durée :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** le service mesh nécessite Cloud Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -557,7 +557,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `deployment_timeout` | `1800` | Oui | Nombre maximal de secondes pendant lesquelles Terraform attend que le déploiement Kubernetes se termine. (ex. : 1800) |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de lancer le nouveau). Laissez à null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 session_affinity                 = "None"   # spread requests across pods
@@ -566,11 +566,11 @@ deployment_timeout               = 1800
 enable_network_segmentation      = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Le Service est mis à jour sur place, une NetworkPolicy est créée, et la modification du modèle de pod déclenche un déploiement. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -593,19 +593,19 @@ pod accède toujours à Cloud SQL via le proxy. Redis est activé par défaut ic
 
 La NetworkPolicy autorise explicitement les plages de l'équilibreur de charge et des sondes de santé, le trafic client sur le port du conteneur (un équilibreur de charge L4 préserve l'adresse IP du client), le DNS, HTTPS vers les Google APIs, l'accès sortant vers l'adresse IP privée réelle de Cloud SQL et vers l'hôte Redis.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `deployment_strategy = "RollingUpdate"` et effectuez une montée de version : deux pods se chevauchent brièvement, chacun exécutant `zammad-init` et son propre planificateur sur la même base de données et le même partage NFS. C'est la situation que l'élément inféré `Recreate` évite ; revenez à `null`.
 - `service_type` n'a aucun effet visible lorsque la Gateway est activée : le Service est créé de toute façon comme `ClusterIP` (lab 19). Atteignez-le directement avec `kubectl port-forward -n "$NS" svc/"$SERVICE" 8080:80`.
 - `namespace_name = "lab-shared"` (sur un déploiement frais) place l'application dans un espace de noms que vous nommez ; `NS` et `SERVICE` diffèrent alors.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - N'activez la segmentation qu'après avoir cartographié le trafic réel de l'application. Le module couvre la base de données, Redis, le DNS, les Google APIs et l'équilibreur de charge ; tout le reste (une API tierce sur un port autre que 443, un autre espace de noms) est bloqué.
 - `extra_service_ports` est déclaré sur ce module mais n'est jamais transmis au socle, il est donc inerte (et masqué dans le formulaire). Le port 6042 du serveur WebSocket ne se trouve donc pas sur le Service ; l'interface web de Zammad bascule sur le mécanisme de *long polling* (comportement amont, non mesuré ici).
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors de l'apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 session_affinity                 = "ClientIP"
@@ -615,14 +615,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Attribuer à chaque réplica son propre disque de blocs persistant en faisant passer la charge de travail à un StatefulSet, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en un StatefulSet avec un PVC HDD de 10 GiB · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod et relire le marqueur depuis le pod de remplacement.
 **Temps :** 35 min · **Coût :** un disque persistant standard de 10 GiB par réplica (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -639,7 +639,7 @@ enable_network_segmentation      = false
 (et, avec le stockage *Filesystem*, sur le partage NFS — Lab 13) et n'écrit rien dans `/srv/appdata` ;
 le fichier marqueur ci-dessous vous appartient.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -653,7 +653,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1000            # Zammad runs as uid 1000, so this makes the disk writable
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent pas être mis à jour en toute sécurité. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. ~10 minutes. Ensuite :
 
@@ -661,7 +661,7 @@ Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent p
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -679,20 +679,20 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- cat /srv/appdata/marker.txt   # 
 curl -s -o /dev/null -w "%{http_code}\n" "$URL/"   # 200: still serving
 ```
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Essayez `stateful_pvc_mount_path = "/opt/zammad/storage"` (le chemin NFS) : le plan échoue — *"A container cannot mount two volumes at one path."*
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue en même temps que les paramètres de taille et de chemin associés s'ils sont manquants.
 - Augmentez `min_instance_count` à 2 (attention au second planificateur, Lab 4) : un second pod `$SERVICE-1` ne démarre qu'après que `-0` soit Ready (`OrderedReady`) et obtient son **propre** PVC `data-$SERVICE-1` — le stockage par pod n'est pas du stockage partagé (utilisez NFS, Lab 13, pour cela).
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` ne s'applique qu'à la création sur un StatefulSet : le modifier ultérieurement applique un changement vert sans effet réel.
 - Modifier `stateful_pvc_storage_class` ultérieurement n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans différence dans le plan.
 - La classe par défaut utilise des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; passer l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue occasionnellement avec le message *« Missing Resource Identity After Update »* (un bogue du provider). Le changement a généralement bien eu lieu : relancez **Update** sans modification, l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = "Deployment"       # back to Deployment
@@ -710,14 +710,14 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les totaux de processeurs, de mémoire et d'objets que l'espace de noms peut consommer, avec un dimensionnement suffisant pour permettre les déploiements progressifs (rollouts) normaux.
 
 **Vous allez :** créer un objet ResourceQuota avec une marge de sécurité · lire l'utilisation en direct associée · constater que le plan refuse une valeur de mémoire sous forme de nombre entier brut.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -727,7 +727,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 | `quota_memory_requests` | `""` | Yes | Total des demandes de mémoire autorisées sur l'ensemble des réplas (doit utiliser un suffixe binaire, par ex. '4Gi'). |
 | `quota_memory_limits` | `""` | Yes | Total des limites de mémoire autorisées sur l'ensemble des réplas (doit utiliser un suffixe binaire, par ex. '8Gi'). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -741,11 +741,11 @@ Le socle prend également en charge les limites de nombre d'objets (`quota_max_p
 `quota_max_pvcs`) ; ce wrapper les déclare mais ne les transmet jamais, elles sont donc inertes ici et
 le quota plafonne uniquement le CPU et la mémoire.
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -754,17 +754,17 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Résultat attendu : `Used` montre le ou les pods en cours d'exécution — application plus sidecar proxy — bien en deçà de `Hard`. *Vérifié sur `App_GKE`, Groupe 8 ; non re-exécuté sur Zammad.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définir `quota_memory_requests = "8"` : le plan échoue sur la validation des variables avant qu'aucun changement ne soit opéré.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par exemple `quota_cpu_requests` égal à la valeur utilisée) et effectuez une modification de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surcapacité (surge) est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota comptabilise **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services additionnels (Lab 11). Dimensionnez pour le pic, et non pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les déploiements progressifs (deadlock).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -772,14 +772,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** Maintenir l'application accessible pendant les perturbations volontaires telles que les mises à niveau de nœuds Autopilot, et répartir les réplicas sur plusieurs domaines de défaillance.
 
 **Vous allez :** exécuter deux réplicas avec un PDB qui autorise exactement une éviction · ajouter des contraintes de répartition topologique (topology spread constraints) et les observer sur la spécification du pod · découvrir quelles valeurs de PDB bloquent indéfiniment les drainages.
 **Durée :** 20 min · **Coût :** un second pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -788,7 +788,7 @@ enable_resource_quota = false
 | `enable_topology_spread` | `false` | Yes | Ajoute des contraintes TopologySpreadConstraints pour répartir uniformément les réplas entre les zones. |
 | `topology_spread_strict` | `false` | Yes | Si défini sur true, utilise 'DoNotSchedule' lorsque whenUnsatisfiable est rencontré. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -801,11 +801,11 @@ topology_spread_strict       = false  # safe with few replicas/zones
 
 Il s'agit d'une option volontaire : avec deux pods, deux planificateurs Zammad s'exécutent, de sorte que la récupération des e-mails et les jobs planifiés s'exécutent une fois par pod (Lab 4). Rétablissez la valeur initiale à la fin.
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le PDB est créé, le modèle de pod reçoit les contraintes de répartition (rollout), et le HPA passe à 2. ~5–10 minutes. Sur un StatefulSet (si vous avez conservé le Lab 7), vous risquez de voir l'erreur du fournisseur "Missing Resource Identity" — réexécutez **Update**.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -817,18 +817,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 # kubernetes.io/hostname       ScheduleAnyway
 ```
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` vaut `0` — 50 % d'un réplica arrondi à l'unité donne un, de sorte qu'un seul pod ne peut jamais être évincé volontairement.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant chaque réplica bloquerait définitivement le drainage des nœuds.
 - `topology_spread_strict = true` avec deux réplicas se planifie généralement encore sur Autopilot ; avec plus de réplicas que de zones, surveillez les événements `FailedScheduling`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque tout drainage et toute mise à niveau de GKE. Prévoyez une marge.
 - `pdb_min_available = "1"` sur un réplica unique autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1, ce qui est la valeur par défaut.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 min_instance_count     = 0
@@ -839,7 +839,7 @@ enable_topology_spread = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** comprendre les sondes de Zammad et la raison pour laquelle sa sonde de vivacité détermine si la Gateway lui achemine du trafic, puis ajouter une surveillance synthétique et basée sur des métriques.
 
@@ -848,7 +848,7 @@ actives sur ce module · créer un test de disponibilité (uptime check) ciblant
 **Durée :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :**
 le paramètre `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -869,7 +869,7 @@ répond 200 (l'enregistrement de test), de sorte que les deux valeurs par défau
   environ huit minutes pour `zammad-init` au premier démarrage.
 - `liveness_probe` : HTTP `/`, délai initial de 60 s, délai d'expiration de 5 s, toutes les 30 s, 3 échecs.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 uptime_check_config = {
@@ -888,11 +888,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. Un test de disponibilité et une règle d'alerte sont créés ; le réplica (replica) n'est pas modifié. ~3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -911,7 +911,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** montre que le test réussit depuis plusieurs régions.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Modifiez `health_check_config` et appliquez : les sondes du pod et le `HealthCheckPolicy` ne changent pas
   — ce qui confirme quelle variable est active.
@@ -920,14 +920,14 @@ Après quelques minutes, **Monitoring → Uptime checks** montre que le test ré
   Un code 200 ici et un 503 via la Gateway indiquent un problème au niveau de l'équilibreur de charge, et non de l'application.
 - Un code 200 sur `/` ne prouve pas que le planificateur fonctionne — l'enregistrement de test présentait les deux simultanément. Associez le test de disponibilité à la requête sur la table `schedulers` de la tâche 2.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne déplacez pas `liveness_probe.path` vers un chemin qui redirige ou renvoie 204.** Le pod reste Ready et `kubectl` semble sain, tandis que la Gateway renvoie une erreur 503.
 - Réduire la sonde de démarrage en deçà du temps de premier démarrage `zammad-init` de Zammad entraîne des redémarrages en boucle du pod sur une base de données fraîche.
 - `gcloud compute backend-services get-health` affichant `EMPTY` n'apporte aucune information utile ; la réponse HTTP
   via la passerelle constitue le signal.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -936,14 +936,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs de configuration ponctuelle dans un ordre contrôlé, un CronJob planifié, et un service compagnon que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'initialisation (en plus du `db-init` par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un pod compagnon `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -951,7 +951,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Yes | Tâches de cluster planifiées. |
 | `additional_services` | `[]` | **Non** | Services GKE sidecars ou auxiliaires déployés aux côtés de Zammad. La suppression d'une entrée dotée d'un persistent_volume entraîne la suppression de ce disque et de ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -997,11 +997,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1021,13 +1021,13 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'curl -s -o /dev/null -w "%{http_
 # 200
 ```
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son paramètre `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` amène Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les jobs que vous fournissez s'exécutent aux côtés du `db-init` par défaut ; un job portant le même nom le **remplace**.
 - Les jobs ne sont recréés que lorsque leur définition ou leur script monté change ; un apply sans modification laisse les jobs terminés tranquilles.
@@ -1036,7 +1036,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'curl -s -o /dev/null -w "%{http_
 - N'utilisez pas de CronJob pour exécuter les tâches du planificateur de Zammad ; celui-ci s'exécute déjà à l'intérieur du pod de l'application.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []           # back to the module's own db-init
@@ -1046,14 +1046,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son fonctionnement et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter les paramètres du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1066,7 +1066,7 @@ additional_services = []
 | `cloud_deploy_stages` | see `variables.tf` | **No** | Étapes du pipeline de promotion Cloud Deploy. La suppression d'une étape de la liste entraîne la suppression de la base de données et des buckets associés à cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la politique du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
@@ -1075,11 +1075,11 @@ enable_binary_authorization = true
 Le mode d'application (`binauthz_evaluation_mode`) est un champ masqué que ce wrapper ne transmet jamais,
 de sorte que la valeur par défaut du socle, `ALWAYS_ALLOW` (chaque image s'exécute), s'applique systématiquement.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1107,17 +1107,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez à l'aide de `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, envoyez un commit (push) et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) ainsi qu'un espace de noms par étape ; les promotions vers `prod` nécessitent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Sur ce module, vous ne pouvez pas passer à `REQUIRE_ATTESTATION` ou `ALWAYS_DENY` depuis le formulaire : `binauthz_evaluation_mode` est sans effet ici. La politique s'applique à l'échelle du projet (singleton), ce qui signifie qu'un autre module du projet l'a peut-être déjà renforcée — relisez-la comme indiqué ci-dessus.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1125,14 +1125,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS partagé où l'application écrit, prouver que les fichiers surviennent à un remplacement de pod, et constater que la VM NFS fournit également Redis.
 
 **Vous allez :** déplacer le point de montage vers un nouveau chemin et un nouveau nom de volume · écrire, redémarrer, lire · comparer `NFS_SERVER_IP` avec `REDIS_HOST` · définir l'échéance du job.
 **Durée :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1144,7 +1144,7 @@ enable_binary_authorization = false
 
 **Où Zammad écrit.** Le partage est monté sur `/opt/zammad/storage`, le répertoire de stockage de fichiers de Zammad (l'enregistrement de test a confirmé le chemin). Le fait que Zammad y écrive dépend d'un paramètre de sa propre base de données (**Settings → System → Storage**), que le module ne modifie pas ; la valeur par défaut en amont est *Database*, ce qui conserve les pièces jointes sous forme de lignes dans Cloud SQL. Basculez-le sur *Filesystem* pour placer les pièces jointes sur le partage. Aucun des deux n'a fait l'objet de mesures sur ce module. Le partage joue également un rôle structurel pour une autre raison : l'hôte Redis par défaut **est** le serveur NFS.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs                  = true
@@ -1153,11 +1153,11 @@ nfs_volume_name             = "lab-nfs-vol"
 job_active_deadline_seconds = 1800
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour**. Le modèle de pod change et le pod est recréé (stratégie Recreate). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1176,17 +1176,17 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$R
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définir `enable_redis = true` tout en définissant `enable_nfs = false` et sans `redis_host` : le plan échoue, car l'hôte Redis par défaut **est** le serveur NFS. Des valeurs `NFS_SERVER_IP` et `REDIS_HOST` égales signifient que le NFS est indispensable (load-bearing), même si le partage est vide.
 - Avec `enable_nfs = false` (et Redis désactivé ou pointé ailleurs), la stratégie inférée devient `RollingUpdate` — vérifiez `.spec.strategy.type`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Montez le partage là où l'application **écrit réellement**. Le déplacer en dehors de `/opt/zammad/storage`, comme le fait ce lab, laisse les pièces jointes *Filesystem* sur le disque éphémère du pod. Un montage sur un mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seule une séquence écriture–redémarrage–lecture le prouve.
 - Les stockages basés sur des verrous (SQLite, LevelDB, bbolt, LMDB) se comportent mal sur NFS ; utilisez un disque par pod (Lab 7) pour ceux-ci.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 nfs_mount_path              = "/opt/zammad/storage"
@@ -1198,14 +1198,14 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non-root et le chiffrer à l'aide d'une clé gérée par le client (CMEK).
 
 **Vous allez :** créer un bucket `assets` avec versionnage · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1220,7 +1220,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 **Zammad ne lit ni n'écrit dans ces buckets.** Le bucket `data` par défaut et le bucket `attachments` de la configuration de Zammad sont créés mais non montés, et Zammad conserve ses données dans PostgreSQL (ou sur le partage NFS). Les buckets et montages que vous ajoutez ici sont destinés à votre propre usage.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1240,11 +1240,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne résistent pas aux mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1260,20 +1260,20 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 
 L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le conteneur — la dernière commande le prouve.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Le pilote GKE Fuse n'attribue pas par défaut un propriétaire inscriptible pour les utilisateurs non root, ce à quoi servent les options `uid`/`gid`. Le conteneur de Zammad s'exécute avec l'UID 1000, de sorte que sans ces options, ses écritures devraient échouer avec l'erreur `Permission denied` (non mesuré sur ce module).
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` **ne** tolère **pas** la mise à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1285,7 +1285,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** Pointer l'application vers un serveur Redis et comprendre exactement quelles variables le module injecte, avec et sans mot de passe.
 
@@ -1294,7 +1294,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 > **Un Zammad par tenant.** Le Redis du tenant (sur la machine virtuelle NFS partagée) constitue un espace de clés unique utilisé par l'ensemble des applications du tenant, sans mot de passe, et ce module ne définit aucun préfixe de clé par déploiement pour Zammad. Deux déploiements Zammad au sein d'un même tenant partageraient par conséquent le même espace de clés Redis. Cela n'a pas été mesuré sur Zammad ; déployez un deuxième Zammad sous un `tenant_id` différent, ou dotez-le de son propre serveur Redis avec `redis_host`.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1303,7 +1303,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis. (par ex., '6379') |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si non requis. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se trouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1311,11 +1311,11 @@ redis_port   = "6380"                      # visible change in the pod env
 redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Le secret explicite est mis à jour et le pod est redémarré (rolling). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1334,17 +1334,17 @@ est absent.
 `Constructed REDIS_URL from REDIS_HOST (…)` illustre ce comportement. Le Redis NFS partagé ne requiert aucun mot de passe,
 si bien que `redis_auth` n'a de sens qu'avec votre propre `redis_host` — sur le serveur partagé, Zammad échouerait à s'authentifier (*code uniquement*).
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Ne désactivez pas `enable_redis = false` sur un déploiement fonctionnel : Zammad 6 requiert Redis (exigence amont), et le module n'a pas été testé sans celui-ci.
 - Pointez `redis_host` vers l'adresse IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour utiliser un Redis géré.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui lit `REDIS_URL` doit le construire elle-même une fois que `redis_auth` est défini, car le module cesse de composer une URL plutôt que d'y intégrer le mot de passe.
 - Pointer `redis_host` vers une adresse inexistante se déploie correctement et l'échec ne se produit qu'au sein de l'application. Lorsque la segmentation réseau (Lab 6) est activée, la NetworkPolicy autorise le trafic sortant (egress) vers l'hôte Redis configuré.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = true
@@ -1354,14 +1354,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** adapter la connexion à la base de données aux noms de variables attendus par une application, comprendre quels paramètres de base de données sont inertes ou dangereux, et exécuter une véritable rotation de mot de passe.
 
 **Vous allez :** ajouter des variables d'environnement alias pour l'hôte, l'utilisateur, le nom, le port et le mot de passe · confirmer que `application_database_name`/`user` ne renomme rien · activer la rotation automatique des mots de passe, la déclencher et confirmer que l'application se reconnecte.
 **Temps :** 40 min · **Coût :** faible (un Cloud Run job de rotation, un service répartiteur et un déclencheur Eventarc) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1388,7 +1388,7 @@ redis_auth   = ""
 - `enable_mysql_plugins` et `mysql_plugins` ne s'appliquent pas : Zammad 6 s'exécute uniquement sur PostgreSQL, et le script de démarrage construit une URL `postgres://`. **Ne modifiez pas `database_type`** par rapport à `POSTGRES_15`.
 - Zammad n'a pas besoin des alias `DB_*` ; ceux ci-dessous illustrent uniquement le mécanisme.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 application_database_name      = "labgkedb"          # set to prove it is inert
@@ -1402,11 +1402,11 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 120
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour**. Le pod bascule avec les nouvelles variables d'environnement ; le job de rotation, le répartiteur et le déclencheur sont créés. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `Odoo_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1441,18 +1441,18 @@ Connectez-vous ensuite à Zammad et ouvrez un ticket — cela lit la base de don
 gcloud secrets versions list "$DB_SECRET" --project="$PROJECT" --format="table(name,state)" | head -3
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - `database_type = "NONE"` avec `enable_cloudsql_volume = true` fait échouer le plan — lisez l'erreur, mais n'appliquez pas un `NONE` fonctionnel : Zammad ne peut pas fonctionner sans PostgreSQL.
 - `enable_postgres_extensions = true` avec `database_type = "MYSQL"` fait échouer le plan.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours d'exécution.** Cela écrit une nouvelle version de secret alors que la base de données conserve l'ancien mot de passe, et l'ancienne version est détruite — chaque connexion échoue jusqu'à ce que `db-create` soit réexécuté. Utilisez plutôt la rotation.
 - Après une rotation, les pods conservent le mot de passe avec lequel ils ont démarré. Les nouvelles connexions à la base de données provenant d'un pod non redémarré échouent dès que l'ancien mot de passe cesse de fonctionner ; redémarrez la charge de travail après l'intervalle de synchronisation (l'étape ci-dessus s'en charge).
 - Sur GKE, toutes les variables d'hôte de base de données, y compris `DB_IP` et l'alias d'hôte, se résolvent vers `127.0.0.1` (le proxy). Sur Cloud Run, le même alias se résume vers l'adresse IP privée de l'instance — ne supposez pas qu'ils correspondent d'une plateforme à l'autre.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 application_database_name     = "zammad"
@@ -1470,14 +1470,14 @@ Désactiver la rotation supprime le job, le répartiteur et le déclencheur ; le
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Planifier l'exportation de la base de données, effectuer une sauvegarde à la demande et restaurer un fichier de sauvegarde dans la base de données.
 
 **Ce que vous allez faire :** déplacer le planning et la rétention du CronJob de sauvegarde · exécuter une exportation immédiate et trouver le fichier dans le bucket de sauvegarde · voir quel fichier une restauration lit.
 **Temps :** 25 min · **Coût :** faible (stockage du bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Rien ne prépare une sauvegarde d'exemple pour Zammad.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1488,7 +1488,7 @@ Désactiver la rotation supprime le job, le répartiteur et le déclencheur ; le
 | `backup_format` | `"sql"` | Yes | Format du fichier de sauvegarde. |
 | `backup_file` | `"backup.sql"` | Yes | Nom du fichier de sauvegarde à restaurer, dans le bucket de sauvegardes de ce déploiement (gs://gcs-&lt;service>-backups/). Un nom de fichier simple, pas une URI gs:// : le module construit l'URI lui-même. Téléchargez le fichier dans ce bucket avant d'activer l'importation. Utilisé uniquement lorsque enable_backup_import est à true. (par ex., 'backup.sql', '2024-01-15-dump.sql.gz') |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
@@ -1498,11 +1498,11 @@ backup_retention_days = 21
 L'importation lit `backup_file`, un nom de fichier brut dans `gs://gcs-$SERVICE-backups/` (par défaut `backup.sql`), de sorte que `enable_backup_import = true` restaure `gs://gcs-$SERVICE-backups/backup.sql`.
 Rien ne prépare ce fichier pour Zammad ; consultez la section *Pour aller plus loin*.
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. La planification du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `Odoo_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1516,19 +1516,19 @@ kubectl wait --for=condition=complete job/lab-export-now -n "$NS" --timeout=600s
 gcloud storage ls -l "gs://gcs-$SERVICE-backups/"            # a new timestamped export
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Téléchargez l'export que vous venez de faire (`gcloud storage cp gs://gcs-$SERVICE-backups/<file> .`) et examinez son contenu.
 - **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Effectuez donc un second déploiement avec d'autres `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom du fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - L'exportation ne contient que la base de données. Les pièces jointes stockées avec le stockage *Filesystem* se trouvent sur le partage NFS (lab 13), et non dans le dump.
 - `backup_file` est un nom de fichier, et non une URI `gs://`.
 - Supprimez votre Job manuel ensuite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1538,14 +1538,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** Exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre importe · les exécuter en tant qu'utilisateur de l'application · lire les logs du Job prouvant l'ordre.
 **Temps :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (Étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à celui-ci.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1554,7 +1554,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin pour les scripts SQL dans le bucket GCS. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL personnalisés en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1573,11 +1573,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `Odoo_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1589,17 +1589,17 @@ kubectl logs -n "$NS" job/"$SERVICE"-custom-sql-scripts --all-containers
 kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLETIONS 1/1
 ```
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez n'importe quel script pour que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent quand root est nécessaire.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les avec `01-`, `02-`...
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fait en sorte que le Job ne trouve rien.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1611,14 +1611,14 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre l'équilibreur de charge Gateway API derrière lequel Zammad s'exécute déjà, le déplacer vers votre propre domaine si vous en avez un et contrôler son IP statique.
 
 **Ce que vous allez faire :** inspecter la passerelle (Gateway), le certificat et la sonde de santé créés par la base de référence · passer éventuellement à votre propre domaine et y pointer l'URL système de Zammad · apprendre ce que fait le renommage de l'IP statique.
 **Temps :** 30 min · **Coût :** un équilibreur de charge d'application externe global et une IP statique globale — déjà inclus dans la base de référence · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la capacité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1628,7 +1628,7 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 | `reserve_static_ip` | `true` | Oui | Provisionne une adresse IP externe statique globale pour l'équilibreur de charge. |
 | `static_ip_name` | `""` | **Non** | Nom de l'adresse IP statique. Laissez vide pour une génération automatique. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate
@@ -1638,13 +1638,13 @@ reserve_static_ip    = true
 
 **Ce sont les valeurs par défaut de Zammad : la base de référence s'exécute déjà derrière la passerelle** (tâche 1, étape 3), leur application ne change donc rien. Utilisez ce lab pour inspecter la passerelle, puis déplacez-la soit vers votre propre domaine (`application_domains = ["helpdesk.example.com"]`, puis un enregistrement `A` pointant vers l'IP de la passerelle, et mettez à jour la propre **System URL** de Zammad sous **Settings → System → Base** pour que les liens dans ses e-mails l'utilisent), soit, sous *Pour aller plus loin*, désactivez-la.
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 Uniquement si vous définissez un domaine : **Mettre à jour** (attention : `enable_custom_domain` n'est pas sécurisé pour les mises à jour). Les éléments
 Gateway `$PREFIX-gateway`, HTTPRoute, `HealthCheckPolicy`, `GCPBackendPolicy` et l'IP globale
 `$SERVICE-gateway-ip` existent déjà ; un certificat pour votre domaine est ajouté. Comptez environ 10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1662,7 +1662,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $GKE_SERVICE_URL'          
 
 L'enregistrement Zammad du 11/09/2026 a vérifié `/` avec le code 200 mais n'a pas enregistré quel frontal l'a servi.
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - **Confirmez qu'il n'y a pas de deuxième porte.** `kubectl get svc "$SERVICE" -n "$NS"` affiche `ClusterIP`
   avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé sous la forme
@@ -1671,14 +1671,14 @@ L'enregistrement Zammad du 11/09/2026 a vérifié `/` avec le code 200 mais n'a 
 - **Désactiver la passerelle** avec `enable_custom_domain = false` : le Service devient un vrai `LoadBalancer` avec sa propre IP et `GKE_SERVICE_URL` suit la nouvelle adresse au prochain démarrage du pod, et les navigateurs accèdent à Zammad en HTTP non chiffré — non testé sur ce module. La propre URL système de Zammad ne suit pas ; modifiez-la dans l'interface d'administration.
 - **Renommage de l'IP statique (non sûr lors d'une mise à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la passerelle — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat et nouvelle URL publique pour Zammad.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Zammad stocke son URL système dans sa base de données (tâche 2), de sorte que la modification de l'adresse publique ne la déplace **pas** : les liens de tickets dans les e-mails continuent de pointer vers l'ancienne adresse tant que vous ne mettez pas à jour le paramètre.
 - Utilisez la forme en **tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points se résout également mais n'a pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers
   l'IP de la passerelle.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = true
@@ -1691,14 +1691,14 @@ C'est la base de référence. Si vous avez désactivé la passerelle, la réacti
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (`enable_custom_domain = true` du lab 19, ou `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les gardes de la phase de plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1709,13 +1709,13 @@ C'est la base de référence. Si vous avez désactivé la passerelle, la réacti
 | `iap_oauth_client_secret` | `""` | Yes | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Yes | Email de support affiché sur l'écran de consentement OAuth pour IAP. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Internal* (Interne) si votre projet se trouve dans une organisation, sinon *External* (Externe)), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1730,7 +1730,7 @@ iap_support_email       = "<your-email>"
 
 Testez d'abord **sans** l'ID/le secret client : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* (Lorsque enable_iap est vrai, iap_oauth_client_id et iap_oauth_client_secret doivent tous deux être fournis. Sans identifiants, l'IAP est désactivée silencieusement et l'application est exposée sans authentification.) — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et cliquez sur **Update** (Mettre à jour). Comptez environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1744,18 +1744,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous atteignez la propre page de connexion de Zammad — IAP constitue une seconde barrière de sécurité et ne remplace pas les comptes Zammad. Un utilisateur ne figurant pas sur la liste voit une page d'accès refusé d'IAP.
 
-#### Explore further {#explore-further-18}
+#### Pour aller plus loin {#explore-further-18}
 
 - **IAP bloque aussi le côté client.** Les clients ouvrant les formulaires web ou la base de connaissances de Zammad doivent passer par IAP, ce qui destine IAP à un Zammad réservé aux agents. Les e-mails entrants ne sont pas affectés : le planificateur les récupère depuis l'intérieur du pod.
 - Essayez `enable_cdn = true` avec l'IAP activée : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés ensemble.)
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - L'IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir le lab 19 *Pour aller plus loin*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière l'IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée lors du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1769,14 +1769,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la Gateway avec un certificat `nip.io` même sans le lab 19) · trouver la politique associée au service backend de la Gateway · observer le passage de 200 à 403 des sondes SQLi/XSS · activer le CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une politique Cloud Armor (frais mensuels + par règle) et le répartiteur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1785,7 +1785,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune politique n'est associée. |
 | `enable_cdn` | `false` | Yes | Active Cloud CDN sur le backend GKE Ingress. |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1793,11 +1793,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Update** (avertissement : `enable_cloud_armor` ne supporte pas les mises à jour). Si la Gateway n'était pas déjà active (Lab 19 annulé), elle est créée maintenant avec un certificat `nip.io`, et l'IP du LB régional est libérée. ~10 minutes, plus le temps d'obtention du certificat.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1827,19 +1827,19 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-19}
+#### Pour aller plus loin {#explore-further-19}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/"; done | sort | uniq -c`) — dès que la règle basée sur le taux se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de politique — seule la politique propre du module est toujours associée.
 - Armor ne protège que la Gateway. Une IP L4 externe restante sur le Service (section *Pour aller plus loin* du Lab 19) n'est pas protégée.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1851,14 +1851,14 @@ La stratégie est détachée et supprimée ; si aucune autre fonctionnalité des
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume de Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1868,7 +1868,7 @@ La stratégie est détachée et supprimée ; si aucune autre fonctionnalité des
 | `organization_id` | `""` | Yes | ID d'organisation GCP pour la règle VPC-SC Access Context Manager. |
 | `enable_audit_logging` | `false` | **No** | Active Cloud Audit Logs détaillés pour tous les services GCP. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1879,11 +1879,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur Zammad.
 
@@ -1898,17 +1898,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et les violations en mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-20}
+#### Pour aller plus loin {#explore-further-20}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-20}
+#### Points de vigilance {#watch-out-for-20}
 
 - Les configurations d'audit sont **à l'échelle du projet** : elles affectent la journalisation (et le coût) pour chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -1917,7 +1917,7 @@ enable_vpc_sc        = false
 
 ---
 
-### Lab 23 — Module settings (Group 23) {#lab-23--module-settings-group-23}
+### Lab 23 — Paramètres du module (Groupe 23) {#lab-23--module-settings-group-23}
 
 > **Objectif :** connecter Zammad à un cluster Elasticsearch pour la recherche textuelle, et vérifier
 > que la liaison a atteint le conteneur ainsi que les paramètres propres à Zammad.
@@ -1929,7 +1929,7 @@ configuration externe :** **[Configuration externe requise]** un point de termin
 Dans le catalogue, il s'agit de `Elasticsearch_GKE` — sa sortie `elasticsearch_endpoint`, et l'
 ID de son secret de mot de passe (`elasticsearch_password_secret_id`) si la sécurité est activée.
 
-#### Settings in this group {#settings-in-this-group-21}
+#### Paramètres de ce groupe {#settings-in-this-group-21}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1937,7 +1937,7 @@ ID de son secret de mot de passe (`elasticsearch_password_secret_id`) si la séc
 | `elasticsearch_username` | `""` | Oui | Nom d'utilisateur pour l'authentification Elasticsearch. Laissez vide lorsque xpack.security.enabled est à false. |
 | `elasticsearch_password_secret` | `""` | Oui | ID de secret Secret Manager contenant le mot de passe Elasticsearch (émis en tant qu'elasticsearch_password_secret_id par le module Elasticsearch). Lorsqu'il est défini, injecté sous forme de ELASTICSEARCH_PASSWORD et le socle accorde au compte de service de la charge de travail le rôle secretAccessor. Laissez vide pour un cluster non authentifié. |
 
-#### Step 1 — Configure {#step-1--configure-20}
+#### Étape 1 — Configurer {#step-1--configure-20}
 
 ```hcl
 elasticsearch_url             = "http://<elasticsearch address>:9200"   # host:port also accepted
@@ -1947,13 +1947,13 @@ elasticsearch_password_secret = "<secret ID from Elasticsearch_GKE>"    # an ID,
 
 Laissez les trois vides pour désactiver Elasticsearch (valeur par défaut).
 
-#### Step 2 — Apply {#step-2--apply-20}
+#### Étape 2 — Appliquer {#step-2--apply-20}
 
 **Mise à jour**. Ajoute les variables et une référence Secret Manager (le socle accorde au compte de service
 de la charge de travail l'accès à ce secret), et le pod est remplacé (Recreate) — plusieurs minutes plus
 le démarrage de Zammad.
 
-#### Step 3 — Verify {#step-3--verify-21}
+#### Étape 3 — Vérifier {#step-3--verify-21}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep ELASTICSEARCH
@@ -1970,14 +1970,14 @@ d'entrée de Zammad, associe l'utilisateur et le mot de passe à `ELASTICSEARCH_
 barre de recherche de Zammad. *Code uniquement* — l'enregistrement de test Zammad s'est exécuté avec Elasticsearch désactivé, rien de tout
 cela n'a donc été mesuré.
 
-#### Explore further {#explore-further-21}
+#### Pour aller plus loin {#explore-further-21}
 
 - Laissez `elasticsearch_url` vide et lisez le journal : `No ELASTICSEARCH_URL set — disabling
   Elasticsearch`. Sans cela, l'initialisation de Zammad attendrait un hôte nommé
   `zammad-elasticsearch` qui n'existe pas.
 - Un `Elasticsearch_GKE` situé dans le même cluster peut être joint par son nom DNS interne au cluster ou par une adresse de balance de charge interne ; lorsque la segmentation réseau est activée (Lab 6), l'accès sortant vers celui-ci doit être autorisé, et la NetworkPolicy du module n'ajoute pas de règle pour Elasticsearch (*code only*).
 
-#### Watch out for {#watch-out-for-21}
+#### Points de vigilance {#watch-out-for-21}
 
 - **Le point de terminaison doit être accessible depuis le pod.** Une adresse inaccessible laisse `zammad-init`
   en échec à chaque démarrage, et le pod ne réussit jamais sa sonde de démarrage (startup probe).
@@ -1988,7 +1988,7 @@ cela n'a donc été mesuré.
   L'exemple de configuration inclus dans le module comporte une IP interne fixe et un ID de secret avec un
   ancien hachage de locataire (tenant) ; ils appartiennent à ce locataire et à ce projet, pas au vôtre.
 
-#### Revert {#revert-21}
+#### Rétablir {#revert-21}
 
 ```hcl
 elasticsearch_url             = ""
@@ -2149,7 +2149,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 - **Un planificateur par pod.** Avec plus d'un réplica, chaque pod exécute son propre planificateur (Lab 4).
 - **Tear-down.** La suppression du déploiement supprime la base de données Zammad — l'ensemble des tickets, utilisateurs et paramètres — ainsi que le répertoire du partage NFS. Effectuez d'abord un export (Lab 17).
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

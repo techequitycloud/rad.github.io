@@ -12,7 +12,7 @@ Il s'agit de la vue d'ensemble partagée par tous les utilisateurs de RAD. Elle 
 
 ---
 
-## What is RAD {#what-is-rad}
+## Qu'est-ce que RAD {#what-is-rad}
 
 RAD (Rapid Application Deployment) est un portail web permettant de déployer des modules Google Cloud prêts à l'emploi sans écrire de code d'infrastructure. Vous choisissez un module, remplissez un formulaire de configuration guidé, et la plateforme le provisionne pour vous sur Google Cloud.
 
@@ -20,7 +20,7 @@ L'utilisation est facturée en **crédits** : la plupart des modules coûtent un
 
 ---
 
-## Signing in {#signing-in}
+## Se connecter {#signing-in}
 
 1. Ouvrez la page de connexion de RAD et cliquez sur **Sign in with Google**. Google est le seul moyen de se connecter.
 2. Choisissez votre compte Google.
@@ -31,13 +31,13 @@ La page sur laquelle vous arrivez dépend de votre rôle. Les administrateurs s'
 
 Pour vous déconnecter, ouvrez le **menu déroulant du profil** dans le coin supérieur droit et choisissez **Sign Out**.
 
-### Language {#language}
+### Langue {#language}
 
 RAD est disponible en **anglais** et en **français**. Choisissez votre langue dans le sélecteur de langue situé dans la barre supérieure — il se trouve également sur les pages de connexion et de tarification. RAD recharge la page sur laquelle vous vous trouvez dans cette langue et mémorise votre choix, de sorte qu'actualiser une page ou suivre un lien le conserve. Les descriptions des modules, des solutions et des formules, l'assistant conversationnel ainsi que les e-mails envoyés par RAD respectent ce choix : les e-mails sont rédigés dans la langue que vous avez utilisée en dernier dans la console.
 
 ---
 
-## Finding your way around {#finding-your-way-around}
+## S'y retrouver {#finding-your-way-around}
 
 La barre de navigation supérieure n'affiche que les éléments pertinents pour votre ou vos rôles. Où que vous soyez, vous trouverez :
 
@@ -61,7 +61,7 @@ Après votre connexion, RAD vous dirige vers la page correspondant à votre rôl
 
 ---
 
-## Roles at a glance {#roles-at-a-glance}
+## Les rôles en un coup d'œil {#roles-at-a-glance}
 
 Vous pouvez détenir plusieurs rôles à la fois (par exemple, Agent et Partner), et un **Partner est également toujours un User**. Les rôles sont attribués par un administrateur.
 
@@ -94,7 +94,7 @@ Si vous êtes un partenaire avec votre propre dépôt de modules connecté, vous
 
 Vous pouvez **épingler** (pin) les modules que vous utilisez le plus afin qu'ils restent en haut, **rechercher** par nom, filtrer par **catégorie** à partir de la liste située à côté de la grille, et parcourir le catalogue de page en page. Une bande de statistiques en haut indique le total des déploiements, votre solde de crédits (lorsque les crédits sont activés) et la durée de conservation de l'historique des déploiements.
 
-### Deploying a module {#deploying-a-module}
+### Déployer un module {#deploying-a-module}
 
 1. Cliquez sur la carte d'un module, puis choisissez comment le configurer. L'**Conversational Assistant** (assistant conversationnel) est l'option par défaut pour toute personne disposant de crédits achetés (toujours le cas pour les partenaires) ; sans cela, le **Configuration Form** (formulaire de configuration) est défini par défaut et l'assistant s'affiche, mais reste verrouillé tant que vous n'avez pas acheté de crédits. Le **Configuration Form** est le formulaire guidé en plusieurs étapes — remplissez les champs et utilisez **Next** (Suivant) pour passer d'une étape à l'autre. L'**Conversational Assistant** décrit chaque paramètre en un seul message et propose des modifications à mesure que vous décrivez ce que vous souhaitez ; vous appliquez vous-même chaque modification proposée, de sorte que rien n'est configuré sans votre accord. Vous pouvez passer de l'un à l'autre à tout moment, et tous deux écrivent la même configuration.
 
@@ -133,7 +133,7 @@ Les statuts de déploiement que vous pouvez rencontrer incluent Queued, Pending,
 
 Les modules d'une solution sont regroupés en **waves** (vagues), qui définissent un ordre de déploiement approximatif — mais ce qui conditionne réellement le démarrage d'un membre est sa véritable dépendance de configuration vis-à-vis d'un autre membre : il attend uniquement la fin de ce producteur spécifique, et non de toute sa vague nominale. Par conséquent, les membres sont fréquemment provisionnés simultanément au sein d'une même vague et entre différentes vagues. Le provisioning d'une solution vous guide à travers un formulaire de configuration unique couvrant l'ensemble de ses membres. Le **déploiement de solution** qui en résulte dispose de sa propre page de détails, où — tout comme pour le déploiement d'un module — vous pouvez le mettre à jour, le supprimer ou le purger.
 
-### Credits {#credits}
+### Crédits {#credits}
 
 L'utilisation est décomptée en crédits, répartis sur quatre soldes distincts :
 
@@ -167,7 +167,7 @@ Certaines plateformes exigent des crédits *achetés* (et non de simples crédit
 
 Les fonctionnalités d'IA de RAD — **Ask AI** (Interroger l'IA), le **Conversational Assistant** (Assistant conversationnel), **Build Solution with AI** (Créer une solution avec l'IA), **Suggest fixes** (Suggérer des corrections) et la réponse de l'IA sur le formulaire de support — ne coûtent jamais de crédits. Elles partagent une allocation unique par compte, définie par l'équipe financière de RAD : par défaut **100 requêtes par jour** si vous avez acheté des crédits (recharge ou paiement d'un abonnement) au cours des 90 derniers jours ou si vous disposez d'un rôle d'équipe, sinon **20**. Lorsque l'allocation la plus faible est épuisée, RAD le signale et indique que l'achat de crédits ou la souscription d'un abonnement permet de l'augmenter. Consultez le [Guide de l'utilisateur](user-guide.md#ai-requests-each-day).
 
-### Billing and subscriptions {#billing-and-subscriptions}
+### Facturation et abonnements {#billing-and-subscriptions}
 
 Les paiements sont gérés via **Stripe** et **Flutterwave**. Vous choisissez le prestataire lors du paiement ; ceux qui sont disponibles dépendent de votre devise et des options activées par la plateforme. Les tarifs sont affichés dans la devise que vous avez sélectionnée.
 
@@ -179,7 +179,7 @@ La possibilité d'effectuer quelque achat que ce soit est régie par un interrup
 
 L'onglet **Calculate ROI** de la page **Credits** est un simulateur interactif. Il est prérempli avec vos activités récentes et vous permet d'ajuster des hypothèses (telles que le nombre de déploiements mensuels, le temps de déploiement manuel, le coût horaire d'un ingénieur et le pourcentage de gain de temps) pour estimer vos coûts de main-d'œuvre, le coût de la plateforme, vos économies nettes et votre retour sur investissement (ROI). Il s'agit uniquement d'un outil d'estimation — il n'effectue aucun déploiement et ne facture rien.
 
-### Costs and invoices {#costs-and-invoices}
+### Coûts et factures {#costs-and-invoices}
 
 Vous pouvez consulter vos propres dépenses sur la page **Credits** de deux manières. **Credit Transactions** liste l'ensemble des crédits offerts, des achats et des débits imputés à votre compte. **Project Transactions** — affiché dès que les crédits de projet sont activés — ventile l'aspect projets de ces dépenses par projet Google Cloud, en indiquant les crédits débités et le coût cloud sous-jacent pour chacun, sur une plage de dates de votre choix. Cet onglet existe parce qu'un débit lié à un projet arrive dans le grand livre sous la forme d'une ligne combinée unique couvrant l'ensemble de vos projets en même temps.
 
@@ -187,7 +187,7 @@ Vous pouvez consulter vos propres dépenses sur la page **Credits** de deux mani
 
 Le reporting à l'échelle de la plateforme reste réservé aux administrateurs et au service financier : les onglets **Module Costs** (Coûts des modules) et **Project Invoices** (Factures de projets) de la page Crédits, ainsi que l'intégralité de la page **Billing** (Facturation), sont limités à ces deux rôles. Si vous avez besoin d'une facture officielle, veuillez en faire la demande via le formulaire de support.
 
-## Getting help {#getting-help}
+## Obtenir de l'aide {#getting-help}
 
 L'onglet **Send Message** (Envoyer un message) de la page **Help** (Aide) est un formulaire de contact qui crée un ticket de support et envoie un e-mail à l'équipe de support. La création d'un ticket nécessite des crédits achetés (un abonnement ou une recharge) tant que les crédits sont en vente, sauf si vous occupez un rôle d'administration, et vous pouvez créer jusqu'à 5 tickets par période de 24 heures. L'onglet **My Tickets** (Mes tickets) juste à côté liste les tickets que vous avez ouverts, du plus récent au plus ancien, avec l'état de chacun (**New** (Nouveau), **In progress** (En cours), **Resolved** (Résolu) ou **Closed** (Fermé)) — l'envoi d'un ticket vous y redirige directement afin que vous puissiez voir celui que vous venez de créer. Selon votre rôle, vous pouvez voir d'autres onglets : **Setup Requests** (Demandes de configuration) (admin et finance) et **Support Tickets** (Tickets de support) (admin, support et finance). (Les administrateurs voient un formulaire de message sur l'onglet Send Message au lieu du formulaire de contact, et n'ont pas d'onglet My Tickets.)
 
@@ -197,7 +197,7 @@ Vous pouvez également accéder à l'aide via le lien **Contact Us** (Contactez-
 
 ---
 
-## Role guides {#role-guides}
+## Guides par rôle {#role-guides}
 
 Pour consulter l'ensemble des tâches de chaque rôle :
 

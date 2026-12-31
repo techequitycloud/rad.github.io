@@ -222,7 +222,7 @@ Les tests de disponibilité sont désactivés par défaut (`uptime_check_config.
 
 ---
 
-## 3. Calibre-Web Application Behaviour {#3-calibre-web-application-behaviour}
+## 3. Comportement de l'application Calibre-Web {#3-calibre-web-application-behaviour}
 
 - **Aucun job d'initialisation par défaut.** `initialization_jobs` est configuré par défaut sur `[]` ;
   Calibre-Web gère son propre stockage SQLite et ne nécessite pas d'amorçage de base de données (il
@@ -329,15 +329,15 @@ pour Calibre-Web sont listés ; toutes les autres entrées sont héritées de
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). En l'absence de base de données Cloud SQL, le job `SERVICE-files-export` archive le dossier `/config` sur le disque partagé (avec une copie vérifiée de chaque fichier SQLite) et copie le bucket. |
 | `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaure `/config` à partir d'une archive de fichiers lors du déploiement, uniquement sur un nouveau site et depuis le bucket de sauvegardes — voir [App_CloudRun](App_CloudRun.md). |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -348,7 +348,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ### Group 9 — NFS Instance & Custom SQL Scripts {#group-9--nfs-instance--custom-sql-scripts}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` | `false` | Non applicable — Calibre-Web n'a pas de base de données SQL. |
 | `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | `""` / `""` / `false` | Non applicable. |
@@ -364,9 +364,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend de l'équilibreur de charge HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Politique de nettoyage d'Artifact Registry. |
 
-### Group 11 — Storage, Filesystem & Redis {#group-11--storage-filesystem--redis}
+### Groupe 11 — Stockage, système de fichiers et Redis {#group-11--storage-filesystem--redis}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Provisionne toujours le bucket portant le suffixe `storage`. Il n'est **pas** monté par défaut — voir `enable_gcs_storage_volume` (`false`) et §2.B. |
 | `storage_buckets` | `[]` | Buckets GCS supplémentaires en plus de celui provisionné automatiquement. |
@@ -420,7 +420,7 @@ Toutes les autres entrées suivent le comportement standard de [App_CloudRun](Ap
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -448,7 +448,7 @@ Remarque : `outputs.tf` n'expose pas l'ID du secret Secret Manager pour `CALIBRE
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

@@ -143,7 +143,7 @@ du déploiement en cours et sont définies dans les tâches 1 et 2 : `HOST` (le 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -201,7 +201,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **Non** | L'ID du projet GCP où les ressources sont déployées. (ex. 'mon-projet-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé.** `/api/v1/health` est le chemin des sondes de démarrage, de vivacité et de disponibilité (readiness) ainsi que
    de la vérification de santé de la Gateway, qui nécessite un `200` littéral :
@@ -265,23 +265,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Yes | Libellés clé-valeur appliqués à toutes les ressources créées par ce module. (par ex., &#123; environment = "dev", team = "platform" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -291,11 +291,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -317,17 +317,17 @@ Attendu : les deux étiquettes présentes sur les trois ; un canal `$SERVICE-not
 
 *Vérifié sur `App_GKE`, groupe 2 ; non réexécuté sur NocoDB.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/api/v1/health" >/dev/null; done`) pour voir les panneaux de requêtes et de CPU bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -338,14 +338,14 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et découvrir où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** Le `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -354,18 +354,18 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 | `application_description` | `"NocoDB on GKE Autopilot"` | Yes | Brief description of the application's purpose. (e.g., 'NocoDB on GKE') |
 | `application_version` | `"latest"` | Yes | Tag de version appliqué à l'image de conteneur. (ex. : '0.204.0', 'latest') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "NocoDB (lab)"                      # shows up in the dashboard title
 application_description  = "NocoDB lab deployment"             # documentation only
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "NocoDB (lab)"
@@ -374,16 +374,16 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 *Vérifié sur `App_GKE`, groupe 3 ; non réexécuté sur NocoDB.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Version bump :** définissez `application_version` sur un tag de version NocoDB publié comme `nocodb/nocodb:<tag>` (vérifiez d'abord sur Docker Hub — le build de l'image échoue sur un tag qui n'existe pas). La valeur par défaut `latest` suit l'amont à chaque re-build. NocoDB migre ses propres tables au démarrage ; effectuez d'abord un export (Lab 17), car un schéma plus récent ne peut pas être ouvert par une version plus ancienne. Surveillez **Cloud Build → History** pour un nouveau build, puis confirmez le nouveau tag : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, ce qui fait qu'une image reconstruite sous un tag réutilisé est tout de même récupérée (pull).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Une montée de version reconstruit l'image — cela teste Cloud Build autant que le module. Si le build échoue, la charge de travail conserve l'image précédente.
 - La configuration de base utilise la stratégie **Recreate** (NFS étant monté), de sorte qu'un déploiement de version entraîne une brève interruption pendant que l'ancien pod s'arrête avant que le nouveau ne démarre.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "NocoDB"
@@ -393,14 +393,14 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Contrôler le nombre de pods en cours d'exécution et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et apprendre quels paramètres d'exécution ne sont appliqués que lors de la création de la charge de travail.
 
 **Vous allez :** augmenter le seuil minimal et maximal du HPA et observer l'apparition d'un deuxième pod · allonger le délai d'expiration de l'équilibreur de charge · modifier la taille du pod et voir son remplacement · constater que le plan refuse un VPA avec un minimum supérieur à 1.
 **Temps :** 30 min · **Coût :** chaque pod supplémentaire est facturé pour ses demandes de processeur/mémoire (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -421,7 +421,7 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 | `service_annotations` | `{}` | Oui | Annotations personnalisées appliquées à la ressource Service Kubernetes. |
 | `service_labels` | `{}` | Oui | Libellés personnalisés appliqués spécifiquement à la ressource Kubernetes Service. |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts
@@ -435,11 +435,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le HPA est mis à jour sur place et met à l'échelle le Deployment à 2 pods en une minute ou deux. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 2  MAXPODS 5  REPLICAS 2
@@ -454,12 +454,12 @@ Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressou
 
 *Vérifié le `App_GKE`, Groupe 4 ; non retesté sur NocoDB.* Deux réplicas NocoDB partagent une base de données PostgreSQL unique, de sorte que les métadonnées et les lignes sont cohérentes entre eux ; `session_affinity = "ClientIP"` maintient un navigateur sur un seul pod.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Démontrer la protection du plan (plan guard) :** définissez `enable_vertical_pod_autoscaling = true` tout en activant `min_instance_count = 2`. La mise à jour échoue au plan avec le message *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Essayez ensuite `min_instance_count = 1` avec le VPA activé : l'apply réussit, `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa`, et `kubectl get hpa -n "$NS"` affiche **No resources found**.
 - **Image préconstruite :** `container_image_source = "prebuilt"` avec un `container_image` vide fait échouer le plan — essayez-le pour voir le message. Une véritable image préconstruite doit écouter sur `container_port` et répondre au chemin de la sonde, sinon le déploiement n'atteint jamais l'état Ready.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` sont applicables **uniquement à la création** sur un déploiement en cours d'exécution : apply vert, pas de diff, aucun changement.
 - Sur Autopilot, vous payez pour les **requêtes**. Laisser les requêtes non définies les rend égales aux limites.
@@ -467,7 +467,7 @@ Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressou
 - **Les pièces jointes sont partagées entre les pods.** Chaque pod monte le bucket `uploads` sur `/usr/app/data`, où NocoDB stocke les fichiers importés (voir Lab 13). Ainsi, avec deux pods, un fichier importé via l'un est visible depuis l'autre, et les fichiers sont conservés lorsqu'un pod est remplacé. *La persistance après un redémarrage a été testée le 25 décembre 2026 ; l'utilisation de deux pods n'a pas été testée.*
 - `enable_cloudsql_volume` doit rester `true` : le script de démarrage se connecte toujours à `127.0.0.1:5432`, que seul le proxy sidecar fournit.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count = 1
@@ -481,14 +481,14 @@ L'HPA redimensionne le déploiement à un seul pod.
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement simples · observer une valeur nommée comme un token devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -498,7 +498,7 @@ L'HPA redimensionne le déploiement à un seul pod.
 | `secret_rotation_period` | `"2592000s"` | Oui | Calendrier de rotation des secrets. Configure les notifications Pub/Sub. (par ex., '2592000s' pour 30 jours) |
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création d'un secret avant de continuer. (par ex. 30) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -521,11 +521,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -548,12 +548,12 @@ gcloud secrets describe "secret-${PREFIX}-${APP}-jwt-secret" --project="$PROJECT
 
 Un pod qui est `2/2 Running` constitue lui-même une preuve ici : une valeur `secretKeyRef` non résoluble empêche un pod de démarrer. NocoDB ignore les variables `LAB_*` ; elles servent uniquement à démontrer la transmission. *Vérifié le `App_GKE`, Groupe 5 ; non retesté sur NocoDB.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue environ toutes les **120 s**, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double soulignement (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait aucune rotation — il planifie uniquement des notifications.
@@ -561,7 +561,7 @@ Un pod qui est `2/2 Running` constitue lui-même une preuve ici : une valeur `se
 - NocoDB lit de nombreux paramètres `NC_*` depuis l'environnement (par exemple `NC_DISABLE_TELE = "true"` pour désactiver la télémétrie) ; définissez-les ici.
 - Les valeurs mises à jour atteignent le Secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'en cas de redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -580,7 +580,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 **Vous allez :** activer la segmentation réseau ; prouver que NocoDB accède toujours à Cloud SQL et que le chemin de la Gateway fonctionne toujours ; ajuster le délai de grâce et le délai d'expiration du déploiement.
 **Durée :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** Multi-Cluster Services nécessite un fleet enregistré ; le service mesh nécessite Cloud Service Mesh — les deux sont optionnels et ne sont pas requis pour ce lab. Vous avez besoin de `NC_EMAIL` / `NC_PASSWORD` de la tâche 2.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -596,7 +596,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `deployment_timeout` | `1800` | Oui | Nombre maximal de secondes pendant lesquelles Terraform attend que le déploiement Kubernetes se termine. (par ex., 1800) |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de lancer le nouveau). Laissez à null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 enable_network_segmentation      = true    # default-deny with explicit allow rules
@@ -606,11 +606,11 @@ session_affinity                 = "ClientIP"
 service_type                     = "LoadBalancer"   # created as ClusterIP while the Gateway is on
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Crée une NetworkPolicy ; le modèle de pod change (délai de grâce), ce qui entraîne la mise à jour progressive de NocoDB (RollingUpdate : le nouveau pod démarre avant que l'ancien ne s'arrête). 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"
@@ -625,12 +625,12 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationG
 
 La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les plages de l'équilibreur de charge et des sondes de santé de Google, le DNS, HTTPS vers les API Google, l'IP privée de l'instance Cloud SQL, ainsi que le serveur NFS et Redis lorsqu'ils sont configurés. *Vérifié le `Odoo_GKE`, Groupe 6 ; non retesté sur NocoDB.* La règle Cloud SQL a été corrigée lors de ce test (elle n'autorisait auparavant que `10.0.0.0/8`) ; une connexion réussie après l'application de la politique constitue la vérification qui compte sur NocoDB.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Démarrez un pod jetable dans un autre espace de noms et essayez d'atteindre NocoDB directement — la connexion doit expirer : `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/api/v1/health`.
 - Examinez les règles de sortie (egress) et notez que la règle Cloud SQL cible la véritable IP privée de l'instance.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - **Intégrations sortantes.** Les webhooks NocoDB, les connexions SMTP et à des bases de données externes quittent le pod quel que soit le port qu'ils utilisent. Le protocole HTTPS (443) est autorisé ; le protocole SMTP sur le port 587, ou une source PostgreSQL ou MySQL externe sur les ports 5432/3306, est bloqué sans modification dans NocoDB jusqu'à ce que vous supprimiez la règle.
   *Lecture du code de la règle ; non testé sur NocoDB.*
@@ -641,20 +641,20 @@ La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les 
 - Activer `configure_service_mesh` ou `enable_multi_cluster_service` sans la fonctionnalité
   de plateforme sous-jacente fait échouer l'apply ou ne produit aucun effet utile.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 `enable_network_segmentation = false`, `termination_grace_period_seconds = 30`, `deployment_timeout = 1800`.
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Attribuer à chaque réplica son propre disque de blocs persistant en faisant passer la charge de travail à un StatefulSet, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en un StatefulSet avec un PVC HDD de 10 GiB · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod et relire le marqueur depuis le pod de remplacement.
 **Temps :** 35 min · **Coût :** un disque persistant standard de 10 GiB par réplica (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -667,7 +667,7 @@ La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les 
 | `stateful_update_strategy` | `null` | Oui | Stratégie de mise à jour pour le StatefulSet. 'RollingUpdate' ou 'OnDelete'. |
 | `stateful_fs_group` | `0` | Oui | GID défini comme fsGroup au niveau du pod dans le contexte de sécurité du StatefulSet. Définissez à 0 pour laisser fsGroup non défini. |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -681,7 +681,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1000            # NocoDB runs as root here, so this only matters for non-root sidecars
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent pas être mis à jour en toute sécurité. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. ~10 minutes. Ensuite :
 
@@ -689,7 +689,7 @@ Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent p
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
@@ -707,7 +707,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/health"   # 200 — still 
 
 *Vérifié sur `App_GKE`, Groupe 7 ; non réexécuté sur NocoDB.* Le marqueur prouve le disque ; les tables de NocoDB restent dans Cloud SQL en permanence.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Placer les pièces jointes de NocoDB sur le disque :** `stateful_pvc_mount_path = "/usr/app/data"` (répertoire de données local de NocoDB, où les fichiers téléversés vont par défaut). Le montage de bucket `uploads` par défaut (Lab 13) cède la place et les pièces jointes se retrouvent alors sur le disque. Avec un seul réplica, cela les préserve entre les redémarrages ; avec deux, chaque pod a son propre disque et ses propres fichiers. Les fichiers déjà présents dans le bucket ne sont pas copiés sur le disque. *Vérifié dans un plan, pas sur un site en cours d'exécution.*
 - Avec NFS activé (Lab 13), essayez le même chemin pour les deux mécanismes : le plan échoue — *"A container cannot mount two volumes at one path."*
@@ -715,14 +715,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/health"   # 200 — still 
 - Augmentez `min_instance_count` à 2 : un deuxième pod `$SERVICE-1` ne démarre qu'après que `-0` est Ready (`OrderedReady`) et obtient son **propre** PVC `data-$SERVICE-1` — le stockage par pod n'est pas un stockage partagé (utilisez NFS, Lab 13, pour cela).
 - L'état réel de NocoDB réside dans la base de données PostgreSQL, et ses pièces jointes se trouvent dans le bucket `uploads` par défaut ; un PVC n'a d'importance que si vous le montez sur le répertoire de données local de NocoDB, ou pour d'autres fichiers que vous écrivez sur son chemin de montage.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` ne s'applique qu'à la création sur un StatefulSet : le modifier ultérieurement applique un changement vert sans effet réel.
 - Modifier `stateful_pvc_storage_class` ultérieurement n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans différence dans le plan.
 - La classe par défaut utilise des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; passer l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue occasionnellement avec le message *« Missing Resource Identity After Update »* (un bogue du provider). Le changement a généralement bien eu lieu : relancez **Update** sans modification, l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = null       # back to Deployment
@@ -740,14 +740,14 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les totaux de processeurs, de mémoire et d'objets que l'espace de noms peut consommer, avec un dimensionnement suffisant pour permettre les déploiements progressifs (rollouts) normaux.
 
 **Vous allez :** créer un objet ResourceQuota avec une marge de sécurité · lire l'utilisation en direct associée · constater que le plan refuse une valeur de mémoire sous forme de nombre entier brut.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -757,7 +757,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 | `quota_memory_requests` | `""` | Oui | Total des requêtes de mémoire autorisées sur l'ensemble des pods de l'espace de noms. Laissez vide pour désactiver le quota. Doit utiliser des suffixes d'unités binaires (par ex. '4Gi', '8192Mi'). |
 | `quota_memory_limits` | `""` | Oui | Total des limites de mémoire autorisées sur l'ensemble des pods de l'espace de noms. Laissez vide pour désactiver le quota. Doit utiliser des suffixes d'unités binaires (par ex. '8Gi', '16384Mi'). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -770,11 +770,11 @@ quota_memory_limits   = "16Gi"
 `quota_max_pods`, `quota_max_services` et `quota_max_pvcs` sont déclarés sur ce module (masqués,
 Groupe 0) mais **ne sont pas transmis au socle**, de sorte que les limites de nombre d'objets ne peuvent pas être définies ici.
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -785,17 +785,17 @@ Attendu : `Used` indique le ou les pods en cours d'exécution — l'application 
 
 *Vérifié sur `App_GKE`, Groupe 8 ; non réexécuté sur NocoDB.* Dimensionnez le quota pour la mise à jour roulante de NocoDB : deux pods NocoDB ainsi que leurs sidecars proxy coexistent lors de chaque déploiement, et le job `db-export` a également besoin d'espace.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définir `quota_memory_requests = "8"` : le plan échoue sur la validation des variables avant qu'aucun changement ne soit opéré.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par exemple `quota_cpu_requests` égal à la valeur utilisée) et effectuez une modification de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surcapacité (surge) est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota comptabilise **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services additionnels (Lab 11). Dimensionnez pour le pic, et non pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les déploiements progressifs (deadlock).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -803,14 +803,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** Maintenir l'application accessible pendant les perturbations volontaires telles que les mises à niveau de nœuds Autopilot, et répartir les réplicas sur plusieurs domaines de défaillance.
 
 **Vous allez :** exécuter deux réplicas avec un PDB qui autorise exactement une éviction · ajouter des contraintes de répartition topologique (topology spread constraints) et les observer sur la spécification du pod · découvrir quelles valeurs de PDB bloquent indéfiniment les drainages.
 **Durée :** 20 min · **Coût :** un second pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -819,7 +819,7 @@ enable_resource_quota = false
 | `enable_topology_spread` | `false` | Oui | Ajoute des TopologySpreadConstraints Kubernetes pour répartir uniformément les pods entre les zones de nœuds GKE. Recommandé pour les déploiements de production avec min_instance_count > 1. |
 | `topology_spread_strict` | `false` | Yes | Contrôle le comportement whenUnsatisfiable de la contrainte de répartition topologique. Lorsque défini sur true, les pods sont rejetés si la contrainte de répartition ne peut pas être satisfaite. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -830,11 +830,11 @@ enable_topology_spread       = true
 topology_spread_strict       = false  # safe with few replicas/zones
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le PDB est mis à jour, le modèle de pod reçoit les contraintes de répartition (un rollout), et le HPA passe à 2. ~5-10 minutes. Sur un StatefulSet (si vous avez conservé le lab 7), vous pouvez rencontrer l'erreur du provider "Missing Resource Identity" — relancez **Update**.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb "$PREFIX-pdb" -n "$NS"                     # MIN AVAILABLE 1  ALLOWED DISRUPTIONS 1
@@ -846,18 +846,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 
 *Vérifié sur `App_GKE`, Groupe 9 ; non réexécuté sur NocoDB.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` vaut `0` — 50 % d'un réplica arrondi à l'unité donne un, de sorte qu'un seul pod ne peut jamais être évincé volontairement.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant chaque réplica bloquerait définitivement le drainage des nœuds.
 - `topology_spread_strict = true` avec deux réplicas se planifie généralement encore sur Autopilot ; avec plus de réplicas que de zones, surveillez les événements `FailedScheduling`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque tout drainage et toute mise à niveau de GKE. Prévoyez une marge.
 - `pdb_min_available = "1"` sur un seul réplica autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 min_instance_count     = 1
@@ -868,14 +868,14 @@ enable_topology_spread = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajuster les sondes qui déterminent quand un pod est démarré, vivant et prêt, et ajouter une surveillance synthétique et basée sur des métriques.
 
 **Vous allez :** configurer les délais des sondes et les observer sur le pod en direct · créer un test de disponibilité (uptime check) ciblant l'hôte par défaut `nip.io` · ajouter une règle d'alerte personnalisée.
 **Durée :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -884,7 +884,7 @@ enable_topology_spread = false
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration du test de disponibilité (uptime check). Exemple : &#123; enabled = true, path = "/api/v1/health", check_interval = "60s", timeout = "10s" }. |
 | `alert_policies` | `[]` | Oui | Alertes personnalisées : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN` ; utilisez `ALIGN_RATE` pour les compteurs). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 startup_probe_config = {
@@ -923,11 +923,11 @@ alert_policies = [{
 
 Sur ce module, `health_check_config` est **actif** : le wrapper le transmet à la configuration de NocoDB en tant que `liveness_probe`, que le socle utilise pour les sondes de vivacité et de disponibilité (readiness) **ainsi que** pour la vérification de santé de la Gateway. `startup_probe_config` devient de même la sonde de démarrage. Toutes deux utilisent par défaut `/api/v1/health` (démarrage : délai de 30 s, toutes les 10 s ; vivacité : délai de 30 s, toutes les 30 s).
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Le modèle de pod est modifié (déploiement d'un nouveau rollout), un test de disponibilité et une règle d'alerte sont créés. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -944,18 +944,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions. *Vérifié sur `App_GKE`, Groupe 10 ; non réexécuté sur NocoDB.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Pointez plutôt le test de disponibilité sur `/` : NocoDB y sert son application web, ce qui prouve que le front-end est servi tout autant que l'API. Vérifiez d'abord que `/` répond par un code 200 littéral et non par une redirection (`curl -s -o /dev/null -w '%{http_code}' "$URL/"`). *Code uniquement.*
 - Cassez intentionnellement la sonde de vivacité (`path = "/nope"`) : l'application renvoie 404, kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, et `kubectl get pods` montre que les redémarrages augmentent. Rétablissez la situation rapidement.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un test de disponibilité n'est créé que lorsque le point de terminaison possède un hôte public stable : un service LoadBalancer avec `reserve_static_ip = true` (testé en tant que `<ip>.nip.io` via HTTP), un domaine personnalisé ou la Gateway avec `enable_custom_domain = true`. Sur une IP éphémère ou un service ClusterIP, le test est ignoré silencieusement.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 - Un chemin de sonde qui renvoie 3xx ou 204 satisfait kubelet mais fait échouer le test de santé de la Gateway (qui exige un 200 explicite), et sur ce module, la Gateway est active dès le départ — un mauvais chemin se traduit par une erreur 503 de la Gateway derrière un pod Ready.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 startup_probe_config = { enabled = true, type = "HTTP", path = "/api/v1/health", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 10, failure_threshold = 30 }
@@ -966,14 +966,14 @@ alert_policies       = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs de configuration ponctuelle dans un ordre contrôlé, un CronJob planifié, et un service compagnon que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'initialisation (en plus du `db-init` par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un pod compagnon `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -981,7 +981,7 @@ alert_policies       = []
 | `cron_jobs` | `[]` | Yes | Tâches de cluster planifiées (par ex., '0 2 * * *') |
 | `additional_services` | `[]` | **No** | Services GKE sidecar ou auxiliaires. La suppression d'une entrée disposant d'un persistent_volume entraîne la suppression de ce disque ainsi que de ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -1026,11 +1026,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -1051,20 +1051,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e \
 
 *Vérifié sur `Odoo_GKE`, Groupe 11 ; non réexécuté sur NocoDB.* L'appel `node -e` suppose que le Node.js de l'image dispose de `fetch` (Node 18+) — *non vérifié sur cette image*. Sur NocoDB, les champs `needs_db` et `needs_secrets` que vous définissez sont **ignorés** par la configuration de NocoDB, de sorte que chaque job ici obtient tout de même le sidecar proxy Cloud SQL ainsi que les secrets de base de données (ce qui est inoffensif pour ces jobs).
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son paramètre `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` amène Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les jobs que vous fournissez s'exécutent aux côtés du `db-init` par défaut de NocoDB ; un job portant le même nom le **remplace**, comme ci-dessus. Le chemin du script est relatif au répertoire de configuration de NocoDB ; `scripts/db-init.sh` n'y existe pas.
 - Les jobs ne sont recréés que lorsque leur définition ou leur script monté change ; un apply sans modification laisse les jobs terminés tranquilles.
 - Les pods compagnons comptent pour une ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []          # empty: only NocoDB's default db-init job
@@ -1074,14 +1074,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son fonctionnement et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter les paramètres du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1094,19 +1094,19 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Étapes Cloud Deploy (Cloud Deploy Stages). Définit le pipeline de promotion. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la politique du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true            # the policy's evaluation mode stays ALWAYS_ALLOW
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 `binauthz_evaluation_mode` est déclaré sur ce module mais **n'est pas transmis au socle**, de sorte que le `ALWAYS_ALLOW` par défaut du socle s'applique toujours ici.
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1134,17 +1134,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez à l'aide de `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, envoyez un commit (push) et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) ainsi qu'un espace de noms par étape ; les promotions vers `prod` nécessitent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur spécifié dans la politique, y compris lors des retours arrière.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1152,14 +1152,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** voir le montage du bucket `uploads` par défaut sur le répertoire de données local de NocoDB (ce qui permet aux pièces jointes importées de survivre au remplacement d'un pod et de les partager entre réplicas), monter le partage NFS partagé à côté et constater que la VM NFS fournit également Redis.
 
 **Vous allez :** activer NFS sur `/mnt/nfs` · écrire, redémarrer, lire · importer une pièce jointes et voir qu'elle survit · comparer `NFS_SERVER_IP` à `REDIS_HOST`.
 **Durée :** 25 min · **Coût :** nul (serveur NFS partagé) · **Prérequis / configuration externe :** une base dotée d'un champ **Attachment** (Tâche 2).
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1174,7 +1174,7 @@ enable_binary_authorization = false
 
 **Si ce déploiement est antérieur au montage, téléchargez vos pièces jointes avant de mettre à jour.** Les fichiers importés avant la mise à jour se trouvent à l'intérieur du pod. La mise à jour remplace le pod et ils sont perdus. Rien ne les copie dans le bucket.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs      = true
@@ -1182,11 +1182,11 @@ nfs_mount_path  = "/mnt/nfs"          # the default; /usr/app/data already holds
 nfs_volume_name = "nfs-data-volume"
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (attention : `enable_nfs` ne gère pas la mise à jour en toute sécurité). Le modèle de pod change ; avec NFS monté, la stratégie inférée devient **Recreate**, de sorte que l'ancien pod s'arrête avant que le nouveau ne démarre (un court intervalle). ~5 minutes. Les pièces jointes se trouvent dans le bucket `uploads` et ne sont pas affectées.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1203,12 +1203,12 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- cat /mnt/nfs/marker.txt        # lab13-
 
 Importez ensuite un fichier dans un champ **Attachment** de NocoDB, redémarrez à nouveau le pod et rouvrez l'enregistrement : la pièce jointe se télécharge toujours et correspond au même fichier. Cela fonctionne que NFS soit activé ou désactivé, car le fichier est dans le bucket. `gcloud storage ls -r "gs://gcs-$SERVICE-uploads/" | head` indique où NocoDB l'a placé. Le montage NFS, la stratégie Recreate et le marqueur sont vérifiés sur `App_GKE` (Groupe 13) ; l'étape des pièces jointes a été testée sur NocoDB le 25 décembre 2026 (redémarrage et second apply, fichier identique).
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Comparez les deux adresses : `kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$REDIS_HOST'`. Avec `enable_redis = true` et sans `redis_host` (Lab 15), elles sont identiques : la VM NFS est le serveur Redis de NocoDB, et désactiver NFS supprimerait l'hôte de cache.
 - Passez à deux réplicas (Lab 4) : les deux pods voient les mêmes pièces jointes, car ils montent le même bucket `uploads` (non testé).
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - NocoDB n'écrit pas sur le partage. Le `nfs_mount_path = "/mnt/nfs"` par défaut fournit à NocoDB un partage sain et vide qu'il n'utilise jamais.
 - Avec `nfs_mount_path = "/usr/app/data"`, le montage du bucket `uploads` cède la place et les pièces jointes se trouvent alors sur le partage NFS. Les fichiers déjà présents dans le bucket ne sont pas copiés sur le partage. *Vérifié dans un plan, pas sur un site en cours d'exécution.*
@@ -1217,7 +1217,7 @@ Importez ensuite un fichier dans un champ **Attachment** de NocoDB, redémarrez 
 - La description de `enable_nfs` indique "Cloud Filestore" ; le partage se trouve sur la VM NFS `Services_GCP`.
 - `job_active_deadline_seconds` apparaît dans la version socle de ce lab mais n'est **pas transmis au socle** par ce module.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs     = false
@@ -1228,14 +1228,14 @@ La stratégie revient à RollingUpdate. Les fichiers sur le partage (`/share/<SE
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non-root et le chiffrer à l'aide d'une clé gérée par le client (CMEK).
 
 **Vous allez :** créer un bucket `assets` avec versionnage · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1248,7 +1248,7 @@ La stratégie revient à RollingUpdate. Les fichiers sur le partage (`/share/<SE
 | `delete_untagged_images` | `true` | Yes | Lorsque cette valeur est à true, supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de Services_GCP, soit 30. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définissez sur 0 pour désactiver. (par ex., 30) REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : la définition de 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1265,11 +1265,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne gèrent pas la mise à jour en toute sécurité). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le montage supplémentaire (le sidecar Fuse est déjà présent pour le montage `uploads` par défaut). ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1285,20 +1285,20 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 
 *Vérifié sur `App_GKE`, Groupe 14 ; non retesté sur NocoDB.* Sur NocoDB, l'écriture réussit sans les options `uid`/`gid` car l'image wrapper exécute NocoDB en tant qu'`root` (`USER root` dans son Dockerfile) ; *code uniquement*.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Le bucket `uploads` créé par la configuration de NocoDB est monté par défaut sur `/usr/app/data`, de sorte que les pièces jointes sont stockées dans Cloud Storage sans aucun réglage ici (Lab 13). Il est également transmis à l'application en tant que `GCS_BUCKET_NAME` / `GCS_BASE_URL`, que NocoDB ne lit pas. Les entrées que vous placez dans `gcs_volumes` sont ajoutées à ce point de montage ; seule une entrée avec `mount_path = "/usr/app/data"` le remplace (vérifié dans un plan, pas sur un site en cours d'exécution). Avec `create_cloud_storage = false`, le module ne crée aucun bucket mais monte tout de même `gcs-$SERVICE-uploads` : créez d'abord un bucket portant ce nom, sinon le pod ne démarrera pas (d'après le code, non testé). GCS Fuse ne gère pas le verrouillage de fichiers, ce qui convient pour des pièces jointes sous forme de fichiers complets. *Survie des pièces jointes testée le 25 décembre 2026 ; le reste provient uniquement du code.*
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` **ne** résiste **pas** aux mises à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**. La liste par défaut comporte une entrée (`data`) ; conservez-la lorsque vous ajoutez la vôtre, comme lors du retour arrière de l'étape 1. Les buckets `uploads` et `backups` proviennent d'ailleurs et ne sont pas affectés.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1313,14 +1313,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** activer le cache Redis de NocoDB et comprendre exactement ce que le module injecte, avec et sans mot de passe Redis.
 
 **Vous allez :** activer Redis sur la VM NFS partagée et voir `NC_REDIS_URL` apparaître · lire le log de démarrage de NocoDB · voir ce que change un mot de passe.
 **Durée :** 15–20 min · **Coût :** nul · **Prérequis / configuration externe :** `enable_nfs = true` (Lab 13) ou votre propre hôte Redis — l'hôte Redis par défaut **est** le serveur NFS.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1336,7 +1336,7 @@ Le socle injecte séparément `REDIS_HOST`, `REDIS_PORT` et `REDIS_URL`, que Noc
 lit pas. Lorsque `redis_auth` est défini, `NC_REDIS_URL` intègre le mot de passe et est par conséquent délivré en tant que
 secret Secret Manager (`secret-<tenant><hash>-nocodb-redis-url`) plutôt qu'en tant que variable en clair.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_nfs   = true           # provides the Redis host (Lab 13); skip if you set redis_host
@@ -1344,11 +1344,11 @@ enable_redis = true
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Le pod bascule avec les nouvelles variables. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{"\n"}{end}' | grep -E "REDIS|NFS_SERVER"
@@ -1363,7 +1363,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/health"     # 200
 vérifiés sur `App_GKE` (Groupe 15) ; la règle NetworkPolicy
 pour Redis sur `Odoo_GKE` (Groupe 15).
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `redis_auth = "lab-redis-password"` (le serveur Redis partagé de la VM NFS n'a pas de mot de passe, donc
   la connexion au cache de NocoDB échouera par la suite — ne testez ceci que contre votre propre Redis avec
@@ -1371,7 +1371,7 @@ pour Redis sur `Odoo_GKE` (Groupe 15).
   cesse de composer `REDIS_URL`.
 - Pointez `redis_host` vers l'IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`).
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **Le script de démarrage journalise l'URL Redis.** Lorsque `redis_host` est vide, le script de démarrage affiche
   `Expanded NC_REDIS_URL: …` après avoir substitué l'adresse NFS. Lorsque `redis_auth` est défini, cette ligne
@@ -1381,7 +1381,7 @@ pour Redis sur `Odoo_GKE` (Groupe 15).
   Redis par défaut **est** le serveur NFS. Définissez l'un ou l'autre.
 - Un seul serveur Redis dessert tout le locataire ; d'autres applications sur la même VM NFS partagent son espace de clés.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1391,14 +1391,14 @@ enable_nfs   = false          # only if you turned it on for this lab
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** étendre la base de données PostgreSQL de NocoDB avec des extensions, exposer sa connexion sous des noms de variables d'environnement supplémentaires et faire pivoter son mot de passe sans casser NocoDB.
 
 **Vous allez :** installer `pg_trgm` et `unaccent` ; ajouter des alias `LAB_DB_*` ; activer la rotation automatique et exécuter une rotation de bout en bout.
 **Durée :** 40 min · **Coût :** faible (un job Cloud Run et un déclencheur Eventarc pour la rotation) · **Prérequis :** `NC_EMAIL` / `NC_PASSWORD` de la tâche 2.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1423,7 +1423,7 @@ utilisent volontairement des noms neutres `LAB_DB_*` : le script de démarrage p
 `NC_DB_PASSWORD` et `NC_DB_NAME` aux valeurs `DB_*` de la plateforme, ne pointez donc jamais un alias vers
 ces noms.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 database_type                  = "POSTGRES"
@@ -1438,12 +1438,12 @@ db_password_env_var_name       = "LAB_DB_PASSWORD"
 db_name_env_var_name           = "LAB_DB_NAME"
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Crée le job d'extensions, le job de rotation `<service>-pw-rotator`, le déclencheur Eventarc
 `<service>-pw-rot-trigger`, et déploie NocoDB avec les variables d'environnement d'alias. 8 à 15 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Aliases equal the standard variables
@@ -1492,12 +1492,12 @@ Le script de démarrage de NocoDB reconstitue `NC_DB` à partir de `DB_PASSWORD`
 après le redémarrage, NocoDB se connecte avec le mot de passe pivoté. *Vérifié sur `Odoo_GKE`, Groupe 16 ; non re-exécuté sur NocoDB.* Le chemin de rotation a été
 corrigé lors de ce test, puis validé par une vraie rotation et un redémarrage ; l'étape du script de démarrage de NocoDB est du *code uniquement*.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Testez `postgres_extensions = ["not_a_real_ext"]` et consultez le journal du job d'extensions pour voir l'échec
   clairement rapporté.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Redémarrer après une rotation.** Le pod en cours conserve le mot de passe avec lequel il a démarré ; dès que l'ancien
   mot de passe est désactivé, les nouvelles connexions à la base de données issues de ce pod peuvent échouer jusqu'à son redémarrage.
@@ -1512,7 +1512,7 @@ corrigé lors de ce test, puis validé par une vraie rotation et un redémarrage
 - La description de `database_type` indique que NocoDB prend en charge MySQL. Le script de démarrage ne génère qu'une
   URL `pg://`, donc un moteur MySQL ne fonctionnerait pas avec ce module.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 `enable_postgres_extensions = false`, `postgres_extensions = []` (les extensions installées restent dans la
 base — sans incidence), `enable_auto_password_rotation = false` (le job et le déclencheur sont supprimés ;
@@ -1520,14 +1520,14 @@ le mot de passe actuel reste valide), et réinitialisez les cinq `db_*_env_var_n
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Programmer l'export de la base de données, effectuer une sauvegarde à la demande et savoir en restaurer une.
 
 **Ce que vous allez faire :** modifier la planification et la rétention du CronJob de sauvegarde · lancer un export immédiat et retrouver le fichier dans le bucket de sauvegarde · comprendre ce qu'implique une restauration.
 **Temps :** 25 min · **Coût :** faible (stockage dans le bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1542,18 +1542,18 @@ Tout ce que NocoDB conserve et qui a de l'importance — utilisateurs, bases, ta
 base de données PostgreSQL. Les pièces jointes sont des fichiers dans le bucket `uploads` (Lab 13) ; le job de sauvegarde les copie
 dans le dossier `files/` du bucket de sauvegardes. NocoDB ne prépare aucun `backup.sql` d'exemple.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. La planification du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour sur place. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
@@ -1598,19 +1598,19 @@ Une sauvegarde ne peut être restaurée que dans une base de données **vide** ;
 
 *Ces étapes sont lues à partir du code ; la restauration n'a pas été exécutée sur NocoDB.*
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et listez son contenu (`tar tzf <file>`) : `database.sql`. Les tables de métadonnées de NocoDB (`nc_*`) ainsi que vos propres tables y figurent toutes.
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - `backup_file` est un nom de fichier, et non une URI `gs://`.
 - Supprimez votre Job manuel ensuite : `kubectl delete job lab-export-now -n "$NS"`.
 - L'archive ne contient **pas** les pièces jointes : elles se trouvent dans `files/uploads/` du bucket de sauvegardes, sous la forme d'une copie unique que chaque sauvegarde met à jour. Les sources de données externes de NocoDB ne figurent dans aucune sauvegarde.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1620,14 +1620,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** Exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre importe · les exécuter en tant qu'utilisateur de l'application · lire les logs du Job prouvant l'ordre.
 **Temps :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (Étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à celui-ci.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1636,7 +1636,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe de chemin au sein du bucket GCS à partir duquel les scripts SQL sont exécutés. Requis lorsque enable_custom_sql_scripts est à true. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécute les scripts SQL personnalisés en tant qu'utilisateur racine de la base de données. Utilisé uniquement lorsque enable_custom_sql_scripts est à true. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1655,11 +1655,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 gcloud storage buckets get-iam-policy "gs://$SQL_BUCKET" --format="table(bindings.role,bindings.members)" | grep objectViewer
@@ -1671,17 +1671,17 @@ kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLET
 
 *Vérifié sur `Odoo_GKE`, Groupe 18 ; non re-exécuté sur NocoDB.* Les scripts s'exécutent en tant qu'utilisateur de l'application sur la base de données de NocoDB ; ne créez pas et ne modifiez pas les tables `nc_*` propres à NocoDB de cette manière.
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez n'importe quel script pour que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent quand root est nécessaire.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les avec `01-`, `02-`...
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fait en sorte que le Job ne trouve rien.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1693,14 +1693,14 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Comprendre l'équilibreur de charge global Gateway API par lequel NocoDB est publié par défaut — son certificat `nip.io`, sa sonde de santé et son IP statique — et le déplacer vers votre propre domaine.
 
 **Vous allez :** relire la passerelle (Gateway) déjà créée par le socle · voir sa sonde de santé refléter la sonde de vivacité de NocoDB · ajouter votre propre domaine · comprendre l'impact du renommage de l'IP statique.
 **Durée :** 40 min (l'émission du certificat représente la majeure partie) · **Coût :** un équilibreur de charge d'application externe global et une IP statique globale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1710,7 +1710,7 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 | `reserve_static_ip` | `true` | Oui | Provisionne une adresse IP externe statique globale pour l'équilibreur de charge. Recommandé pour les déploiements de production. |
 | `static_ip_name` | `""` | **Non** | Nom de l'adresse IP statique. Laissez vide pour une génération automatique. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 La configuration de base a déjà activé la Gateway (`enable_custom_domain = true`, `application_domains = []`, `reserve_static_ip = true`), commencez donc directement par l'étape 3 pour la relire. Pour ajouter votre propre domaine :
 
@@ -1720,13 +1720,13 @@ application_domains  = ["nocodb.example.com"]   # your domain
 reserve_static_ip    = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Mise à jour**. Un certificat Certificate Manager pour votre domaine est ajouté à la mappe de certificats de la Gateway ; l'IP de la Gateway ne change pas. Après l'apply, créez un enregistrement `A` pour le domaine pointant vers l'IP de la Gateway (`$GW_IP`) et visitez le nouvel hôte une fois que le DNS s'est propagé. La Gateway de base se compose d'une IP globale `$SERVICE-gateway-ip`, d'une Gateway `$PREFIX-gateway`, d'un HTTPRoute `$PREFIX-route`, d'un `HealthCheckPolicy`, d'un `GCPBackendPolicy` et d'objets Certificate Manager `$SERVICE-cert-nipio` / `$SERVICE-cert-map`.
 
 `NC_PUBLIC_URL` (l'adresse que NocoDB utilise dans les liens de vue partagée et les e-mails d'invitation) suit `GKE_SERVICE_URL`, l'URL de service unique de la plateforme. Vérifiez quel hôte elle désigne après l'ajout d'un domaine (étape 3) avant d'envoyer des liens.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1747,20 +1747,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'cat /proc/1/environ | tr "\0" "\
 
 Une nouvelle Gateway peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à 15 minutes après avoir signalé `PROGRAMMED`, et le certificat prend généralement 10 à 60 minutes. Ne diagnostiquez pas le module pendant cette fenêtre. *Les retours HTTP 200 via la Gateway et `NC_PUBLIC_URL` = `GKE_SERVICE_URL` ont été enregistrés dans le socle de référence 2026-09-10 ; les domaines personnalisés et le renommage d'IP statique sont vérifiés sur `App_GKE` (Groupe 19) et le certificat géré sur `Odoo_GKE` (Groupe 19) ; non re-exécuté sur NocoDB.*
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - **Confirmer l'absence de seconde porte d'entrée.** `kubectl get svc "$SERVICE" -n "$NS"` affiche désormais `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé comme `ClusterIP`, de sorte que rien n'atteint les pods contournant IAP ou Cloud Armor. L'ancienne IP L4 est libérée lorsque vous activez la Gateway, et une nouvelle lui est attribuée si vous la désactivez à nouveau. `NodePort` n'est pas converti et ses ports de nœud ne sont pas derrière la Gateway — évitez-le avec IAP ou Cloud Armor.
 - **Désactiver la Gateway** (`enable_custom_domain = false`) : la Gateway, le certificat et l'IP globale sont supprimés, une `$SERVICE-lb-ip` régionale est réservée et le Service devient un `LoadBalancer` L4 en **HTTP simple** — les connexions à NocoDB et les jetons d'API transiteraient alors sur l'internet en clair, et `NC_PUBLIC_URL` change pour la nouvelle adresse. Réactivez-la ensuite. *Code uniquement sur NocoDB.*
 - **Renommage d'IP statique (non sûr pour les mises à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat. Vérifiez avec `gcloud compute addresses list --filter="name=lab-gke-ip"`.
 - Définissez `network_tags = ["lab-tag", "nfsserver"]` et vérifiez que rien ne change (`kubectl get nodes -o wide` ne montre aucun nouveau tag). La description du champ indique que le tag `nfsserver` est *requis* pour NFS ; le socle n'applique jamais ces tags, il ne l'est donc pas.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Activer ou désactiver la Gateway modifie l'adresse publique : activée, l'IP du LB régional est libérée ; désactivée, une nouvelle IP régionale est réservée. Mettez à jour les enregistrements DNS et les favoris en conséquence.
 - Utilisez la forme **avec tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points résout également l'adresse mais n'a pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = true
@@ -1776,14 +1776,14 @@ Si vous avez renommé l'IP statique, le fait de revenir en arrière ré-adresse 
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est obsolète) ; la Gateway active (elle l'est dans la référence) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les gardes au moment du plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1794,13 +1794,13 @@ Si vous avez renommé l'IP statique, le fait de revenir en arrière ré-adresse 
 | `iap_oauth_client_secret` | `""` | Yes | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Yes | Adresse e-mail du support affichée sur l'écran de consentement OAuth. Requis lorsque enable_iap est défini sur true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Internal* (Interne) si votre projet se trouve dans une organisation, sinon *External* (Externe)), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1815,7 +1815,7 @@ iap_support_email       = "<your-email>"
 
 Testez d'abord **sans** l'ID/le secret client : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* (Lorsque enable_iap est vrai, iap_oauth_client_id et iap_oauth_client_secret doivent tous deux être fournis. Sans identifiants, l'IAP est désactivée silencieusement et l'application est exposée sans authentification.) — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et cliquez sur **Update** (Mettre à jour). Comptez environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1827,18 +1827,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous atteignez la page de connexion propre à NocoDB — IAP est une seconde barrière, pas un remplacement pour les comptes NocoDB. Un utilisateur ne figurant pas sur la liste voit une page d'accès refusé d'IAP. *IAP validé sur NocoDB lors de la rotation de base du 10-09-2026 ; les contrôles au moment de la planification sont vérifiés sur `App_GKE` (Groupe 20) et la redirection 302 vers la connexion Google sur `Odoo_GKE` (Groupe 20).*
 
-#### Explore further {#explore-further-18}
+#### Pour aller plus loin {#explore-further-18}
 
 - **IAP protège également l'API et les vues partagées de NocoDB.** Les scripts utilisant un jeton d'API, les liens publics de vues partagées et de formulaires, ainsi que les webhooks vers NocoDB ne peuvent pas présenter d'identité Google, ils cessent donc de fonctionner. IAP convient à un NocoDB strictement interne. *Code uniquement.*
 - Essayez `enable_cdn = true` avec l'IAP activée : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés ensemble.)
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - L'IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir le lab 19 *Pour aller plus loin*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière l'IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée lors du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1855,14 +1855,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor sur la Gateway déjà présente dans le socle · trouver la politique associée au service backend de la Gateway · voir les sondes d'attaque SQLi/XSS passer de 200 à 403 · activer le CDN hors bande.
 **Temps :** 35 min (propagation des règles ~5–10 min) · **Coût :** une politique Cloud Armor (frais mensuels + par règle) et l'équilibreur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1871,7 +1871,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune politique n'est associée. |
 | `enable_cdn` | `false` | Yes (Oui) | Active Cloud CDN sur le backend de l'Ingress GKE. S'applique uniquement lorsque enable_custom_domain est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1879,11 +1879,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Update** (avertissement : `enable_cloud_armor` ne supporte pas les mises à jour). La politique est créée et attachée au backend de la Gateway ; la Gateway et son adresse ne changent pas. ~10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1913,12 +1913,12 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 
 *Vérifié sur `Odoo_GKE`, Groupe 21 ; non réexécuté sur NocoDB.* — XSS/SQLi 403 après ~7 min. Cloud Armor validé sur NocoDB lors de la rotation de base du 10-09-2026. Les règles OWASP inspectent les corps de requêtes et les chaînes de requête, et l'API de NocoDB véhicule des données utilisateur et des expressions de filtre dans les deux : la valeur d'une cellule ou un filtre `where` qui ressemble à du SQL peut être refusé avec une erreur 403. Si les enregistrements ou les filtres commencent à échouer, lisez le journal des requêtes de l'équilibreur de charge pour identifier la règle qui s'est déclenchée.
 
-#### Explore further {#explore-further-19}
+#### Pour aller plus loin {#explore-further-19}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/api/v1/health"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses basculent sur `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de politique — seule la politique propre du module est toujours associée.
@@ -1926,7 +1926,7 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 - La mise en cache CDN en amont de l'API de NocoDB peut servir la réponse d'un utilisateur à un autre si une réponse est cacheable ; laissez le CDN désactivé à moins d'avoir vérifié les en-têtes de cache.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1938,14 +1938,14 @@ La politique est dissociée et supprimée. La Gateway reste, car `enable_custom_
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume de Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1955,7 +1955,7 @@ La politique est dissociée et supprimée. La Gateway reste, car `enable_custom_
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager de VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **No** | Active Cloud Audit Logs de manière détaillée pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1966,11 +1966,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1985,17 +1985,17 @@ Si vous avez également demandé VPC-SC, le journal d'apply contient un avertiss
 
 *Vérifié sur `App_GKE`, Groupe 22 ; non réexécuté sur NocoDB.* La journalisation d'audit a été validée sur NocoDB lors de la rotation de base du 10-09-2026.
 
-#### Explore further {#explore-further-20}
+#### Pour aller plus loin {#explore-further-20}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-20}
+#### Points de vigilance {#watch-out-for-20}
 
 - Les configurations d'audit sont **à l'échelle du projet** : elles affectent la journalisation (et le coût) pour chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -2167,7 +2167,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 - **Suppression.** La suppression du déploiement supprime la base de données de NocoDB et les buckets
   (`force_destroy`). Exportez d'abord si vous souhaitez conserver quoi que ce soit.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

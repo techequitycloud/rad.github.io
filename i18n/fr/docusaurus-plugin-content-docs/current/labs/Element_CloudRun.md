@@ -56,7 +56,7 @@ Ce lab a été assemblé à partir de tests du code du socle partagé et de dép
 | [Lab 21](#lab-21--redis-cache-group-21) | 21 | Voir les champs Redis injecter des variables qu'un client statique ne lit jamais, et la protection au moment du plan sur ces derniers | 10 min | Non | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit détaillée et tenter de configurer un périmètre VPC-SC, en vérifiant s'il a réellement été créé | 20–30 min | Oui (volume de logs) | **[Configuration externe requise]** pour VPC-SC : une organisation GCP |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -67,7 +67,7 @@ Ce lab a été assemblé à partir de tests du code du socle partagé et de dép
 - relisant le service, le job, le bucket, le secret ou la politique déployés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés
   dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même
@@ -89,7 +89,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La Tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour avec le mode avancé.** Sur la page **Déploiements** (Deployments), ouvrez votre déploiement, cliquez sur **Mettre à jour** (Update), cochez **Activer le mode avancé** (Enable advanced mode) pour afficher tous les groupes, modifiez les entrées indiquées par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab montrent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'*Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -100,7 +100,7 @@ La Tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Element (Cloud Run)** dans la liste des **Modules de la plateforme** (Platform Modules) et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut (ou définissez `homeserver_url` et `homeserver_name` dès maintenant si vous exécutez déjà un homeserver — Lab 3), puis cliquez sur **Déployer le module** (Deploy Module). Examinez le coût estimé dans la boîte de dialogue **Confirmation du déploiement** (Deployment Confirmation) et cliquez sur **Soumettre** (Submit) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirmer**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -134,7 +134,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisé comme solution de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple, prod, dev, t1) — la limite est fixée par la limite GCP de 30 caractères pour l'ID de compte de service. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Vérifiez qu'Element répond avec le vrai client, et pas seulement avec nginx. Les deux sondes appellent `/` :
 
@@ -185,16 +185,16 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Element sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · lire le fonctionnement de la barrière optionnelle d'interdiction IAM (IAM-deny) et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -204,7 +204,7 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (IAM deny policy) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé par le tenant perd ses accès à l'échelle du projet sur ces éléments. Nécessite dedicated_service_account_id. Le déployeur doit disposer de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources protégées de cette application lorsque fence_enabled est activé : la personne qui la déploie et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -214,11 +214,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -242,20 +242,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets des applications du tenant ; le compte dédié est limité aux secrets de cette application, de sorte qu'il ne peut pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du bucket de sauvegardes pour voir l'attribution par bucket :
   `gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-backups"`. (Element n'a pas de secrets ni de bucket de données propre.)
 - **Barrière (parcours en lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan évalue d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est absent, **l'opération échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne chaque job et le service ; effectuez cette modification lors d'une période calme. Effacer cette valeur fait revenir Element sur le compte partagé. Element n'appelle lui-même aucune API Google, l'identité importe donc principalement pour les jobs que vous ajoutez (Lab 13).
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors d'une suppression (destroy)** (le compte est rattaché à l'application) ; le compte partagé du tenant ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, et non de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -270,14 +270,14 @@ Le retour arrière du compte crée une nouvelle révision s'exécutant en tant q
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** pointer Element vers votre propre homeserver Matrix et suivre une montée de version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir `homeserver_url` et `homeserver_name` et les relire depuis `config.json` · augmenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 à 20 min · **Coût :** aucun · **Prérequis / configuration externe :** l'URL client d'un homeserver Matrix — la sortie `api_url` d'un déploiement Synapse, ou tout homeserver de votre choix.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -292,7 +292,7 @@ Le retour arrière du compte crée une nouvelle révision s'exécutant en tant q
 - `application_version` est l'étiquette `vectorim/element-web` avec laquelle l'image du wrapper est construite `FROM`. Elle est passée en tant qu'argument de build `ELEMENT_VERSION` (et non `APP_VERSION`, que le socle définit lui-même). `latest` est convertie vers la valeur épinglée `v1.12.38` ; toute autre valeur est utilisée telle quelle, utilisez donc le format d'étiquette amont avec le préfixe `v`.
 - Le nom d'affichage et la description ne se trouvent pas sur ce formulaire : `application_display_name`, `display_name` et `description` sont des champs du groupe 0 que le wrapper ne transmet pas (consultez l'[Annexe](#appendix--group-0-platform-wiring-variables)).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 Trouvez d'abord l'URL client de votre homeserver (pour un déploiement Synapse via RAD, sa sortie `api_url` sur la page de déploiement), puis :
 
@@ -302,11 +302,11 @@ homeserver_name     = "<your-matrix-domain>"             # e.g. example.org
 application_version = "<an exact vectorim/element-web tag>"   # optional; default "latest" builds v1.12.38
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** en mode avancé. Un changement de homeserver crée une nouvelle révision (l'environnement a changé) en une ou deux minutes ; un changement de version déclenche également d'abord un build **Cloud Build** de l'image du wrapper.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 curl -s "$SERVICE_URL/config.json" | python3 -m json.tool        # base_url / server_name = your values
@@ -320,20 +320,20 @@ gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$R
 Ouvrez ensuite `$SERVICE_URL` dans une fenêtre de navigation privée : la page de connexion indique désormais votre homeserver.
 *`config.json` reflétant les deux variables a été vérifié le 16/09/2026 avec les valeurs par défaut ; un homeserver auto-hébergé ne faisait partie d'aucun enregistrement Element. La montée de version, le build et la nouvelle révision ont été vérifiés sur `App_CloudRun`.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Laissez `homeserver_name` vide tout en configurant `homeserver_url` : `config.json` associe alors votre URL à `server_name: matrix.org`, une incohérence qu'Element affichera lors de la connexion. Ces deux valeurs constituent des paramètres par défaut indépendants dans le point d'entrée.
 - Un navigateur ayant déjà utilisé l'ancien homeserver peut l'avoir conservé dans son stockage local ; utilisez une fenêtre privée lorsque vous effectuez le changement.
 - Comparez le condensé (digest) de l'image avant et après une montée de version : le wrapper ajoute uniquement le script de point d'entrée, de sorte que le build correspond à l'image amont plus un fichier.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; une modification crée un service flambant neuf et isole ou supprime l'ancien. (Element ne stockant aucune donnée, le coût se résume à une nouvelle URL.)
 - `application_name` plus `tenant_id` doivent respecter la limite de 63 caractères pour le nommage — une vérification au moment du plan rejette les noms trop longs.
 - Une étiquette inexistante fait échouer l'étape Cloud Build ; le service conserve sa révision précédente.
 - Votre homeserver doit autoriser l'origine d'Element (`$SERVICE_URL`) pour les requêtes du navigateur ; l'API client de Synapse le fait normalement. Si la connexion échoue avec une erreur réseau, vérifiez le homeserver, pas Element. *Non testé ici.*
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 homeserver_url      = ""          # back to matrix.org
@@ -341,14 +341,14 @@ homeserver_name     = ""
 application_version = "latest"
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le conteneur d'Element, configurer son scaling entre zéro et plusieurs instances, et observer ce que l'image amont pré-intégrée perdrait.
 
 **Vous allez :** augmenter la mémoire, le plafond d'instances et le délai d'expiration des requêtes · ajouter des labels et des annotations au service · répartir le trafic entre les révisions · lire ce que fait `container_image_source = "prebuilt"`.
 **Durée :** 30 à 40 min · **Coût :** faible — les instances ne sont facturées que pendant qu'elles traitent des requêtes (processeur basé sur les requêtes, scaling à zéro) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -371,7 +371,7 @@ application_version = "latest"
 **Pourquoi les valeurs par défaut sont ainsi définies.** Element sur le serveur est un serveur nginx qui distribue des fichiers statiques ; le navigateur fait tout le travail. 1 vCPU / 512 Mio est généreux pour cela, `cpu_always_allocated =
 false` est correct car rien ne s'exécute entre les requêtes, et le service effectue un scaling de **zéro** à **trois** instances : n'importe quelle instance peut traiter n'importe quelle requête, car il n'y a pas d'état à partager. (Deux descriptions de champs ici ont été écrites pour une autre application — `cpu_always_allocated` qualifie Element de « proxy de recherche sans état » et `max_instance_count` mentionne la « capacité de recherche » ; les valeurs restent judicieuses pour un client statique.) `min_instance_count` est un champ masqué du groupe 0 défini par défaut sur `0` ; ne le définissez sur `1` que si le démarrage à froid lors de la première visite vous dérange.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit           = "1000m"                 # unchanged; keep ≥ 1000m if you ever turn on cpu_always_allocated
@@ -382,11 +382,11 @@ service_labels      = { tier = "frontend" }
 service_annotations = { "lab/owner" = "<your-name>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Une nouvelle révision est créée (les ressources, labels et annotations font partie du modèle). Environ 2 à 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -395,18 +395,18 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendu : `memory: 1Gi`, `maxScale: '5'`, pas de `minScale` (ou `'0'`), `cpu-throttling: 'true'`, `execution-environment: gen2`, `timeoutSeconds: 120`, ainsi que votre label et votre annotation. *Vérifié le `App_CloudRun` ; `min_instance_count = 1` atteignant le service en tant que `minScale=1` a été vérifié sur Element lors d'un test précédent (2026-09-09).*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic (Traffic split).** Element est sans état (stateless), il est donc sûr de répartir le trafic entre deux révisions ici (contrairement à un module reposant sur SQLite). Après un changement de homeserver (Lab 3), envoyez la moitié du trafic vers la révision précédente avec `traffic_split` et récupérez `/config.json` plusieurs fois pour voir les deux réponses. N'oubliez pas de supprimer la répartition du trafic.
 - **Image pré-intégrée.** `container_image_source = "prebuilt"` avec `container_image = "vectorim/element-web:v1.12.38"` déploie l'image amont sans le wrapper. Rien n'écrit alors `/app/config.json` depuis `HOMESERVER_URL`, le paramètre du homeserver cesse donc de fonctionner et Element utilise la configuration par défaut de l'image amont. *Code uniquement.* Un champ `container_image` vide avec `prebuilt` fait échouer le plan (plan).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `container_port` (groupe 0) doit rester `80` : le nginx du wrapper y écoute et les deux sondes l'appellent. N'ajoutez pas de variable d'environnement `PORT` (Lab 6).
 - `cloudsql_volume_mount_path` et `container_protocol` n'ont rien à gérer ici (pas de base de données ; nginx sert du HTTP/1.1).
 - Maintenez `cpu_limit` à `1000m` ou au-delà si vous activez `cpu_always_allocated` — Cloud Run rejette une configuration inférieure à un vCPU avec un processeur actif en permanence (always-on).
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 memory_limit        = "512Mi"
@@ -419,14 +419,14 @@ traffic_split       = []
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` d'Element et exiger une connexion Google avant quiconque ne puisse y accéder.
 
 **Vous allez :** restreindre l'accès entrant (ingress) et observer l'erreur 404 spécifique · choisir un mode de trafic sortant (egress) · lire (ou appliquer) IAP et observer les gardes-fous au moment de la génération du plan.
 **Durée :** 15 min (entrées/sorties) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs et services → Écran de consentement OAuth) — gcloud ne peut plus en créer un sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -436,7 +436,7 @@ traffic_split       = []
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés à accéder via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés à accéder via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par le trafic entrant (ingress) (aucune configuration externe requise) :
 
@@ -445,11 +445,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Aucun changement de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -460,7 +460,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` renvoie le code 200. *Vérifié sur `App_CloudRun` ; non réexécuté sur Element.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -474,14 +474,14 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
 - **Gardes-fous, sans marque OAuth :** définissez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. Le plan échoue avant que quoi que ce soit ne soit modifié. C'est voulu : activer IAP supprime l'accès public lors du même apply, un échec ultérieur laisserait donc Element accessible par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine le trafic sortant du conteneur via le VPC. Le serveur d'Element n'effectue aucun appel sortant — c'est le **navigateur** qui appelle le homeserver — cela ne change donc rien de visible ; vérifiez que le service renvoie toujours un code 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais signifient des choses différentes : `404 Page not found` = trafic entrant interne (ingress) ; la page `Error 404 (Not Found)!!1` de Google = autorisation d'appel (invoker) manquante ; la page 404 propre à nginx = mauvais chemin (path).
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec `enable_cdn` du Lab 10.
 - IAP protège uniquement les fichiers d'Element. Le homeserver est un service distinct doté de sa propre configuration d'accès entrant ; IAP ici n'empêche personne d'utiliser le homeserver avec un autre client Matrix.
 - Restreindre `ingress_settings` à `internal` rend le client inaccessible pour tous les navigateurs situés en dehors du VPC — Element étant une application de navigateur, cela s'avère rarement utile.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -493,14 +493,14 @@ iap_authorized_groups = []
 
 La désactivation d'IAP restaure la liaison d'invocation publique.
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret existant dans Secret Manager · voir une variable en clair dont le nom évoque un identifiant être convertie en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -516,7 +516,7 @@ La désactivation d'IAP restaure la liaison d'invocation publique.
 `rotation_propagation_delay_sec`) font pivoter un mot de passe Cloud SQL ; Element n'a pas de base de données, laissez-les donc désactivés. Sachez que le refus habituel au moment du plan ne vous protège **pas** ici : la garde du socle compare `enable_auto_password_rotation` avec le `database_type` du formulaire, et
 `Element_CloudRun/main.tf` ne transmet pas `database_type` (c'est un champ masqué du groupe 0). La garde voit donc la valeur par défaut du socle (`POSTGRES`) et laisse passer la mise à jour. Ce que le socle crée ensuite sur un module sans base de données n'a pas été testé. *Code uniquement.*
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui respecte les règles d'organisation restreignant l'emplacement) :
 
@@ -538,11 +538,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -563,13 +563,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`. *Vérifié sur `App_CloudRun` ; non réexécuté sur Element.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez le secret créé par le module pour `LAB_PASSWORD` : `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name.basename())" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` provoque l'échec de l'apply — ce sont des annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -578,19 +578,19 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 - Le nginx d'Element ignore toutes les autres variables d'environnement que vous ajoutez ; ce lab met en pratique le mécanisme de la plateforme, pas l'application.
 - **Ne définissez jamais `PORT`.** Cloud Run le définit à partir de `container_port` et rejette toute révision qui le définit.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis faites un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre pourquoi la sauvegarde de base de données du socle n'a rien à sauvegarder sur ce module, et configurer le seul champ qui a encore un effet.
 
 **Vous allez :** confirmer qu'aucun job d'export n'existe · voir que `backup_retention_days` n'a aucune action à mener · comprendre pourquoi une import ne doit pas être tentée ici. **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -603,17 +603,17 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 **Ce qui s'applique ici.** Le job d'export du socle, son planning et l'import fonctionnent sur une base de données Cloud SQL ou, pour un site sans base de données, sur son dossier situé sur le disque partagé ainsi que ses buckets. Element ne possède rien de tout cela : sa configuration définit `database_type = "NONE"`, il n'y a pas de montage NFS ni de bucket propre, le socle ne crée donc ni job `db-export` ou `files-export` ni planificateur ; `backup_schedule` ne modifie par conséquent rien. Le bucket de sauvegarde `gcs-$SERVICE-backups` est tout de même créé, et `backup_retention_days` n'a aucune action à mener : il ne s'agit pas d'une règle de cycle de vie du bucket, mais de la durée après laquelle un job de sauvegarde supprime ses propres archives, et ce site ne comporte aucun job de sauvegarde. `backup_source` et `backup_format` sont uniquement lus par une import, et `backup_uri` n'est pas transmis du tout au socle par `Element_CloudRun/main.tf` (le socle lit `backup_file`).
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # no effect here: this site has no backup job
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Ce site ne comporte aucun job de sauvegarde, la valeur n'a donc aucune action à mener ; le service n'est pas modifié. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-db-export"   # none
@@ -625,12 +625,12 @@ gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep
 
 **Rien à sauvegarder.** Element ne conserve aucun état sur le serveur : l'image est reconstruite à partir du tag épinglé, et `config.json` est régénéré à partir de deux champs du formulaire à chaque démarrage. Les comptes, salons et messages résident sur le serveur (homeserver) — sauvegardez Synapse (sa base de données et ses médias), pas Element.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **N'essayez pas `enable_backup_import = true` ici.** Sur les modules qui transmettent `database_type`, le plan le refuse lorsque le type est `NONE` et que le site ne dispose ni d'un dossier sur le disque partagé ni d'un bucket propre. `Element_CloudRun` ne le transmet pas, de sorte que cette garde voit la valeur par défaut du socle (`POSTGRES`) et ne se déclenche pas ; le résultat sur un module sans base de données n'a pas été testé. *Code uniquement.*
 - Le bucket de sauvegarde est supprimé avec le déploiement (`force_destroy`).
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -639,14 +639,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire (Binary Authorization) pour le service, observer ses actions et ses limites, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion via Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre sur le service et ses équivalents · observer une règle de garde au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une version (release) de dev à staging puis à prod.
 **Durée :** 20 min (autorisation binaire) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -659,7 +659,7 @@ enable_backup_import  = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. Supprimer une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et se définit dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (aucune configuration externe) :
 
@@ -680,11 +680,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour (Update)**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -709,31 +709,31 @@ Attendez-vous à un déclencheur dont le nom contient votre locataire (tenant) e
 Element est déjà compilé à partir d'un Dockerfile (le wrapper et son script de point d'entrée dans la
 configuration d'Element), de sorte qu'un dépôt contenant ces deux fichiers suffit pour que le déclencheur le compile.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Règle de garde (Guard rail).** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : l'opération échoue au plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attesteur de la politique, y compris lors des retours arrière.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service et ses propres jobs. Chaque service d'étape reçoit les mêmes valeurs `HOMESERVER_*` à moins de les modifier ; pointez délibérément les étapes vers des serveurs d'accueil (homeservers) différents. *Non testé sur Element.*
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont retirés. L'attesteur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** constater que les scripts SQL personnalisés n'ont aucune cible d'exécution sur Element, observer le refus par la règle de garde du bucket, et comprendre pourquoi la règle de garde de la base de données ne s'appliquerait pas.
 
 **Vous allez :** soumettre la fonctionnalité sans bucket et observer le refus au moment du plan · découvrir le rôle des deux champs NFS renseignés dans ce groupe.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -751,7 +751,7 @@ NFS spécifique au lieu de découvrir automatiquement celle de Services_GCP, et 
 nomme une VM NFS intégrée dans un déploiement autonome. Tous deux sont transmis au socle mais ne sont
 lus que lorsque `enable_nfs = true`, qu'Element laisse désactivé.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Soumettez la fonctionnalité **sans** bucket :
 
@@ -760,7 +760,7 @@ enable_custom_sql_scripts = true
 custom_sql_scripts_bucket = ""
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour (Update)**. Le plan échoue : *"enable_custom_sql_scripts = true requires a non-empty
 custom_sql_scripts_bucket."* Rien n'est modifié. N'allez **pas** jusqu'à fournir un bucket : la
@@ -768,12 +768,12 @@ seconde règle de garde, qui refuse le SQL personnalisé sur un module doté de 
 le champ `database_type` du formulaire, que `Element_CloudRun/main.tf` ne transmet pas — de sorte que
 sur ce module, elle ne se déclencherait pas, et le résultat n'a pas été testé. `custom_sql_scripts_use_root` n'est lu que par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement indique l'échec du plan et le service continue de desservir sa révision actuelle (`curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"` → 200). *La règle de garde du bucket
 fait partie de la validation du socle et est lue depuis le code.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -783,14 +783,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor & CDN (Group 10) {#lab-10--cloud-armor--cdn-group-10}
+### Lab 10 — Cloud Armor et CDN (Groupe 10) {#lab-10--cloud-armor--cdn-group-10}
 
 > **Objectif :** placer Element derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui déploie l'équilibreur de charge et bascule le trafic entrant) · accéder à Element sur un nom d'hôte automatique `nip.io` · prouver que les sondes d'injection XSS et SQL sont bloquées · activer le CDN.
 **Durée :** 30–45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé requiert un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -799,7 +799,7 @@ custom_sql_scripts_path   = ""
 | `application_domains` | `[]` | Oui | Noms de domaine personnalisés pour l'équilibreur de charge Cloud Armor. Utilisé uniquement lorsque enable_cloud_armor a la valeur true (par ex. ['search.example.com']). |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur l'équilibreur de charge HTTPS global. Utilisé uniquement lorsque enable_cloud_armor a la valeur true. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -808,11 +808,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15–17 nouvelles ressources (règle de sécurité, NEG, service backend, table de routage URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -836,14 +836,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un blocage basé sur le taux, et les deux URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non rejoué sur Element.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `chat.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["chat.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le trafic HTTP sur le port 80 est redirigé vers HTTPS tout en préservant l'hôte : `curl -sI "http://$LB_HOST/" | grep -i location`.
 - Vérifiez les accès servis par le CDN avec `curl -sI "https://$LB_HOST/" | grep -i -E "age|cache"` lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 jusque-là. Patientez avant de conclure que la règle ne fonctionne pas.
 - Pointez votre navigateur vers le nom d'hôte de l'équilibreur de charge une fois Cloud Armor activé ; l'URL `run.app` est fermée. Cloud Armor protège uniquement les fichiers d'Element : le navigateur communique directement avec le homeserver, de sorte que le trafic de chat ne passe jamais par cet équilibreur de charge.
@@ -853,7 +853,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 - Ce module ne comporte aucun champ de rétention Artifact Registry sur le formulaire : `max_images_to_retain`, `delete_untagged_images` et `image_retention_days` sont des champs masqués du groupe 0 que `Element_CloudRun/main.tf` ne transmet pas.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -866,14 +866,14 @@ Le retour arrière supprime l'équilibreur de charge, la règle, le certificat e
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** comprendre pourquoi Element n'a besoin d'aucun stockage, puis ajouter malgré tout un bucket et un point de montage GCS Fuse pour les relire — le mécanisme de la plateforme, appliqué à un module qui n'en dépend pas.
 
 **Vous allez :** confirmer que la configuration de base ne comporte aucun bucket de données ni aucun point de montage · ajouter un bucket et le monter · relire le point de montage depuis la révision.
 **Durée :** 20 min · **Coût :** faible · **Prérequis / external setup :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été exercées lors du test du groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -887,7 +887,7 @@ Le retour arrière supprime l'équilibreur de charge, la règle, le certificat e
 
 **Comment Element utilise ce groupe.** Il ne l'utilise pas. Le serveur d'Element est constitué de fichiers statiques ainsi que d'un `config.json` régénéré à chaque démarrage, si bien que la configuration d'Element ne déclare aucun bucket ni aucun volume, et `create_cloud_storage` a pour valeur par défaut `false`. Le bucket de sauvegardes existe de toute façon (Lab 7). Tout ce que vous montez ici est destiné à votre propre usage — nginx ne le servira pas.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -899,11 +899,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-lab` et une nouvelle révision incluant le volume. `create_cloud_storage` et `storage_buckets` ne sont pas update-safe (les buckets sont créés ou supprimés). Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -914,17 +914,17 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"    # still 200
 
 *Montages GCS Fuse et création de buckets vérifiés sur `Odoo_CloudRun` ; non rejoués sur Element.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-lab" --format="value(default_kms_key)"`.
 - `enable_nfs = true` monterait le partage NFS partagé sur `nfs_mount_path` (`/mnt/nfs`). Element n'en a aucune utilité. *Non testé.*
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Supprimer une entrée de `storage_buckets` supprime ce bucket ainsi que son contenu (`force_destroy` a true comme valeur par défaut).
 - Avec `create_cloud_storage = false` (la valeur par défaut), les entrées de `storage_buckets` ne sont pas créées.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets      = []     # DELETES gs://gcs-<SERVICE>-lab
@@ -934,7 +934,7 @@ create_cloud_storage = false
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » d'Element et le seul champ
 > de base de données laissé sur le formulaire.
@@ -942,7 +942,7 @@ create_cloud_storage = false
 **Vous allez :** confirmer qu'il n'y a pas de base de données Cloud SQL ni de proxy · comprendre pourquoi le champ restant n'a aucun effet ici.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -955,15 +955,15 @@ rien (son avertissement décrit une base de données que ce module ne possède p
 un champ masqué du groupe 0 que `Element_CloudRun/main.tf` ne transmet pas ; la conséquence pour les
 vérifications au moment du plan (plan-time guards) est décrite dans les labs 6, 7 et 9.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Rien à modifier. Lisez plutôt le service.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -977,14 +977,14 @@ champ `DB_HOST` vide : le socle les injecte quel que soit le type de base de don
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents aux côtés d'Element.
 
 **Vous allez :** ajouter une paire enchaînée de jobs d'initialisation · ajouter un job nocturne qui monte le volume `config.json` public du client et enregistre dans les logs le homeserver qu'il nomme · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -995,7 +995,7 @@ Element n'a **aucun job d'initialisation par défaut** et la configuration d'Ele
 rien à réitérer. Les jobs s'exécutent en tant que Cloud Run Jobs séparés avec leur propre image ; ils ne peuvent
 pas voir à l'intérieur du conteneur Element.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1016,12 +1016,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-config-check` et le déclencheur
 Cloud Scheduler, et exécute les deux jobs d'initialisation dans l'ordre. Le service lui-même n'est pas modifié. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1040,19 +1040,19 @@ Attendu : les deux jobs d'initialisation ont réussi, `lab-second` après `lab-f
 avec votre expression cron ; l'exécution manuelle consigne dans les logs l'élément `config.json` d'Element, ainsi que le homeserver vers lequel il pointe. *Vérifié sur
 `Odoo_CloudRun`, l'ordre des jobs et le planificateur du lab 13 ; non re-exécuté sur Element.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Chaque exécution planifiée est une requête entrante vers Element, de sorte qu'un calendrier fréquent réveille un
 - service à l'échelle zéro (scale-to-zero) et ajoute un démarrage à froid (cold start) au temps d'exécution du job.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les Cloud Run Jobs nécessitent au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 - `mount_gcs_volumes` nomme un volume de la liste des volumes GCS du service ; Element n'en a aucun
   sauf si vous en avez ajouté un dans le lab 11.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 initialization_jobs = []
@@ -1063,7 +1063,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes `/` d'Element, comprendre pourquoi un test de disponibilité (uptime check) n'est pas créé sur un
 > service à l'échelle zéro (scale-to-zero), et ajouter votre propre alerte.
@@ -1073,7 +1073,7 @@ créé · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `support_users` (lab 2) si
 vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1100,7 +1100,7 @@ L'élément `min_instance_count` d'Element est `0` et constitue un champ masqué
 `uptime_check_config` n'a aucun effet sur ce module**. Ce lab le démontre et ajoute une politique
 d'alerte, qui n'en dépend pas.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/", check_interval = "60s", timeout = "10s" }
@@ -1114,12 +1114,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Crée votre politique d'alerte (et les canaux de notification, si `support_users` est défini) ;
 la révision reste inchangée et **aucun test de disponibilité** n'est créé. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1133,14 +1133,14 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 *Politiques d'alerte et tests de disponibilité vérifiés sur `App_CloudRun` ; la condition `min_instance_count >= 1` est lue
 depuis le code du socle (`App_CloudRun/monitoring.tf`) ; non re-exécuté sur Element.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Modifiez `liveness_probe.path` en `/config.json` et appliquez : les sondes de la révision suivent ce changement
   (`/config.json` est également servi par nginx). Remettez la valeur d'origine ensuite.
 - Dans un workflow Terraform autogéré, `min_instance_count = 1` fait apparaître le test de disponibilité
   lors du prochain apply — c'est ce qu'un test précédent a vérifié comme atteignant le service en tant que `minScale=1`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Ne pointez pas un test de disponibilité sur `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
 - qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1148,7 +1148,7 @@ depuis le code du socle (`App_CloudRun/monitoring.tf`) ; non re-exécuté sur El
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 - Un Element sain ne garantit rien concernant le homeserver. Surveillez Synapse séparément.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1157,14 +1157,14 @@ alert_policies      = []
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** observer l'injection par les champs Redis de variables qu'aucun client statique ne lit, ainsi que la protection au moment du plan qui les protège.
 
 **Vous allez :** soumettre Redis sans hôte et lire l'erreur de plan · définir un hôte explicite et trouver les variables injectées sur la révision.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1175,7 +1175,7 @@ alert_policies      = []
 
 **Ce qui s'applique ici.** Contrairement à la plupart des modules sans base de données, `Element_CloudRun/main.tf` transmet les quatre champs au socle, qui injecte `REDIS_HOST`, `REDIS_PORT` et (sans mot de passe) `REDIS_URL`, ou stocke `redis_auth` en tant que secret injecté sous la forme `REDIS_AUTH`. **Le serveur nginx d'Element n'en lit aucun.** La description de `enable_redis` — « Redis for Element rate limiting and bot detection » (Redis pour la limitation du taux et la détection de bots d'Element) — a été rédigée pour une autre application ; Element ne possède pas une telle fonctionnalité, et l'affirmation selon laquelle l'hôte « utilise par défaut 127.0.0.1 » est également fausse : si `redis_host` est vide, le socle utilise l'IP du serveur NFS et refuse le plan s'il n'y en a pas.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Soumettez d'abord Redis sans hôte, dans un projet où aucun serveur NFS n'est détectable (ou lisez simplement la garde) :
 
@@ -1192,11 +1192,11 @@ redis_host   = "10.0.0.5"        # any address — nothing will connect to it
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Sans hôte et sans serveur NFS, le plan échoue avec l'erreur *"enable_redis = true with an empty redis_host requires either an explicit redis_host, enable_nfs = true, or a discoverable NFS server …"*. Avec un hôte, il s'applique et déploie une nouvelle révision (~2 minutes). Dans un projet où Services_GCP exécute sa VM NFS, la première forme s'applique également, en utilisant l'IP de cette VM.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1206,7 +1206,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"            # 200 — El
 
 Attendu : `REDIS_HOST = 10.0.0.5`, `REDIS_PORT = 6379`, `REDIS_URL = redis://10.0.0.5:6379`, et Element est toujours opérationnel. *Injection Redis vérifiée sur `App_CloudRun` ; la garde d'hôte vide est lue depuis la validation du socle ; non réexécutée sur Element.*
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 enable_redis = false
@@ -1216,14 +1216,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20–30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id` et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1233,7 +1233,7 @@ redis_auth   = ""
 | `organization_id` | `""` | Yes | ID de l'organisation GCP pour la règle Access Context Manager VPC-SC. Découvert automatiquement lorsqu'il est vide. |
 | `enable_audit_logging` | `false` | **No** | Active les journaux d'audit Cloud (Cloud Audit Logs) détaillés pour tous les services GCP pris en charge. Augmente le volume de journaux et les coûts de stockage. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1244,11 +1244,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour** (~3–5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1269,18 +1269,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Element ne crée aucun secret de son propre chef. Créez-en un et lisez-le (Lab 6), puis recherchez son entrée dans l'Explorateur de journaux (Logs Explorer) — les entrées d'accès aux données n'existent que lorsque la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré afin d'éviter de bloquer l'accès aux administrateurs.
 
 *Vérifié sur `App_CloudRun`, la journalisation d'audit et le chemin d'évitement de VPC-SC ; non réexécuté sur Element.*
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1290,7 +1290,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
@@ -1318,7 +1318,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis la CLI ou l'Explorateur de journaux (Logs Explorer) :
 
@@ -1341,7 +1341,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance les plus probables. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
 
@@ -1371,7 +1371,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Déploiements** (Deployments), ouvrez le déploiement et cliquez sur l'icône de la **Corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD "oublie" le déploiement). Cela supprime tout ce que le module a créé — le service Cloud Run, le bucket de sauvegardes, tout bucket ajouté au Lab 11, les jobs Cloud Run et les images Artifact Registry. Element ne contient aucune donnée utilisateur, rien n'est donc perdu que le homeserver ne détient pas déjà ; supprimer Element n'affecte pas le homeserver ou ses comptes. Les ressources possédées par **Services_GCP** (le VPC, le registre partagé) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1389,7 +1389,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Element-specific notes for Tasks 3–6 {#element-specific-notes-for-tasks-36}
+### Notes propres à Element pour les tâches 3 à 6 {#element-specific-notes-for-tasks-36}
 
 - **Element ne conserve aucun état.** L'image est reconstruite à partir d'un tag épinglé et `config.json` est écrit à partir de `homeserver_url` / `homeserver_name` à chaque démarrage. Les comptes, les salons et les messages résident sur le homeserver.
 - **Hébergez vous-même le homeserver de manière délibérée.** Des champs de homeserver vides signifient l'utilisation du service public matrix.org. Déployez Synapse en premier et définissez `homeserver_url` sur son `api_url` (Lab 3), ou déployez les deux ensemble via une solution qui les relie.
@@ -1397,7 +1397,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Conservez `custom`.** L'image préconstruite en amont ignore les champs du homeserver (Lab 4).
 - **N'ajoutez jamais `PORT`.** nginx écoute sur le port `container_port = 80` ; une variable explicite `PORT` est rejetée par Cloud Run.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais dans le formulaire ; la plateforme les définit. Nombre d'entre elles sont déclarées uniquement pour refléter le socle (foundation) : `Element_CloudRun/main.tf` et `element.tf` ne les transmettent pas, leur modification n'a donc aucun effet — ces lignes le signalent. Les alias `db_*_env_var_name` sont transmis, mais en l'absence de base de données, ils ne feraient que répéter les valeurs fictives (placeholder) `DB_*` décrites dans le Lab 12.
 
@@ -1457,7 +1457,7 @@ Celles-ci ne s'affichent jamais dans le formulaire ; la plateforme les définit.
 | `sql_instance_name` | voir `""` | **Non** | Cible une instance spécifique au lieu de la découvrir. **Non transmis par ce wrapper — aucun effet ici.** |
 | `startup_probe_config` | voir `variables.tf` | Oui | Configuration de la sonde de démarrage (startup probe) Cloud Run, qui détermine quand le conteneur est prêt à recevoir du trafic après son démarrage. Cloud Run n'acheminera pas de requêtes vers l'instance tant que la sonde de démarrage n'aura pas réussi. Utilisez un period_seconds et un failure_threshold généreux pour les applications à démarrage lent. Exemple : &#123; enabled = true, type = "HTTP", path = "/", initial_delay_seconds = 10, timeout_seconds = 5, period_seconds = 10, failure_threshold = 10 }. **Non transmis — la sonde de démarrage provient de `startup_probe` (Lab 14).** |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

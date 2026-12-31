@@ -117,7 +117,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL` (l'API), `WEB_URL` (la console), `DB
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Dify (Cloud Run)** dans la liste des **Platform Modules** et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -155,7 +155,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que les deux services sont opérationnels :
 
@@ -218,9 +218,9 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > Dify avec son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -228,7 +228,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -238,7 +238,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -248,11 +248,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -278,14 +278,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # expect 200
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 2 ; non rejoué sur Dify.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$MASTER_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réoriente chaque job et le service ; effectuez
   cette opération lors d'une période calme. Le vider remet Dify sur le compte partagé.
@@ -293,7 +293,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # expect 200
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -309,14 +309,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre une montée de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -325,7 +325,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application (ex. : 'Dify - Open-source LLM application development platform'). |
 | `application_version` | `"1.19.0"` | Oui | Tag de version appliqué à l'image de conteneur et utilisé pour le suivi des déploiements (ex. : '0.14.0', 'latest'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 Sur ce module, les deux champs de nom sont `display_name` et `description`. Tous deux passent par
 la configuration de Dify jusqu'au socle : `description` devient la description du service API et
@@ -343,11 +343,11 @@ application_version = "<a newer Dify release>"             # forces a new build 
 plus ancienne que celle qu'exécute le site : Dify effectue une migration de sa base de données au démarrage et ne peut pas revenir en arrière. Effectuez d'abord une sauvegarde
 (Lab 7).
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version exécute Cloud Build (~5–10 min) et crée une nouvelle révision d'API et une nouvelle révision web ; les champs de nom mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tags follow application_version
@@ -372,17 +372,17 @@ Reconnectez-vous à la console : votre compte est toujours là — la base de do
 
 *Vérifié sur `App_CloudRun`, Groupe 3 ; non rejoué sur Dify.* *Le chemin `additional_services` fourni par le module (ici, le service `web` de Dify) a été vérifié sur N8N_AI (exécution représentative du 18-11-2026).*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` : cela désigne la version avec laquelle ce module a été testé (`1.19.0`), et non la plus récente de Dify, alors ne la choisissez pas sur un site qui exécute déjà une version plus récente.
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche pas d'avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; un changement crée un service, une base de données, des buckets et des secrets flambant neufs, tout en rendant les anciens orphelins ou en les détruisant.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Rétablissez `display_name` et `description` à leurs valeurs par défaut (voir le tableau des paramètres). Laissez `application_version` à la valeur incrémentée : revenir en arrière exécuterait une version plus ancienne de Dify sur une base de données migrée par une version plus récente.
 
@@ -391,7 +391,7 @@ Rétablissez `display_name` et `description` à leurs valeurs par défaut (voir 
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement l'API Dify, maintenir son worker Celery en cours d'exécution entre les requêtes,
 > supprimer les démarrages à froid (cold starts) et déployer en toute sécurité avec la division du trafic.
@@ -401,7 +401,7 @@ deuxième instance · étiqueter et répartir le trafic entre les révisions · 
 **Durée :** 30–40 min · **Coût :** oui — `min_instance_count = 1` avec un processeur toujours alloué facture
 une instance 24h/24 (environ 40 $ US supplémentaires par mois pour 1 vCPU) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -422,7 +422,7 @@ une instance 24h/24 (environ 40 $ US supplémentaires par mois pour 1 vCPU) · *
 | `container_protocol` | `"http1"` | Yes | Version du protocole HTTP utilisée par le service Cloud Run. Utilisez 'http1' pour HTTP/1.1 standard ou 'h2c' pour HTTP/2 en clair. (par ex., 'http1' ou 'h2c') |
 | `cloudsql_volume_mount_path` | `"/cloudsql"` | Yes | Chemin du système de fichiers à l'intérieur du conteneur où le socket Unix Cloud SQL Auth Proxy est monté. Utilisé uniquement lorsque enable_cloudsql_volume est à true. (par ex., '/cloudsql') |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # the default; document indexing is CPU-heavy
@@ -435,11 +435,11 @@ service_labels       = { tier = "llm" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -457,7 +457,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"
 
 *Vérifié le `Odoo_CloudRun`, Groupe 4 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec une balise stable pour chacune :
 
@@ -484,7 +484,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"
   `max_instance_count` ; il n'est pas régi par `cpu_limit` ou `memory_limit`.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - Les descriptions du module indiquent que le minimum pour Dify est de 1 vCPU et 1 Go ; l'API et le worker Celery
   se partagent l'allocation du conteneur.
@@ -500,7 +500,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"
   chaque tâche périodique (déclencheur planifié d'un workflow, nettoyage) s'exécute une fois par instance. Revenez
   à 1 après ce lab, sauf si vous l'acceptez.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -521,7 +521,7 @@ Le retour arrière crée une révision de plus et arrête la facturation permane
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de l'API Dify et exiger une
 > connexion Google en amont.
@@ -529,7 +529,7 @@ Le retour arrière crée une révision de plus et arrête la facturation permane
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -539,7 +539,7 @@ Le retour arrière crée une révision de plus et arrête la facturation permane
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -548,11 +548,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -565,7 +565,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/hea
 
 *Vérifié le `Odoo_CloudRun`, Groupe 5 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -586,7 +586,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/hea
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Dify (fournisseurs de modèles, outils web)
   via Cloud NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic entrant interne ;
   la page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; la réponse 404 de Dify elle-même =
@@ -595,7 +595,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/hea
 - **Ces paramètres s'appliquent uniquement à l'API.** Le service `web` est créé avec un trafic entrant (ingress) `all` par le module et n'est pas modifié par `ingress_settings` ou IAP ici. Fermer le trafic entrant de l'API (ou y ajouter IAP) bloque également la console, car le **navigateur** appelle directement l'URL `run.app` de l'API — et la connexion Google d'IAP ne peut pas être complétée par ces appels d'API en arrière-plan. Testez avec la console après chaque modification.
 - IAP ajoute une authentification en amont de Dify ; Dify requiert toujours sa propre connexion en aval.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -612,14 +612,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -629,7 +629,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de continuer. Permet la fin de la réplication globale de Secret Manager. Plage valide : 0–300 (ex. 30). |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation des secrets gérés par Secret Manager. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -651,11 +651,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -678,32 +678,32 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 
 *Vérifié le `App_CloudRun`, groupe 6 ; non rejoué sur Dify.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes, en effectuer une à la demande et comprendre le fonctionnement d'un retour arrière (rollback).
 
 **Vous ferez :** modifier la planification et la rétention des sauvegardes · exécuter une sauvegarde à la demande et localiser le fichier · lire le fonctionnement d'un retour arrière (rollback) dans un nouveau site.
 **Durée :** 20–30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -714,7 +714,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 | `backup_uri` | `""` | **Non** | Non utilisé. L'importation lit `backup_file` : un nom de fichier dans le bucket de sauvegardes, ou l'identifiant de fichier lorsque `backup_source = "gdrive"`. |
 | `backup_format` | `"sql"` | Oui | Format du fichier de sauvegarde à importer (ex. 'sql', 'gz', 'tar'). |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
@@ -725,11 +725,11 @@ Laissez `enable_backup_import = false` ; la restauration fait l'objet d'un parco
 
 Ce module ne lit jamais `backup_uri` — l'import prend le nom de fichier brut dans `backup_file`. Définir `backup_uri` ne change rien.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le programmateur (scheduler) et le paramètre de rétention du job de sauvegarde (~2–3 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # Schedule and retention
@@ -745,18 +745,18 @@ Attendez-vous à un nouveau fichier de sauvegarde. Il contient la base de donné
 
 *Vérifié le `App_CloudRun`, groupe 7 ; non rejoué sur Dify.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration dans un nouveau site (parcours guidé ; non exécuté sur ce module).** Effectuez un nouveau déploiement avec `deploy_application = false`, envoyez la sauvegarde dans son bucket de sauvegardes, puis définissez `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<its name>"` ainsi que le `backup_format` correspondant, et lancez un apply. Une sauvegarde Dify appartient au `SECRET_KEY` avec lequel elle a été effectuée et aux fichiers copiés.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - `backup_file` est un nom de fichier, et non un URI. Un nom incorrect fait échouer le job d'importation, ainsi que l'apply.
 - Un import qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données et le secret ont divergé (voir le Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -768,14 +768,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -788,7 +788,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | see `variables.tf` | **No** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. Utilisé uniquement lorsque enable_cloud_deploy est à true. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -805,11 +805,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -833,31 +833,31 @@ Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de 
 
 *Vérifié le `App_CloudRun`, groupe 8 ; non rejoué sur Dify.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous ferez :** placer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20–30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le bucket `gcs-$SERVICE-data` par défaut du module, qui existe toujours et que Dify n'utilise pas.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -870,7 +870,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 **`nfs_instance_name` et `nfs_instance_base_name`** appartiennent également à ce groupe. Ils sélectionnent le serveur NFS monté sur `nfs_mount_path` — qui sur Dify héberge également Redis : une machine virtuelle existante par son nom, ou le nom de base pour celle que ce déploiement crée lorsqu'aucune n'est trouvée. Laissez les deux vides sur un socle `Services_GCP`, qui fournit le serveur.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue bruyamment :
 
@@ -887,11 +887,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -904,17 +904,17 @@ Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE
 
 *Vérifié le `App_CloudRun`, groupe 9 ; non rejoué sur Dify.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; effectuez un apply. Supprimez les fichiers mis en scène : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données ; Dify l'ignore.
 
@@ -923,7 +923,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; effe
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer l'API Dify derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'applications web,
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -931,7 +931,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; effe
 **Ce que vous allez faire :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule l'ingress) · accéder à l'API sur un nom d'hôte `nip.io` automatique · prouver que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat représente la majeure partie) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -943,7 +943,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; effe
 | `delete_untagged_images` | `true` | Oui | Si défini sur true, supprime automatiquement les images de conteneur sans tag du dépôt Artifact Registry créé de manière intégrée (inline). REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement de socle (Foundation), Services_GCP fournit un dépôt Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc aucun effet dans ce cas — vérifié en direct : la définition à 7 jours a laissé la politique du dépôt à 30 selon Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées du dépôt Artifact Registry créé de manière intégrée (inline). Définissez sur 0 pour désactiver la suppression basée sur l'âge (par ex. 30). REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement de socle (Foundation), Services_GCP fournit un dépôt Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc aucun effet dans ce cas — vérifié en direct : la définition à 7 jours a laissé la politique du dépôt à 30 selon Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -952,13 +952,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -984,7 +984,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 10 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `dify-api.<your-domain>` pointant vers `LB_IP`, puis configurez
   `application_domains = ["dify-api.<your-domain>"]`. Surveillez le certificat avec
@@ -994,7 +994,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
   servis par le service `web`, que l'équilibreur de charge ne dessert pas en façade.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -1007,7 +1007,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1024,7 +1024,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse, prouver qu'un fichier survit à une nouvelle révision, et
 > comprendre pourquoi le partage NFS doit rester actif même si rien n'y est écrit.
@@ -1034,7 +1034,7 @@ serveur NFS héberge le Redis de Dify.
 **Temps :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test de référence.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1056,7 +1056,7 @@ les embeddings de documents y sont également (pgvector). Les fichiers importés
 le Redis utilisé par la file d'attente Celery et le bus d'événements de Dify. Désactiver NFS sans configurer `redis_host`
 supprime la file d'attente (Lab 21).
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1070,11 +1070,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et déploie une nouvelle révision de l'API avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -1101,14 +1101,14 @@ gcloud storage cat "gs://gcs-$SERVICE-media/lab.txt"     # the same text
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 11 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - **Où vont les fichiers importés dans Dify ?** Dans la console, créez une base de connaissances et importez un petit fichier texte,
   puis exécutez `gcloud storage ls -r "gs://gcs-$SERVICE-storage/"`. La présence d'objets
   confirme que les imports atteignent le bucket du module.
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La suppression d'une entrée de `storage_buckets` (y compris l'élément par défaut `data`) supprime ce bucket et
   son contenu (`force_destroy` a pour valeur par défaut true). Passer la liste **remplace** la valeur par défaut,
@@ -1116,7 +1116,7 @@ gcloud storage cat "gs://gcs-$SERVICE-media/lab.txt"     # the same text
 - Ne désactivez pas `enable_nfs` tant que `enable_redis = true` et `redis_host` sont vides : le plan
   échoue, ou Celery perd son broker.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data", location = "" }]
@@ -1127,14 +1127,14 @@ Ceci supprime `gcs-$SERVICE-media` et le montage supplémentaire.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** identifier l'identité de la base de données de l'application et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
 **Vous allez :** confirmer quelles variables nomment réellement la base de données · activer la rotation automatique des mots de passe et l'exécuter de bout en bout.
 **Durée :** 30 à 40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1145,7 +1145,7 @@ Ceci supprime `gcs-$SERVICE-media` et le montage supplémentaire.
 | `enable_auto_password_rotation` | `false` | Oui | Déploie un job automatisé de rotation du mot de passe de la base de données. Nécessite que secret_rotation_period soit défini. |
 | `rotation_propagation_delay_sec` | `90` | Oui | Nombre de secondes à attendre après un événement de rotation de mot de passe de base de données avant de redémarrer le service Cloud Run (ex. 90). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 **Trois paramètres ici ne modifient rien.** `db_name` et `db_user` indiquent qu'ils sont injectés sous les noms `DB_NAME` et `DB_USER`, mais le socle nomme toujours la base de données et l'utilisateur d'après le service (`$SERVICE`, tirets convertis en underscores). `database_type` est transmis, mais le socle récupère le moteur depuis la configuration de Dify, ce qui fige `POSTGRES_15` ; `POSTGRES_14` et `NONE` n'ont aucun effet. Ce module ne comporte aucun paramètre d'alias `*_env_var_name` : le script de démarrage associe les noms `DB_USER` et `DB_NAME` de la plateforme aux noms `DB_USERNAME` et `DB_DATABASE` lus par Dify.
 
@@ -1154,11 +1154,11 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour (Update).** Ajoute le job de rotation, le service de dispatch, le déclencheur Eventarc et un compte de service dédié au gestionnaire de rotation (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 # What the API is given; its start-up script switches to DB_IP over TLS
@@ -1183,18 +1183,18 @@ La rotation s'exécute également selon sa propre planification : `gcloud eventa
 
 *Vérifié sur `App_CloudRun`, Groupe 12 ; non rejoué sur Dify.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `db_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `DB_NAME` reste inchangé.
 - Vérifiez l'extension `vector` depuis **Cloud SQL Studio** (base de données et utilisateur `$SERVICE` avec des tirets convertis en underscores) : `SELECT extname FROM pg_extension;`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt la connexion s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données conserve l'ancien mot de passe. Pour corriger ce problème, réexécutez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - `database_type` est proposé dans le formulaire mais ne modifie pas le moteur sur ce module (voir ci-dessus).
 - Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à la nouvelle tentative sans SSL de psql, et non à une défaillance TLS — corrigez les identifiants.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Définissez `enable_auto_password_rotation = false` (ainsi que `db_name = "dify_db"` si vous l'avez modifié), puis appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
@@ -1210,7 +1210,7 @@ Définissez `enable_auto_password_rotation = false` (ainsi que `db_name = "dify_
 **Vous allez :** enchaîner un job après le job `db-init` du module · prouver l'ordre.
 **Durée :** 20 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1218,7 +1218,7 @@ Définissez `enable_auto_password_rotation = false` (ainsi que `db_name = "dify_
 
 `cron_jobs` est déclaré par ce module mais masqué (Groupe 0) et non transmis au socle, de sorte qu'aucun job planifié ne peut être ajouté à Dify par son intermédiaire. Les tâches périodiques de Dify sont démarrées par Celery beat, qui s'exécute dans le conteneur de l'API aux côtés du worker.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 # Your jobs are ADDED to the module's own db-init and dify-prepare
@@ -1230,11 +1230,11 @@ initialization_jobs = [
 
 Seul un job portant le même nom (`db-init` ou `dify-prepare`) remplace celui du module. Les jobs omettant `cpu_limit` et `memory_limit` se voient attribuer 1 vCPU / 512 MiB, le minimum pour les Cloud Run Jobs.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Update**. Exécute `post-init` (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE-(db-init|post-init)$"
@@ -1251,16 +1251,16 @@ Attendu : `post-init` se termine après `db-init`, et l'API répond toujours.
 
 *Vérifié sur `App_CloudRun`, Groupe 13 ; non rejoué sur Dify.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `execute_on_apply = false` sur `post-init` : le job est toujours créé, mais l'apply ne l'exécute plus ; exécutez-le vous-même avec `gcloud run jobs execute "$SERVICE-post-init" --project="$PROJECT" --region="$REGION" --wait`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Ne nommez pas votre propre job `db-init` ou `dify-prepare`** : cela remplacerait le job du module, et un nouveau site se retrouverait alors sans base de données ou sans administrateur.
 - Les jobs d'initialisation s'exécutent entièrement avant la création du service sur Cloud Run. Un job s'exécutant sur une image qui vous est propre n'exécute pas le point d'entrée (entrypoint) de l'image Dify.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []      # removes post-init; the module's own jobs stay
@@ -1268,14 +1268,14 @@ initialization_jobs = []      # removes post-init; the module's own jobs stay
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de Dify, configurer un test de disponibilité (uptime check) qui vous alerte, et ajouter votre propre alerte sur une métrique.
 
 **Vous allez :** inspecter et ajuster les sondes en direct · créer un test de disponibilité sur `/health` · ajouter une alerte de latence.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité ; une instance active est requise) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1288,7 +1288,7 @@ initialization_jobs = []      # removes post-init; the module's own jobs stay
 
 **Sur ce module, `startup_probe` et `liveness_probe` sont actifs** ; le socle lit ces deux paramètres à partir de la configuration de Dify que ce wrapper génère à partir d'eux. `startup_probe_config` et `health_check_config` sont également transmis, mais le socle ne les utilise pas — bien que leurs descriptions indiquent qu'ils *"ont la priorité"*, les modifier ne change rien. Ces quatre paramètres régissent uniquement le service **API** ; le service web conserve la sonde de démarrage TCP par défaut de Cloud Run.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1308,12 +1308,12 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte,
 et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1327,14 +1327,14 @@ Attendu : la sonde de vivacité sur `/health` indique `periodSeconds: 60` ; un t
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 14 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est voulu — un
   test ciblant un service passant à zéro instance signalera soit qu'il est hors service pendant son sommeil, soit le maintiendra chaud
   et le facturera discrètement comme toujours actif.
 - Modifiez `health_check_config.path` et faites un nouvel apply : la sonde de vivacité (liveness) en cours d'exécution ne change pas.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
   qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1343,7 +1343,7 @@ Attendu : la sonde de vivacité sur `/health` indique `periodSeconds: 60` ; un t
 - `request_latencies` avec l'aligneur par défaut `ALIGN_MEAN` est rejeté par Cloud Monitoring — utilisez un
   aligneur `ALIGN_PERCENTILE_*`.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/health" }
@@ -1357,7 +1357,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce qui est communiqué à Dify concernant Redis, et comprendre quels paramètres modifient
 > le serveur et lesquels modifient uniquement ce qui est communiqué à l'application.
@@ -1372,7 +1372,7 @@ partir de celles-ci · modifier le port et observer Celery perdre son broker · 
 > sur un site — serveur Redis plus ancien ou votre propre Redis —, Dify utilise les bases de données 0 et 1 : ne laissez
 > pas deux Dify partager un tel serveur.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1409,7 +1409,7 @@ redis_port   = "6380"     # changes only what Dify is told; the Redis server sti
 
 **Mise à jour**. Une nouvelle révision de l'API démarre (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1424,19 +1424,19 @@ ce qui explique pourquoi elle passe inaperçue.
 
 *Vérifié sur `App_CloudRun`, Groupe 21 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans
   serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Le mot de passe du
   Redis partagé du tenant est géré par la plateforme. N'utilisez `redis_auth` qu'avec un serveur Redis que
   vous exploitez avec authentification, via `redis_host`.
 - Dify a besoin de Redis : `enable_redis = false` laisse vides les URL de Celery et du bus d'événements.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 redis_port = "6379"
@@ -1445,14 +1445,14 @@ redis_auth = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1462,7 +1462,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager de VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **No** | Active Cloud Audit Logs de manière détaillée pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1473,11 +1473,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1500,16 +1500,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
 
 *Vérifié sur `App_CloudRun`, Groupe 22 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1633,7 +1633,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Non déployé par ce module :** le bac à sable (sandbox) Dify. Les étapes Code et Template des workflows échouent à l'exécution ; configurez `CODE_EXECUTION_ENDPOINT` à l'aide de `environment_variables` (lab 6) uniquement si vous exécutez vous-même un bac à sable.
 - **Suppression (tear-down).** La suppression du déploiement supprime la base de données de Dify (applications, conversations, utilisateurs et embeddings), le secret `SECRET_KEY` et `gcs-$SERVICE-storage`. Effectuez d'abord un export (lab 7) et conservez la valeur `SECRET_KEY` correspondante avec celui-ci.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 **Non transmis au module socle par ce module, et donc sans effet ici** quel que soit le tableau ci-dessous :
 `cron_jobs`, `additional_services` (le module fournit son propre service `web`),

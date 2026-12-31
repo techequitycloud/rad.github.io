@@ -62,7 +62,7 @@ Ce que cela implique : vous devez être propriétaire du projet (et non d'un pro
 
 Une lacune réelle : les sauvegardes nocturnes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression logique de Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours. L'exportation nocturne des secrets et de la configuration par Infisical est conservée dans ce seau, copiez-la donc au préalable si vous souhaitez un instantané restaurable au-delà des 30 jours propres au projet.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois la période de 30 jours ci-dessus écoulée, la solution de repli consiste à supprimer complètement Infisical et à le déployer à nouveau plus tard.
 
@@ -70,7 +70,7 @@ Dans votre propre projet, ou une fois la période de 30 jours ci-dessus écoulé
 - **Quand cela vaut-il le coup :** la suppression ne permet de faire des économies que si Infisical devait autrement rester inutilisé pendant environ 4 jours ou plus dans votre propre projet (environ 2 jours ou plus dans un projet géré par RAD). La base de données et le serveur de fichiers NFS représentent la majeure partie du coût de fonctionnement ici. Par conséquent, la suppression d'Infisical seul permet d'économiser la totalité de la facture ci-dessus, sauf si un autre élément du projet les partage.
 - **Conservez d'abord vos données.** Des sauvegardes nocturnes sont écrites dans un bucket au sein du déploiement, et ce bucket est supprimé avec lui. Copiez la dernière sauvegarde vers un autre emplacement (sur Google Drive ou dans un bucket que vous conservez) avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions), pour la formation.** Un formateur lance une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Le formateur peut également créer un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés (Managed Environments), pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement les factures avec le client. Si le portefeuille s'épuise, la facturation est suspendue et les données sont conservées, de sorte que personne ne reçoit de frais imprévus. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -80,7 +80,7 @@ Dans votre propre projet, ou une fois la période de 30 jours ci-dessus écoulé
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Infisical s'exécute sous la forme d'un pod Node.js (une image personnalisée intégrant l'image officielle `infisical/infisical`) en tant que `Deployment` sans état. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -105,11 +105,11 @@ Infisical s'exécute sous la forme d'un pod Node.js (une image personnalisée in
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Infisical workload {#a-gke-autopilot--the-infisical-workload}
+### A. GKE Autopilot — la charge de travail Infisical {#a-gke-autopilot--the-infisical-workload}
 
 Les pods Infisical sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par les pods. L'autoscaling horizontal (Horizontal Pod Autoscaling) dimensionne le déploiement entre le nombre minimal et maximal de réplicas.
 
@@ -123,7 +123,7 @@ Les pods Infisical sont planifiés sur Autopilot, qui facture le processeur et l
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Infisical stocke toutes les données de l'application (secrets, projets, organisations, utilisateurs, journaux d'audit) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent de manière privée via le conteneur secondaire (sidecar) **Cloud SQL Auth Proxy** en boucle locale (sur `enable_cloudsql_volume = true` par défaut). Lors du premier déploiement, le job d'initialisation `db-init` crée la base de données et le rôle de l'application.
 
@@ -163,7 +163,7 @@ Trois secrets cryptographiques sont générés automatiquement et stockés dans 
 
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP Cloud Load Balancing externe (`service_type = LoadBalancer`, `reserve_static_ip = true`), ce qui permet à l'adresse de persister lors des redéploiements. Un domaine personnalisé avec un certificat géré par Google peut être activé.
 
@@ -176,7 +176,7 @@ Par défaut, la charge de travail est exposée via une IP Cloud Load Balancing e
 
 Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard et les erreurs standard (stdout/stderr) des pods sont acheminées vers Cloud Logging ; les métriques de GKE et de Cloud SQL vont vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des règles d'alerte optionnels sont disponibles.
 
@@ -188,7 +188,7 @@ La sortie standard et les erreurs standard (stdout/stderr) des pods sont achemin
 
 ---
 
-## 3. Infisical Application Behaviour {#3-infisical-application-behaviour}
+## 3. Comportement de l'application Infisical {#3-infisical-application-behaviour}
 
 - **Configuration initiale de la base de données lors du premier déploiement.** Le job d'initialisation `db-init` exécute `postgres:15-alpine`, se connecte via le proxy d'authentification Cloud SQL, et crée de manière idempotente le rôle et la base de données de l'application. `execute_on_apply = true`, ce qui permet à cette opération de s'exécuter à chaque apply et d'être relancée en toute sécurité.
 - **La chaîne de connexion à la base de données est assemblée au démarrage du conteneur.** Infisical accepte une seule variable `DB_CONNECTION_URI` ; `entrypoint.sh` encode l'URL de `DB_PASSWORD` et construit l'URI à partir des valeurs distinctes `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` injectées par le module socle, en faisant bifurquer `sslmode` selon la forme de `DB_HOST` (la boucle locale `127.0.0.1` du sidecar Cloud SQL Auth Proxy de GKE → `disable`).
@@ -206,18 +206,18 @@ La sortie standard et les erreurs standard (stdout/stderr) des pods sont achemin
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Infisical sont listés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -225,7 +225,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses électroniques ayant accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -239,7 +239,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 > Un site installé pour la première fois avant la version 13.8 conserve l'administrateur avec lequel il a été créé. Sauf si vous aviez saisi une autre adresse, il s'agit de `admin@techequity.cloud`.
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -251,7 +251,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image construite dans Artifact Registry. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le module décide si l'image est copiée. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -259,7 +259,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_environment_variables` | `{}` | Correspondance entre variable d'environnement et nom de secret Secret Manager. |
 | `smtp_host` / `smtp_port` / `smtp_user` / `smtp_password` / `smtp_secure_enabled` / `mail_from` | divers | **Déclarées mais non transmises à `Infisical_Common` — inerte, aucun effet sur le déploiement.** |
 
-### Group 6 — GKE Backend Configuration {#group-6--gke-backend-configuration}
+### Groupe 6 — Configuration du backend GKE {#group-6--gke-backend-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -269,7 +269,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `service_type` | `LoadBalancer` | Accès externe par défaut. |
 | `session_affinity` | `ClientIP` | Valeur par défaut du module socle ; l'authentification propre d'Infisical étant basée sur les JWT, ce n'est pas une exigence absolue. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -277,22 +277,22 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `liveness_probe` | HTTP `/api/status`, délai initial de 60 s | Transmis à `Infisical_Common`. |
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring optionnel — envisagez de pointer `path` vers `/api/status`. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Uniquement pertinent ici comme source par défaut de l'IP de l'hôte Redis lorsque `redis_host` est vide. |
 
-### Group 14 — Cloud Storage {#group-14--cloud-storage}
+### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `storage_buckets` | `[{ name_suffix = "data" }]` | Bucket par défaut au niveau du socle — **provisionné mais jamais monté**. |
 | `gcs_volumes` | `[]` | Vide par défaut et inutilisé par Infisical. |
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `true` | Activer Redis pour la mise en cache et la limitation du taux (rate-limiting). |
 | `redis_host` | `""` | Laisser vide pour utiliser par défaut l'IP du serveur NFS. |
@@ -300,18 +300,18 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `redis_auth` | `""` (sensitive) | Lorsqu'il est défini, fait basculer Infisical sur le secret `REDIS_URL` propre à `Infisical_Common`. |
 | `cubejs_api_url` / `hub_api_url` | localhost URLs | **Déclarés mais non transmis à `Infisical_Common` — inerte, aucun effet.** |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — Infisical nécessite PostgreSQL. |
 | `db_name` | `infisical` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `infisical` | Utilisateur de la base de données de l'application. Mot de passe généré automatiquement dans Secret Manager. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `postgres_extensions` / `enable_postgres_extensions` | `["vector","uuid-ossp"]` / `true` | **Vestigial — non transmis à `App_GKE`.** `Infisical_Common` code en dur `enable_postgres_extensions = false`. Infisical n'utilise pas pgvector. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_domain` | `true` | Provisionner une passerelle (Gateway) pour les noms d'hôtes personnalisés + SSL. |
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements — important puisque `site_url` doit faire référence à une adresse durable pour les liens OAuth/e-mail. |
@@ -322,11 +322,11 @@ Tous les groupes restants (Backup & Maintenance, CI/CD, Custom SQL, IAP, Cloud A
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
@@ -350,13 +350,13 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs et les combinaisons au moment du plan (plan-time). Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `ENCRYPTION_KEY` (généré automatiquement) | Ne jamais faire pivoter après le premier démarrage | Critique | Le faire pivoter rend chaque secret précédemment stocké définitivement indéchiffrable. |
 | `AUTH_SECRET` (généré automatiquement) | Ne faire pivoter que pendant une fenêtre de maintenance | Critique | Le faire pivoter invalide toutes les sessions utilisateur actives. |
@@ -376,7 +376,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Infisical sur GKE Autopilot](../labs/Infisical_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Infisical sur Google Cloud Run](Infisical_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

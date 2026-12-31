@@ -121,7 +121,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Plane (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous détenez des crédits achetés ou êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page de statut du déploiement s'ouvre avec les logs en temps réel.
 
@@ -152,7 +152,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Plane est opérationnel :
 
@@ -203,16 +203,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Plane sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -222,7 +222,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -232,11 +232,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -262,20 +262,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job ainsi que le service ; effectuez cette opération au cours d'une période creuse. La supprimer ramène Plane sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -288,14 +288,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nommage de Plane sur la plateforme et épingler la version (release) de Plane à partir de laquelle l'image est construite.
 
 **Vous allez :** modifier le nom d'affichage et la description et les relire · épingler `application_version` à une version exacte de Plane et retracer le build et la révision générés · confirmer quel nom ne doit jamais changer.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -309,7 +309,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 - `display_name` devient le nom du tableau de bord Cloud Monitoring du déploiement, et `description` la description du service Cloud Run.
 - `application_version` choisit la version de Plane. La configuration de Plane la transmet au Dockerfile en tant qu'argument de build `APPLICATION_VERSION`, que la ligne `FROM` utilise : `makeplane/plane-aio-community:<version>`. La valeur par défaut est `v1.5.3`, et `latest` est également traduit par `v1.5.3`, une version exacte. C'est également le tag d'image dans Artifact Registry, et toute modification déclenche un build et une nouvelle révision.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Plane (lab)"                  # free text, safe to change any time
@@ -319,11 +319,11 @@ application_version = "<a Plane release tag>"        # an exact tag published fo
 
 Choisissez un tag existant sur Docker Hub pour `makeplane/plane-aio-community` ; la valeur par défaut `v1.5.3` est la version testée.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** avec le mode avancé. La description et le nom du tableau de bord se mettent à jour en place ; le changement de version exécute un build Cloud Build et déploie une nouvelle révision. Une version plus récente exécute ses migrations dans le job `migrate` avant que la nouvelle révision ne démarre, uniquement si les jobs sont réexécutés (Lab 13) ; le démarrage de l'image tout-en-un effectue également ses propres migrations.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -336,17 +336,17 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 L'étape `FROM` du log de build nomme `makeplane/plane-aio-community:<your tag>`. Le tableau de bord se trouve dans **Monitoring → Dashboards** sous votre nom d'affichage.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et comparez le log de build : la ligne `FROM` utilise `v1.5.3`, et non `latest`.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'émet aucun avertissement. Tous deux sont intégrés dans le nom de chaque ressource, y compris le bucket de stockage et les secrets ; une modification crée un nouveau service, une nouvelle base de données, un nouveau bucket et de nouveaux secrets, et rend les anciens orphelins.
 - Le tag mobile `stable` peut toujours être défini manuellement, mais toute reconstruction ultérieure peut alors récupérer une version plus récente de Plane, dont les migrations s'exécuteront ensuite sur votre base de données. Effectuez une sauvegarde (Lab 7) avant tout changement de version et conservez une version exacte pour tout ce qui vous importe.
 - Une rétrogradation (downgrade) n'est pas prise en charge par les migrations de Plane : une ancienne version s'exécutant sur une base de données migrée peut échouer à démarrer.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "Plane - Project Management"
@@ -356,13 +356,13 @@ application_version = "v1.5.3"     # the default, an exact release
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Plane, comprendre pourquoi sa seule instance active est le planificateur (scheduler), et déployer en toute sécurité avec un fractionnement du trafic.
 
 **Vous allez :** augmenter la mémoire · lire la mesure derrière `min_instance_count = 1` · étiqueter et fractionner le trafic entre les révisions · comprendre pourquoi plus d'une instance duplique le planificateur de Plane. **Durée :** 30 à 40 min · **Coût :** la configuration par défaut maintient déjà une instance active ; rien ici n'en ajoute une autre · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -387,18 +387,18 @@ application_version = "v1.5.3"     # the default, an exact release
 
 **Pourquoi `min_instance_count = 1` et non `cpu_always_allocated`.** La description de la variable elle-même consigne une mesure antérieure : à `min = 0`, beat a déclenché `stack_email_notification` à 03:50, 03:55 et 04:00, puis plus rien, et le nombre d'instances est tombé à 0 à 04:02 ; la variante GKE a déclenché les six. Avec `min = 1`, le ledger enregistre 8 sur 8 sur une période de 36 minutes d'inactivité, **le bridage du processeur (CPU throttling) restant activé**. L'instance doit donc *exister*, mais elle n'a pas besoin de processeur entre les requêtes pour cette tâche périodique légère — `cpu_always_allocated` reste `false`.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 memory_limit  = "6Gi"       # headroom; the all-in-one container runs every Plane process
 traffic_split = []
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à **une nouvelle révision**. Comptez environ 3 à 5 minutes, en plus du démarrage de Plane.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -418,7 +418,7 @@ gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION"
 
 Le nom de la tâche est celui utilisé lors d'une mesure précédente ; la formulation exacte des logs dépend de la version de Plane.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente :
 
@@ -432,13 +432,13 @@ Le nom de la tâche est celui utilisé lors d'une mesure précédente ; la formu
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"`. Chaque révision exécute son propre beat, de sorte que tant que deux révisions sont actives, les tâches périodiques peuvent s'exécuter deux fois.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **`min_instance_count = 0` arrête silencieusement le travail périodique de Plane** environ 15 minutes après la dernière requête, tandis que l'application semble toujours en bonne santé lorsque quelqu'un l'ouvre.
 - **Plus d'une instance duplique le planificateur, la valeur par défaut est donc d'une seule (`max_instance_count = 1`).** Chaque instance exécute son propre Celery beat et son propre sidecar RabbitMQ ; du point de vue du code, chaque instance supplémentaire renvoie donc chaque tâche périodique, et le travail en file d'attente sur le broker d'une instance est invisible pour les autres. Cela n'a pas été mesuré. N'augmentez `max_instance_count` que si vous avez besoin de capacité et acceptez que (les notifications en double constituent le symptôme probable).
 - `memory_limit` doit rester supérieur ou égal à 512Mi (le minimum pour Cloud Run gen2) ; les recommandations du module sont d'au moins 1Gi, avec 2Gi conseillés, et la valeur par défaut est 4Gi.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 memory_limit  = "4Gi"
@@ -447,7 +447,7 @@ traffic_split = []
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Plane et exiger une
 > connexion Google avant que quiconque ne voie la page de connexion de Plane.
@@ -455,7 +455,7 @@ traffic_split = []
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -465,7 +465,7 @@ traffic_split = []
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -474,11 +474,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -491,7 +491,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/health` renvoie 200.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -508,13 +508,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/hea
 - **Mesures de protection, sans marque :** configurez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. Le plan échoue avant qu'aucun changement ne soit effectué. C'est intentionnel : activer IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Plane inaccessible à tout le monde.
 - `vpc_egress_setting = "ALL_TRAFFIC"`chemine les appels sortants de Plane (webhooks, e-mails, point de terminaison S3) via le VPC et Cloud NAT. Vérifiez que le service renvoie toujours le code 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic d'entrée (ingress) interne ; page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; page 404 propre à Plane = chemin erroné.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 - IAP ajoute une authentification en amont de Plane ; Plane nécessite toujours sa propre connexion par-dessus, et les clients API utilisant une clé d'API Plane doivent désormais également passer par IAP.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -528,14 +528,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -545,7 +545,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de continuer. Permet la fin de la réplication globale de Secret Manager. Plage valide : 0–300 (ex. 30). |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation des secrets gérés par Secret Manager. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -567,11 +567,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -594,13 +594,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -625,20 +625,20 @@ gcloud storage hmac list --project="$PROJECT" --format="value(serviceAccountEmai
 **La clé n'expire pas.** Elle se trouve dans Secret Manager et dans l'état du déploiement. Pour la remplacer,
 désactivez le paramètre, faites un apply, activez-le et faites un apply ; les fichiers ne peuvent pas être ouverts entre les deux.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `enable_file_uploads = false`, `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis faites un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de base de données, en lancer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le planning de sauvegarde et la rétention · exécuter une sauvegarde à la demande et retrouver le fichier · voir quel fichier une restauration lit réellement.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun ; une restauration nécessite un dump personnel dans le bucket de sauvegardes.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -654,18 +654,18 @@ Définissez `enable_file_uploads = false`, `environment_variables = {}`, `secret
 avoir préalablement importé un dump donne un job d'import sans fichier à lire. La restauration en elle-même n'a pas été exécutée
 sur ce module.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -678,12 +678,12 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives dans `backups/` plus anciennes que cette durée et conserve les trois plus récentes), ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes après l'export.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Effectuez donc un second déploiement avec d'autres `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom du fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Le dump de base de données contient les espaces de travail, projets, tickets et commentaires de Plane. Les pièces jointes,
   une fois que vous aurez fait fonctionner les uploads (Lab 6), sont des objets dans `gs://gcs-$SERVICE-storage` ; copiez également ce
@@ -693,7 +693,7 @@ Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supp
   ne vont que de l'avant.
 - `backup_file` est un nom de fichier, pas un URI.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -703,14 +703,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -723,7 +723,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | see `variables.tf` | **No** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. Utilisé uniquement lorsque enable_cloud_deploy est à true. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -740,11 +740,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -768,31 +768,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql`. Ce lab utilise le bucket de sauvegardes, `gcs-$SERVICE-backups`, qui existe toujours.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -803,7 +803,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `nfs_instance_name` | `""` | **No** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour en découvrir une automatiquement ou en créer une. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour la machine virtuelle GCE NFS intégrée (inline) créée lorsqu'aucun serveur NFS existant n'est trouvé (ex. 'app-nfs'). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue bruyamment :
 
@@ -820,11 +820,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -837,25 +837,25 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 - Ne modifiez pas les tables de Plane de cette façon : les migrations de Plane gèrent ce schéma, et
   une migration ultérieure pourrait entrer en conflit avec votre modification. Utilisez l'interface Web ou l'API REST pour les données.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-backups/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Plane derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'applications Web,
 > d'un CDN facultatif et d'un nom d'hôte avec un certificat géré.
@@ -867,7 +867,7 @@ le CDN.
 globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration
 externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -879,7 +879,7 @@ externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que
 | `delete_untagged_images` | `true` | Oui | Si défini sur true, supprime automatiquement les images de conteneur sans tag du dépôt Artifact Registry créé de manière intégrée (inline). REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement de socle (Foundation), Services_GCP fournit un dépôt Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc aucun effet dans ce cas — vérifié en direct : la définition à 7 jours a laissé la politique du dépôt à 30 selon Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées du dépôt Artifact Registry créé de manière intégrée (inline). Définissez sur 0 pour désactiver la suppression basée sur l'âge (par ex. 30). REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée. Dans un déploiement de socle (Foundation), Services_GCP fournit un dépôt Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc aucun effet dans ce cas — vérifié en direct : la définition à 7 jours a laissé la politique du dépôt à 30 selon Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -888,13 +888,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -920,7 +920,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"                  
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles
 comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE et un blocage basé sur le taux, et les deux URL de sonde renvoient **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `plane.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["plane.<your-domain>"]`. Surveillez le certificat avec
@@ -931,7 +931,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
   des requêtes répétées ; prenez un vrai nom de fichier sous `/static/` depuis la source de la page de connexion.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -945,7 +945,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -959,7 +959,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** voir vers quel bucket pointe le client S3 de Plane, ajouter un bucket et un point de montage GCS Fuse,
 > et comprendre pourquoi le partage NFS reste monté bien que Plane n'y écrive rien.
@@ -968,7 +968,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** aucun. Les deux options CMEK
 créent un anneau de clés et des clés KMS ; elles n'ont pas été testées lors du test de référence.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -993,7 +993,7 @@ qui appartienne à Plane : il est monté parce que `enable_redis` utilise le ser
 tout ce que vous listez constitue l'ensemble complet et rien de ce qui appartient à Plane n'est déplacé. Plane lui-même ne
 lit pas de chemin monté ; un montage est destiné à vos propres jobs ou outils.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 storage_buckets = [
@@ -1006,11 +1006,11 @@ gcs_volumes = [
 
 Un `bucket_name` vide se résout au bucket dont le `name_suffix` correspond à `name`.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-exports` et déploie une nouvelle révision avec le point de montage supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1024,17 +1024,17 @@ gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "
 
 **Écriture et relecture.** Cloud Run ne propose pas de shell dans le service. Effectuez donc vos écritures par le biais d'un job qui monte le même volume (le lab 13 détaille les champs du job) : un job ponctuel doté de `mount_gcs_volumes = ["exports"]` et de `args = ["echo hello > /mnt/exports/probe.txt"]`, puis `gcloud storage cat "gs://gcs-$SERVICE-exports/probe.txt"`. Le mécanisme de montage est celui qui a été vérifié sur `Odoo_CloudRun` ; il n'a pas été mesuré sur ce module.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets du module à l'aide d'une clé gérée par le client ; vérifiez-le avec `gcloud storage buckets describe "gs://gcs-$SERVICE-storage" --format="value(default_kms_key)"`.
 - Lisez l'IP de la VM NFS et comparez-la à `REDIS_HOST` sur la révision (tâche 2) : elles sont identiques, ce qui explique que le partage reste actif.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne désactivez pas `enable_nfs` tant que `enable_redis` est actif et que `redis_host` est vide.** Redis se trouve sur la VM NFS et Plane requiert un `REDIS_URL` joignable. Un `/mnt/nfs` vide est attendu ici et ne signifie pas que le partage est inutilisé. Si vous pointez `redis_host` vers une instance Memorystore, vous pouvez supprimer le partage.
 - Le bucket `storage` existe indépendamment de ce que vous transmettez dans `storage_buckets`. Un bucket que vous ajoutez puis retirez de la liste est supprimé avec son contenu (`force_destroy` a pour valeur par défaut true) — et le bucket `storage` lui-même est `force_destroy = true`, il est donc supprimé lors du déploiement (tâche 6).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1045,14 +1045,14 @@ gcs_volumes     = []
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** identifier l'identité de base de données de Plane, déterminer quels paramètres la nomment réellement et faire pivoter son mot de passe automatiquement sans perturber Plane.
 
 **Vous allez :** lire le nom de la base de données, l'utilisateur et l'hôte à partir de la révision · confirmer les variables qui sont inertes · activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service répartiteur) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1069,18 +1069,18 @@ gcs_volumes     = []
 
 **Qui définit le mot de passe de l'utilisateur.** `db-init.sh` exécute `ALTER USER … WITH PASSWORD` avec la valeur actuelle du secret à chaque exécution. Par conséquent, relancer `db-init` réaligne la base de données avec Secret Manager.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute le job de rotation, un service répartiteur, un déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1105,16 +1105,16 @@ Attendez-vous à voir une ligne indiquant que la rotation est terminée, une nou
 gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100 | grep -i -E "password authentication|OperationalError"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `db_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît et `DB_NAME` reste inchangé.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` empêche la connexion en cas de modification sur un déploiement en cours d'exécution.** Cette action écrit un nouveau mot de passe dans Secret Manager alors que la base de données conserve l'ancien. Pour rétablir la situation, relancez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-init" --project="$PROJECT" --region="$REGION" --wait`.
 - **Ne modifiez pas `database_type`.** Plane requiert PostgreSQL, et la configuration de Plane fige `POSTGRES_15`.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rotation, le répartiteur (dispatcher), le déclencheur et le compte de rotation sont supprimés ; la base de données conserve le mot de passe le plus récent.
 
@@ -1127,7 +1127,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rota
 **Vous allez :** lire les deux jobs par défaut et leur ordre · enchaîner un job après eux · consulter les exécutions dans l'ordre.
 **Durée :** 20 à 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1149,7 +1149,7 @@ nommé `db-init` ou `migrate` remplace celui intégré. Un job `migrate` personn
 `secret_env_vars = { ADMIN_PASSWORD = "<admin_password_secret>" }`, faute de quoi il ne peut pas créer le premier
 administrateur. Ne transmettez que votre propre job, comme indiqué ci-dessous.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1164,11 +1164,11 @@ initialization_jobs = [
 
 Les jobs par défaut `db-init` et `migrate` ne nécessitent aucune entrée ici.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker` et exécute la chaîne dans l'ordre. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1186,19 +1186,19 @@ running docker-entrypoint-migrator.sh to completion` (la propre ligne du module)
 affiche le script de Plane et non l'élément de substitution `Sample DB Init complete` du socle. L'enregistrement
 précédent montre la chaîne s'exécuter sur la ligne de base ; le troisième job est le vôtre.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `execute_on_apply = false` sur `lab-marker` : le job est toujours créé, mais l'apply ne
   l'exécute plus ; exécutez-le avec
   `gcloud run jobs execute "$SERVICE-lab-marker" --project="$PROJECT" --region="$REGION" --wait`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Un job nommé `db-init` ou `migrate` dans `initialization_jobs` remplace celui intégré** (ci-dessus).
 - Les Cloud Run Jobs nécessitent au moins 1 vCPU / 512 Mio.
 - La description de `initialization_jobs` indique que Plane "exécute ses propres migrations de base de données au démarrage" ; c'est exact, mais le module les exécute d'abord dans `migrate` afin que le service ne démarre jamais sur un schéma partiellement migré.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1208,7 +1208,7 @@ Les deux jobs par défaut demeurent ; `$SERVICE-lab-marker` est supprimé.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre comment les sondes de Plane sont configurées, obtenir un test de disponibilité qui vous alerte, et ajouter votre propre alerte de métrique.
 
@@ -1218,7 +1218,7 @@ sur `/health` · ajouter une alerte sur le volume de requêtes.
 **Prérequis :** `min_instance_count >= 1` (la valeur par défaut) pour le test de disponibilité, et
 `support_users` (Lab 2) pour les notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1236,7 +1236,7 @@ après 30 secondes et autorise 30 échecs espacés de 10 secondes (environ cinq 
 sonde de vivacité s'exécute toutes les 30 secondes et autorise trois échecs. Les migrations ont déjà eu lieu dans le
 job `migrate` (Lab 13), de sorte que la fenêtre de démarrage couvre le démarrage propre du conteneur tout-en-un.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/health", check_interval = "60s", timeout = "10s" }
@@ -1250,12 +1250,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (quand `support_users` est défini) et votre politique d'alerte.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1273,20 +1273,20 @@ répond lui-même à certains chemins (`/healthz`, par exemple) ; `/health` n'en
 précédent montre que Plane répond par l'intermédiaire de `run.app`. Le fait que `/health` renvoie 200 via le frontal
 n'a pas été enregistré séparément.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et relancez l'apply : le test de disponibilité est supprimé, de manière délibérée — tout comme
   le planificateur de Plane (Lab 4). Remettez-le en place.
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `/health` prouve que Caddy et l'API répondent, et non que Celery beat ou le conteneur secondaire RabbitMQ
   fonctionnent. Les lignes de journal du planificateur (Lab 4) en constituent la preuve.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/health" }
@@ -1295,7 +1295,7 @@ alert_policies      = []
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** découvrir d'où vient le `REDIS_URL` de Plane, pourquoi Redis n'est pas le courtier de tâches de Plane, et quel est l'effet de la définition d'un mot de passe Redis sur celui-ci.
 
@@ -1303,7 +1303,7 @@ alert_policies      = []
 · lire ce que `redis_auth` ajoute et supprime.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis en co-implantation).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1324,7 +1324,7 @@ ne nomme aucun numéro de base de données, elle utilise donc la base de donnée
 partagerait les clés Redis de Plane avec le premier ; cela n'a pas été mesuré. Gardez un seul Plane par tenant,
 ou donnez à un deuxième son propre Redis avec `redis_host`.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien n'a besoin d'être modifié pour lire le câblage. Lisez les variables et le journal de démarrage :
 
@@ -1335,11 +1335,11 @@ gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.se
   --project="$PROJECT" --limit=6 --format="value(textPayload)"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Aucune mise à jour pour la partie en lecture seule. **N'appliquez pas `redis_auth`** sur ce module — voir *Points d'attention*.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1351,13 +1351,13 @@ Attendu : `REDIS_HOST` égal à `NFS_SERVER_IP`, `REDIS_PORT = 6379`, `REDIS_URL
 | vide (par défaut) | `REDIS_HOST`, `REDIS_PORT` et `REDIS_URL = redis://<host>:<port>` |
 | défini | `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH` en tant que référence de secret — **pas de `REDIS_URL`** |
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans
   serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier. Avec un
   serveur NFS `Services_GCP` présent, les mêmes paramètres valident le plan.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **`redis_auth` rompt la connexion Redis de Plane (lu dans le code ; non testé).** Avec un
   mot de passe défini, le module socle cesse d'injecter `REDIS_URL` et injecte le mot de passe sous
@@ -1368,20 +1368,20 @@ Attendu : `REDIS_HOST` égal à `NFS_SERVER_IP`, `REDIS_PORT = 6379`, `REDIS_URL
 - Ne définissez pas `enable_redis = false` : Plane a besoin de `REDIS_URL`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 Rien à rétablir pour les étapes en lecture seule.
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1391,7 +1391,7 @@ Rien à rétablir pour les étapes en lecture seule.
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager de VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **No** | Active Cloud Audit Logs de manière détaillée pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1402,11 +1402,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1429,16 +1429,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1577,7 +1577,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Nettoyage.** La suppression du déploiement supprime la base de données, les trois secrets de Plane et le
   bucket `storage` avec tous les fichiers importés ; exportez ce dont vous avez besoin au préalable.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

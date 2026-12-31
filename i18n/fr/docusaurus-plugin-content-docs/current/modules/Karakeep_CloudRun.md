@@ -56,7 +56,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
   principalement le stockage et la commodité opérationnelle plutôt que l'entretien de la base de
   données.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Karakeep s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir (pause
 entre les cours, creux saisonnier ou simple incertitude quant à son utilité le mois
@@ -120,7 +120,7 @@ de repli consiste à supprimer Karakeep purement et simplement et à le redéplo
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Karakeep s'exécute sous la forme d'un conteneur Next.js sur Cloud Run v2, associé à un sidecar Meilisearch obligatoire pour la recherche. Contrairement à la plupart des applications de ce catalogue, il n'utilise **aucune base de données relationnelle externe** — l'ensemble des états réside dans une base de données SQLite intégrée ainsi que dans les assets importés sur le volume NFS partagé de la plateforme :
 
@@ -242,7 +242,7 @@ disponibilité et des politiques d'alerte optionnels.
 
 ---
 
-## 3. Karakeep Application Behaviour {#3-karakeep-application-behaviour}
+## 3. Comportement de l'application Karakeep {#3-karakeep-application-behaviour}
 
 - **Pas de job de configuration de base de données au premier déploiement.** Karakeep gère son propre schéma SQLite et ses migrations en interne au démarrage — il n'y a pas de `db-init` job séparé à inspecter.
 - **La recherche dépend de l'accessibilité du sidecar.** Si le service Meilisearch ne parvient pas à démarrer, la recherche s'arrête silencieusement de fonctionner : l'ajout de favoris, le tagging et la navigation continuent de fonctionner, mais rien n'est trouvable via la recherche.
@@ -265,7 +265,7 @@ Karakeep sont listés ; toutes les autres entrées sont héritées de
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -274,7 +274,7 @@ Karakeep sont listés ; toutes les autres entrées sont héritées de
 | `registration` | `auto` | Qui peut créer un compte. `auto` : fermé sur un site neuf, inchangé sur un site existant. `closed` : personne ne s'inscrit. `open` : toute personne connaissant l'adresse. |
 | `admin_email` | `admin@example.com` | Adresse du premier compte. Utilisé une seule fois ; définissez la vôtre. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -313,7 +313,7 @@ Karakeep sont listés ; toutes les autres entrées sont héritées de
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -331,7 +331,7 @@ Retournées en cas de déploiement réussi — le moyen le plus rapide de locali
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

@@ -255,7 +255,7 @@ Par défaut, la charge de travail est exposée via une IP de Cloud Load Balancin
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 La sortie standard/erreur standard des pods (logs Apache) est acheminée vers Cloud Logging ; les métriques GKE sont acheminées vers Cloud
 Monitoring. Des tests de disponibilité et des règles d'alerte optionnels sont disponibles.

@@ -110,7 +110,7 @@ Cloud d'environ 32,57 $/mois), soit **environ 3 jours ou plus** d'inactivité da
 
 Conservez d'abord vos données : les sauvegardes nocturnes vont dans un compartiment situé à l'intérieur du déploiement et sont supprimées avec lui ; veillez donc à copier la sauvegarde la plus récente avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation :** un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans le cadre d'un crédit défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les sociétés de conseil :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement les factures avec le client. Si le solde du portefeuille s'épuise, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de prélèvement imprévu. À la fin, le partenaire transfère le projet et les déploiements deviennent ceux du client.
@@ -118,7 +118,7 @@ Conservez d'abord vos données : les sauvegardes nocturnes vont dans un comparti
 
 **Sources (8 octobre 2026) :** prix publics de l'API Billing Catalog de Google Cloud ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression et la restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause et de restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Gokapi s'exécute sous la forme d'un conteneur binaire Go unique sur Cloud Run v2, sans base de données externe. Le déploiement associe un ensemble restreint et ciblé de services Google Cloud :
 
@@ -148,11 +148,11 @@ Gokapi s'exécute sous la forme d'un conteneur binaire Go unique sur Cloud Run v
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de services et de ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Gokapi service {#a-cloud-run--the-gokapi-service}
+### A. Cloud Run — le service Gokapi {#a-cloud-run--the-gokapi-service}
 
 Gokapi s'exécute en tant que service/révision unique Cloud Run v2. `min_instance_count = 1` maintient une instance active à tout moment (évitant les démarrages à froid et préservant l'unicité de l'écrivain SQLite) ; `max_instance_count = 1` ne doit pas être augmenté.
 
@@ -194,7 +194,7 @@ Le jeton de commodité optionnel pour l'opérateur `GOKAPI_API_KEY` est contrôl
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les détails sur l'injection et la rotation des secrets.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Le service est accessible via son URL `run.app` par défaut (`ingress_settings =
 "all"`), ce qui correspond à l'objectif de Gokapi qui est de générer des liens de téléchargement partagables en externe. Un équilibreur de charge HTTPS externe avec Cloud Armor, un domaine personnalisé et Cloud CDN peut être superposé via les variables du Groupe 10.
@@ -208,7 +208,7 @@ Le service est accessible via son URL `run.app` par défaut (`ingress_settings =
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 Les journaux des conteneurs affluent vers Cloud Logging ; les métriques Cloud Run affluent vers Cloud Monitoring, avec des tests de disponibilité et des règles d'alerte optionnels (tous deux désactivés par défaut).
 
@@ -220,7 +220,7 @@ Les journaux des conteneurs affluent vers Cloud Logging ; les métriques Cloud R
 
 ---
 
-## 3. Gokapi Application Behaviour {#3-gokapi-application-behaviour}
+## 3. Comportement de l'application Gokapi {#3-gokapi-application-behaviour}
 
 - **Aucun job d'initialisation ne s'exécute par défaut.** `Gokapi_Common` ne fournit aucune entrée `initialization_jobs` par défaut — Gokapi gère son propre stockage et n'a pas besoin de base de données pour démarrer. Seuls les jobs fournis par l'utilisateur (chargement de données personnalisées ou migration) apparaissent sous Cloud Run Jobs.
 - **La configuration est effectuée par le conteneur.** Sur un nouveau site, le point d'entrée achève la configuration propre à Gokapi avant que le site ne soit accessible : stockage local, absence de chiffrement, un administrateur `admin`. Connectez-vous sur `/admin` avec le mot de passe provenant du secret nommé par la sortie `admin_password_secret`, puis modifiez-le. L'assistant de configuration n'est pas nécessaire. Si le conteneur ne parvient pas à déterminer si le site possède un administrateur, il s'arrête et redémarre au lieu d'ouvrir le site.
@@ -239,18 +239,18 @@ Les journaux des conteneurs affluent vers Cloud Logging ; les métriques Cloud R
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Gokapi sont répertoriés ; tous les autres paramètres sont hérités de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -258,7 +258,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et des alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -268,7 +268,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | Tag de l'image Gokapi ; se résout en un `v2.2.4` épinglé lorsque `latest` via l'argument de build `GOKAPI_VERSION` spécifique à l'application. `latest` compile la v2.2.4. Un site contenant des données de la v1.9.6 est converti lors de son premier démarrage avec la version 2 ; l'ancienne base de données et `config.json` restent dans `/data/config/before-version-2`. Ne revenez pas à la version 1 avec les données converties. |
 | `enable_api_key` | `true` | Génère une clé d'API d'opérateur aléatoire dans Secret Manager, injectée sous la forme `GOKAPI_API_KEY`. Un simple jeton de commodité — Gokapi génère ses propres vraies clés d'API depuis l'interface d'administration. Par défaut `true` car la règle de validation au plan de planification dans `validation.tf` rejette la valeur par défaut `ingress_settings = "all"` du module lorsque cette valeur est `false`. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -286,25 +286,25 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `traffic_split` | `[]` | Répartit le trafic entre les révisions pour les déploiements progressifs. |
 | `max_revisions_to_retain` | `7` | Déclaré pour des raisons de parité de convention ; non référencé par le déploiement de ce module. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `ingress_settings` | `all` | Public par défaut, ce qui correspond à l'objectif de Gokapi qui est de générer des liens de téléchargement partageables. |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Acheminer uniquement le trafic RFC 1918 via le VPC. |
 | `enable_iap` | `false` | Exiger une connexion Google. Empêche les destinataires anonymes de suivre les liens de téléchargement partagés. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Personnes autorisées à accéder via IAP. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires. `GOKAPI_CONFIG_DIR`, `GOKAPI_DATA_DIR` et `GOKAPI_PORT` sont définis automatiquement — ne les remplacez pas. |
 | `secret_environment_variables` | `{}` | Correspondance entre variable d'environnement et nom de secret Secret Manager. |
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence des notifications de rotation Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 Les variables standard du job de sauvegarde/importation `App_CloudRun` (`backup_schedule`,
 `backup_retention_days`, `enable_backup_import`, `backup_source`, `backup_file`,
@@ -318,7 +318,7 @@ copie vérifiée de la base de données SQLite, et y copie le bucket `storage` v
 [App_CloudRun](App_CloudRun.md). *Lu à partir du code du socle ; non exécuté sur
 Gokapi.*
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -329,16 +329,16 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ### Group 9 — Custom SQL Scripts (inert) & NFS Instance Discovery {#group-9--custom-sql-scripts-inert--nfs-instance-discovery}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off / `""` | Inerte — Gokapi ne possède pas de base de données SQL sur laquelle exécuter des scripts. |
 | `nfs_instance_name` | `""` | Nom d'une VM GCE NFS existante à utiliser à la place de la découverte automatique. Uniquement pertinent si vous reconfigurez manuellement le stockage de Gokapi vers NFS (voir le groupe 11). |
 | `nfs_instance_base_name` | `app-nfs` | Nom de base pour une VM GCE NFS intégrée (inline), si elle est créée. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est découvert ou créé par la plateforme. |
 | `nfs_volume_name` | `nfs-data-volume` | Nom du volume Cloud Run pour le montage NFS. |
 
-### Group 10 — Load Balancer, CDN & Image Retention {#group-10--load-balancer-cdn--image-retention}
+### Groupe 10 — Équilibreur de charge, CDN et conservation des images {#group-10--load-balancer-cdn--image-retention}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_cloud_armor` | `false` | Provisionne un LB HTTPS global + WAF Cloud Armor. |
 | `admin_ip_ranges` | `[]` | Plages CIDR exemptées des règles du WAF. |
@@ -346,9 +346,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_cdn` | `false` | Active Cloud CDN sur le backend du LB HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Politique de nettoyage d'Artifact Registry. |
 
-### Group 11 — Storage, Filesystem & Redis {#group-11--storage-filesystem--redis}
+### Groupe 11 — Stockage, système de fichiers et Redis {#group-11--storage-filesystem--redis}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Provisionne le bucket `storage` qui prend en charge `/data`. Laisser ce paramètre à `false` casserait l'unique chemin de persistance de Gokapi. |
 | `storage_buckets` | `[]` | Buckets GCS supplémentaires en plus du bucket `storage` provisionné automatiquement. |
@@ -359,7 +359,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_redis` | `true` (variable default) | **Inerte** — `main.tf` force la valeur `enable_redis = false` vers le socle indépendamment de la valeur de cette variable. Gokapi n'a aucune utilité pour Redis. |
 | `redis_host` / `redis_port` / `redis_auth` | — | Déclaré uniquement pour des raisons de mise en miroir des conventions ; jamais transmis au socle. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 Toutes les variables du groupe 12 (`database_type`, `sql_instance_name`,
 `application_database_name`, `application_database_user`,
@@ -367,17 +367,17 @@ Toutes les variables du groupe 12 (`database_type`, `sql_instance_name`,
 sont déclarées uniquement pour des raisons de compatibilité avec la mise en miroir des conventions. `database_type` est
 fixé à `NONE` à l'intérieur de `Gokapi_Common`, et aucune des variables de base de données apparentées n'est transmise au socle par `main.tf` — Gokapi ne possède pas de base de données SQL.
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Aucun job par défaut n'est injecté ; à n'utiliser que pour des jobs de chargement de données ou de migration personnalisés. |
 | `cron_jobs` | `[]` | Jobs Cloud Run récurrents ; Gokapi ne possède aucune tâche de maintenance planifiée intégrée. |
 | `backup_file` | `backup.sql` | L'archive que `enable_backup_import` restaure, par exemple `backups/backup-<time>.tar.gz` — voir le groupe 7. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/` , délai de 15s, 55 nouvelles tentatives | Sonde de démarrage (startup) — racine publique de Gokapi (son interface utilisateur), sans authentification. |
 | `liveness_probe` | HTTP `/` , délai de 30s, 3 nouvelles tentatives | Sonde de vivacité (liveness). |
@@ -386,15 +386,15 @@ fixé à `NONE` à l'intérieur de `Gokapi_Common`, et aucune des variables de b
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring ; désactivé par défaut. |
 | `alert_policies` | `[]` | Politiques d'alerte sur les métriques. |
 
-### Group 15 — Networking {#group-15--networking}
+### Groupe 15 — Réseau {#group-15--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `network_name` | `""` | Déclaré pour la mise en miroir des conventions ; non transmis par `main.tf` — le réseau VPC est toujours découvert automatiquement. |
 
-### Group 23 — VPC Service Controls & Audit Logging {#group-23--vpc-service-controls--audit-logging}
+### Groupe 23 — VPC Service Controls et journalisation d'audit {#group-23--vpc-service-controls--audit-logging}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_vpc_sc` | `false` | Appliquer un périmètre VPC-SC (nécessite `organization_id`). |
 | `vpc_cidr_ranges` / `vpc_sc_dry_run` | _(set)_ | Plages CIDR du niveau d'accès / mode simulation (dry-run). |
@@ -402,11 +402,11 @@ fixé à `NONE` à l'intérieur de `Gokapi_Common`, et aucune des variables de b
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournés lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `gokapi_url` | URL du service Cloud Run (nommée `gokapi_url`, et non l'URL générique `service_url` utilisée par d'autres modules). |
@@ -430,7 +430,7 @@ Notez l'absence de tout output `database_*` (il n'y a pas de base de données) e
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -456,7 +456,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Gokapi sur Cloud Run](../labs/Gokapi_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Gokapi sur GKE Autopilot](Gokapi_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

@@ -59,7 +59,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 - Expliquer pourquoi cette application exécute exactement une réinstance permanente, et quand le processeur toujours alloué vaut son coût.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer cela vous-même au préalable : la plateforme détecte automatiquement si le service existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -80,7 +80,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 `changedetectiondemo1a2b3c4d`), et les ressources associées à l'application prennent ce nom en préfixe : le bucket de stockage est
 `gcs-$SERVICE-storage`. La Tâche 1 définit `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour en mode avancé.** Sur la page **Deployments** (Déploiements), ouvrez votre déploiement, cliquez sur **Update** (Mettre à jour), cochez **Enable advanced mode** (Activer le mode avancé) pour afficher tous les groupes, modifiez les paramètres indiqués par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms des variables.
 - **Mises à jour sans risque et autres.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'étape *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** (Appliquer les règles de mise à jour sécurisée) du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -91,7 +91,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Changedetection (Cloud Run)** dans la liste des **Platform Modules** (Modules de plateforme), et choisissez **Configuration Form** (Formulaire de configuration) sous *How would you like to configure this deployment?* (Comment souhaitez-vous configurer ce déploiement ?) (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module** (Déployer le module). Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** (Confirmation de déploiement) et cliquez sur **Submit** (Soumettre) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm** [Confirmer]). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -122,7 +122,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple, prod, dev, t1) — la limite est imposée par la règle des 30 caractères maximum de GCP pour l'ID de compte de service. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne permet pas de déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond :
 
@@ -161,16 +161,16 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter changedetection.io sous son propre compte de service à moindre privilège dans un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle d'interdiction IAM (IAM-deny) et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — le Propriétaire (Owner) d'un projet ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -180,7 +180,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique d'interdiction IAM (IAM deny policy) permet uniquement à son propre compte de service et à fence_administrators d'y accéder. Le compte partagé perd ainsi son accès à l'échelle du projet à ces ressources. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources isolées de cette application lorsque fence_enabled est actif : quiconque déploie l'application, ainsi que les administrateurs d'urgence (break-glass). (par ex., ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -190,11 +190,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et à la création du compte dédié (lors de sa première utilisation), à des canaux de notification et trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Comptez environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -221,19 +221,19 @@ gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-storage" --format=json 
 
 Vérifié sur App_CloudRun (le Groupe 2 correspond au code du socle appelé sans modification par ce module). La seule vérification spécifique à l'application est la dernière ligne : la nouvelle identité doit être capable de lire et d'écrire dans le bucket du magasin de données, sinon l'application démarre avec une liste de surveillance vide.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de la zone (tenant) ; le compte dédié est limité aux secrets de cette application, de sorte qu'il ne peut pas lire les identifiants d'une autre application.
 - Cette application possède son propre secret (son premier mot de passe) ; l'autre autorisation spécifique à l'application est celle accordée sur le bucket du magasin de données (la dernière commande ci-dessus).
 - **Barrière (visite guidée en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan commence par sonder les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est absent, il **échoue au moment de la planification** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une politique d'interdiction qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte l'ensemble des jobs et le service ; effectuez cette opération pendant une période calme. Vider ce champ fait revenir changedetection.io sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié au périmètre de l'application) ; le compte partagé de la zone (tenant) ne l'est pas.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et non à de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -249,14 +249,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant avec le compte par
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et le versionnage de l'application, et suivre la propagation d'un changement de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · identifier le nom qui ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -265,7 +265,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant avec le compte par
 | `description` | voir `variables.tf` | Oui | Brève description de l'objet du déploiement. (par ex., 'Website change monitor') |
 | `application_version` | `"latest"` | Oui | Tag de version de l'image Docker changedetection.io. Utilisez 'latest' pour la version la plus récente, ou épinglez une version spécifique. (par ex., 'latest', '0.71.5') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Changedetection (lab)"        # free text, safe to change any time
@@ -275,11 +275,11 @@ application_version      = "0.71.5"                      # was "latest" — a ne
 
 `description` est la variable propre à ce module : la configuration partagée la transmet au socle en tant que description de l'application, qui est inscrite sur le service Cloud Run. Le paramètre `application_description` du socle (Annexe) n'est pas lu par ce wrapper. `application_version` parvient au Dockerfile en tant qu'argument de build `CHANGEDETECTION_VERSION` ; `latest` est converti en l'identifiant `0.71.5` épinglé pour le build, de sorte que passer de `latest` à `0.71.5` compile la même version sous un tag transparent.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version lance Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nommetique mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -301,17 +301,17 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 La surveillance que vous avez créée dans la Tâche 2 est toujours présente sur `$SERVICE_URL/` — le magasin de données réside dans le bucket, et non dans la révision. Vérifié sur App_CloudRun (augmentation de version → nouveau build et nouvelle révision).
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et relancez apply : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute d'après le tag. Lisez plutôt le **digest** de l'image à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Relancez apply avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une recompilation nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; toute modification crée un service et un bucket de stockage flambant neufs tout en détruisant les anciens — or, l'ancien bucket contient l'intégralité de votre magasin de données.
 - `application_name` additionné de `tenant_id` doit respecter la limite de 63 caractères pour le nommage — une vérification au moment de la planification rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Changedetection.io"` et la valeur par défaut `description`. Laisser `application_version = "0.71.5"` est sans danger (il s'agit de la même version que celle construite par `latest`) ; le rétablir à `latest` déclenche un nouveau build.
 
@@ -320,7 +320,7 @@ Restaurez `application_display_name = "Changedetection.io"` et la valeur par dé
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner changedetection.io, prouver que son planificateur continue de vérifier les pages lorsque personne ne visite le site, et décider sur la base de données factuelles si un processeur toujours alloué (always-allocated) vaut la peine d'être payé.
 
@@ -328,7 +328,7 @@ Restaurez `application_display_name = "Changedetection.io"` et la valeur par dé
 **Durée :** 30 à 40 min · **Coût :** la valeur par défaut maintient déjà une instance en cours d'exécution ; `cpu_always_allocated
 = true` facture en plus un vCPU complet 24h/24 jusqu'à ce que vous fassiez un retour arrière · **Prérequis :** une montre avec un intervalle d'une minute (Tâche 2).
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -351,7 +351,7 @@ Restaurez `application_display_name = "Changedetection.io"` et la valeur par dé
 `cpu_limit` et `memory_limit` sont les variables propres de ce module : la configuration partagée les convertit en limites de ressources du conteneur (le `container_resources` du socle dans l'Annexe n'est pas lu par ce wrapper). `min_instance_count` et `max_instance_count` transitent également par la configuration partagée ; `cpu_always_allocated` est transmis directement au socle.
 Deux descriptions ci-dessus sont du texte hérité et ne décrivent pas cette application : changedetection.io n'a pas d'interface gRPC (conservez `container_protocol = "http1"`), et son image provient de `ghcr.io` et non de Docker Hub.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 Tout d'abord, avec les valeurs par défaut toujours en place, comptez la fréquence à laquelle votre surveillance d'une minute est vérifiée alors que personne ne visite le service. N'ouvrez pas le tableau de bord et n'appelez pas l'URL pendant les 20 prochaines minutes — chaque requête réinitialise la minuterie d'inactivité de l'instance, ce qui est exactement ce que cette mesure doit éviter :
 
@@ -373,11 +373,11 @@ service_labels       = { tier = "monitoring" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -389,20 +389,20 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1
 
 Le nombre d'activités en période d'inactivité de l'étape 1 doit être proche d'une vérification par minute. C'est sur cette mesure que reposent les valeurs par défaut du module : lors de l'exécution de référence, une surveillance d'une minute a été vérifiée **23 fois en 23 minutes** avec zéro requête entrante et `cpu-throttling = true` — soit le même compte que la variante GKE — car un thread de minuterie émettant une petite requête HTTP ne nécessite presque aucun processeur. La même exécution a vérifié que `cpu_always_allocated = true` fait basculer `cpu-throttling` de `true` à `false`. Le mode de facturation et le comportement de dimensionnement en général sont vérifiés sur App_CloudRun.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **La mise à l'échelle à zéro (scale to zero) casse le produit.** Définissez `min_instance_count = 0`, appliquez, laissez le service tranquille pendant 30 minutes et répétez le comptage des journaux de l'étape 1 sur cette période. Environ 15 minutes après la dernière requête, Cloud Run supprime l'instance, et à partir de ce moment, rien ne met de vérification en file d'attente — l'application ne fonctionne que lorsque quelqu'un la consulte. `cpu_always_allocated = true` ne résout pas ce problème : il détermine si une instance en *cours d'exécution* obtient du processeur, et non si une instance existe. Définissez à nouveau `min_instance_count = 1` par la suite.
 - **Répartition du trafic (Traffic splitting)** (à lire, ne pas exécuter sur un magasin de données qui vous importe). `traffic_split` maintient deux révisions en service simultanément, ce qui signifie deux instances et deux planificateurs écrivant dans le même compartiment (bucket). Le plan l'accepte ; le magasin de données n'a aucune protection contre deux rédacteurs.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour voir la vérification au moment du plan du module.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Conservez `max_instance_count = 1`.** Le magasin de données est constitué de fichiers simples sur un compartiment partagé avec un seul rédacteur supposé ; une deuxième instance exécute un deuxième planificateur sur les mêmes fichiers.
 - `container_port` doit rester à 5000 — l'image y écoute et les sondes l'appellent.
 - `memory_limit` en dessous de 512Mi est rejeté par gen2 Cloud Run.
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du lab 14.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -419,7 +419,7 @@ Le retour arrière crée une révision de plus et arrête la facturation du proc
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler les réseaux pouvant atteindre l'URL `run.app` de changedetection.io et exiger une
 > connexion Google avant que quiconque ne voie le tableau de bord, en plus du propre mot de passe de l'application.
@@ -431,7 +431,7 @@ externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** da
 console Cloud (API et services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux
 projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -441,7 +441,7 @@ projets. Une marque ne peut pas être supprimée une fois créée.
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service auxquels l'accès est accordé via IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google auxquels l'accès est accordé via IAP. (ex. : ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe) :
 
@@ -450,11 +450,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -465,7 +465,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` renvoie 200. Vérifié sur App_CloudRun (l'ingress, l'egress et IAP font partie du code du module socle). Le planificateur n'est pas affecté par l'ingress : les vérifications sont des appels sortants, les surveillances continuent donc de s'exécuter pendant que l'URL est fermée.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -487,7 +487,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
   et Cloud NAT, de sorte que les sites que vous surveillez voient l'adresse NAT au lieu d'une adresse de passerelle Google.
   Vérifiez que le service renvoie toujours 200 et que la prochaine vérification planifiée réussit toujours.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ;
   la page `Error 404 (Not Found)!!1` de Google = autorisation d'appel (invoker) manquante ; la page
@@ -496,7 +496,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
 - Avec `ingress_settings = "all"` et sans IAP, le service accorde le rôle invoker à `allUsers`, afin que
   tout le monde puisse ouvrir la page de connexion. Le mot de passe de l'application ou IAP empêche les étrangers d'entrer ; l'ingress seul n'identifie pas les utilisateurs.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -513,14 +513,14 @@ La désactivation d'IAP restaure la liaison d'invocation publique.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en texte clair · référencer un secret Secret Manager existant · voir une variable en texte clair nommée comme un identifiant être convertie en secret · ajouter une annotation de service personnalisée et des libellés de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -530,7 +530,7 @@ La désactivation d'IAP restaure la liaison d'invocation publique.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer. Permet la fin de la réplication globale de Secret Manager. Plage valide : 0 à 300. (ex. : 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. (ex. : '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -552,11 +552,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -577,26 +577,26 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — pourtant, le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez le secret créé par le module pour `LAB_PASSWORD` : `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name)" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format lors du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification ; rien ne fait pivoter une valeur. Cette application n'a pas de mot de passe de base de données, `enable_auto_password_rotation` (lab 12) ne s'applique donc pas.
 - Vérifié sur App_CloudRun. Le seul secret que le module définit de lui-même est le premier mot de passe ; utilisez ce groupe pour les paramètres que vous ajoutez vous-même, tels que les identifiants de notification que vous choisissez de passer en tant que variables d'environnement.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et faites un apply. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre le rôle de ce groupe pour une application sans base de données, apprendre ce qu'y fait un import de sauvegarde, et réaliser une copie du datastore de changedetection.io que vous pourrez restaurer.
 
@@ -604,7 +604,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 **Durée :** 15 à 20 min · **Coût :** faible (une copie du bucket) · **Prérequis / configuration externe :**
 aucuns.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -622,7 +622,7 @@ Ce qu'ils font ici, d'après le code :
   Pour restaurer, déployez un nouveau site avec `deploy_application = false`, copiez le dossier `files/` de l'ancien bucket de sauvegardes du site dans le nouveau (`gcloud storage rsync -r gs://OLD-BACKUPS/files gs://NEW-BACKUPS/files`), puis mettez à jour avec `deploy_application = true` et `enable_backup_import = true` ; consultez *A site that has only buckets* dans le [guide App_CloudRun](../modules/App_CloudRun.md).
 - **`backup_uri` est inerte.** Sa description indique qu'il est transmis en tant que `backup_file`, mais `main.tf` transmet la variable d'annexe `backup_file`, et non `backup_uri`. Rien ne lit `backup_uri`.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à configurer : la sauvegarde de fichiers s'exécute avec les valeurs par défaut. Laissez l'import désactivé — sur ce site en cours d'exécution, son job s'arrêterait avec une erreur (voir ci-dessus) :
 
@@ -631,12 +631,12 @@ backup_schedule      = "0 2 * * *"   # the default: the scheduler starts the fil
 enable_backup_import = false
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Rien à appliquer si vous avez conservé les valeurs par défaut. (Avant l'existence de la sauvegarde de fichiers, une mise à jour (**Update**) avec `enable_backup_import = true` échouait au stade du **plan** avec `enable_backup_import = true requires
 database_type to be set to a valid database engine (not "NONE")`.)
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # The files backup of this database-less app
@@ -657,18 +657,18 @@ gcloud storage ls "gs://$SERVICE-backup-$STAMP/"          # url-watches.json and
 
 Le job de sauvegarde de fichiers, son planificateur et le job d'import font partie du code du socle (`App_CloudRun/files_backup.tf`) et n'ont pas été exécutés sur ce module : ils sont ici *uniquement sous forme de code* — lisez les deux commandes de liste ci-dessus plutôt que de vous fier à cette phrase.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Supprimez un watch dans le tableau de bord, puis recopiez son dossier et `url-watches.json` depuis votre bucket de sauvegarde pendant que le service n'écrit **pas** (définissez brièvement `min_instance_count = 0` et attendez que le nombre d'instances atteigne zéro, ou acceptez que l'application en cours d'exécution puisse écraser le fichier).
 - Forcez une nouvelle révision (l'astuce `LAB_RESTART` du lab 11) et vérifiez que le watch est revenu.
 - changedetection.io propose également son propre téléchargement de sauvegarde depuis son interface Web ; il capture les mêmes fichiers de l'intérieur de l'application.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une restauration par copie de fichiers sous une instance en cours d'exécution peut être écrasée par la prochaine sauvegarde de l'application. Arrêtez d'abord les écritures, comme décrit ci-dessus.
 - La suppression du déploiement supprime `gcs-$SERVICE-storage` ainsi que tout son contenu (`force_destroy`). Votre bucket de sauvegarde vous appartient et n'est pas supprimé avec lui.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import = false
@@ -679,14 +679,14 @@ Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire (Binary Authorization) pour le service, observer ses actions et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre depuis le service et ses équivalents · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (autorisation binaire) / 40 min ou plus (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un jeton d'accès personnel (Personal Access Token, portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -699,7 +699,7 @@ Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets correspondants. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de chaque image. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (sans configuration externe) :
 
@@ -716,11 +716,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -742,25 +742,25 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre locataire (tenant) et le nom de l'application, ainsi qu'un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque étape possède son propre service et son propre stockage. Pour cette application, cela signifie que chaque étape dispose de son **propre bucket de datastore**, de sorte que les watches créés dans `dev` n'apparaissent pas dans `prod`.
 - Vérifié sur App_CloudRun (relecture de l'autorisation binaire et gardes-fous Cloud Deploy au moment du plan) ; les chemins GitHub et Cloud Deploy nécessitent une configuration externe et sont présentés *uniquement sous forme de code* pour ce module.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** voir le plan refuser le SQL personnalisé sur une application sans base de données, et comprendre les
 > deux paramètres de découverte NFS qui partagent ce groupe.
@@ -768,9 +768,9 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 **Vous allez :** soumettre une configuration SQL personnalisé et lire l'erreur du plan · lire ce que les paramètres de découverte NFS sélectionneraît si vous activiez le NFS.
 **Temps :** 10 à 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_custom_sql_scripts` | `false` | **No** | Exécuter des scripts SQL personnalisés depuis un bucket GCS. Non applicable à Changedetection (pas de base de données SQL). |
 | `custom_sql_scripts_bucket` | `""` | Yes | Bucket GCS contenant les scripts SQL. Non applicable à Changedetection. |
@@ -786,7 +786,7 @@ vide auto-découvre le serveur NFS partagé que `Services_GCP` fournit ; un nom 
 `nfs_instance_base_name` nomme la VM que le socle crée lui-même uniquement dans un
 déploiement autonome sans `Services_GCP`.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -794,12 +794,12 @@ custom_sql_scripts_bucket = "gcs-<service>-storage"   # any bucket; the plan fai
 custom_sql_scripts_path   = "sqlscripts"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. La mise à jour échoue au stade du **plan** avec `enable_custom_sql_scripts = true requires
 database_type to be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE-custom-sql" --format="value(metadata.name)"
@@ -809,19 +809,19 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.
 La protection est du code du socle (`App_CloudRun/validation.tf`) ; le job SQL personnalisé lui-même est
 vérifié sur Odoo_CloudRun, qui dispose d'une base de données pour l'exécuter.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Lire le résultat de la découverte NFS du socle sans activer NFS pour cette application : lister les VMs NFS
   que `Services_GCP` exécute avec `gcloud compute instances list --project="$PROJECT" --filter="name~nfs"`.
   C'est le serveur qu'un `nfs_instance_name` vide sélectionnerait.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - N'activez pas `enable_nfs` pour cette application pour la "rendre persistante" : le magasin de données est déjà
   persistant dans le bucket, et un partage NFS au niveau du `/mnt/nfs` par défaut est un chemin dans lequel changedetection.io
   n'écrit jamais.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -831,7 +831,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer changedetection.io derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'applications web,
 > d'un CDN facultatif et d'un nom d'hôte avec un certificat géré.
@@ -843,9 +843,9 @@ bloquées · activer le CDN · pointer les liens de notification vers le nouveau
 globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration
 externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_cloud_armor` | `false` | **No** | Active une règle de sécurité WAF Cloud Armor placée derrière un équilibreur de charge HTTPS global. |
 | `admin_ip_ranges` | `[]` | Yes | Liste des plages d'adresses IP CIDR autorisées pour l'accès administratif. (par ex. ['203.0.113.0/24']) |
@@ -855,7 +855,7 @@ externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que
 | `delete_untagged_images` | `true` | Yes | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. (par ex. true) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc aucun effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à 30 jours (valeur de Services_GCP). |
 | `image_retention_days` | `30` | Yes | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. Définir sur 0 pour désactiver. (par ex. 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc aucun effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à 30 jours (valeur de Services_GCP). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -864,14 +864,14 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, table de routage URL, IP
 globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -896,7 +896,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur le débit, et les deux
 URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de charge, les règles WAF, le basculement du trafic entrant et la protection CDN font partie du code du socle).
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `changes.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["changes.<your-domain>"]`. Surveillez le certificat avec
@@ -911,7 +911,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de ch
   (Lab 6), appliquez, et relisez `BASE_URL` depuis la révision.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -920,7 +920,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de ch
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -936,7 +936,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un compartiment et un second point de montage GCS Fuse sans perdre le montage du magasin de données, et
 > prouver que vos surveillances sont persistantes.
@@ -946,7 +946,7 @@ effectuer une séquence écriture-redémarrage-lecture sur une surveillance.
 **Temps :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un trousseau de clés KMS et des clés ; elles n'ont pas été utilisées sur ce module.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -967,7 +967,7 @@ Fonctionnement du stockage sur ce module, lu à partir du code :
   changedetection.io démarrerait avec une liste de surveillances vide sur le disque temporaire du conteneur.
 - `enable_nfs` reste `false` : rien dans cette application n'écrit dans `nfs_mount_path`.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 storage_buckets = [
@@ -979,11 +979,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-exports` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -1005,12 +1005,12 @@ Rechargez le tableau de bord : les deux surveillances doivent toujours y figurer
 dérivation du nom du compartiment est du code du socle vérifié sur Odoo_CloudRun. (L'étape **Update** suivante supprime à nouveau
 la variable `LAB_RESTART` ; c'est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les compartiments à l'aide d'une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-storage" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne nommez pas une entrée `gcs_volumes` par le nom `storage`.** Cela remplacerait le montage `/datastore` du module.
 - `create_cloud_storage = false` supprime le compartiment de stockage, et avec lui le magasin de données.
@@ -1019,7 +1019,7 @@ la variable `LAB_RESTART` ; c'est sans conséquence.)
 - Le magasin de données se trouve sur GCS Fuse, un stockage d'objets sans verrouillage de fichiers. Cela ne fonctionne en toute sécurité ici
   que parce qu'exactement une seule instance y écrit (lab 4) ; conservez ce fonctionnement.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1030,7 +1030,7 @@ Ceci supprime `gcs-$SERVICE-exports`. Le montage du magasin de données propre a
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** confirmer à partir du service en cours d'exécution que changedetection.io n'a pas de base de données, observer le
 > plan refuser la rotation des mots de passe, et contrôler quelle variable porte l'URL du service.
@@ -1039,7 +1039,7 @@ Ceci supprime `gcs-$SERVICE-exports`. Le montage du magasin de données propre a
 lire l'erreur du plan · renommer la variable d'URL et la relire.
 **Temps :** 15–20 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1053,20 +1053,20 @@ Ce qui est actif ici : uniquement `service_url_env_var_name`. Le moteur est fix�
 partagée, ce qui est lu par le socle ; `database_type` dans le formulaire alimente uniquement les
 contrôles au moment du plan du socle, et le module définit également en dur `enable_cloudsql_volume = false`.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 service_url_env_var_name      = "APP_PUBLIC_URL"   # renames the injected URL variable
 enable_auto_password_rotation = true               # will be refused at plan
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Le plan échoue avec `enable_auto_password_rotation = true requires database_type to
 be set to a valid database engine (not "NONE")`. Définissez `enable_auto_password_rotation = false`,
 conservez le renommage de l'URL et appliquez à nouveau (~3 min, une nouvelle révision).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json \
@@ -1079,26 +1079,26 @@ Attendu : `APP_PUBLIC_URL` égal à `CLOUDRUN_SERVICE_URL`, **plus de `BASE_URL`
 socket Cloud SQL parmi les volumes, et des valeurs `DB_*` vides ou absentes — il n'y a pas d'instance vers laquelle
 pointer. Le chemin `database_type = "NONE"` et ses contrôles sont vérifiés sur App_CloudRun.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - `BASE_URL` n'étant plus présent, envoyez une notification de test depuis les paramètres d'une surveillance dans le tableau de bord et
   examinez le lien qu'elle contient : changedetection.io ne connaît plus sa propre adresse publique.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Conservez `service_url_env_var_name = "BASE_URL"` à moins de définir vous-même `BASE_URL` (le lab 10 le fait
   pour un nom d'hôte de répartiteur de charge). Les notifications sans cela comportent des liens inutilisables.
 - `database_password_length` et les paramètres de rotation n'ont aucun effet ici ; les modifier
   n'a aucun effet bénéfique ni nuisible.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 service_url_env_var_name      = "BASE_URL"
 enable_auto_password_rotation = false
 ```
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs Cloud Run uniques et récurrents aux côtés de changedetection.io,
 > dont un qui lit le magasin de données depuis le bucket de stockage.
@@ -1107,7 +1107,7 @@ enable_auto_password_rotation = false
 taille du magasin de données via un montage GCS Fuse · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1119,7 +1119,7 @@ a donc rien à réaffirmer : tout ce que vous listez constitue l'ensemble comple
 nommant son volume dans `mount_gcs_volumes` (`"storage"`), il est alors monté au même chemin
 `/datastore` utilisé par le service.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1139,12 +1139,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-datastore-size` ainsi que le déclencheur
 Scheduler, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1164,18 +1164,18 @@ Résultat attendu : les deux jobs d'init ont réussi, `lab-second` se terminant 
 des jobs et la planification cron sont vérifiés sur Odoo_CloudRun ; le montage du volume GCS propre au module dans un
 job relève *uniquement du code* sur ce module.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et relâchez un apply : le job du planificateur devient `PAUSED`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Maintenez les jobs en **lecture seule** vis-à-vis de `/datastore`. L'application en cours d'exécution est le seul auteur du
   magasin de données (Lab 4) ; un job qui modifie `url-watches.json` entre en concurrence avec elle.
 - Les jobs d'init exécutent des conteneurs simples avec votre commande ; ils n'exécutent pas changedetection.io.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512 Mio ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1186,7 +1186,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de changedetection.io, obtenir un test de disponibilité (uptime check) qui vous alerte, et ajouter
 > votre propre alerte de métrique.
@@ -1197,7 +1197,7 @@ alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (la valeur par défaut ici) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1208,7 +1208,7 @@ ci-dessous) · **Prérequis :** `min_instance_count >= 1` (la valeur par défaut
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité Google Cloud Monitoring pour le service Changedetection. |
 | `alert_policies` | `[]` | Oui | Politiques d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4 default; a scale-to-zero service deliberately gets no uptime check
@@ -1232,12 +1232,12 @@ configuration partagée les transmet au socle, qui génère les sondes de la ré
 `startup_probe_config` et `health_check_config` (également dans ce groupe) ne sont **pas lues** par le
 chemin du socle de ce wrapper — les modifier ne change rien.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte,
 et déploie une nouvelle révision pour la modification des sondes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1254,7 +1254,7 @@ indique que le test réussit depuis plusieurs régions en quelques minutes. Le c
 des alertes est vérifié sur App_CloudRun ; le fait que `/` réponde 200 sur cette image provient de
 l'exécution de base.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et relâchez un apply : le test de disponibilité est supprimé. C'est voulu — un
   test ciblant un service à mise à l'échelle à zéro (scale-to-zero) le signale soit comme inactif pendant qu'il dort, soit le maintient
@@ -1262,7 +1262,7 @@ l'exécution de base.
 - Modifiez `startup_probe_config` ou `health_check_config` et observez l'absence de changement sur la révision —
   ce qui confirme quels champs sont actifs.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
   qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1274,7 +1274,7 @@ l'exécution de base.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1285,14 +1285,14 @@ liveness_probe = {
 }
 ```
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a bien été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ / DATA_WRITE / ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1302,7 +1302,7 @@ liveness_probe = {
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1313,11 +1313,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1338,17 +1338,17 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Lisez un objet du compartiment du datastore (`gcloud storage cat "gs://gcs-$SERVICE-storage/url-watches.json" > /dev/null`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 - Vérifié sur App_CloudRun (relecture de la configuration d'audit, et VPC-SC signalé comme ignoré dans un projet sans organisation).
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Avec un paramètre `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1358,7 +1358,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la révision saine la plus récente) :
@@ -1388,7 +1388,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1413,7 +1413,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics
 au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur
@@ -1448,7 +1448,7 @@ liées à certains paramètres.
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete** [Supprimer]). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** [Supprimer]) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé : le service Cloud Run, les buckets GCS (y compris `gcs-$SERVICE-storage`, **votre datastore complet**), tous les Cloud Run Jobs que vous avez ajoutés, ainsi que les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1467,13 +1467,13 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Changedetection-specific notes for Tasks 3–6 {#changedetection-specific-notes-for-tasks-36}
+### Notes propres à Changedetection pour les tâches 3 à 6 {#changedetection-specific-notes-for-tasks-36}
 
 - **Mise à niveau de changedetection.io.** Définissez `application_version` sur un tag amont exact (Lab 3). L'image est reconstruite à partir de ce tag ; le datastore dans le bucket est réutilisé par la nouvelle révision. Copiez d'abord le bucket (Lab 7) — une version plus récente peut réécrire `url-watches.json` dans un format qu'une version plus ancienne ne peut pas lire.
 - **Un secret, pas de base de données.** Le secret est le premier mot de passe d'un nouveau site. Tout le reste de l'état se trouve dans le bucket, ainsi que dans un mot de passe que vous définissez également dans les paramètres de l'application.
 - **Avant de supprimer,** copiez le datastore à l'extérieur si vous souhaitez conserver vos surveillances (watches) : `gcloud storage cp -r "gs://gcs-$SERVICE-storage" ./changedetection-datastore`.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne sont jamais affichés sur le formulaire ; la plateforme les définit.
 
@@ -1527,7 +1527,7 @@ Ceux-ci ne sont jamais affichés sur le formulaire ; la plateforme les définit.
 | `sql_instance_base_name` | `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | `""` | **Non** | Cible une instance spécifique au lieu d'effectuer une découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

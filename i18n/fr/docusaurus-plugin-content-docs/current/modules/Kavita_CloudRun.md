@@ -47,7 +47,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - L'empreinte de Kavita est légère (1 vCPU, 1 GiB), donc même un niveau de VPS moins cher/plus petit que ceux ci-dessous ferait fonctionner confortablement une bibliothèque personnelle ; à titre de référence, un Hetzner CPX22 ou un droplet DigitalOcean 2 vCPU/4 Go coûte environ 24 $/mois, et un GCP Compute Engine e2-standard-2 environ 49 $/mois.
 - Ce que RAD ajoute par rapport à un VPS nu : persistance basée sur Cloud Storage, mise en réseau et surveillance gérées — Kavita n'a pas besoin de service de base de données séparé, donc la majeure partie de la valeur ici est opérationnelle plutôt que d'administration de base de données.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Kavita s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir (une pause entre deux cours, un creux saisonnier ou tout simplement l'incertitude quant à votre besoin le mois prochain), c'est la meilleure option, et elle ne coûte presque rien.
 
@@ -79,7 +79,7 @@ Dans votre propre projet, ou une fois que la fenêtre de 30 jours ci-dessus est 
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Kavita s'exécute sous forme de conteneur .NET unique sur Cloud Run v2 **sans
 base de données ni cache externes** — tout ce dont il a besoin (paramètres,
@@ -212,7 +212,7 @@ Les logs des conteneurs sont envoyés à Cloud Logging ; les métriques Cloud Ru
 
 ---
 
-## 3. Kavita Application Behaviour {#3-kavita-application-behaviour}
+## 3. Comportement de l'application Kavita {#3-kavita-application-behaviour}
 
 > **La dernière minute peut manquer après un plantage.** La base de données en direct, avec sa bibliothèque, ses utilisateurs et leur progression de lecture, réside dans un bucket Cloud Storage, et ce bucket reçoit les modifications un peu plus tard que le moment où l'application les écrit. Mesuré sur PocketBase : une copie du bucket avait 53 secondes de retard, et 7 enregistrements sur 115 manquaient après une restauration depuis celui-ci. Cela n'a pas été mesuré sur cette application, dont la base de données rassemble d'abord les modifications dans un second fichier, comme le fait celle de PocketBase. La même règle s'applique à chaque sauvegarde nocturne, qui effectue une copie du bucket. Pour des travaux impossibles à refaire, utilisez [Kavita_GKE](Kavita_GKE.md), qui conserve par défaut la base de données sur son propre disque.
 
@@ -254,9 +254,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `kavita` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `application_display_name` | `Kavita` | Nom lisible par l'homme affiché dans la console. |
@@ -306,15 +306,15 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager — ne concerne que les secrets que vous ajoutez vous-même ; Kavita n'en crée aucun. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; à augmenter pour la production. |
 | `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Kavita ne dispose pas de dump de base de données distinct ; son état correspond au répertoire de configuration lui-même, situé dans le bucket `storage`, que le job de sauvegarde copie vers `files/storage/` du bucket de sauvegardes. Restauration lors du déploiement, uniquement sur un **nouveau** site : le job `SERVICE-files-import` recopie le bucket `storage` depuis `files/storage/` du bucket de sauvegardes, et ce uniquement vers un bucket ne contenant aucun fichier (sur un site en cours d'exécution, il s'arrête avec une erreur et ne modifie rien). Il n'y a pas d'archive, le paramètre du fichier de sauvegarde peut donc conserver sa valeur par défaut ; commencez par copier le dossier `files/` de l'ancien site dans le nouveau bucket de sauvegardes. Voir *A site that has only buckets* dans [App_CloudRun](App_CloudRun.md). *Lu depuis le code ; non exécuté en direct.* |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -325,7 +325,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ### Group 9 — Custom SQL Scripts & NFS Instance Discovery {#group-9--custom-sql-scripts--nfs-instance-discovery}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` | `false` | Non applicable — Kavita n'utilise pas de base de données SQL. |
 | `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | — | Non applicable. |
@@ -369,7 +369,7 @@ Toutes les autres variables liées à la base de données dans ce groupe (`sql_i
 | `initialization_jobs` | `[]` | Laisser vide — Kavita n'a pas de job `db-init`/migration ; il gère son propre schéma SQLite au premier démarrage. |
 | `cron_jobs` | `[]` | Non utilisé par défaut ; ajouter des tâches planifiées personnalisées (par exemple, des instantanés de collection) si nécessaire. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

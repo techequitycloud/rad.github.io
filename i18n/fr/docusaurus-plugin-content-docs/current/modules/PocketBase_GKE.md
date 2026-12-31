@@ -73,7 +73,7 @@ La suppression ne fait faire des économies que si PocketBase devait autrement r
 
 **Sources (8 octobre 2026) :** prix publics de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les frais propres de RAD et les estimations de crédits journaliers ; [Resource Manager : supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de mise en pause et de restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 PocketBase s'exécute sous la forme d'un unique binaire Go autonome. Sur GKE, il est planifié en tant que **StatefulSet** avec un Persistent Volume en mode bloc afin que sa base de données SQLite intégrée bénéficie d'un verrouillage de fichiers POSIX fiable. Le déploiement assemble un ensemble de services délibérément minimal :
 
@@ -102,7 +102,7 @@ PocketBase s'exécute sous la forme d'un unique binaire Go autonome. Sur GKE, il
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the PocketBase workload {#a-gke-autopilot--the-pocketbase-workload}
+### A. GKE Autopilot — la charge de travail PocketBase {#a-gke-autopilot--the-pocketbase-workload}
 
 PocketBase s'exécute sous la forme d'un pod **StatefulSet** sur Autopilot, qui facture le CPU et la mémoire demandés par le pod. Le StatefulSet confère au pod une identité stable et le lie à son PVC `/pb_data` lors des redémarrages.
 
@@ -156,7 +156,7 @@ Secret Manager détient le **mot de passe du premier administrateur** (sortie `a
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration de Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via un service `LoadBalancer` (externe), reflétant le rôle de PocketBase en tant que Backend-as-a-Service public. Pour le rendre exclusivement interne, définissez `service_type = ClusterIP` et `enable_custom_domain = false` ; un domaine personnalisé avec un certificat géré par Google est également disponible, et une adresse IP statique peut être réservée afin que l'adresse persiste après les redéploiements.
 
@@ -169,7 +169,7 @@ Par défaut, la charge de travail est exposée via un service `LoadBalancer` (ex
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriques GKE sont acheminées vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte facultatifs sont disponibles.
 
@@ -182,7 +182,7 @@ Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriq
 
 ---
 
-## 3. PocketBase Application Behaviour {#3-pocketbase-application-behaviour}
+## 3. Comportement de l'application PocketBase {#3-pocketbase-application-behaviour}
 
 - **Pas de job de base de données au premier déploiement.** PocketBase crée sa propre base de données SQLite, ses collections système et son schéma lors du premier démarrage sous `/pb_data`. Il n'y a aucun `db-init` job à exécuter ou à surveiller.
 - **Les migrations s'appliquent automatiquement au démarrage.** PocketBase exécute lui-même toutes les migrations de schéma en attente à chaque démarrage, de sorte qu'une mise à niveau de `application_version` applique les modifications de schéma sans étape de migration séparée. Sauvegardez toujours le PVC avant une mise à jour de version.
@@ -212,18 +212,18 @@ Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriq
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour PocketBase sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région de la charge de travail et des ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -231,14 +231,14 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à l'ensemble des ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `pocketbase` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Tag d'image ; `latest` se résout en l'argument de build (build ARG) épinglé `0.43.3`. Épinglez une version (release) explicite en production. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -251,7 +251,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `enable_cloudsql_volume` | `false` | Pas de Cloud SQL Auth Proxy — PocketBase n'utilise pas de base de données externe. |
 | `enable_image_mirroring` | `true` | Met en miroir / build l'image PocketBase dans Artifact Registry. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -259,7 +259,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `workload_type` | `null` → `StatefulSet` | Se résout automatiquement en StatefulSet car `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | Réplica unique, l'affinité de session (stickiness) est donc superflue. |
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -267,7 +267,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `stateful_pvc_size` | `20Gi` | Dimensionnez le PVC pour la base de données SQLite ainsi que pour les fichiers importés et la marge. |
 | `stateful_pvc_mount_path` | `/pb_data` | Doit correspondre au répertoire de données de PocketBase — ne pas modifier. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -275,19 +275,19 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `liveness_probe` | HTTP `/api/health`, délai de 30s | Sonde de vivacité pointant vers le point de terminaison de santé public. |
 | `uptime_check_config` | désactivé, chemin `/api/health` | Test de disponibilité (uptime check) Cloud Monitoring facultatif. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | NFS est désactivé — PocketBase conserve toutes ses données sur le PVC `/pb_data`. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `db_name` / `db_user` | _(vide)_ | Inactif — PocketBase utilise une base de données SQLite intégrée ; aucun rôle/base de données Cloud SQL n'est créé. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -298,11 +298,11 @@ Toutes les autres entrées respectent le comportement standard de [App_GKE](App_
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms (namespace) dans lequel s'exécute la charge de travail. |
@@ -328,7 +328,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

@@ -20,7 +20,7 @@ Destiné au personnel du helpdesk qui traite les demandes de support et aide les
 
 Si le support est votre seul rôle, vous arrivez sur la page **Help** lors de votre connexion ; si votre compte possède également le rôle d'utilisateur (User), de formateur (Trainer) ou de partenaire (Partner), vous arrivez sur **Solutions** comme n'importe quel utilisateur, et la file d'attente du support est accessible en un clic sur **Help**. Votre barre de navigation supérieure affiche **Deployments**, **Pricing** et **Help**, ainsi que **Credits** et **Solutions** si votre compte possède également le rôle d'utilisateur. (**Support Tickets** est un onglet situé dans la page Help, à côté de **Send Message** et **My Tickets**.) L'onglet **Setup Requests** ne fait pas partie du rôle de support — il contient les chiffres de revenus des partenaires, il est donc réservé aux administrateurs et au service financier.
 
-## Handling support tickets {#handling-support-tickets}
+## Traiter les tickets d'assistance {#handling-support-tickets}
 
 L'onglet **Support Tickets** de la page **Help** est votre espace de travail principal.
 
@@ -56,7 +56,7 @@ Un utilisateur peut également **retirer** (**withdraw**) un ticket qui n'est pa
 
 Chaque assignation, libération, réassignation et modification de statut que vous effectuez sur un ticket est désormais enregistrée, avec l'horodatage et l'auteur de l'action. Les administrateurs utilisent cet historique pour établir un rapport par agent : tickets qui vous sont assignés, résolus et fermés, rouverts, libérés, et temps écoulé entre la prise en charge d'un ticket et sa résolution, par rapport à un temps cible pour chaque priorité. Le chronomètre démarre lorsque le ticket vous est assigné, et non lorsque le client l'a créé, et repart à zéro si le ticket est transféré à un autre agent. Un ticket que le client retire pendant que vous le détenez est comptabilisé séparément — il ne vous est jamais imputé comme non résolu, ni compté comme une résolution. La simple modification de notes n'enregistre rien.
 
-## Viewing deployments {#viewing-deployments}
+## Afficher les déploiements {#viewing-deployments}
 
 La page **Deployments** vous permet de consulter des déploiements lorsque vous aidez un utilisateur. Vous ne pouvez pas accéder à la console de **synchronisation** (**Sync**) du module — la gestion des modules est réservée aux administrateurs et aux partenaires.
 
@@ -81,7 +81,7 @@ Pour la restaurer :
 
 La configuration revient à son état initial et est conservée dans RAD pour une nouvelle période de rétention complète. Si les ressources du déploiement avaient déjà été supprimées avant qu'il ne soit marqué, il reste un déploiement supprimé : la restauration conserve ses paramètres, elle ne recrée rien. Chaque restauration est enregistrée dans le journal d'audit de votre compte. Une fois la date dépassée, la configuration est perdue et ne peut plus être restaurée.
 
-## What support can't do {#what-support-cant-do}
+## Ce que l'assistance ne peut pas faire {#what-support-cant-do}
 
 Pour clarifier les attentes, le rôle de support ne comprend **pas** les éléments suivants :
 
@@ -95,7 +95,7 @@ Pour clarifier les attentes, le rôle de support ne comprend **pas** les éléme
 
 Si une demande nécessite l'une de ces actions, transmettez-la à un administrateur (ou au service financier pour les ajustements de crédits).
 
-## Getting help {#getting-help}
+## Obtenir de l'aide {#getting-help}
 
 - Pour les notions de base de la plateforme — connexion, navigation, crédits et fonctionnement des déploiements — consultez [Utiliser RAD](using-rad.md).
 - Pour vos propres questions, utilisez la page **Help** : l'onglet **Send Message** crée un ticket qui atterrit dans la même file d'attente de support que celle que vous traitez. Vos propres tickets se trouvent dans l'onglet **My Tickets** juste à côté.

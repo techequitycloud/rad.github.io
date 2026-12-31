@@ -57,7 +57,7 @@ Chibisafe n'a pas d'offre hébergée officielle — il est livré comme une pile
 - Un Hetzner CPX22 ou un droplet DigitalOcean (2 vCPU/4 Go, environ 24 $/mois) ou un GCP e2-standard-2 (2 vCPU/8 Go, environ 49 $/mois) le ferait fonctionner confortablement — surdimensionné pour l'empreinte de 1 vCPU/1 Gio de Chibisafe ici, donc une classe d'instance plus petite et moins chère ferait tout aussi bien l'affaire.
 - Sur un VPS nu, vous possédez le système d'exploitation, les correctifs de sécurité et votre propre discipline de sauvegarde. Le module de RAD vous offre le calcul, Secret Manager et Cloud Monitoring déjà câblés, pour les frais de module plus l'utilisation de Google Cloud ci-dessus.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Chibisafe s'exécute dans **un projet géré par RAD**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours et, comme la facturation est déjà dissociée, aucun frais n'est facturé pendant cette période d'attente. Contrairement à la suppression d'un module, cette opération ne supprime pas Cloud SQL, les machines virtuelles ou la ressource de calcul un par un : l'ensemble du projet s'arrête tout simplement.
 
@@ -295,9 +295,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails autorisés à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `chibisafe` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `application_display_name` | `Chibisafe` | Nom lisible affiché dans la console. |
@@ -305,9 +305,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | Tag d'image `chibisafe/chibisafe-server` ; `latest` est épinglé à `v6.7.0` au moment du build via l'argument de build `CHIBISAFE_VERSION` spécifique à l'application. |
 | `enable_api_key` | `true` | Génère une valeur aléatoire de 24 caractères dans Secret Manager, injectée sous la forme `ADMIN_PASSWORD`, le premier mot de passe de `admin` au lieu de la valeur par défaut en amont. Sur un site existant, cela remplace le mot de passe uniquement tant que la valeur par défaut en amont fonctionne encore. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `cpu_limit` | `1000m` | 1 vCPU par défaut. |
@@ -343,15 +343,15 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (en UTC). Comme il n'y a pas de base de données Cloud SQL, le job `SERVICE-files-export` archive le dossier `/data` sur le disque partagé (avec une copie vérifiée de chaque fichier SQLite) et copie le bucket. |
 | `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | restore options | Restauration à partir d'une archive de fichiers lors du déploiement, vers un nouveau site uniquement et depuis le bucket de sauvegardes uniquement — voir [App_CloudRun](App_CloudRun.md). |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

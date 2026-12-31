@@ -60,7 +60,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Xibo (GKE)** depuis la liste **Platform Modules** pour lancer la configuration, choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id`, puis examinez les entrées.
    Ne configurez que ce dont vous avez besoin — le
@@ -89,7 +89,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
 1. Vérifiez que la charge de travail est en cours d'exécution et que le job de base de données est terminé :
 
@@ -131,7 +131,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez la charge de travail** — la charge de travail du CMS, son pod et (si activé) son
    volume persistant :
@@ -195,7 +195,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance les plus fréquents. Il s'agit de diagnostics au niveau de la plateforme, qui ne changent pas selon les versions de Xibo.
 

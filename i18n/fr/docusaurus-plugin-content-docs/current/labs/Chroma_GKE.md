@@ -123,7 +123,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
 1. Confirmez que la charge de travail est en cours d'exécution et localisez le service :
 
@@ -219,7 +219,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas selon les versions de Chroma.
 

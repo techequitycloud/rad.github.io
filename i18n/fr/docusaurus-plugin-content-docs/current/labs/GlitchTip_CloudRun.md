@@ -96,7 +96,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **GlitchTip (Cloud Run)** dans la liste **Platform Modules**, et sélectionnez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous possédez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -135,7 +135,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que GlitchTip est opérationnel :
 
@@ -204,9 +204,9 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > GlitchTip en tant que compte de service dédié soumis au moindre privilège au sein d'un projet partagé.
@@ -214,7 +214,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -224,7 +224,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -234,11 +234,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -264,14 +264,14 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/_health/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` a posteriori réaffecte tous les jobs ainsi que le service ; effectuez
   cette opération au cours d'une période calme. Le vider ramène GlitchTip sur le compte partagé. Le
@@ -279,7 +279,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/_health/"   # expect 200
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -292,14 +292,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de GlitchTip, et suivre un changement de version jusqu'à une nouvelle image, l'exécution d'une migration et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · déplacer `application_version` et observer une nouvelle compilation, une exécution `glitchtip-migrate` et une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 à 20 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -318,7 +318,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
   ne modifie ce que GlitchTip affiche à ses utilisateurs.
 - `application_name` fait partie de chaque nom de ressource — consultez la section *Attention*.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "GlitchTip (lab)"                      # free text, safe to change any time
@@ -326,14 +326,14 @@ description         = "GlitchTip lab walkthrough"
 application_version = "<a newer GlitchTip release tag>"      # was 7.0.3 — forces a new build + revision
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 Effectuez un **Update** en mode avancé. Le changement de version exécute Cloud Build (environ 5 à 10 minutes) et
 crée une nouvelle révision. `glitchtip-migrate` s'exécute à nouveau chaque fois que l'image change, de sorte que
 les migrations de la nouvelle version sont appliquées par ce job. Les champs de nom mettent à jour le service sur
 place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -361,7 +361,7 @@ Attendez-vous à une nouvelle référence d'image, à une nouvelle révision à 
 `Migration complete.` et à ce que `/_health/` réponde toujours 200. Vos organisations, projets et
 événements stockés sont toujours présents : ils résident dans Cloud SQL, et non dans la révision.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez (*re-apply*) avec la *même* version : aucune nouvelle compilation ni révision n'est créée — une recompilation nécessite un
   changement de version. `glitchtip-migrate` s'exécute toujours et indique qu'il n'y a rien à migrer.
@@ -369,13 +369,13 @@ Attendez-vous à une nouvelle référence d'image, à une nouvelle révision à 
   (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`). `latest` n'a pas
   été testé sur ce module ; conservez un tag épinglé.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Toutes deux sont intégrées dans le nom de chaque ressource ; une modification crée un service, une base de données, des buckets et des secrets entièrement nouveaux — incluant un nouveau `SECRET_KEY` et un mot de passe superuser — et isole ou détruit les anciens.
 - **Les migrations Django ne fonctionnent pas en sens inverse.** Remplacer `application_version` par un tag plus ancien après qu'un tag plus récent a migré la base de données n'est pas pris en charge ; effectuez une sauvegarde (Lab 7) avant tout changement de version.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name = "GlitchTip Error Tracking"
@@ -386,7 +386,7 @@ Laissez `application_version` sur la nouvelle valeur : revenir en arrière exéc
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement GlitchTip, maintenir son worker intégré en cours d'exécution et déployer
 > en toute sécurité avec la répartition du trafic.
@@ -396,7 +396,7 @@ Laissez `application_version` sur la nouvelle valeur : revenir en arrière exéc
 (`min_instance_count = 1` avec un CPU toujours alloué) ; de la mémoire supplémentaire et une deuxième instance s'ajoutent à
 cela · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -436,7 +436,7 @@ cela · **Prérequis :** aucun.
 - `enable_cloudsql_volume` monte le socket Cloud SQL, que GlitchTip ignore (Tâche 2). L'enregistrement
   de test confirme que `true` fonctionne ; `false` n'a pas été testé sur ce module.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 memory_limit        = "6Gi"     # 2 vCPU allows up to 8 GiB; headroom for event bursts
@@ -447,12 +447,12 @@ service_annotations = { "lab/owner" = "<your-email>" }
 # cpu_limit = "2000m", cpu_always_allocated = true, min_instance_count = 1 stay at their defaults
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Comptez environ 3 à 5 minutes, plus
 le démarrage de GlitchTip.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -470,7 +470,7 @@ requête — elle doit répondre rapidement au lieu de subir un démarrage à fr
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/_health/"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec une balise stable pour chacune :
 
@@ -494,7 +494,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/_health/"
   envoyé depuis un SDK Sentry apparaît dans le projet, avec et sans la modification.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` en deçà de 2 GiB : la description de la variable indique elle-même que GlitchTip requiert au moins 2 GiB. Conservez `4Gi` ou une valeur supérieure.
 - `min_instance_count = 0` arrête le traitement en arrière-plan de GlitchTip chaque fois que le service est inactif,
@@ -505,7 +505,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/_health/"
 - `container_port` doit rester 8080.
 - `execution_environment = "gen1"` est refusé au moment du plan lorsque NFS est activé.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -523,7 +523,7 @@ Le retour arrière crée une révision de plus. L'instance "always-on" (toujours
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de GlitchTip et exiger une
 > connexion Google avant que quiconque n'affiche la page de connexion de GlitchTip.
@@ -531,7 +531,7 @@ Le retour arrière crée une révision de plus. L'instance "always-on" (toujours
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -541,7 +541,7 @@ Le retour arrière crée une révision de plus. L'instance "always-on" (toujours
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs autorisés à accéder via l'IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder via l'IAP. (ex. : ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -550,11 +550,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -569,7 +569,7 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/_he
 
 L'ingress interne refuse également les événements d'erreur : un SDK Sentry exécuté en dehors de votre VPC envoie les données vers la même URL, de sorte que ses événements sont rejetés tant que l'ingress est `internal`.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -590,7 +590,7 @@ L'ingress interne refuse également les événements d'erreur : un SDK Sentry ex
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de GlitchTip (e-mails, webhooks d'alerte)
   via Cloud NAT. Vérifiez que le service répond toujours avec un code 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois codes 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ;
   la page `Error 404 (Not Found)!!1` de Google = autorisation de l'invoker manquante ; page 404 propre à GlitchTip
@@ -599,7 +599,7 @@ L'ingress interne refuse également les événements d'erreur : un SDK Sentry ex
 - L'IAP ajoute une étape de connexion en amont de GlitchTip ; GlitchTip continue d'exiger sa propre authentification derrière lui.
 - **L'IAP bloque également l'ingestion des erreurs.** Les SDK Sentry envoient des événements au même hôte et ne peuvent pas passer par une connexion Google. Par conséquent, avec l'IAP activé, seuls les clients disposant d'une identité IAP peuvent signaler des erreurs. L'IAP convient à une instance GlitchTip qui ne reçoit des événements que depuis l'intérieur du périmètre IAP de votre organisation.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -613,7 +613,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre des configurations et des identifiants à GlitchTip en toute sécurité, surcharger l'un
 > des paramètres propres à GlitchTip et observer que le module évite d'afficher les valeurs sensibles en clair.
@@ -629,7 +629,7 @@ vous définissez l'emporte. C'est la seule façon de modifier ces paramètres de
 exposées par ce wrapper. `explicit_secret_values` écrit les valeurs brutes que vous lui fournissez dans Secret
 Manager lors du déploiement ; ce lab ne l'utilise pas.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -640,7 +640,7 @@ Manager lors du déploiement ; ce lab ne l'utilise pas.
 | `secret_propagation_delay` | `30` | Yes | Secondes à attendre après la création d'un secret avant de continuer. (ex. : 30) |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation des secrets dans Secret Manager. (ex. : '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qui est requis pour les projets gérés par RAD) :
 
@@ -660,11 +660,11 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à la création d'un nouveau secret (pour `SMTP_PASSWORD`), à l'attribution de rôles IAM sur les secrets et à une nouvelle révision. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -680,7 +680,7 @@ des blocs `secretKeyRef` (pas de texte en clair) ; un secret nommé `secret-$SER
 existe. GlitchTip ignore les deux variables `LAB` et `SMTP_PASSWORD` ; elles servent uniquement à illustrer
 le mécanisme.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et relancez apply : `SMTP_PASSWORD` s'affiche
   désormais en texte clair pour toute personne ayant un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
@@ -691,13 +691,13 @@ le mécanisme.
   `ENABLE_USER_REGISTRATION`) dans `environment_variables` permettrait à quiconque accédant à l'URL
   de créer un compte. Ne faites pas cela sur une URL `run.app` publique.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus au démarrage d'une instance. L'ajout d'une nouvelle version d'un secret référencé n'est pris en compte
   par GlitchTip qu'au moment de la révision suivante ou du redémarrage de l'instance.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec réplication automatique (globale) est refusé par la politique d'emplacement.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -711,7 +711,7 @@ La rétention revient à 90 jours. Supprimez ensuite le secret que vous avez cr�
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de base de données, en lancer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
@@ -719,7 +719,7 @@ La rétention revient à 90 jours. Supprimez ensuite le secret que vous avez cr�
 **Durée :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun ;
 une restauration nécessite votre propre dump PostgreSQL.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -736,18 +736,18 @@ du bucket de sauvegardes du module. Contrairement à l'application d'exemple du 
 aucun `backup.sql`, de sorte qu'aucun fichier n'est préparé pour vous ; activer `enable_backup_import` sans
 mettre en ligne de dump sous ce nom produit un job d'import sans aucun fichier à lire.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -763,12 +763,12 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives dans `backups/` plus anciennes que cette durée et conserve les trois plus récentes), ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes après l'export.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lue dans le code, non exécutée sur ce module).** Une sauvegarde ne peut être injectée que dans une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Par conséquent, effectuez un deuxième déploiement avec un autre `application_name` et `deploy_application = false`, puis copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom de fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis configurez `enable_backup_import = false`. `glitchtip-migrate` met à niveau le schéma restauré vers la version en cours d'exécution lors du prochain apply.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - Un dump restauré dans un déploiement GlitchTip *différent* conserve l'ancien superutilisateur et les anciens utilisateurs,
@@ -777,7 +777,7 @@ Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supp
 - `backup_file` est un nom de fichier, et non un URI. Un nom incorrect fait échouer le job d'importation, ainsi que l'apply.
 - Un import qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données et le secret ont divergé (voir le Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -787,14 +787,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -807,7 +807,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -827,11 +827,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -855,31 +855,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Filet de sécurité.** Soumettre `enable_cicd_trigger` sans `enable_cloud_deploy = true` provoque l'échec de la phase de plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin d'exécution** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Chaque étape nécessite sa propre exécution de `glitchtip-migrate` et son propre superutilisateur ; ce parcours n'a pas été testé sur ce module.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données GlitchTip dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket, les exécuter via le job du module et prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour les scripts. Ce lab utilise le bucket par défaut du module `gcs-$SERVICE-data`, qui existe toujours.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -888,7 +888,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL personnalisés en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Planifiez deux scripts dont le deuxième dépend du premier, de sorte qu'un mauvais ordre provoque un échec explicite.
 Ils utilisent leur propre table et ne touchent pas aux tables de GlitchTip :
@@ -906,11 +906,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job `$SERVICE-custom-sql` (~2 à 3 min) ; l'apply échoue si un script échoue.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -923,24 +923,24 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - Ne modifiez pas les tables de GlitchTip de cette manière : leurs migrations Django gèrent ce schéma.
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket et le chemin ; appliquez. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données ; supprimez-la depuis Cloud SQL Studio si vous le souhaitez.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer GlitchTip derrière un équilibreur de charge HTTPS global doté d'un pare-feu
 > d'applications Web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré, tout en maintenant
@@ -953,7 +953,7 @@ pointer `GLITCHTIP_DOMAIN` vers le nouveau nom d'hôte · activer le CDN.
 une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :**
 aucun pour `nip.io` ; un domaine personnalisé requiert un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -965,7 +965,7 @@ aucun pour `nip.io` ; un domaine personnalisé requiert un DNS que vous contrôl
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. (ex. : 30)  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -974,13 +974,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1006,7 +1006,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles
 comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE et un blocage basé sur le taux, et les deux URL de sonde renvoient **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `errors.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["errors.<your-domain>"]`. Surveillez le certificat avec
@@ -1018,7 +1018,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
   requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -1034,7 +1034,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1049,7 +1049,7 @@ avez créé.
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et un point de montage GCS Fuse, prouver qu'un fichier écrit dans le montage survit à une nouvelle révision, et constater quel stockage du socle GlitchTip utilise réellement.
 
@@ -1058,7 +1058,7 @@ revision et le relire · vérifier ce que contiennent le partage NFS et les buck
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un anneau de clés KMS et des clés ; elles n'ont pas été testées lors du test de référence.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1078,7 +1078,7 @@ les source maps et fichiers de débogage importés (le module y définit `MEDIA_
 `gcs-$SERVICE-storage` (à partir de la configuration GlitchTip) et `gcs-$SERVICE-data` (la liste
 `storage_buckets` par défaut). GlitchTip n'utilise aucun de ces deux buckets de lui-même : ils sont à votre disposition.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1092,12 +1092,12 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et déploie une nouvelle révision dotée du volume supplémentaire. Comptez environ 3 à 5 minutes.
 `gcs-$SERVICE-storage` n'est pas modifié : il provient de la configuration de GlitchTip et non de cette liste.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1120,7 +1120,7 @@ gcloud storage cat "gs://gcs-$SERVICE-media/lab.txt"     # the same text
 
 Le point de montage est le bucket, de sorte que le contenu survit à chaque révision. (La **Update** suivante supprime à nouveau la variable `LAB_RESTART` ; cela est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - **Est-ce que GlitchTip écrit dans son partage ?** Après avoir utilisé GlitchTip pendant quelque temps (téléchargez une source map
   depuis une release, par exemple), listez les deux buckets du socle :
@@ -1130,7 +1130,7 @@ Le point de montage est le bucket, de sorte que le contenu survit à chaque rév
   `ls -la /opt/glitchtip/storage` permet de l'afficher (Lab 13).
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Supprimer une entrée de `storage_buckets` (y compris le `data` par défaut) supprime ce bucket et
   son contenu (`force_destroy` a pour valeur par défaut true). Transmettre la liste **remplace** la valeur par défaut, veillez donc à
@@ -1139,7 +1139,7 @@ Le point de montage est le bucket, de sorte que le contenu survit à chaque rév
   que `enable_redis = true` avec un `redis_host` vide requiert `enable_nfs = true` (le wrapper
   provoque sinon un échec du plan Terraform), car le serveur NFS héberge également Redis.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data", location = "" }]
@@ -1150,14 +1150,14 @@ Ceci supprime `gcs-$SERVICE-media` et le montage supplémentaire.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver l'identité de la base de données de GlitchTip, identifier les paramètres qui la nomment réellement et faire pivoter son mot de passe automatiquement sans perturber GlitchTip.
 
 **Vous allez :** lire le nom de la base de données, l'utilisateur et l'hôte à partir de la révision · confirmer les variables qui sont inertes · activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service répartiteur) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1176,18 +1176,18 @@ configuration de GlitchTip, qui les enregistre sans effet. Laissez ces deux vari
 (`db_host_env_var_name` et les autres) sont des variables de câblage de la plateforme dans ce module
 (Annexe), et non du formulaire ; GlitchTip n'en a pas besoin.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute le job de rotation, un service répartiteur, un déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1225,11 +1225,11 @@ gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION"
 
 La rotation s'exécute également selon sa propre planification : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `db_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance=<instance> --project="$PROJECT"`) et `DB_NAME` reste inchangé.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` rompt la connexion en cas de modification sur un déploiement en cours d'exécution.** Cela écrit un nouveau mot de passe dans Secret Manager alors que la base de données détient toujours l'ancien. Pour rétablir la situation, réexécutez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - **Ne modifiez pas `database_type`.** GlitchTip fonctionne uniquement sur PostgreSQL ; le wrapper refuse MySQL
@@ -1237,13 +1237,13 @@ La rotation s'exécute également selon sa propre planification : `gcloud eventa
 - `glitchtip-migrate` lit également le mot de passe au démarrage, mais il s'exécute à chaque **Update**, de sorte qu'il
   utilise toujours la version actuelle.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents autour de GlitchTip sans perdre les
 > jobs essentiels `db-init` et `glitchtip-migrate` du module.
@@ -1252,7 +1252,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rota
 qui vérifie les réponses de GlitchTip · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1266,7 +1266,7 @@ Les propres jobs du module. Les vôtres s'exécutent en parallèle ; un job port
 | `db-init` | `postgres:15-alpine` | Crée le rôle et la base de données GlitchTip, lui accorde le schéma `public` (idempotent) |
 | `glitchtip-migrate` | l'image GlitchTip générée | Exécute `./manage.py migrate`, puis crée le superutilisateur pour `SUPERUSER_EMAIL` à partir du secret du mot de passe du superutilisateur ; s'exécute après `db-init`, et à nouveau chaque fois qu'un job ou son image change |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 Lisez d'abord les deux valeurs dont le job de migration a besoin — l'e-mail du superutilisateur (Tâche 2, étape 3) et les
 deux noms de secrets :
@@ -1293,12 +1293,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-glitchtip-ping` et son déclencheur de planificateur, et exécute
 la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1322,14 +1322,14 @@ Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne (`lab
 `glitchtip-migrate`), le planificateur est `ENABLED` avec votre expression cron, et l'exécution manuelle enregistre
 `glitchtip-ok`.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Le travail périodique propre à GlitchTip (nettoyage des événements après `GLITCHTIP_MAX_EVENT_LIFE_DAYS`, par
   exemple) s'exécute dans le planificateur de tâches du conteneur, et non en tant que job Cloud Run, il n'apparaît donc pas dans
   cette liste. Il nécessite l'instance toujours active du Lab 4.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **en parallèle** des jobs intégrés `db-init` et `glitchtip-migrate`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
 - Le `glitchtip-migrate` redéfini doit porter le **même** `SUPERUSER_EMAIL` qu'auparavant. Une
@@ -1339,7 +1339,7 @@ Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne (`lab
   son propre `DATABASE_URL`.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1350,7 +1350,7 @@ Les jobs par défaut du module reviennent ; vos jobs et le déclencheur sont sup
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes en direct de GlitchTip, obtenir un test de disponibilité qui vous envoie des alertes et ajouter votre
 > propre alerte de métrique.
@@ -1361,7 +1361,7 @@ disponibilité sur `/_health/` · ajouter une alerte sur le volume de requêtes.
 ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1382,7 +1382,7 @@ conteneur après trois échecs. La valeur par défaut de la configuration de Gli
 de sorte que les sondes en direct testent la page que GlitchTip sert à sa racine plutôt que ce point de terminaison. La
 ligne de base s'est déployée sainement avec ces éléments.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4 (already the default): a scale-to-zero service gets no uptime check
@@ -1397,12 +1397,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (quand `support_users` est défini) et votre politique d'alerte.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1420,7 +1420,7 @@ le Lab 10 est appliqué) ; une règle `$SERVICE-glitchtip-request-volume`. Dans 
 **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions en
 quelques minutes.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est voulu — un
   test ciblant un service passant à zéro instance signalera soit qu'il est hors service pendant son sommeil, soit le maintiendra chaud
@@ -1434,7 +1434,7 @@ quelques minutes.
   liveness_probe = { enabled = true, type = "HTTP", path = "/_health/", initial_delay_seconds = 60, timeout_seconds = 5, period_seconds = 30, failure_threshold = 3 }
   ```
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
   qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1443,7 +1443,7 @@ quelques minutes.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1455,7 +1455,7 @@ Rétablissez les valeurs par défaut `startup_probe`/`liveness_probe` si vous le
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** observer ce que le socle injecte lorsque Redis est activé, et comprendre pourquoi GlitchTip conserve dans tous les cas sa file d'attente et son cache sur PostgreSQL.
 
@@ -1466,7 +1466,7 @@ Rétablissez les valeurs par défaut `startup_probe`/`liveness_probe` si vous le
 ci-dessous — mais la question de savoir si cette version de GlitchTip lirait l'une d'entre elles en présence d'un `VALKEY_URL` vide
 n'a **pas été mesurée**. Considérez ce lab comme un examen du comportement du socle, et non comme un moyen de basculer GlitchTip sur Redis.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1475,7 +1475,7 @@ n'a **pas été mesurée**. Considérez ce lab comme un examen du comportement d
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis. (par ex., '6379') |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si non requis. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se trouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1483,11 +1483,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 Lisez les variables avant et après :
 
@@ -1514,11 +1514,11 @@ gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.se
 Attendez-vous à voir `VALKEY=` suivi de rien sur la ligne `[cloud-entrypoint] GLITCHTIP_DOMAIN=…` : le
 point d'entrée n'y affiche `<set>` que lorsque `VALKEY_URL` possède une valeur.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application qui ne peut pas se connecter tandis que le déploiement réussit.
@@ -1526,7 +1526,7 @@ point d'entrée n'y affiche `<set>` que lorsque `VALKEY_URL` possède une valeur
   échouer le plan dans le cas contraire.
 - N'augmentez pas `max_instance_count` en partant du principe que Redis coordonne désormais les instances de GlitchTip ; sur ce module, GlitchTip est configuré pour n'en utiliser aucun.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1538,14 +1538,14 @@ Les variables `REDIS_*` disparaissent et le secret d'authentification est suppri
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1555,7 +1555,7 @@ Les variables `REDIS_*` disparaissent et le secret d'authentification est suppri
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1566,11 +1566,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1593,16 +1593,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1716,7 +1716,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### GlitchTip-specific notes for Tasks 3–6 {#glitchtip-specific-notes-for-tasks-36}
+### Notes propres à GlitchTip pour les tâches 3 à 6 {#glitchtip-specific-notes-for-tasks-36}
 
 - **Mise à niveau de GlitchTip.** Modifiez `application_version` par un tag de release (Lab 3). L'image est
   reconstruite à partir de ce tag et `glitchtip-migrate` applique les nouvelles migrations lors du
@@ -1740,7 +1740,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
   projets, utilisateurs et événements stockés. Effectuez d'abord un export (Lab 7) si vous prévoyez de les réutiliser ultérieurement.
 
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

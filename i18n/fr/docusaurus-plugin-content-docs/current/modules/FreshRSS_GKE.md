@@ -387,7 +387,7 @@ Pour le comportement du module socle référencé tout au long de ce document �
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : FreshRSS sur GKE Autopilot](../labs/FreshRSS_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [FreshRSS sur Google Cloud Run](FreshRSS_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

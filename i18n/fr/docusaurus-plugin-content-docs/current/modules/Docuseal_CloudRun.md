@@ -77,7 +77,7 @@ catalogue Google) :
   de signature par mois ; le module de RAD exécute le même logiciel open source
   sans un tel plafond.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Docuseal s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette solution convient beaucoup mieux à Docuseal si vous n'en avez besoin qu'occasionnellement (études, démo, activité saisonnière) que de le faire tourner en continu.
 
@@ -144,7 +144,7 @@ restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-res
 pour les mécanismes et la fenêtre de pause/restauration. [Tarification
 DocuSeal](https://www.docuseal.com/pricing) pour le chiffre du plan Pro ;
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 DocuSeal s'exécute sous la forme d'un conteneur Ruby on Rails (Puma) unique sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -196,7 +196,7 @@ peut être réparti entre les révisions pour des déploiements sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 DocuSeal stocke toutes les données applicatives (modèles, soumissions, signataires, utilisateurs, piste d'audit) dans une instance Cloud SQL for PostgreSQL 15 managée. Comme Ruby ne peut pas analyser le DSN de socket Cloud SQL, le service se connecte via l'**IP privée** de l'instance avec `sslmode=require` (le `DB_IP` injecté par le socle), accessible via la sortie VPC (egress) ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application.
 
@@ -298,7 +298,7 @@ facultatifs.
 
 ---
 
-## 3. Docuseal Application Behaviour {#3-docuseal-application-behaviour}
+## 3. Comportement de l'application Docuseal {#3-docuseal-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation s'exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il crée de manière idempotente le rôle et la base de données `docuseal`, accorde tous les privilèges et réattribue la propriété du schéma `public` au rôle de l'application (PostgreSQL 15 n'accorde plus `CREATE` sur `public` par défaut). Le job peut être relancé en toute sécurité.
 - **Migrations au démarrage.** DocuSeal exécute automatiquement ses propres migrations ActiveRecord à chaque démarrage en tant que rôle de l'application. Ainsi, la mise à niveau de la version de l'application applique les modifications de schéma sans étape de migration séparée.
@@ -340,14 +340,14 @@ DocuSeal sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `docuseal` | Nom de base des ressources. Ne le modifiez pas après le premier apply. |
 | `application_version` | `latest` | Version de DocuSeal à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `3.4.4`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -381,7 +381,7 @@ DocuSeal sont listés ; toutes les autres entrées sont héritées de
 | `create_cloud_storage` | `true` | Créer le(s) bucket(s) GCS déclaré(s). |
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse facultatifs (nécessite gen2). |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -404,9 +404,9 @@ DocuSeal sont listés ; toutes les autres entrées sont héritées de
 | `liveness_probe` | HTTP `/up`, délai de 60s | Sonde de vivacité contre le point de terminaison de santé de Rails. |
 | `uptime_check_config` | désactivé, chemin `/` | Test de disponibilité Cloud Monitoring (points de terminaison publics uniquement) ; définir `enabled = true` pour le provisionner. |
 
-### Group 21 — Redis Cache & Queue {#group-21--redis-cache--queue}
+### Groupe 21 — Cache et file d'attente Redis {#group-21--redis-cache--queue}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | DocuSeal n'a pas besoin de Redis externe ; laissez désactivé. |
 
@@ -416,11 +416,11 @@ Tous les autres inputs suivent le comportement standard de [App_CloudRun](App_Cl
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -446,13 +446,13 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un réplica de lecture sans son primaire, IAP sans identités autorisées, un runtime `gen1` avec des montages NFS/GCS, un `database_type` qui ne correspond pas à une extension activée, un `backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `SECRET_KEY_BASE` (généré automatiquement) | Ne jamais renouveler après le premier démarrage | Critique | Le renouvellement invalide tous les cookies de session signés — chaque utilisateur est déconnecté. |
 | `enable_nfs` | `true` | Critique | La désactivation stocke les documents sur le disque éphémère du conteneur ; chaque document importé est perdu lors de la révision suivante ou d'un démarrage à froid (cold start). |

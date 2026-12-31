@@ -62,7 +62,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 | [Lab 21](#lab-21--redis-cache-group-21) | 21 | Attacher un WAF Cloud Armor, et voir d'où vient la valeur `REDIS_URL` de Plane et ce que fait `redis_auth` sur celle-ci | 35 min | Oui (politique Armor) | Aucun |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'enregistrement des audits du projet ; lire un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Yes (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -71,7 +71,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 - Identifier les paramètres affichés par ce module mais non utilisés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Redis/NFS, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -112,7 +112,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 `NS`, `SERVICE`, `PREFIX` et `DB_SECRET` sont vides tant que le premier déploiement n'est pas terminé ; relancez le bloc après la tâche 1. La tâche 1 ajoute `HOST` et `URL` (l'adresse HTTPS publique). Plusieurs labs ci-dessous ont été rédigés pour le formulaire générique du socle et font référence à `LB_IP` ; sur ce module, l'équivalent est l'adresse de la Gateway, de sorte que la tâche 1 définit également `LB_IP` sur cette valeur.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Modifiable sans risque ou non.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées propres au module. Un champ signalé comme modifiable sans risque (update-safe) peut être modifié sur un déploiement en cours d'exécution. Un champ **ne comportant pas** ce repère affiche un avertissement avant sa modification, car le changement risque de détruire ou de remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non signalés sont en lecture seule — il s'agit d'une protection de la plateforme pour un déploiement de production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -123,7 +123,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle de base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc traité ici plutôt que dans un lab dédié.
 
@@ -159,7 +159,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, configurés au moment du 
 | `project_id` | *(obligatoire)* | **Non** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez accorder le rôle Propriétaire (Owner) au compte de service de l'agent du projet GCP RAD lors d'un déploiement dans un projet externe. (par exemple, 'my-project-123') |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par tous les modules déployés sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple prod, dev, t1) — la limite est fixée par la contrainte de 128 caractères (ou 30 caractères pour l'ID du compte de service) de GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Plane fonctionne via la passerelle (Gateway). `/health` est le chemin de la sonde et donc le test de disponibilité (readiness) de la passerelle, qui attend un 200 littéral :
 
@@ -205,23 +205,23 @@ Paramètres du groupe 1 (affichés dans le formulaire, configurés au moment du 
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un déploiement et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte/de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs devant se voir accorder l'accès au projet Google Cloud et aux alertes de surveillance. (ex. : ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Paires clé-valeur de libellés appliquées à toutes les ressources. (ex. : &#123; env = "prod", team = "engineering" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -231,11 +231,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le déploiement, les objets de compte de service et les buckets. Rien n'est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -257,17 +257,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois éléments ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord nommé d'après `display_name` (`Plane - Document Management System …`). Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Surveillance → Tableaux de bord** (**Monitoring → Dashboards**) et générez du trafic (`for i in $(seq 50); do curl -s "$URL/health" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de processeur.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les libellés doivent comporter des clés et des valeurs en minuscules (règles des libellés GCP). Un libellé invalide provoque l'échec de l'apply sur la première ressources GCP qui le rejette.
 - `support_users` sert uniquement à l'envoi d'alertes. L'accès à l'application est contrôlé par IAP (Lab 20) et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -278,14 +278,14 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de Plane sans perturber aucun nom de ressource, épingler la version release de Plane à partir de laquelle l'image est construite, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils s'affichent · épingler `application_version` et retracer le build et le déploiement · comprendre pourquoi `application_name` est fixe.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** Le paramètre `support_users` du lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -299,7 +299,7 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 - `display_name` nomme le tableau de bord de surveillance du déploiement ; `description` est enregistré sur la charge de travail. `application_display_name` et `application_description` (Annexe) ne sont pas transmis et ne modifient rien.
 - `application_version` choisit la release de Plane. La configuration de Plane la transmet au Dockerfile en tant qu'argument de build `APPLICATION_VERSION`, que la ligne `FROM` utilise : `makeplane/plane-aio-community:<version>`. La valeur par défaut est `v1.5.3`, et `latest` est également converti en `v1.5.3`, une release exacte. C'est également le tag de l'image, et toute modification déclenche un build et un déploiement.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Plane GKE (lab)"               # shows up in the dashboard title
@@ -309,11 +309,11 @@ application_version = "<a Plane release tag>"         # an exact tag published f
 
 Choisissez un tag qui existe sur Docker Hub pour `makeplane/plane-aio-community` ; la valeur par défaut `v1.5.3` est la version testée.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Le tableau de bord est mis à jour sur place ; le changement de version exécute un build Cloud Build et remplace le pod Plane (avec `Recreate`, l'ancien pod s'arrête d'abord). ~8–12 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -325,12 +325,12 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image
 
 L'étape `FROM` du journal de build (Cloud Build → History) nomme `makeplane/plane-aio-community:<your tag>`. Les images personnalisées sont récupérées avec `imagePullPolicy: Always`, si bien qu'une image reconstruite sous un tag réutilisé est tout de même récupérée.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans chaque nom de ressource, y compris le bucket de stockage, les secrets et le service `mq`.
 - Le tag mobile `stable` peut toujours être défini manuellement, mais n'importe quel nouveau build peut alors récupérer une version plus récente de Plane, dont les migrations s'exécutent ensuite sur votre base de données. Effectuez une sauvegarde (Lab 17) avant toute modification de version, et conservez une release exacte pour tout ce qui vous importe. La stratégie `Recreate` entraîne également une courte interruption de service lors de chaque déploiement.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "Plane - Project Management"
@@ -338,14 +338,14 @@ description         = "Plane - Open-source project management tool (Jira/Linear 
 application_version = "v1.5.3"     # the default, an exact release
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le pod Plane, comprendre pourquoi plusieurs réplicas de Plane dupliquent leur planificateur, et apprendre quels paramètres d'exécution ne s'appliquent qu'à la création de la charge de travail.
 
 **Vous allez :** lire le HPA et la taille réelle du pod · modifier la taille du pod et observer son remplacement · allonger le délai d'expiration (timeout) de l'équilibreur de charge · voir le plan refuser un VPA avec un minimum supérieur à 1.
 **Durée :** 30 min · **Coût :** le pod plus grand est facturé à sa taille jusqu'à ce que vous fassiez un retour arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -368,7 +368,7 @@ application_version = "v1.5.3"     # the default, an exact release
 
 **Plus d'un pod Plane duplique le planificateur, la valeur par défaut est donc un (`max_instance_count = 1`).** Chaque pod Plane exécute ses propres workers Celery **ainsi que son propre Celery beat**. Les sessions et les données sont partagées (PostgreSQL), et tous les pods partagent le même broker `mq`, donc des workers supplémentaires ne posent pas de problème — mais d'après le code, chaque pod supplémentaire envoie également chaque tâche périodique à nouveau (une mesure précédente a compté un `stack_email_notification` toutes les cinq minutes avec un seul pod). Avec un plafond plus élevé, le HPA ajoute des pods sous charge CPU, ce qui se produirait donc sans qu'aucun paramètre ne soit modifié. Non mesuré. N'augmentez `max_instance_count` que si vous acceptez cela (les notifications en double sont le symptôme probable).
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 max_instance_count = 1          # the default — one Plane pod: one scheduler
@@ -377,11 +377,11 @@ cpu_limit          = "3000m"    # the pod is replaced with this size (see Verify
 memory_limit       = "6Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le HPA est mis à jour sur place ; la règle de backend de la Gateway prend en compte le délai d'expiration. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -396,18 +396,18 @@ kubectl get "$WL" -n "$NS" -o custom-columns=\
 
 Attendu : le HPA indique un maximum de 1 et le délai d'expiration est de 600. Les colonnes de ressources affichent les tailles que vous avez définies (Autopilot peut arrondir une taille à une valeur qu'il autorise) : les pods sont remplacés par la nouvelle taille. *Lu à partir du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Prouver la protection du plan :** définissez `enable_vertical_pod_autoscaling = true` alors que `min_instance_count = 2`. La mise à jour échoue au plan avec le message *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Avec `min_instance_count = 1`, l'application réussit, `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa`, et `kubectl get hpa -n "$NS"` affiche **No resources found**.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` s'appliquent **uniquement lors de la création** sur un déploiement en cours d'exécution : apply réussi, aucun diff, aucun changement.
 - `enable_cloudsql_volume` doit rester `true` : il s'agit du sidecar proxy par lequel Plane accède à la base de données (`DB_HOST=127.0.0.1`).
 - Avec la stratégie `Recreate` (montage NFS), un rollout arrête chaque pod avant d'en démarrer de nouveaux, de sorte qu'un PodDisruptionBudget protège contre le drainage des nœuds, mais pas contre vos propres rollouts.
 - Sur Autopilot, vous payez pour les **requêtes (requests)**. Ne pas définir de requêtes les rend égales aux limites.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 max_instance_count = 1          # the default
@@ -419,14 +419,14 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre la configuration et les secrets au pod en toute sécurité — valeurs en clair en tant que variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · observer une valeur nommée comme un jeton (token) se transformer en un `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -436,7 +436,7 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 | `secret_propagation_delay` | `30` | Oui | Temps en secondes à attendre après la création d'un secret avant de continuer. (par ex., 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. (par ex., '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -459,11 +459,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -490,12 +490,12 @@ Plane ignore les variables `LAB_*` ; elles illustrent uniquement le mécanisme. 
 
 Un pod qui est `2/2 Running` constitue en soi une preuve ici : un `secretKeyRef` impossible à résoudre empêche un pod de démarrer.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes effectue une rotation toutes les **120 s** environ, donc en ~1 à 2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus **en cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double underscore (`LAB__KEY`) et observez le rejet par la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait aucune rotation — il programme uniquement des notifications.
@@ -518,7 +518,7 @@ gcloud storage hmac list --project="$PROJECT" --format="value(serviceAccountEmai
 
 **La clé n'expire pas.** Elle réside dans Secret Manager et dans l'état (state) du déploiement. Pour la remplacer, désactivez le paramètre, appliquez, réactivez-le et appliquez ; les fichiers ne peuvent pas être ouverts entre-temps.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 enable_file_uploads          = false
@@ -531,14 +531,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** Définir la manière dont la charge de travail est exposée au sein du cluster et dont elle se met à jour, et isoler l'espace de noms avec une NetworkPolicy sans couper le trafic réel.
 
 **Vous allez :** basculer l'affinité de session · définir le délai de grâce et le délai d'expiration de la mise à jour · activer la segmentation réseau et prouver que Plane dessert toujours ses clients et accède toujours à sa base de données, à Redis et à RabbitMQ.
 **Temps :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** le maillage de services nécessite Cloud Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD ; les plages CIDR `prereq_*` s'appliquent uniquement à un cluster intégré (et non au chemin du socle de ce lab).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -553,7 +553,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `deployment_timeout` | `1800` | Yes | Nombre maximal de secondes pendant lesquelles Terraform attend que la mise à jour Kubernetes se termine. (par ex. 1800) |
 | `deployment_strategy` | `null` | **No** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (sans interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de démarrer le nouveau). Laissez à null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 session_affinity                 = "None"   # spread requests across pods
@@ -562,11 +562,11 @@ deployment_timeout               = 1800
 enable_network_segmentation      = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Le Service est mis à jour en place, une NetworkPolicy est créée et la modification du modèle de pod déclenche une mise à jour. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -589,19 +589,19 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- python3 -c \
 
 La NetworkPolicy autorise explicitement l'équilibreur de charge et les plages de sondes de santé, le trafic client sur le port du conteneur (un équilibreur de charge L4 conserve l'adresse IP du client), le DNS, HTTPS vers les API Google, l'accès sortant vers l'adresse IP privée réelle de Cloud SQL et vers l'hôte Redis, ainsi que tout le trafic entre les pods de l'espace de noms — ce qui permet à Plane et à `mq` de continuer à communiquer. L'exécution de `python3` à l'intérieur du conteneur de Plane suppose que le Python de l'image (l'API de Plane est en Django) se trouve dans le PATH ; cela n'a pas été vérifié pour ce guide.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - `deployment_strategy` est transmis au socle depuis le 18/11/2026 (la référence de base lui est antérieure). Définir `"RollingUpdate"` fait en sorte que deux pods Plane se chevauchent lors d'une mise à jour — deux planificateurs pendant un court instant (Lab 4). La valeur déduite `Recreate` évite cela.
 - `service_type` n'a d'importance que lorsque la passerelle (Gateway) est désactivée (Lab 19) : tant que la passerelle est active, le Service est `ClusterIP` peu importe ce que vous définissez. Un `kubectl port-forward` permet d'atteindre Plane, mais le `WEB_URL` de Plane indique toujours l'adresse de la passerelle ; utilisez-la donc pour l'API ou une sonde de santé, et non pour vous connecter.
 - `namespace_name = "lab-shared"` (sur un déploiement neuf) place l'application dans un espace de noms que vous nommez ; `NS` et `SERVICE` diffèrent alors.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - N'activez la segmentation qu'après avoir cartographié le trafic réel de l'application. Le module couvre la base de données, Redis, le DNS, les API Google, l'équilibreur de charge et l'espace de noms lui-même ; tout le reste (un serveur SMTP sur le port 587, une cible de webhook sur un port autre que 443, un autre espace de noms) est bloqué.
 - `extra_service_ports` est déclaré sur ce module mais **n'est pas transmis**, il ne modifie donc rien ici.
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors du apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 session_affinity                 = "ClientIP"
@@ -614,14 +614,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Comprendre ce que le passage de Plane à un StatefulSet doté d'un disque par pod lui apporterait ou non, avant d'y consacrer un disque.
 
 **Vous allez :** découvrir où réside réellement l'état de Plane · comprendre pourquoi le chemin de monté par défaut aboutirait à un disque dans lequel rien n'écrit · lire les vérifications de sécurité du plan par rapport au type de charge de travail.
 **Temps :** 15 min · **Coût :** aucun (en lecture seule) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -636,7 +636,7 @@ enable_network_segmentation      = false
 
 **Plane n'a rien à stocker sur un disque par pod.** Son état durable se trouve dans PostgreSQL (espaces de travail, projets, tickets) et, une fois les téléversements configurés (Lab 5), dans le compartiment `storage` via S3. Le broker `mq` s'exécute dans son propre Deployment, et non dans le pod Plane ; par conséquent, un disque sur la charge de travail Plane ne rendrait pas non plus les files d'attente durables. De plus, `stateful_pvc_mount_path` a pour valeur par défaut `/data`, qui n'est pas un chemin valide pour Plane : avec ce réglage, un StatefulSet provisionnerait et monterait un disque dans lequel absolument rien n'écrit. La description que fait le module lui-même de `stateful_pvc_enabled` ne formule aucune revendication spécifique à Plane. Une exécution précédente utilisait le Deployment par défaut.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à appliquer. Lisez ce que le pod écrit localement :
 
@@ -645,38 +645,38 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'df -h / /mnt/nfs; ls /data 2>/de
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.volumes[*]}{.name}{"\n"}{end}'
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Aucune mise à jour.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 Résultat attendu : `/` est la superposition (overlay) du conteneur, `/mnt/nfs` le partage NFS (vide, Lab 13), pas de `/data`, et des volumes pour le partage NFS, les secrets synchronisés et la socket du proxy — aucun disque persistant. La conversion en StatefulSet et les vérifications des PVC font partie du code du socle, vérifié sur App_GKE.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - **Lire les vérifications sans les appliquer :** `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` entraîne l'échec du plan, et `stateful_pvc_mount_path = "/mnt/nfs"` avec NFS activé le fait également échouer (deux volumes sur un même chemin).
 - **Ce qu'un StatefulSet coûterait à Plane.** Basculer `workload_type` détruit le Deployment et crée un StatefulSet (entraînant une courte interruption), et chaque réplica obtient son propre disque, conservé même lorsque vous passez l'échelle à zéro — le tout pour aucune donnée que Plane n'y conserve.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Si vous essayez tout de même, configurez `stateful_pvc_storage_class = "rad-hdd-rwo"` (HDD) : la classe SSD par défaut consomme le quota régional réduit `SSD_TOTAL_GB`, et la suppression du StatefulSet **ne** supprime **pas** le PVC.
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un bogue du fournisseur) ; exécutez à nouveau **Update** sans modifier les paramètres.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 Rien à annuler.
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajoutez une surveillance synthétique et basée sur des métriques, et apprenez quels paramètres de sonde de ce groupe sont sans effet sur ce module.
 
 **Vous allez :** créer un test de disponibilité (uptime check) ciblant l'hôte `nip.io` · ajouter une règle d'alerte personnalisée · constater que `startup_probe_config` et `health_check_config` ne modifient rien ici.
 **Durée :** 20 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** le composant `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -687,7 +687,7 @@ Rien à annuler.
 
 **Quels paramètres de sonde sont actifs.** Sur ce module, les sondes du pod et la vérification de santé de la Gateway qui les reflète proviennent de `liveness_probe` et `startup_probe` via la configuration Plane — et sur ce module, ces deux variables sont rattachées au **Groupe 14** (Cloud Storage) dans le formulaire, et non à ce groupe ; vous les trouverez donc dans le Lab 14. `startup_probe_config` et `health_check_config` dans ce groupe ne sont **pas utilisées**, quelles que soient leurs descriptions ; les modifier applique le vert et ne change rien.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 uptime_check_config = {
@@ -706,11 +706,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour (Update)**. Un test de disponibilité et une règle d'alerte sont créés ; pas de redéploiement (rollout). ~3–5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -724,18 +724,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Définissez `health_check_config = { enabled = true, path = "/nope" }` et appliquez : les sondes du pod et la `HealthCheckPolicy` restent sur `/health` (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe.httpGet.path}'`).
   Remettez-les en place ensuite.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Un test de disponibilité n'est créé que lorsque l'point de terminaison possède un hôte public stable ; la Gateway de référence configurée avec `enable_custom_domain = true` remplit cette condition.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée.
 - `/health` prouve que Caddy et l'API répondent, mais pas que Celery beat ou `mq` fonctionnent ; les lignes de journal du planificateur (Tâche 4) en apportent la preuve.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/health" }
@@ -744,14 +744,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Lisez la chaîne `db-init` → `migrate` et le service complémentaire (sibling) `mq` fournis par le module, et ajoutez vos propres jobs, un CronJob et un service complémentaire sans les perdre.
 
 **Vous allez :** lire les jobs par défaut et le service du broker ; enchaîner un job à la suite de ces derniers ; ajouter un CronJob et l'exécuter à la demande ; ajouter un service complémentaire `nginx` à côté de `mq`.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -767,7 +767,7 @@ alert_policies      = []
 
 **Les jobs que vous transmettez s'exécutent en parallèle des deux éléments par défaut.** Le socle (foundation) fusionne les jobs par leur nom, de sorte qu'un job nommé `db-init` ou `migrate` remplace celui intégré. Un job `migrate` qui vous est propre nécessite également `secret_env_vars = { ADMIN_PASSWORD = "<admin_password_secret>" }`, sous peine de ne pas pouvoir créer le premier administrateur. Ne transmettez que votre propre job, comme indiqué ci-dessous. Sur GKE, `depends_on_jobs` ordonne la création du job ; seul `execute_on_apply = true` sur le prédécesseur oblige Terraform à attendre qu'il soit terminé.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 initialization_jobs = [
@@ -797,11 +797,11 @@ additional_services = [{
 
 Insérez vos valeurs `$SERVICE` et `$NS` dans l'URL du CronJob.
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour (Update)**. Nouveaux Jobs, un CronJob, un déploiement et un service pour `nginx`, ainsi qu'un redéploiement (rollout) du pod Plane (qui gagne `NGINX_URL`). ~8–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -820,20 +820,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $NGINX_URL'         # http:
 
 Attendu : `db-init`, `migrate` et `lab-after-migrate` se terminent tous, le journal `migrate` commençant par la ligne `migrate-only mode` du module ; `mq` toujours présent aux côtés de `nginx`. L'enregistrement précédent montre la chaîne par défaut s'achevant sur la configuration de référence ; le troisième job et les services complémentaires sont les vôtres.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle provoque l'échec de la planification (plan) en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 - `kubectl get deploy "$SERVICE-mq" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].env}'` montre que `RABBITMQ_DEFAULT_PASS` provient d'un Secret et non d'une valeur littérale.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Un job nommé `db-init` ou `migrate` dans `initialization_jobs` remplace celui intégré** (voir ci-dessus).
 - Le broker `mq` conserve ses files d'attente sur le disque temporaire du pod : un redémarrage de `mq` entraîne la perte des tâches en file d'attente (le fichier README du module répertorie les files d'attente durables comme une tâche future - TODO).
 - Les jobs ne sont recréés que lorsque leur définition ou leur script monté change ; un apply sans modification laisse les Jobs terminés tranquilles.
 - Supprimez les Jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 initialization_jobs = []      # the two default jobs stay
@@ -843,14 +843,14 @@ additional_services = []      # mq stays: it is the module's own
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, observer ce que cette fonctionnalité bloque ou non, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
 **Ce que vous allez faire :** activer Binary Authorization et consulter le paramètre du cluster ainsi que la stratégie du projet · constater que la stratégie par défaut ne bloque rien · parcourir les paramètres CI/CD et Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous possédez un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (Personal Access Token) (`repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -863,17 +863,17 @@ additional_services = []      # mq stays: it is the module's own
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la stratégie par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque le cluster les vérifie et que la stratégie du projet exige des attestation (attestations). Les deux sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update** (le formulaire met en garde : non modifiable sans risque). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La stratégie du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -888,7 +888,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la stratégie par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images sont refusées uniquement lorsque la stratégie du projet exige des attestations **et** que le cluster vérifie les images. Ces deux éléments sont configurés dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous configureriez :
 
@@ -901,17 +901,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Une stratégie qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestor (attestateur) de la stratégie, retours arrière compris. `Services_GCP` possède son propre attestateur, l'image de cette application est donc refusée tant que celui-ci ne l'a pas également signée. N'essayez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus liés à `image policy webhook`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - La stratégie Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé au moment du plan (plan) — les versions (releases) proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_binary_authorization = false
@@ -919,14 +919,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Constater que Plane n'écrit rien dans le partage NFS, et comprendre pourquoi le partage doit tout de même rester monté.
 
 **Ce que vous allez faire :** lister le partage vide · comparer `NFS_SERVER_IP` avec `REDIS_HOST` · lire la garde de plan (plan guard) qui lie Redis au NFS.
 **Temps :** 15 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -938,7 +938,7 @@ enable_binary_authorization = false
 
 **Pourquoi Plane utilise-t-il le NFS.** Plane ne stocke rien sur le partage : ses données se trouvent dans PostgreSQL et (une fois les téléversements configurés) dans le bucket `storage`. `enable_nfs` est activé car la machine virtuelle NFS exécute également le serveur Redis utilisé par Plane : `REDIS_HOST` nomme `NFS_SERVER_IP`. Une exécution précédente a montré que `/mnt/nfs` était monté (nfs4) et contenait **zéro** fichier, et a été conservé précisément pour cette raison. Un partage vide est ici attendu, ce n'est pas un gaspillage. `nfs_instance_name` et `nfs_instance_base_name` sélectionnent le serveur NFS ; laissez ces deux paramètres sur leurs valeurs par défaut sur un socle `Services_GCP`. Le NFS étant monté, le socle déduit la stratégie de déploiement `Recreate` (Lab 6).
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 Rien à appliquer. Lisez le partage et le câblage Redis :
 
@@ -950,35 +950,35 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" \
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.strategy.type}{"\n"}'                          # Recreate
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Aucune mise à jour.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 Attendu : un système de fichiers NFS à `/mnt/nfs` vide (ou presque) ; `REDIS_HOST` égal à `NFS_SERVER_IP` et à l'IP interne de la machine virtuelle NFS ; `Recreate`. Le montage et la découverte NFS font partie du code du socle, vérifiés sur Odoo_GKE ; le partage vide et l'égalité des IP correspondent à ce que montre l'historique précédent.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **La garde de plan (plan guard).** `enable_redis = true` sans `redis_host` et avec `enable_nfs = false` fait échouer le plan **uniquement lorsqu'aucun serveur NFS n'est détectable** ; si un serveur NFS `Services_GCP` est présent, le plan réussit. Pointez `redis_host` vers une instance Memorystore avant d'envisager de désactiver le NFS.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne désactivez pas `enable_nfs` pour "récupérer" le partage vide** tant que Redis dépend de la machine virtuelle NFS.
 - Si vous montez le partage ailleurs (`nfs_mount_path`), rien dans Plane n'en tient compte ; cela ne concerne que vos propres outils.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 Rien à annuler.
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** lire le câblage de stockage utilisé par le client S3 de Plane, ajouter un bucket et un point de montage GCS FUSE, et ajuster les sondes de santé (que ce module place dans ce groupe), qui pilotent également la vérification de santé de la Gateway.
 
 **Vous allez :** lire les paramètres du bucket de stockage et S3 · ajouter un bucket `assets` et le monter · écrire depuis le pod et le retrouver dans le bucket · allonger la sonde de démarrage et la relire.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | What it does |
 |---|---|---|---|
@@ -1001,7 +1001,7 @@ https://storage.googleapis.com`. Le module crée ce bucket (`public_access_preve
 **`liveness_probe` et `startup_probe` sont les paramètres des sondes de santé, et ils se trouvent dans ce grupo.**
 Ils atteignent le pod via la configuration de Plane, et le socle met en miroir `liveness_probe` dans le `HealthCheckPolicy` de la Gateway, qui attend un code 200 explicite. Les deux utilisent HTTP par défaut sur `/health` : démarrage après 30 s, toutes les 10 s, 30 échecs autorisés (environ cinq minutes et demie) ; vivacité toutes les 30 s, trois échecs. Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Trouvez d'abord l'utilisateur sous lequel l'application s'exécute ; le pilote GKE Fuse ne configure pas par défaut un propriétaire inscriptible pour un processus non root :
 
@@ -1025,11 +1025,11 @@ startup_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas modifiables en toute sécurité). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le montage. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1047,18 +1047,18 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 
 L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le conteneur — la dernière commande le prouve.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Lisez les paramètres S3 utilisés par Plane : `kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $AWS_S3_BUCKET_NAME $AWS_S3_ENDPOINT_URL'`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - `storage_buckets` n'est **pas** modifiable en toute sécurité et `force_destroy` a pour valeur par défaut `true` : supprimer une entrée que vous avez ajoutée supprime ce bucket **avec son contenu**. Le bucket `storage` appartient à la configuration de Plane et n'est pas affecté par cette liste — mais il est lui-même `force_destroy`, il est donc lié au déploiement (Tâche 6).
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Un chemin de vivacité qui répond par 3xx ou 204 satisfait kubelet mais laisse la Gateway renvoyer des erreurs 503. Conservez `/health`.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 gcs_volumes            = []
@@ -1074,14 +1074,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** trouver l'identité PostgreSQL de Plane, l'exposer sous des noms de variables d'environnement supplémentaires, et faire pivoter son mot de passe sans interrompre Plane.
 
 **Vous allez :** lire le nom de la base de données, l'utilisateur et l'hôte à l'intérieur du pod · ajouter des alias `LAB_DB_*` · activer la rotation automatique et exécuter une rotation de bout en bout.
 **Durée :** 40 min · **Coût :** faible (un job Cloud Run et un déclencheur Eventarc pour la rotation) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | What it does |
 |---|---|---|---|
@@ -1100,7 +1100,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 **Ce que fait réellement chaque paramètre ici.** Plane n'a besoin d'aucun alias : son script de démarrage construit `DATABASE_URL` (et les variables `POSTGRES_*`) à partir des éléments canoniques `DB_IP` ou `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` et `DB_PASSWORD`, avec `sslmode=disable` pour le conteneur secondaire (sidecar) du proxy sur `127.0.0.1` et `sslmode=require` pour tout autre hôte. Il compose `DATABASE_URL` uniquement lorsqu'il n'est pas défini, de sorte qu'un paramètre `DATABASE_URL` défini au Lab 5 l'emporte. Les cinq paramètres `db_*_env_var_name` ajoutent des copies supplémentaires sous d'autres noms pour les outils qui les attendent. `db_name` et `db_user` ne nomment rien : la base de données et l'utilisateur portent toujours le nom du service (les tirets deviennent des underscores). `enable_mysql_plugins` et `mysql_plugins` s'appliquent uniquement à MySQL ; Plane a besoin de PostgreSQL.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_auto_password_rotation  = true
@@ -1112,11 +1112,11 @@ db_password_env_var_name       = "LAB_DB_PASSWORD_ALIAS"
 db_name_env_var_name           = "LAB_DB_NAME_ALIAS"
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée le job de rotation `<service>-pw-rotator`, le déclencheur Eventarc `<service>-pw-rot-trigger`, et redémarre Plane avec les variables d'environnement d'alias. 8 à 15 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1149,27 +1149,27 @@ kubectl logs -n "$NS" "$WL" -c "$APP" --tail=100 | grep -i -E "password authenti
 
 Connectez-vous et ouvrez les tickets (issues) du projet de votre Tâche 2 — cela interroge la base de données.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `db_name = "labdb"` et appliquez : `kubectl exec … printenv DB_NAME` reste inchangé.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Redémarrage après une rotation.** Le pod en cours d'exécution conserve le mot de passe avec lequel il a démarré, de même que le `DATABASE_URL` construit par le script de démarrage à partir de celui-ci. Le job `migrate` de Plane lit également le mot de passe, attendez donc qu'une rotation soit terminée avant toute mise à jour qui réexécute des jobs.
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours d'exécution.** Cela écrit un nouveau mot de passe dans Secret Manager tandis que la base de données conserve l'ancien ; les connexions échouent jusqu'à ce que le job de base de données soit réexécuté (Tâche 3). La rotation est la méthode recommandée pour modifier le mot de passe.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 `enable_auto_password_rotation = false` (le job et le déclencheur sont supprimés ; le mot de passe actuel reste valide) et les cinq paramètres `db_*_env_var_name` ramenés à `""`.
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** planifier l'export de la base de données, effectuer une sauvegarde à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le planning du CronJob de sauvegarde et la rétention · lancer un export immédiat et retrouver le fichier dans le bucket de sauvegarde · voir quel fichier lit une restauration.
 **Durée :** 25 min · **Coût :** faible (stockage du bucket de sauvegarde) · **Prérequis / configuration externe :** aucun ; une restauration nécessite un dump personnel dans le bucket de sauvegardes.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1185,18 +1185,18 @@ Connectez-vous et ouvrez les tickets (issues) du projet de votre Tâche 2 — ce
 sans avoir préalablement téléchargé de dump produit un job d'import sans fichier à lire. La restauration n'a pas été exécutée
 sur ce module.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Le planning du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1210,11 +1210,11 @@ kubectl wait --for=condition=complete job/lab-export-now -n "$NS" --timeout=600s
 gcloud storage ls -l "gs://gcs-$SERVICE-backups/"            # a new timestamped export
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'injecte que dans une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Créez donc un deuxième déploiement avec un autre `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom de fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Le dump de la base de données n'inclut pas les pièces jointes : une fois les transferts configurés (Lab 5), ce sont
   des objets stockés dans `gs://gcs-$SERVICE-storage`. Copiez également ce bucket, depuis le même instantané.
@@ -1223,7 +1223,7 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"            # a new timestamped
 - Les files d'attente RabbitMQ ne sont pas sauvegardées : elles résident sur le disque temporaire du pod `mq`.
 - Supprimez votre Job manuel par la suite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1233,14 +1233,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre a de l'importance · les exécuter en tant qu'utilisateur de l'application · lire les logs du Job prouvant l'ordre d'exécution.
 **Durée :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (Étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à ce dernier.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1249,7 +1249,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécuter les scripts SQL personnalisés en tant qu'utilisateur root de la base de données au lieu de l'utilisateur de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1268,11 +1268,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1284,19 +1284,19 @@ kubectl logs -n "$NS" job/"$SERVICE"-custom-sql-scripts --all-containers
 kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLETIONS 1/1
 ```
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez un script quelconque pour que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent à quel moment le compte root est nécessaire.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les par `01-`, `02-`…
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fera ne rien trouver au Job.
 - Utilisez vos propres tables, et non celles de Plane : les migrations Django de Plane gèrent ce schéma, et une modification apportée
   à leurs tables peut faire échouer le `migrate` job suivant.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1308,7 +1308,7 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le mentionne également) : `g
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre la Gateway que la ligne de base exécute déjà, déplacer Plane vers votre propre domaine et voir comment l'URL publique de Plane s'y adapte.
 
@@ -1316,7 +1316,7 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le mentionne également) : `g
 les liens et CORS · (optionnellement) ajouter votre propre domaine et observer Plane basculer vers celui-ci.
 **Durée :** 40 min (l'émission du certificat représente la majeure partie) · **Coût :** la ligne de base paie déjà pour un équilibreur de charge applicatif externe global et une IP statique globale · **Prérequis / configuration externe :** aucun pour la lecture ; un domaine et la capacité à créer un enregistrement DNS `A` pour l'acheminement.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1346,12 +1346,12 @@ reserve_static_ip    = true
 
 Après l'apply, créez un enregistrement `A` pour `plane.<your-domain>` pointant vers l'IP de la Gateway.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update**. Un certificat pour votre domaine est ajouté à la carte de certificats, et le pod redémarre avec
 le nouveau `GKE_SERVICE_URL`. ~10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1370,7 +1370,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c "echo \$GKE_SERVICE_URL; tr '\0' 
 Attendu, d'après le code : les quatre valeurs nomment `plane.<your-domain>`. Connectez-vous ensuite sur
 `https://plane.<your-domain>/` dans un navigateur. Non testé sur ce module.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - **Confirmer l'absence de seconde porte.** `kubectl get svc "$SERVICE" -n "$NS"` indique `ClusterIP`
   sans IP externe tant que la Gateway est active.
@@ -1378,7 +1378,7 @@ Attendu, d'après le code : les quatre valeurs nomment `plane.<your-domain>`. Co
   Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat — et l'URL de Plane s'y conforme au prochain
   démarrage.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Utilisez la forme avec **tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points se résout également mais n'a pas de
   certificat, et ce n'est pas l'origine de Plane.
@@ -1389,7 +1389,7 @@ Attendu, d'après le code : les quatre valeurs nomment `plane.<your-domain>`. Co
   en HTTP pur (`reserve_static_ip = true` la maintient stable), et l'URL de Plane s'y adapte. Le HTTP pur
   transmet les mots de passe en clair ; à n'utiliser que dans un lab.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_custom_domain  = true
@@ -1399,14 +1399,14 @@ static_ip_name        = ""
 
 Supprimez tout enregistrement DNS que vous avez créé.
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes désignés, avant qu'quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée aboutir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est obsolète) ; la Gateway active (celle du Lab 19 `enable_custom_domain = true` ou du Lab 21 `enable_cloud_armor = true`) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe : les vérifications au moment du plan de l'étape 2 s'exécutent sans elle.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1416,13 +1416,13 @@ Supprimez tout enregistrement DNS que vous avez créé.
 | `iap_oauth_client_id` | `""` | Oui | ID client OAuth pour IAP. Requis lorsque enable_iap est défini à true. |
 | `iap_oauth_client_secret` | `""` | Oui | Secret client OAuth pour IAP. Requis lorsque enable_iap est défini à true. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs et services → Écran de consentement OAuth** : configurez-le (type *Interne* si votre projet se trouve dans une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **APIs et services → Identifiants → Créer des identifiants → ID client OAuth**, type **Application Web**. Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisée `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1437,7 +1437,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client et le secret : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et faites un **Update**. Environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1451,18 +1451,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous atteignez la page de connexion de Plane. Un utilisateur ne figurant pas sur la liste voit une page d'accès refusé d'IAP.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Les clients API utilisant un jeton Plane doivent désormais également passer par IAP ; prévoyez-le avant de l'activer sur une instance appelée par d'autres systèmes.
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est active, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de deuxième adresse (voir le lab 19 *Explore further*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée au moment du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_iap              = false
@@ -1479,14 +1479,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** Comprendre d'où provient le paramètre `REDIS_URL` de Plane et ce que fait le réglage `redis_auth`, et attacher un WAF Cloud Armor à la Gateway.
 
 **Vous allez :** lire les variables Redis injectées et l'URL que Plane compose · comprendre pourquoi un mot de passe Redis ne parvient pas jusqu'à Plane aujourd'hui · activer Cloud Armor et prouver que les sondes XSS et d'injection SQL sont bloquées.
 **Temps :** 35 min · **Coût :** une règle Cloud Armor · **Prérequis / configuration externe :** aucun (la VM NFS partagée héberge Redis en co-implantation ; la Gateway est déjà active).
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1507,7 +1507,7 @@ iap_support_email       = ""
 
 **Les paramètres Cloud Armor** se trouvent également dans ce groupe. `enable_cloud_armor` crée la règle propre au module, `<SERVICE>-waf-policy`, et l'attache au backend de la Gateway (`cloud_armor_policy_name` n'est pas appliqué) ; `admin_ip_ranges` liste les plages sources que la règle autorise toujours ; `enable_cdn` active Cloud CDN pour le backend (il ne peut pas être combiné avec IAP, Lab 20).
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_redis       = true
@@ -1515,11 +1515,11 @@ enable_cloud_armor = true
 admin_ip_ranges    = []                  # add "<your-ip>/32" to always allow yourself
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update**. La règle Cloud Armor est créée ou réutilisée et attachée au backend via `GCPBackendPolicy`. Environ 5 minutes ; les règles ont pris environ 7 minutes pour s'appliquer en périphérie lors du test de référence.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1538,17 +1538,17 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/health?id=1%27%20OR%20%271%27=%27
 | vide (par défaut) | `REDIS_HOST`, `REDIS_PORT`, `REDIS_URL` (sans mot de passe) — Plane utilise `REDIS_URL` |
 | défini | `REDIS_HOST`, `REDIS_PORT`, `REDIS_AUTH` provenant d'un Secret Kubernetes — **pas de `REDIS_URL`** ; le script de démarrage en compose une sans le mot de passe |
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Pointez `redis_host` vers l'adresse IP privée d'une instance Memorystore pour détacher Plane du Redis partagé de la VM NFS ; avec AUTH activé, passez l'URL `REDIS_URL` complète en tant que secret (voir ci-dessus).
 - Examinez les règles de la règle : `gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT"`.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Ne définissez pas `enable_redis = false` sans pointer vous-même `REDIS_URL` vers un autre endroit : Plane ne recevrait aucune URL Redis du socle.
 - Le WAF inspecte également les envois de formulaires (form posts) et les appels API ; un titre de problème (issue) ou un commentaire qui ressemble à du SQL ou à un script peut être bloqué avec le code 403.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_cloud_armor = false
@@ -1558,14 +1558,14 @@ redis_auth         = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module crée (ou, pour être franc, refuse de créer) un périmètre VPC Service Controls.
 
 **Ce que vous allez faire :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, l'auteur du déploiement a besoin du rôle d'administrateur d'Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'activation des journaux d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Modifiable en sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1575,7 +1575,7 @@ redis_auth         = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1586,11 +1586,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1605,17 +1605,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme indiquent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et violations en mode simulation sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation, examinez une journée de journaux de violation avant même de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation peut interrompre simultanément les pulls d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_audit_logging = false
@@ -1624,7 +1624,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter la charge de travail** — contrôleur, pods, autoscaler, budget de perturbation et volumes :
 
@@ -1672,7 +1672,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1705,7 +1705,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les types d'erreurs observés lorsque ce module a été testé groupe par groupe sur un projet en direct.
 
@@ -1732,7 +1732,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD « oublie » le déploiement). Cela supprime tout ce que le module a créé : la charge de travail Kubernetes et l'espace de noms, la base de données et l'utilisateur, les secrets Secret Manager, les buckets GCS, les jobs Kubernetes, la Gateway et les IP statiques, la politique Cloud Armor et les objets de surveillance. Les ressources détenues par **Services_GCP** (le VPC, le cluster GKE, le Cloud SQL partagé, le serveur NFS, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1817,7 +1817,7 @@ Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les défin
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré. Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Yes | Budget de temps (wall-clock budget) pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, donc le premier job après une période d'inactivité attend qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives backoff_limit. Déclaré ici pour refléter le module socle (Foundation) ; main.tf ne le transmet pas, donc la propre valeur par défaut d'App_GKE s'applique - le même schéma inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

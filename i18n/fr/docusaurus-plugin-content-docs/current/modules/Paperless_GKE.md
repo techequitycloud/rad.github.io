@@ -140,7 +140,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 
 ---
 
-## How Paperless GKE Relates to App GKE {#how-paperless-gke-relates-to-app-gke}
+## Lien entre Paperless GKE et App GKE {#how-paperless-gke-relates-to-app-gke}
 
 `Paperless GKE` transmet toutes les variables à `App GKE` et ajoute un sous-module `Paperless Common` qui fournit des valeurs par défaut et une configuration d'application spécifiques à Paperless-ngx. Les principaux effets sont les suivants :
 

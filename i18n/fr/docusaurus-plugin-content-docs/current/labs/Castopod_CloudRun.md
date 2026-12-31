@@ -78,7 +78,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update with advanced mode.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les saisies selon les noms du lab, puis validez. L'update exécute le même pipeline plan/apply que le premier déploiement, avec des logs en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms des champs correspondent aux noms des variables.
 - **Update-safe vs not.** Les champs signalés comme update-safe (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -89,7 +89,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `DB_SECRET`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Castopod (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut, et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous fournissez, terminez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -117,7 +117,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant de locataire (tenant) utilisé pour le nommage des ressources. Partagé par tous les modules déployés pour le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex., prod, dev, t1) — la limite est imposée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée en secours lorsque la découverte réseau ne parvient pas à déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond et trouvez l'URL que Castopod utilise pour ses propres liens :
 
@@ -154,16 +154,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter Castopod avec son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · faire basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — le seul rôle de propriétaire (Owner) d'un projet ne suffit pas à l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -173,7 +173,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (IAM deny policy) permet uniquement à son propre compte de service et aux administrateurs de barrière (fence_administrators) d'y accéder, de sorte que le compte partagé du locataire perd son accès à l'échelle du projet sur ces éléments. Nécessite dedicated_service_account_id. L'utilisateur qui déploie a besoin des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes qui peuvent toujours accéder aux ressources protégées de cette application lorsque fence_enabled est activé : quiconque la déploie, et les administrateurs de secours (break-glass). (par ex., ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -183,11 +183,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -213,20 +213,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # the same status as in Task 2
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du locataire : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet pour tous les secrets de toutes les applications du locataire ; le compte dédié est limité aux secrets de cette application, ce qui l'empêche de lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour observer l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Fence (visite guidée en lecture seule si vous ne disposez pas des rôles au niveau de l'organisation).** Avec `fence_enabled = true`, le plan commence par sonder les autorisations de l'identité qui effectue le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est absent, **l'opération échoue au moment du plan** avec un message nommant l'autorisation manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application ainsi qu'une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne chaque job ainsi que le service ; effectuez cette opération pendant une période calme. Vider ce champ replace Castopod sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (le compte est propre à l'application) ; le compte partagé du locataire ne l'est pas.
 - `support_users` correspondent à de véritables attributions IAM sur le projet, et non pas de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -239,14 +239,14 @@ La réversion du compte crée une nouvelle révision s'exécutant sous l'identit
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de Castopod, tracer un changement de version jusqu'à une nouvelle image et une nouvelle révision, et savoir quels paramètres de ce groupe n'ont aucun effet.
 
 **Vous allez :** définir le nom d'affichage · épingler `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer que les limites PHP et `description` ne sont pas appliquées.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** le composant `support_users` du lab 2 permet d'exister au tableau de bord de surveillance, c'est là que le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'il fait |
 |---|---|---|---|
@@ -266,18 +266,18 @@ La réversion du compte crée une nouvelle révision s'exécutant sous l'identit
 - `description` n'est **pas utilisé** : la configuration de Castopod ne définit aucune description pour le service.
 - `php_memory_limit`, `upload_max_filesize` et `post_max_size` définissent les limites PHP dans le conteneur. Le plan refuse un `upload_max_filesize` supérieur à `post_max_size`. Sur Cloud Run, Google refuse toute requête supérieure à 32 Mo, peu importe ce que disent ces paramètres.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Castopod (lab)"          # free text, safe to change any time
 application_version = "<a Castopod release>"    # a castopod/castopod tag; was "latest" (= 1.15.5)
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Le changement de version exécute Cloud Build (environ 5 minutes) et crée une nouvelle révision ; lors de son premier démarrage, le point d'entrée exécute les éventuelles nouvelles migrations Castopod. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -292,17 +292,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendez-vous à une nouvelle image, une nouvelle révision à 100 % et au renommage du tableau de bord (lorsque le paramètre `support_users` du lab 2 est défini). Vos podcasts sont toujours là : les lignes se trouvent dans Cloud SQL et les médias sur NFS.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `upload_max_filesize = "256M"` avec `post_max_size = "64M"` et lisez l'erreur au moment du plan.
 - Avec des valeurs valides (`"256M"` pour les deux), faites un apply et vérifiez l'environnement de la révision : `PHP_UPLOAD_MAX_FILE_SIZE` et `PHP_POST_MAX_SIZE` les contiennent.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans chaque nom de ressource ; une modification crée un nouveau service, une nouvelle base de données, un nouveau répertoire NFS et de nouveaux secrets, tout en abandonnant les anciens.
 - Les migrations de Castopod ne se font pas en sens inverse ; effectuez une sauvegarde (lab 7) avant de modifier la version.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "Castopod"
@@ -313,14 +313,14 @@ Le retour à `latest` déclenche un autre build.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Castopod, supprimer les démarrages à froid pour les auditeurs et déployer en toute sécurité avec le fractionnement du trafic.
 
 **Vous allez :** augmenter le CPU et la mémoire · conserver une instance active · étiqueter et répartir le trafic entre les révisions · voir quels champs d'exécution sont actifs.
 **Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance facturée en continu · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'il fait |
 |---|---|---|---|
@@ -346,7 +346,7 @@ Le retour à `latest` déclenche un autre build.
 
 **Remarques spécifiques au module.** `container_port` doit rester `8080`, là où l'image Castopod dessert les requêtes. Conservez `container_image_source = "custom"` : le point d'entrée du module est celui qui écrit les paramètres de base de données dans le fichier `.env` de Castopod. `enable_cloudsql_volume` est défini à `false` à des fins spécifiques — le client MySQL de Castopod se connecte via TCP à l'adresse IP privée de l'instance. `max_instance_count = 1` est la valeur par défaut car le cache de fichiers de Castopod est propre à chaque instance.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit          = "2000m"
@@ -356,11 +356,11 @@ timeout_seconds    = 600       # long media uploads
 service_labels     = { tier = "podcasts" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à la création d'une nouvelle révision. Durée : environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -371,7 +371,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '1'`, `timeoutSeconds: 600` et votre label.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / déploiement canari.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente tout en maintenant 90 % sur la précédente :
 
@@ -385,12 +385,12 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '1
   Vérifiez avec `--format="yaml(status.traffic)"`. Castopod génère ses liens à partir de `CP_BASEURL`, de sorte que les pages ouvertes via l'URL d'un tag renvoient vers l'URL principale.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - L'augmentation de `max_instance_count` au-delà de 1 n'a pas été testée sur ce module : chaque instance conserve son propre cache de fichiers (`CP_CACHE_HANDLER=file`).
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du lab 14.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit          = "1000m"
@@ -401,14 +401,14 @@ traffic_split      = []
 service_labels     = {}
 ```
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Castopod et exiger une connexion Google avant quiconque ne puisse voir Castopod.
 
 **Vous allez :** restreindre l'accès entrant (ingress) et observer la distincte erreur 404 · choisir un mode d'accès sortant (egress) · lire (ou appliquer) IAP et voir les barrières de sécurité au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -418,7 +418,7 @@ service_labels     = {}
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs individuels ou comptes de service autorisés à accéder à l'application via IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'user:email@example.com' ou 'serviceAccount:sa@project.iam.gserviceaccount.com'. Les utilisateurs doivent posséder un compte Google. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder à l'application via IAP. S'applique uniquement lorsque enable_iap est défini sur true. Utilisez le format 'group:name@example.com'. Préféré aux utilisateurs individuels pour la gestion des accès au niveau de l'équipe. Au moins l'un des paramètres iap_authorized_users ou iap_authorized_groups doit être spécifié lorsque IAP est activé. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'accès entrant (aucun prérequis externe) :
 
@@ -427,11 +427,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Aucune nouvelle modification de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -444,7 +444,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` répond comme il l'a fait à la tâche 2.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -462,14 +462,14 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/` r
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Castopod (SMTP, fediverse)
   via Cloud NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = accès entrant interne ; la page `Error 404 (Not Found)!!1` de Google = permission invoker manquante ; la page 404 propre à Castopod = chemin incorrect.
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec le paramètre `enable_cdn` du Lab 10.
 - IAP ajoute une connexion en amont de Castopod ; Castopod nécessite toujours sa propre connexion en aval.
 - **IAP bloque également les flux publics et les téléchargements d'épisodes.** Les applications de podcast ne peuvent pas passer une authentification Google, l'IAP convient donc à une instance privée ou de pré-production (staging), et non à un podcast public.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -483,14 +483,14 @@ La désactivation d'IAP restaure la liaison invoker publique.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · voir une variable en clair nommée comme un identifiant être convertie en secret · ajouter une annotation de service personnalisée et des étiquettes (labels) de service.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -500,7 +500,7 @@ La désactivation d'IAP restaure la liaison invoker publique.
 | `secret_propagation_delay` | `30` | Yes | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de procéder aux opérations dépendantes. Permet à la réplication globale de Secret Manager de se terminer avant que l'application n'essaie de lire la valeur du secret. À augmenter si les déploiements échouent avec des erreurs de secret introuvable. Plage valide : 0 à 300. (par ex., 30) |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation pour les secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est due. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez sur null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours, '7776000s' pour 90 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les stratégies d'organisation restreignant l'emplacement) :
 
@@ -522,11 +522,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets, et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -551,32 +551,32 @@ Castopod ignore les variables `LAB_*` et `API_KEY` ; elles illustrent uniquement
 
 La valeur de `LAB_PASSWORD` n'apparait plus nulle part dans la description du service — seule une référence secrète y figure — pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'erreur — les secrets référencés doivent exister avant le déploiement.
 - Changez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le paramètre `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, puis appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes MySQL, en lancer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le planning et la durée de rétention des sauvegardes · exécuter un export à la demande et retrouver le fichier · voir quel fichier une restauration lit réellement.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage dans un bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -589,18 +589,18 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 **`backup_uri` est inutilisé.** L'import lit le fichier nommé dans `backup_file` dans le formulaire (par défaut `backup.sql`) depuis `gs://gcs-$SERVICE-backups/` ; rien ne prépare ce fichier pour Castopod, vous devez donc d'abord importer votre dump sous ce nom (voir *Explore further*). L'export couvre **uniquement la base de données** : les fichiers audio des épisodes et les visuels se trouvent sur le partage NFS (Lab 11), et non dans le dump.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Wordpress_CloudRun`* ([lab WordPress](Wordpress_CloudRun.md)), le module de référence MySQL, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -614,18 +614,18 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives dans `backups/` plus anciennes que cette période et conserve les trois plus récentes), ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes après l'export.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclenchez plutôt le chemin planifié : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration via le module (non exécuté sur ce module).** Importez un dump MySQL comme `gs://gcs-$SERVICE-backups/backup.sql`, puis définissez `enable_backup_import = true` (avec `backup_source = "gcs"`, `backup_format = "sql"`) et appliquez ; remettez-le à `false` par la suite. Le même fichier n'est pas restauré deux fois : une note dans le bucket de sauvegardes l'en empêche. La restauration écrase la base de données en cours d'exécution.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un import ne remplace jamais de lui-même les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Restaurez les données dans un nouveau site. Pour remplacer intentionnellement les données, accordez l'autorisation ponctuelle nommée par l'erreur ; tout ce qui a été enregistré depuis la sauvegarde sera alors perdu. Le même fichier n'est pas restauré deux fois : une note dans le bucket de sauvegardes l'en empêche. Définissez `enable_backup_import = false` une fois la restauration effectuée.
 - Une restauration de base de données sans les médias correspondants sur le NFS laissera des épisodes dont les fichiers sont manquants.
 - Activer `enable_backup_import` sans avoir préalablement importé `backup.sql` donne lieu à un job d'import sans aucun fichier à lire.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -634,14 +634,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer l'autorisation binaire pour le service, voir ce qu'elle fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et relire le paramètre depuis le service et ses dépendances · voir une vérification au moment du plan sur les bascules Cloud Deploy · *(external)* connecter un dépôt GitHub et lancer un build sur un push · *(external)* promouvoir une release de dev vers staging, puis prod.
 **Durée :** 20 min (autorisation binaire) / 40 min ou plus (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (scopes `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. L'autorisation binaire ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -654,7 +654,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. Chaque étape crée une cible Cloud Deploy et un service Cloud Run associé. Les noms des étapes deviennent des noms de profil Skaffold et doivent être uniques. Définissez require_approval = true pour imposer une validation manuelle avant la promotion. Utilisé uniquement lorsque enable_cloud_deploy est défini sur true. Pipeline par défaut : dev → staging → prod (prod nécessite une approbation). Exemple : [&#123; name = "dev", require_approval = false, auto_promote = true }, &#123; name = "prod", require_approval = true }]. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique d'autorisation binaire du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Autorisation binaire (sans configuration externe) :
 
@@ -671,11 +671,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique d'autorisation binaire et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code Socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -699,18 +699,18 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre locataire et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Gardiens (Guard rails).** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : tous deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des différentes étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela est défini dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, y compris pour les retours arrière.
 - Cloud Deploy constitue un **deuxième chemin d'exécution** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement pré-construit Cloud Deploy met en miroir son image de la même manière que le chemin direct.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
@@ -870,7 +870,7 @@ Le rétablissement supprime l'équilibreur de charge, la politique, le certifica
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** prouver que le répertoire de médias de Castopod se trouve sur le partage NFS et survit à une nouvelle révision, et découvrir à quoi servent (et ne servent pas) les buckets du module.
 
@@ -1006,7 +1006,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le mécanisme 
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajoutez vos propres jobs uniques et récurrents autour de Castopod en plus du job intégré `db-init` du module.
 
@@ -1014,7 +1014,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le mécanisme 
 signale la taille du répertoire media · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1024,7 +1024,7 @@ signale la taille du répertoire media · exécuter le job planifié à la deman
 Le seul job par défaut du module est `db-init`, qui crée la base de données MySQL et l'utilisateur ; les
 propres migrations de Castopod s'exécutent dans le point d'entrée au démarrage du service, et non dans un job.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1043,12 +1043,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-media-size` et son déclencheur scheduler, puis exécute la
 chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1066,7 +1066,7 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-media-size\"" --project
 Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne, et l'exécution cron manuelle liste les dossiers
 media de Castopod depuis le partage NFS.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **en même temps que** le job intégré `db-init`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
 - `script_path` est relatif au répertoire du module, tel qu'indiqué.
@@ -1074,7 +1074,7 @@ media de Castopod depuis le partage NFS.
   emplacement `nfs_mount_path` que le service.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512 Mio.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1083,7 +1083,7 @@ cron_jobs           = []
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre comment les sondes de Castopod sont configurées, obtenir un test de disponibilité qui vous envoie une alerte, et ajouter votre propre alerte de métrique.
 
@@ -1093,7 +1093,7 @@ ajouter une alerte de volume de requêtes.
 `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et
 `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1109,7 +1109,7 @@ sonde de vivacité est HTTP `/` avec un délai initial de 300 secondes, un déla
 période de 60 secondes. La description de la variable indique que `/` renvoie 200 une fois que Castopod a démarré ; ce lab
 ne cite aucune mesure de cette valeur.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1124,12 +1124,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (quand `support_users` est défini) et votre politique d'alerte.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécute sur ce module.
 
@@ -1146,16 +1146,16 @@ disponibilité `$SERVICE-uptime-check` sur `/` et une politique `$SERVICE-castop
 test dans **Monitoring → Uptime checks** pendant quelques minutes : si `/` ne répond pas 200, il échoue,
 et le test nécessite un chemin qui y parvient.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `min_instance_count = 0` et réappliquez (apply) : le test de disponibilité est supprimé — un test ciblant un service à mise à l'échelle à zéro (scale-to-zero) indique soit qu'il est hors ligne pendant qu'il dort, soit le maintient éveillé.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne raccourcissez pas le délai initial de la sonde de vivacité : lors d'un premier démarrage, les migrations s'exécutent avant que le serveur web n'écoute, et un échec précoce de la vivacité redémarre le conteneur en plein milieu de la migration.
 - Ne pointez pas un test de disponibilité vers `/healthz` : l'interface front-end de Cloud Run répond elle-même à ce chemin.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1163,14 +1163,14 @@ alert_policies      = []
 min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 ```
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir quelles variables Redis parviennent à la révision de Castopod, et pourquoi elles ne modifient pas le cache de Castopod.
 
 **Vous allez :** activer Redis et lire les variables `REDIS_*` de la révision · confirmer le gestionnaire de cache.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** `enable_nfs = true` (la valeur par défaut) ou `redis_host`, car l'hôte Redis par défaut est le serveur NFS.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1182,17 +1182,17 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 **Ce que Castopod fait avec Redis ici : rien.** La configuration de Castopod définit toujours
 `CP_CACHE_HANDLER=file`, de sorte que Castopod conserve son cache de fichiers peu importe ce que dit ce groupe. Activer Redis ajoute `REDIS_HOST`/`REDIS_PORT` (ainsi que `REDIS_URL` ou `REDIS_AUTH` du socle) à la révision, que Castopod ne lit pas. L'affirmation de la description de la variable selon laquelle cela active un cache d'objets n'est pas confirmée par le code.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Une nouvelle révision. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1204,7 +1204,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 Attendez-vous à voir `REDIS_HOST` (l'IP du serveur NFS), `REDIS_PORT` `6379`, et `CP_CACHE_HANDLER` toujours
 `file`.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1212,14 +1212,14 @@ enable_redis = false
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20–30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1229,7 +1229,7 @@ enable_redis = false
 | `organization_id` | `""` | Oui | ID d'organisation numérique ; requis pour les projets nichés dans des dossiers. |
 | `enable_audit_logging` | `false` | **Non** | Active Cloud Audit Logs en mode détaillé pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de ADMIN_WRITE par défaut. Recommandé pour les environnements sensibles en matière de conformité. Augmente le volume des logs et les coûts de stockage Cloud Logging associés. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1240,11 +1240,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour** (~3–5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le log affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1267,16 +1267,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que lorsque la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP est absente des niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer les administrateurs hors de la console.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1286,7 +1286,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision immuable ; le trafic bascule vers la plus récente et saine) :
 
@@ -1317,7 +1317,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis la CLI ou l'Explorateur de journaux (Logs Explorer) :
 
@@ -1338,7 +1338,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance les plus probables. Ce sont des diagnostics au niveau de la plateforme qui ne changent pas selon la charge de travail déployée dans le conteneur.
 
@@ -1368,7 +1368,7 @@ Consultez la section *Pièges de configuration* (Configuration Pitfalls) du guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Déploiements (Deployments)**, ouvrez le déploiement et cliquez sur l'icône de **Corbeille** (**Supprimer** / **Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purger** (**Purge**, depuis la même boîte de dialogue de suppression) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD « oublie » le déploiement). Cela supprime tout ce que le module a créé : le service Cloud Run, la base de données et l'utilisateur de l'application, les secrets Secret Manager, les buckets GCS, les jobs Cloud Run et les images Artifact Registry. Les ressources possédées par **Services_GCP** (le VPC, le service Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1387,7 +1387,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Castopod-specific notes for Tasks 3–6 {#castopod-specific-notes-for-tasks-36}
+### Notes propres à Castopod pour les tâches 3 à 6 {#castopod-specific-notes-for-tasks-36}
 
 - **Le conteneur s'arrête avec `[admin-first] ERROR`.** Le point d'entrée (entrypoint) n'a pas pu s'assurer que le site dispose d'un administrateur, ou n'a pas pu fermer les pages d'installation, et n'ouvre donc pas le site. La raison se trouve dans les lignes de journal situées juste au-dessus, généralement liées à la connexion à la base de données.
 - **Mise à niveau de Castopod.** Épinglez `application_version` à une version (Lab 3). L'image est reconstruite et le point d'entrée exécute `php spark migrate --all` lors du premier démarrage de la nouvelle révision. Effectuez d'abord une sauvegarde (Lab 7) et conservez les médias NFS avec celle-ci.
@@ -1396,7 +1396,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Les liens pointent vers le mauvais hôte.** Castopod génère les liens à partir de `CP_BASEURL` (Task 2, étape 1).
 - **Suppression (Tear-down).** La suppression du déploiement supprime la base de données Castopod ainsi que le répertoire NFS du service : tous les podcasts, épisodes et fichiers importés seront perdus. Exportez d'abord (Lab 7) et copiez les médias hors du partage si vous pensez en avoir besoin.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais dans le formulaire ; elles sont définies par la plateforme.
 

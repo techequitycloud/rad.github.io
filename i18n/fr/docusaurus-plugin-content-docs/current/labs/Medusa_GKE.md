@@ -9,7 +9,7 @@ description: "Lab pratique : déployer Medusa sur GKE Autopilot dans votre propr
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/Medusa_GKE)**
 
-## Overview {#overview}
+## Vue d'ensemble {#overview}
 
 **Temps estimé :** 60 à 90 minutes — c'est l'un des labs les plus longs de ce catalogue. Contrairement à presque tous les autres modules d'application ici, `Medusa_GKE` build son image de conteneur **depuis les sources** (il n'existe pas d'image Docker Medusa officielle) et exécute une chaîne d'initialisation en **quatre étapes** au lieu du job unique ou double habituel. Ces deux éléments ajoutent un temps réel et observable à un premier déploiement, en plus du provisionnement normal de Cloud SQL.
 
@@ -17,7 +17,7 @@ Medusa est une plateforme e-commerce open source headless — orientée API, off
 
 Le lab se concentre sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur les fonctionnalités e-commerce de Medusa. Pour la liste complète des services provisionnés et chaque paramètre de configuration (organisé par groupe), consultez le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Medusa_GKE) — ce lab évite délibérément de dupliquer ces détails afin de rester exact au fil du temps.
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -28,7 +28,7 @@ Le lab se concentre sur l'exploitation du **module GKE et de la plateforme Googl
 - Diagnostiquer et résoudre les problèmes de déploiement et d'exécution les plus courants, y compris les échecs de **build** d'image — un type de panne auquel ce module est particulièrement exposé.
 - Supprimer proprement le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -48,7 +48,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 1 — Deploy the module [Automated] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Medusa (GKE)** dans la liste **Platform Modules**, choisissez **Configuration Form** sous *How would you like to configure this deployment ?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur), définissez `project_id` et examinez les paramètres. Configurez uniquement ce dont vous avez besoin — le [Guide de configuration](https://docs.radmodules.dev/docs/modules/Medusa_GKE) documente chaque paramètre par groupe, avec ses valeurs par défaut. Cliquez sur **Deploy Module**, examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** lorsqu'elle apparaît et cliquez sur **Submit** (si la boîte de dialogue ajoute ensuite une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**), ce qui ouvre la page d'état du déploiement avec les logs en temps réel.
 
@@ -72,7 +72,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 2 — Access & verify [Manual] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
 
 1. Confirmez que la charge de travail est en cours d'exécution et trouvez son adresse :
 
@@ -109,7 +109,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez la charge de travail** — déploiement et pods :
 
@@ -149,7 +149,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'explorateur de logs (Logs Explorer) :
 
@@ -165,7 +165,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les types de pannes que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec les versions de Medusa.
 
@@ -193,15 +193,15 @@ Consultez la section *Configuration Pitfalls* du Guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail et l'espace de noms Kubernetes, la base de données Cloud SQL, les secrets Secret Manager, les images Artifact Registry et le bucket de stockage contenant chaque photo de produit qui y a été téléchargée. Copiez d'abord les images si vous souhaitez les conserver. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
-| Task | Type | Outcome |
+| Tâche | Type | Résultat |
 |---|---|---|
 | 1 — Deploy | Automated | Le module build l'image Medusa à partir des sources (~10 min), se déploie sur GKE Autopilot avec Cloud SQL (PostgreSQL 15), des secrets, et exécute la chaîne d'init en quatre étapes (~30-45+ min au total) |
 | 2 — Access & verify | Manual | Connexion au cluster ; le test de santé réussit ; récupération des identifiants admin créés automatiquement depuis Secret Manager ; connexion à l'interface d'administration intégrée sur `/app` ; exploration des produits de démo préremplis |

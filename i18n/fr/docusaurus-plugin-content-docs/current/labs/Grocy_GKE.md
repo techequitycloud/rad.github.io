@@ -113,7 +113,7 @@ Exécutez à nouveau le bloc de nom dérivé après la tâche 1, une fois que l'
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -155,7 +155,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez accorder le rôle de Propriétaire au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe (par ex. 'my-project-123'). |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Accessibilité.** Grocy ne possède pas d'endpoint de santé dédié. Sa page de connexion est publique :
 
@@ -210,23 +210,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet Google Cloud, aux alertes de surveillance et aux notifications (par ex., ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés fusionnés avec les libellés de chaque ressource (aux côtés des propres libellés `application`, `deployment`, `tenant`, `managed-by`, `module` du module). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -236,11 +236,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -262,17 +262,17 @@ Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notifi
 
 *Vérifié sur `App_GKE`, Groupe 2 ; non rejoué sur Grocy.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/login" >/dev/null; done`) pour voir les panneaux de requêtes et de processeur bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -283,14 +283,14 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et découvrir où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** Le `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -299,18 +299,18 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif du déploiement Grocy. Alimente la description de la charge de travail GKE et la documentation de la plateforme. (ex. : 'Grocy pour la gestion des courses ménagères et des corvées') |
 | `application_display_name` | `"Grocy"` | Oui | Nom d'application lisible par l'homme à des fins d'affichage. (ex. : "Grocy") |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Lab Grocy"                 # shows up in the dashboard title
 description              = "Grocy lab deployment"      # the foundation's application description
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Lab Grocy"
@@ -319,17 +319,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 *Vérifié sur `App_GKE`, Groupe 3 ; non rejoué sur Grocy.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Montée de version :** définissez `application_version` sur un autre tag Grocy LinuxServer (`vX.Y.Z-lsNNN` ; vérifiez d'abord qu'il existe sur `lscr.io/linuxserver/grocy` — le build échoue en cas de tag manquant ; `latest` est épinglé à `v4.6.0-ls333` par le module). Grocy migre `grocy.db` au prochain démarrage, effectuez donc d'abord une capture instantanée du disque (Lab 17). Surveillez **Cloud Build → History** pour un nouveau build, puis confirmez le nouveau tag : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, de sorte qu'une image reconstruite sous un tag réutilisé est tout de même récupérée.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Une montée de version reconstruit l'image — cela teste Cloud Build autant que le module. Si le build échoue, la charge de travail conserve l'image précédente.
 - Grocy est un StatefulSet à réplica unique, de sorte qu'un déploiement de version entraîne une brève interruption pendant que `$SERVICE-0` est arrêté et remplacé.
 - Le formulaire de Grocy comporte `description` plutôt que `application_description` ; `description` est ce qui atteint le socle. Aucun des deux ne modifie le nom d'une ressource.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Grocy"
@@ -339,14 +339,14 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** comprendre pourquoi Grocy exécute exactement un réplica, quels champs de dimensionnement sur son formulaire sont dynamiques, et quels paramètres d'exécution prennent effet uniquement à la création.
 
 **Vous allez :** lire les paramètres de réplicas et de ressources sur le pod en cours d'exécution · modifier `cpu_limit` et voir le pod remplacé · définir le délai d'attente de l'équilibreur de charge · voir l'option VPA.
 **Durée :** 20 min · **Coût :** le pod plus grand est facturé pour sa taille jusqu'à ce que vous reveniez en arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -371,18 +371,18 @@ verraient des données différentes selon le pod qui répond. Conservez `min_ins
 `cloud_sql_proxy_version`
 et `enable_cloudsql_volume` concernent une base de données que Grocy ne possède pas — désactivez le proxy.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 timeout_seconds = 600        # load-balancer backend timeout
 cpu_limit       = "2000m"    # the pod is replaced with this size (see Verify)
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. La politique backend de la Gateway est mise à jour et le pod est remplacé par la nouvelle taille : l'ancien pod s'arrête avant que le nouveau ne démarre, prévoyez donc une courte interruption. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o custom-columns=\
@@ -396,21 +396,21 @@ kubectl get hpa -n "$NS"                     # min 1, max 1
 délai d'attente (timeout) du backend est vérifié sur
 `App_GKE` (Groupe 4).*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la garde du plan (plan guard) :** définissez `enable_vertical_pod_autoscaling = true`. Avec
   `min_instance_count = 1`, cela s'applique : `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa` et le HPA
   est supprimé. Avec un seul réplica, les recommandations du VPA constituent le résultat utile ; lisez-les
   avec `kubectl describe vpa -n "$NS"`.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **N'augmentez pas `max_instance_count` au-delà de 1.** Chaque pod supplémentaire obtient son propre disque et sa propre base de données.
 - `service_annotations` et `service_labels` ne sont applicables qu'à **la création** sur un
   StatefulSet : apply réussi, aucun diff, aucun changement.
 - Sur Autopilot, vous payez pour les **requêtes**. Laisser les requêtes non définies les rend égales aux limites.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 timeout_seconds                 = 300
@@ -420,14 +420,14 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement simples · observer une valeur nommée comme un token devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -437,7 +437,7 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de poursuivre les opérations dépendantes. (par ex., 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Planning de rotation des secrets. (par ex., '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -460,11 +460,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -488,12 +488,12 @@ Un pod qui est `2/2 Running` constitue en soi une preuve ici : un `secretKeyRef`
 
 *Vérifié sur `App_GKE`, Groupe 5 ; non réexécuté sur Grocy.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue environ toutes les **120 s**, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double soulignement (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - **`PUID`, `PGID` et `TZ` ne peuvent pas être surchargés ici :** la configuration de Grocy les ajoute après vos valeurs, de sorte que `TZ = "Europe/London"` est remplacé par `Etc/UTC`. Le fuseau horaire et la culture propres à Grocy sont définis dans son interface utilisateur (**Settings**). *Code uniquement.*
@@ -501,7 +501,7 @@ Un pod qui est `2/2 Running` constitue en soi une preuve ici : un `secretKeyRef`
 - `secret_rotation_period` ne fait aucune rotation — il planifie uniquement des notifications.
 - Les valeurs mises à jour atteignent le Secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'en cas de redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -513,14 +513,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** façonner la manière dont Grocy est exposé au sein du cluster et dont il se déploie, et isoler l'espace de noms avec une NetworkPolicy sans couper le trafic réel.
 
 **Vous allez :** définir le délai de grâce (grace period) et le délai d'expiration du déploiement (rollout timeout) · activer la segmentation réseau et prouver que Grocy dessert toujours le trafic via la Gateway · apprendre quels paramètres de ce groupe ne modifient rien lorsque la Gateway est active.
 **Temps :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** le service mesh nécessite Cloud Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD ; les CIDR `prereq_*` s'appliquent uniquement à un cluster intégré (et non au chemin du socle de ce lab).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -541,7 +541,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 **Ce qui s'applique ici.** Grocy ne nécessite aucune connexion sortante pour fonctionner : ni base de données, ni Redis. Le module définit par défaut `termination_grace_period_seconds` à 60 afin que Grocy puisse terminer les écritures SQLite lors de l'arrêt. `service_type` ne s'applique pas lorsque la passerelle (Gateway) est activée (le Service est `ClusterIP`). `deployment_strategy` ne s'applique qu'aux Deployments ; Grocy est un StatefulSet. (Sa description indique qu'il n'est jamais référencé ; le socle le lit tout de même pour les Deployments.) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 termination_grace_period_seconds = 90
@@ -549,11 +549,11 @@ deployment_timeout               = 2400
 enable_network_segmentation      = true    # default-deny with explicit allow rules
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour** (attention : `enable_network_segmentation` ne gère pas la mise à jour en place). Un objet NetworkPolicy est créé et la modification du modèle de pod remplace `$SERVICE-0`. Environ 5 minutes. |
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"                                  # <PREFIX>-namespace-isolation
@@ -566,18 +566,18 @@ curl -s "$URL/login" | grep -o '<title>[^<]*</title>'               # <title>Log
 
 Le NetworkPolicy autorise l'équilibreur de charge et les plages de sondes de santé, le trafic au sein de l'espace de noms, le DNS et le protocole HTTPS vers les API Google. *Vérifié sur `App_GKE` (Groupe 6) ; non réexécuté sur Grocy.* |
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Démarrez un pod jetable dans un autre espace de noms et tentez d'atteindre Grocy directement — la requête doit expirer (délai dépassé) : `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/login`. |
 - Les plugins de recherche de codes-barres de Grocy et les importations de recettes externes appellent des API tierces via HTTPS. Si vous les utilisez, testez-les avec la segmentation activée. |
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne gèrent pas la mise à jour en place : les modifier déplace l'application — un nouvel espace de noms implique un nouveau StatefulSet et un **nouveau disque vide** : vos données Grocy ne suivent pas. Ne les fixez qu'aux valeurs que vous voyez aujourd'hui (`$CLUSTER`, `$NS`). |
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors de l'apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`. |
 - N'abaissez pas `termination_grace_period_seconds` en dessous de la valeur par défaut ; une écriture SQLite interrompue par `SIGKILL` est précisément ce que le délai de grâce (grace period) est conçu pour éviter. |
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 termination_grace_period_seconds = 60
@@ -587,14 +587,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** prouver que la base de données SQLite de Grocy survit à la suppression d'un pod sur le disque propre au pod que le socle possède déjà, et lire les paramètres du StatefulSet. |
 
 **Vous allez :** lire le disque, la classe et fsGroup du StatefulSet en cours d'exécution · répéter le test d'inode suite à la suppression d'un pod · ajuster la gestion des pods et les politiques de mise à jour · apprendre quels paramètres ne doivent pas changer.
 **Temps :** 20 min · **Coût :** le disque de 20 GiB du socle (déjà présent) · **Prérequis / configuration externe :** aucun. |
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -609,7 +609,7 @@ enable_network_segmentation      = false
 
 **Ce qui s'applique ici.** Grocy démarre en tant que StatefulSet : `stateful_pvc_enabled` prend par défaut la valeur `true` et le disque est monté sur **`/config`**, l'emplacement où l'image LinuxServer conserve l'ensemble des données. La valeur par défaut de `stateful_fs_group = 1000` correspond à `PUID`/`PGID` 1000, ce qui permet aux processus de Grocy d'écrire sur le disque. |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Le test de persistance ne nécessite aucune modification. Pour tester les paramètres qui peuvent être modifiés sans risque sur un StatefulSet en cours d'exécution : |
 
@@ -618,11 +618,11 @@ stateful_pod_management_policy = "OrderedReady"
 stateful_update_strategy       = "RollingUpdate"
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Le StatefulSet est mis à jour en place. Environ 5 minutes. La mise à jour d'un StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un bug du fournisseur) ; la modification a généralement bien été appliquée — exécutez à nouveau **Update** sans modification. |
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                 # sts/$SERVICE 1/1; data-$SERVICE-0 Bound 20Gi
@@ -639,18 +639,18 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- stat -c '%i %s' /config/data/gro
 
 *Mesuré sur Grocy dans l'enregistrement de test du 2026-09-09 (`/config` = `/dev/nvme0n2 ext4` ; un enregistrement écrit via l'API a survécu à une suppression de pod) et l'enregistrement de test du 2026-09-15 (même inode 393227 et taille 598016 après la suppression). Tous deux ont utilisé la classe HDD `standard`.* |
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Examinez le contenu du disque : `kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- ls /config /config/data` — la base de données, `config.php`, ainsi que les images et fichiers de produits téléchargés. |
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **Ne désactivez jamais le PVC.** Avec `stateful_pvc_enabled = false`, le module monte à la place le compartiment (bucket) `storage` sur `/config` via GCS FUSE. Grocy réécrit son journal SQLite toutes les une à deux secondes ; sur GCS FUSE, ce comportement a provoqué un cycle permanent de plantage et de redémarrage (`BufferedWriteHandler.OutOfOrderError`, erreurs HTTP 429, descripteurs de fichiers périmés) sur la variante Cloud Run de Grocy avant son passage à NFS. Cette modification démarrerait également Grocy sur un compartiment vide. *Code uniquement sur GKE.* |
 - **Ne modifiez jamais `stateful_pvc_mount_path`.** Partout ailleurs qu'à l'emplacement `/config`, le disque se monte, rien n'y est écrit, et la base de données réside sur la couche conteneur pour être perdue au redémarrage suivant.
 - `stateful_fs_group` s'applique uniquement à la création sur un StatefulSet ; modifier `stateful_pvc_storage_class` ou `stateful_pvc_size` ultérieurement n'affecte que les **nouveaux** PVC.
 - La suppression du déploiement ne supprime pas le PVC ; voir la tâche 6.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 stateful_pod_management_policy = null
@@ -659,20 +659,20 @@ stateful_update_strategy       = null
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les totaux de processeurs, de mémoire et d'objets que l'espace de noms peut consommer, avec un dimensionnement suffisant pour permettre les déploiements progressifs (rollouts) normaux.
 
 **Vous allez :** créer un objet ResourceQuota avec une marge de sécurité · lire l'utilisation en direct associée · constater que le plan refuse une valeur de mémoire sous forme de nombre entier brut.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `enable_resource_quota` | `false` | **Non** | Crée une ResourceQuota Kubernetes dans l'espace de noms de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -685,11 +685,11 @@ quota_max_services    = "10"
 quota_max_pvcs        = "5"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -700,17 +700,17 @@ Attendu : `Used` indique le ou les pods en cours d'exécution — l'application 
 
 *Vérifié sur `App_GKE`, Groupe 8 ; non réexécuté sur Grocy.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définir `quota_memory_requests = "8"` : le plan échoue sur la validation des variables avant qu'aucun changement ne soit opéré.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par exemple `quota_cpu_requests` égal à la valeur utilisée) et effectuez une modification de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surcapacité (surge) est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota comptabilise **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services additionnels (Lab 11). Dimensionnez pour le pic, et non pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les déploiements progressifs (deadlock).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -718,14 +718,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** comprendre pourquoi une application SQLite à réplica unique ne dispose d'aucun PodDisruptionBudget, et ce que cela implique lors des mises à niveau de nœuds.
 
 **Vous allez :** confirmer l'absence de PDB pour un réplica unique, indépendamment des paramètres du PDB · anticiper la courte indisponibilité provoquée par le vidage d'un nœud (drain).
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -734,17 +734,17 @@ enable_resource_quota = false
 
 **Ce qui s'applique ici.** `enable_pod_disruption_budget` a pour valeur par défaut `true`, mais le module ne crée le PDB que lorsque `max_instance_count` est supérieur à 1 — un PDB exigeant un pod disponible sur un seul bloquerait chaque vidage de nœud et chaque mise à niveau GKE. Grocy doit s'exécuter avec un seul réplica (Lab 4), il n'a donc pas de PDB, et un vidage de nœud ou une mise à niveau Autopilot le redémarre en entraînant une brève interruption. C'est le compromis adapté pour une base de données à écriture unique.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 pdb_min_available = "2"      # more than max_instance_count = 1
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le plan l'accepte : la vérification du socle selon laquelle `pdb_min_available` est inférieur à `max_instance_count` est ignorée lorsque `max_instance_count` vaut 1, aucun PDB n'étant créé. Rien ne change.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                       # No resources found
@@ -753,12 +753,12 @@ kubectl get sts "$SERVICE" -n "$NS" -o jsonpath='{.spec.replicas}{"\n"}'   # 1
 
 *Code uniquement : lecture à partir de `App_GKE/pdb.tf` et `App_GKE/validation.tf` ; le PDB lui-même est vérifié sur `App_GKE` (Groupe 9) avec deux réplicas.*
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - N'augmentez pas le nombre de réplicas pour obtenir un PDB : deux pods Grocy signifient deux bases de données distinctes.
 - Planifiez la maintenance disruptive (mises à niveau, montées de version) pendant une période creuse ; l'interruption correspond au temps de redémarrage du pod, généralement inférieur à une minute.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 pdb_min_available = "1"
@@ -766,14 +766,14 @@ pdb_min_available = "1"
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** vérifier que le chemin de sonde de Grocy satisfait la vérification de santé de la passerelle (Gateway), ajuster les sondes, et ajouter un test de disponibilité (uptime check) ainsi qu'une alerte personnalisée.
 
 **Vous allez :** tester `/` de la même manière que le fait l'équilibreur de charge · déplacer les sondes vers `/login` si nécessaire · créer un test de disponibilité · ajouter une règle d'alerte.
 **Durée :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** le composant `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -788,7 +788,7 @@ pdb_min_available = "1"
 
 Kubernetes accepte n'importe quel code `2xx` ou `3xx` renvoyé par une sonde, mais la vérification de santé de la passerelle exige un code **200 littéral**. Grocy répond à une requête anonyme `/` par sa page de connexion ou par une redirection vers `/login` ; c'est ce comportement qui détermine si le chemin par défaut de la passerelle fonctionne. Les enregistrements de tests n'ont jamais mesuré cela, car les deux s'exécutaient avec la passerelle désactivée.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 Mesurez d'abord `/` tel que le répartiteur de charge le voit (sans suivre les redirections) :
 
@@ -827,11 +827,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. Le modèle de pod change (`$SERVICE-0` est remplacé), le HealthCheckPolicy suit le nouveau chemin de vivacité, et un test de disponibilité ainsi qu'une règle d'alerte sont créés. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe.httpGet.path}{" "}{.spec.template.spec.containers[0].startupProbe.httpGet.path}{"\n"}'   # /login /login
@@ -847,12 +847,12 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 `App_GKE` (Groupe 10). La réponse anonyme `/` de Grocy via
 la passerelle n'a pas été mesurée.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `health_check_config.path = "/nope"` et faites un apply : les sondes du pod ne changent pas — ce qui prouve que
   le champ est ignoré sur ce module.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un test de disponibilité n'est créé que lorsque l'endpoint possède un nom d'hôte public stable ; avec la passerelle,
   il sonde le nom `nip.io`.
@@ -861,7 +861,7 @@ la passerelle n'a pas été mesurée.*
 - Gardez un budget de démarrage généreux : après un changement de version, Grocy migre `grocy.db` avant de
   servir des pages.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 Conservez `/login` si `/` a renvoyé une redirection. Sinon :
 
@@ -872,14 +872,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs de configuration ponctuelle dans un ordre contrôlé, un CronJob planifié, et un service compagnon que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'init (Grocy n'a pas de job d'init par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un compagnon `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -887,7 +887,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Oui | Liste des CronJobs à déployer aux côtés de Grocy (par exemple pour des instantanés de sauvegarde ou des tâches de maintenance). |
 | `additional_services` | `[]` | **Non** | Liste de services Kubernetes supplémentaires à déployer aux côtés de Grocy (par exemple des sidecars, des services d'assistance). Supprimer une entrée disposant d'un persistent_volume supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -924,11 +924,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -948,13 +948,13 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'wget -q -O - "$NGINX_URL"
 
 *Vérifié sur `App_GKE`, Groupe 11 ; non réexécuté sur Grocy.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son paramètre `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` amène Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Grocy n'embarque aucun job d'init (il crée et migre `grocy.db` lui-même au démarrage), votre liste est donc exhaustive ; rien d'autre n'est à préciser.
 - Un job ne peut pas partager le disque `/config` de Grocy : un disque `ReadWriteOnce` déjà monté par le pod en cours d'exécution ne peut pas l'être également par un pod de job. Chargez plutôt les données via l'API de Grocy.
@@ -962,7 +962,7 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'wget -q -O - "$NGINX_URL"
 - Les pods compagnons comptent pour une ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -972,14 +972,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son fonctionnement et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter les paramètres du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -992,17 +992,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets associés à cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la politique du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1030,17 +1030,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez à l'aide de `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, envoyez un commit (push) et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) ainsi qu'un espace de noms par étape ; les promotions vers `prod` nécessitent une approbation.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Une politique qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestataire de la politique, y compris lors des retours arrière. `Services_GCP` possède son propre attestataire, l'image de cette application est donc refusée tant qu'il ne l'a pas signée également. Ne testez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1048,14 +1048,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** monter le partage NFS partagé dans Grocy aux côtés de `/config`, prouver que les fichiers qu'il contient survivent au remplacement d'un pod, et comprendre pourquoi la base de données de Grocy doit rester sur son propre disque.
 
 **Vous allez :** activer NFS sur la valeur par défaut `/mnt/nfs` · écrire, redémarrer et lire à travers lui · comprendre pourquoi déplacer `/config` vers NFS est la solution de Cloud Run, et non celle de GKE.
 **Durée :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1067,18 +1067,18 @@ enable_binary_authorization = false
 
 **Ce qui s'applique ici.** `enable_nfs` est désactivé par défaut et Grocy n'en a pas besoin. La variante Cloud Run monte `/config` via NFS car Cloud Run ne dispose pas de disques blocs ; sur GKE, le disque propre à chaque pod constitue un meilleur hébergement pour une base de données SQLite, qui repose sur un verrouillage de fichiers que les systèmes de fichiers réseau gèrent mal. Un partage à l'emplacement `/mnt/nfs` ne sert que de zone de dépôt pour les fichiers que vous y copiez ou en extrayez ; Grocy ne le lit pas. Grocy n'utilise pas Redis, rien d'autre ne dépend donc de NFS ici.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs     = true
 nfs_mount_path = "/mnt/nfs"       # never /config: the PVC owns that path
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour**. Le modèle de pod reçoit le volume NFS et `$SERVICE-0` est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1094,19 +1094,19 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- cat /mnt/nfs/marker.txt   # lab1
 dans cette image ; les processus propres de Grocy s'exécutent avec l'uid 1000, et leur capacité à écrire sur le partage n'a pas
 été mesurée.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `nfs_mount_path = "/config"` : le plan échoue — le PVC et le partage NFS ne peuvent pas tous les deux monter
   `/config`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne déplacez **pas** la base de données de Grocy vers NFS sur GKE en désactivant le PVC : vous remplaceriez un disque
   bloqué par un système de fichiers réseau et partiriez d'un partage vide.
 - `nfs_instance_name` épingle (pins) une VM NFS spécifique au lieu de découvrir automatiquement celle de Services_GCP ;
   `nfs_volume_name` et `nfs_instance_base_name` ne font que renommer des éléments.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs = false
@@ -1117,14 +1117,14 @@ déploiement.
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non-root et le chiffrer à l'aide d'une clé gérée par le client (CMEK).
 
 **Vous allez :** créer un bucket `assets` avec versionnage · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1137,7 +1137,7 @@ déploiement.
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneurs sans tag d'Artifact Registry. (ex. : true) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez sur 0 pour désactiver. (ex. : 30) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1157,11 +1157,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne résistent pas aux mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1177,7 +1177,7 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 
 *Vérifié sur `App_GKE`, Groupe 14 ; non réexécuté sur Grocy.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - `kubectl exec` s'exécute en tant que root dans cette image, le test d'écriture prouve donc le montage et non l'accès de Grocy ; les options `uid`/`gid` sont celles qui le rendent accessible en écriture pour les processus de Grocy (uid 1000). *Non mesuré sur Grocy.*
 - **Ne montez jamais un bucket sur `/config`.** Le journal SQLite de Grocy est réécrit toutes les une à deux secondes, et GCS FUSE ne pouvait pas supporter cela sur la variante Cloud Run de Grocy (boucle de redémarrage sur crash permanente). Une vérification au moment du plan refuse également un second volume sur un chemin possédé par le PVC.
@@ -1185,14 +1185,14 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` **ne** tolère **pas** la mise à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1204,14 +1204,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** voir que le module n'injecte jamais de Redis pour Grocy, de sorte que le seul champ Redis de son formulaire n'a aucun effet.
 
 **Vous allez :** confirmer qu'il n'y a pas de variables `REDIS_*` dans le pod · comprendre pourquoi `redis_auth` est inerte ici.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1221,15 +1221,15 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 socle sans condition, et les autres champs Redis sont masqués, si bien que le seul présent sur le formulaire,
 `redis_auth`, n'a rien à authentifier : le configurer ne change rien.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à modifier.
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\n"}{end}' | grep -c '^REDIS_'   # 0
@@ -1238,20 +1238,20 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 *Code uniquement : lu depuis `Grocy_GKE/main.tf`. L'injection Redis elle-même est vérifiée sur `App_GKE`
 (Groupe 15).*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une valeur dans `redis_auth` est stockée dans les paramètres du déploiement mais n'atteint jamais aucune ressource.
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration "sans base de données" de Grocy et les champs de ce groupe qui n'ont aucun effet.
 
 **Vous allez :** confirmer qu'il n'y a pas de base de données Cloud SQL, d'utilisateur ou de proxy · comprendre pourquoi chaque champ de ce groupe est inerte sur Grocy · voir que les protections du socle ne vous protègent pas ici.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1270,15 +1270,15 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 
 **Ce qui s'applique ici.** La base de données de Grocy est le fichier SQLite situé sur `/config`, et la configuration de Grocy fixe le type de base de données du socle à `NONE`. Le socle ne crée donc ni base de données, ni utilisateur, ni secret de mot de passe, ni proxy sidecar, ni job de base de données. Aucun champ de ce groupe — `db_name`, `db_user`, `database_password_length`, la paire de plugins MySQL, la rotation et les alias `db_*_env_var_name` — n'a d'élément sur lequel agir.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Rien à modifier. N'activez **pas** `enable_auto_password_rotation` (ou, dans le Groupe 4, `enable_cloudsql_volume`) pour observer une erreur de plan : sur les autres modules « sans base de données », le socle les refuse au moment du plan, mais sur Grocy ces vérifications ne se déclenchent pas.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[*]}{.name}{"\n"}{end}'   # grocy only — no cloud-sql-proxy
@@ -1289,19 +1289,19 @@ gcloud sql databases list --instance="$(gcloud sql instances list --project="$PR
 
 *Un seul conteneur sans proxy a été observé dans l'enregistrement de test du 15-09-2026.* *Code uniquement : Grocy_GKE ne transmet pas `database_type` au socle, de sorte que les vérifications « non NONE » du socle au moment du plan comparent par rapport à sa propre valeur par défaut et ne se déclenchent pas ici.*
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Les paramètres sont acceptés et stockés mais restent sans effet. Ignorez ce groupe sur Grocy.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** voir comment le socle sauvegarde le disque de Grocy sans base de données, et protéger également `/config` à l'aide d'un instantané de disque personnel.
 
 **Vous allez :** trouver le CronJob `files-export` · définir la durée de conservation de ses archives · prendre un instantané du disque `/config`. **Temps :** 15 min · **Coût :** un instantané de disque (quelques centimes par Go-mois) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1321,17 +1321,17 @@ gcloud sql databases list --instance="$(gcloud sql instances list --project="$PR
 
 *Lu à partir du code du socle (le [guide App_GKE](../modules/App_GKE.md), Groupe 17, le décrit) ; non exécuté sur Grocy.*
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps its archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; la charge de travail n'est pas modifiée. ~2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                                                        # $SERVICE-files-export (no …-db-export)
@@ -1351,13 +1351,13 @@ gcloud compute snapshots list --project="$PROJECT" --filter="name~grocy-lab"
 
 Un instantané d'une base de données SQLite en cours d'exécution est cohérent en cas de panne. Pour obtenir une copie propre, arrêtez d'abord Grocy (`kubectl scale sts "$SERVICE" -n "$NS" --replicas=0`), faites l'instantané, puis remettez le nombre de réplicas à 1. La copie de la base de données seule est également possible : `kubectl cp "$NS/$SERVICE-0:/config/data/grocy.db" ./grocy.db -c "$APP"`. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Le bucket de sauvegardes est supprimé avec le déploiement, et les archives planifiées avec lui : copiez d'abord celles que vous souhaitez conserver vers un autre emplacement.
 - Les instantanés ne sont **pas** supprimés avec le déploiement — supprimez-les vous-même (Tâche 6).
 - Un `kubectl scale` manuel est annulé par la prochaine **Mise à jour**, qui rétablit un réplica.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 backup_retention_days = 7
@@ -1365,14 +1365,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** comprendre pourquoi les scripts SQL personnalisés ne peuvent pas s'exécuter sur Grocy.
 
 **Vous allez :** comprendre pourquoi chaque champ de ce groupe est inerte sur Grocy.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1383,34 +1383,34 @@ backup_retention_days = 7
 
 **Ce qui s'applique ici.** Le job custom-SQL exécute les fichiers `.sql` sur la base de données Cloud SQL de l'application. Grocy n'en a pas — ses données sont un fichier SQLite à l'intérieur du pod —, le socle ne crée donc aucun job quels que soient ces champs. *Code uniquement : Grocy_GKE ne transmet pas `database_type` au socle, de sorte que les vérifications « non NONE » du socle lors de la phase de plan comparent par rapport à sa propre valeur par défaut et ne se déclenchent pas ici.*
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 Rien à modifier. Pour modifier les données de Grocy, utilisez son interface utilisateur ou son API REST (**Settings → Manage API keys**).
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 kubectl get jobs -n "$NS" | grep -c custom-sql      # 0
 ```
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Ne pointez jamais un outil SQL vers `/config/data/grocy.db` pendant que Grocy s'exécute ; le verrouillage de SQLite ne protège que les processus qui l'utilisent correctement, et une modification partiellement appliquée n'a pas de retour arrière ici.
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre le répartiteur de charge global Gateway API par lequel Grocy est publié par défaut — son certificat `nip.io`, sa sonde de santé et son IP statique — et le basculer vers votre propre domaine.
 
 **Vous allez :** relire la Gateway déjà créée par la configuration de base · confirmer que sa sonde de santé renvoie un 200 · ajouter votre propre domaine · comprendre ce que font le renommage de l'IP statique et la désactivation de la Gateway.
 **Durée :** 40 min (l'émission du certificat représente l'essentiel) · **Coût :** un répartiteur de charge d'application externe global et une IP statique globale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1423,7 +1423,7 @@ kubectl get jobs -n "$NS" | grep -c custom-sql      # 0
 
 **Ce qui s'applique ici.** La configuration de base a déjà la Gateway activée (`enable_custom_domain = true`, `application_domains = []`, `reserve_static_ip = true`). Les deux enregistrements de test ont tous deux fonctionné avec la Gateway désactivée et un répartiteur de charge L4, ce chemin n'est donc pas mesuré sur Grocy — vérifiez d'abord le test de sonde du lab 10. `network_tags` est calculé par le socle mais aucune ressource ne le lit, il ne change donc rien ; malgré sa description, NFS n'a pas besoin du tag `nfsserver`.
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 Pour ajouter votre propre domaine :
 
@@ -1433,11 +1433,11 @@ application_domains  = ["grocy.example.com"]   # your domain
 reserve_static_ip    = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Mise à jour**. Un certificat Certificate Manager pour votre domaine est ajouté à la mappe de certificats de la Gateway ; l'IP de la Gateway ne change pas. Après l'apply, créez un enregistrement `A` pour le domaine pointant vers l'IP de la Gateway (`$GW_IP`). Grocy construit ses liens à partir de la requête, il dessert donc l'hôte que vous utilisez. *Code uniquement.*
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1451,18 +1451,18 @@ curl -s "https://$HOST/login" | grep -o '<title>[^<]*</title>'      # <title>Log
 
 Une nouvelle Gateway peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à 15 minutes après avoir signalé `PROGRAMMED`, et le certificat prend généralement 10 à 60 minutes. Une Gateway qui continue de répondre `503` alors que le pod est Ready correspond à un échec de la sonde de santé — voir le lab 10. *Les domaines personnalisés et le renommage de l'IP statique sont vérifiés sur `App_GKE` (groupe 19) ; non réexécuté sur Grocy.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - **Désactiver la Gateway** (`enable_custom_domain = false`) : la Gateway, le certificat et l'IP globale sont supprimés, une ressource `$SERVICE-lb-ip` régionale est réservée, et le Service devient un `LoadBalancer` L4 en HTTP simple — la configuration avec laquelle les deux enregistrements de test ont fonctionné. Lisez l'adresse avec `kubectl get svc "$SERVICE" -n "$NS"` ; les mots de passe de Grocy traversent alors Internet sans chiffrement.
 - **Renommage de l'IP statique (non sûr pour la mise à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Activer ou désactiver la Gateway modifie l'adresse publique ; mettez à jour les favoris, l'URL du serveur des applications mobiles Grocy et toutes les intégrations de lecteurs de codes-barres.
 - Utilisez la forme en **tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points se résout également mais n'a pas de certificat.
 - `gateway_backend_stage` n'importe qu'avec Cloud Deploy (lab 12).
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_custom_domain = true
@@ -1474,14 +1474,14 @@ Supprimez tous les enregistrements DNS que vous avez créés.
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (`enable_custom_domain = true` du lab 19, ou `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les gardes de la phase de plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1491,13 +1491,13 @@ Supprimez tous les enregistrements DNS que vous avez créés.
 | `iap_oauth_client_id` | `""` | Oui | ID client OAuth pour IAP. Requis lorsque enable_iap est à true. |
 | `iap_oauth_client_secret` | `""` | Oui | Secret du client OAuth pour IAP. Requis lorsque enable_iap est à true. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Internal* (Interne) si votre projet se trouve dans une organisation, sinon *External* (Externe)), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1512,7 +1512,7 @@ iap_support_email       = "<your-email>"
 
 Testez d'abord **sans** l'ID/le secret client : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* (Lorsque enable_iap est vrai, iap_oauth_client_id et iap_oauth_client_secret doivent tous deux être fournis. Sans identifiants, l'IAP est désactivée silencieusement et l'application est exposée sans authentification.) — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et cliquez sur **Update** (Mettre à jour). Comptez environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1526,18 +1526,18 @@ Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur auto
 
 *Vérifié sur `App_GKE`, groupe 20 ; non réexécuté sur Grocy.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Les applications mobiles et les clients API de Grocy ne peuvent pas finaliser une connexion Google. Avec IAP activé, ils cessent de fonctionner à moins de pouvoir envoyer des identifiants IAP. *Code uniquement.*
 - Essayez `enable_cdn = true` avec l'IAP activée : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés ensemble.)
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - L'IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir le lab 19 *Pour aller plus loin*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière l'IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée lors du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_iap              = false
@@ -1551,14 +1551,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la Gateway avec un certificat `nip.io` même sans le lab 19) · trouver la politique associée au service backend de la Gateway · observer le passage de 200 à 403 des sondes SQLi/XSS · activer le CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une politique Cloud Armor (frais mensuels + par règle) et le répartiteur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1567,7 +1567,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune politique n'est associée. |
 | `enable_cdn` | `false` | Oui | Activer Cloud CDN via GCPBackendPolicy (ex. : false). |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1575,11 +1575,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Mise à jour** (avertissement : `enable_cloud_armor` n'est pas sûr pour la mise à jour). La Gateway est déjà active dans la configuration de base, la politique est donc associée à son backend. ~10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1609,19 +1609,19 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 
 *Vérifié sur `App_GKE`, groupe 21 ; non réexécuté sur Grocy.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/login"; done | sort | uniq -c`) — dès que la règle de limitation de débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de politique — seule la politique propre du module est toujours associée.
 - Armor protège uniquement la Gateway. Si vous désactivez la Gateway (lab 19 *Pour aller plus loin*), l'IP du service L4 n'est pas protégée.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_cloud_armor = false
@@ -1633,14 +1633,14 @@ La stratégie est détachée et supprimée ; la Gateway reste, car `enable_custo
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume de Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1650,7 +1650,7 @@ La stratégie est détachée et supprimée ; la Gateway reste, car `enable_custo
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Activer les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1661,11 +1661,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1680,17 +1680,17 @@ Si vous avez également demandé VPC-SC, le journal d'apply contient un avertiss
 
 *Vérifié sur `App_GKE`, groupe 22 ; non re-exécuté sur Grocy.*
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-20}
+#### Points de vigilance {#watch-out-for-20}
 
 - Les configurations d'audit sont **à l'échelle du projet** : elles affectent la journalisation (et le coût) pour chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_audit_logging = false
@@ -1824,7 +1824,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 **Notes de nettoyage spécifiques à Grocy.** Les données de Grocy résident uniquement sur le disque `data-$SERVICE-0`. Copiez `grocy.db` hors du système (Lab 17) ou créez un instantané du disque avant de supprimer quoi que ce soit, et supprimez vos instantanés `grocy-lab-*` lorsque vous n'en avez plus besoin.
 
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

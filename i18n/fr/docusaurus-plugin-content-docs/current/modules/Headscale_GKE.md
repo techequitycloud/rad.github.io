@@ -68,7 +68,7 @@ La suppression ne permet de faire des économies que si Headscale devait par ail
 
 Conservez d'abord les données : les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde vers l'extérieur avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 Sessions de lab, pour la formation : un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour son propre compte.
 Tout est supprimé à la fin de la session et les crédits inutilisés sont restitués au formateur.
@@ -79,7 +79,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF
 
 **Sources (8 octobre 2026) :** Prix publics de l'API Billing Catalog de Google Cloud ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les tarifs de RAD et les estimations de crédits journaliers ; [documentation Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations concernant la pause et la restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Headscale s'exécute sous la forme d'un pod binaire Go unique sur GKE Autopilot, construit à partir d'une image amont personnalisée basée sur `ko`. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -165,7 +165,7 @@ totalement exempt des erreurs d'écriture gcsfuse observées sur la variante Clo
 Consultez [App_GKE](App_GKE.md) pour les mécanismes des PVC de StatefulSet et les options
 de classes de stockage.
 
-### C. Networking & ingress {#c-networking--ingress}
+### C. Réseau et entrée {#c-networking--ingress}
 
 Par défaut, la charge de travail obtient une adresse IP externe statique réservée et un Ingress Gateway API pour un nom d'hôte personnalisé — ce qui est important ici car chaque appareil client Tailscale enregistré a besoin d'une URL pérenne pour joindre le serveur de coordination.
 
@@ -179,7 +179,7 @@ Par défaut, la charge de travail obtient une adresse IP externe statique réser
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails
 relatifs aux adresses IP statiques.
 
-### D. Cloud Logging & Monitoring {#d-cloud-logging--monitoring}
+### D. Cloud Logging et Monitoring {#d-cloud-logging--monitoring}
 
 La sortie standard et les erreurs standard (stdout/stderr) du pod affluent vers Cloud Logging. Au démarrage, un pod sain journalise
 la génération de la clé privée, "database opened successfully" et "listening and serving HTTP". Les métriques GKE affluent vers Cloud Monitoring.
@@ -193,7 +193,7 @@ la génération de la clé privée, "database opened successfully" et "listening
 
 ---
 
-## 3. Headscale Application Behaviour {#3-headscale-application-behaviour}
+## 3. Comportement de l'application Headscale {#3-headscale-application-behaviour}
 
 - **SQLite s'initialise automatiquement au démarrage.** Pas de job de configuration de base de données séparé — au
   premier démarrage, Headscale crée `db.sqlite` sous `/var/lib/headscale` et
@@ -234,21 +234,21 @@ la génération de la clé privée, "database opened successfully" et "listening
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls
 les paramètres spécifiques ou notables pour Headscale sont répertoriés ; toutes les autres entrées
 sont héritées d'[App_GKE](App_GKE.md) avec leur comportement standard et leurs
 valeurs par défaut.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -256,7 +256,7 @@ valeurs par défaut.
 | `application_version` | `latest` | `"latest"` se résout vers le build amont épinglé `HEADSCALE_VERSION=0.26.1`. |
 | `server_url` | `""` | URL publique du plan de contrôle, intégrée dans l'enregistrement de chaque client. Par défaut, l'URL de cluster interne, ou l'IP statique réservée / le domaine personnalisé lorsqu'ils sont configurés. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -265,14 +265,14 @@ valeurs par défaut.
 | `cpu_limit` / `memory_limit` | `1000m` / `1Gi` | Limites de ressources par pod. |
 | `container_port` | `8080` (déclaré, non transmis) | Fixé à 8080 via `Headscale_Common` indépendamment de la valeur de cette variable. |
 
-### Group 6 — GKE Backend Configuration {#group-6--gke-backend-configuration}
+### Groupe 6 — Configuration du backend GKE {#group-6--gke-backend-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `workload_type` | `null` (se résout automatiquement en `StatefulSet`) | Car `stateful_pvc_enabled = true` par défaut. |
 | `service_type` | `LoadBalancer` | L'accessibilité publique provient de la Gateway (`enable_custom_domain`), et non de ce type de Service — il ne s'agit pas du même bogue global « devrait être LoadBalancer » observé sur les applications orientées navigateur ailleurs dans ce catalogue, puisque le véritable point d'entrée orienté client est le chemin Gateway / IP statique. |
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -287,7 +287,7 @@ valeurs par défaut.
 |---|---|---|
 | `database_type` | `NONE` | Fixé par `Headscale_Common` — aucune instance Cloud SQL n'est jamais créée. |
 
-### Group 19 — Custom Domain & Networking {#group-19--custom-domain--networking}
+### Groupe 19 — Domaine personnalisé et réseau {#group-19--custom-domain--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -303,7 +303,7 @@ valeurs par défaut.
 > Une personne autorisée à accéder à une application avec IAP franchit également la connexion Google des autres applications dotées d'IAP dans le même projet :
 > n'en prévoyez qu'une par projet, ou les mêmes personnes dans toutes. Plus d'informations dans [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
-### Group 22 — Observability & Health {#group-22--observability--health}
+### Groupe 22 — Observabilité et santé {#group-22--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -321,7 +321,7 @@ tout déploiement `App_GKE`).
 
 ---
 
-## 6. Outputs {#6-outputs}
+## 6. Sorties {#6-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide
 de localiser et d'explorer les ressources en cours d'exécution.
@@ -383,7 +383,7 @@ partagée avec la variante Cloud Run est décrite dans
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Headscale sur GKE Autopilot](../labs/Headscale_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Headscale sur Google Cloud Run](Headscale_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

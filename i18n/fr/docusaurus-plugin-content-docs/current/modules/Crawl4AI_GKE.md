@@ -54,7 +54,7 @@ Si Crawl4AI n'est nécessaire qu'occasionnellement — une démo, un essai, une 
 - Si vous l'exécutez vous-même, un VPS exécutant le conteneur de Crawl4AI coûte moins cher en espèces : dimensionné à environ 4 vCPU/8 Gio, un VPS comparable (Hetzner ou DigitalOcean) coûte environ 24 à 48 $ par mois, ou une VM GCP de classe `e2-standard-2` environ 49 $ — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL géré, Secret Manager et la surveillance de RAD couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes d'argent — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de mettre Crawl4AI en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Crawl4AI s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'ensemble du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette solution convient beaucoup mieux à Crawl4AI dont vous n'avez besoin que de temps en temps, plutôt qu'à un fonctionnement en continu.
 
@@ -66,7 +66,7 @@ Si Crawl4AI s'exécute dans **un projet géré par RAD pour vous**, vous dispose
 - **Ce dont vous avez besoin.** Vous devez être propriétaire du projet (et non d'un projet apporté par vos soins pour lequel RAD ne gère que la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours couvrir le plancher du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et des démos). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 - **Il n'y a pas de sauvegarde.** Un site par défaut ne conserve aucune base de aucun dossier partagé ou bucket propre, de sorte qu'aucun job de sauvegarde n'est créé. Enregistrez les résultats que vous souhaitez conserver là où vous les utilisez, et notez vos paramètres avant de supprimer.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE Autopilot maintient au moins un pod en cours d'exécution, de sorte qu'il ne passe jamais seul à zéro. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la solution pour cesser de payer consiste à supprimer le déploiement et à le déployer à nouveau lorsque vous en avez besoin.**
 
@@ -83,7 +83,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'il dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Crawl4AI s'exécute en tant que service Python/ASGI géré par supervisord. Le déploiement
 associe un ensemble ciblé de services Google Cloud :
@@ -125,7 +125,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Crawl4AI workload {#a-gke-autopilot--the-crawl4ai-workload}
+### A. GKE Autopilot — la charge de travail Crawl4AI {#a-gke-autopilot--the-crawl4ai-workload}
 
 Les pods Crawl4AI s'exécutent sur Autopilot, qui facture le CPU et la mémoire
 réellement demandés par les pods. Le Horizontal Pod Autoscaler maintient le
@@ -202,7 +202,7 @@ Noms de secrets reconnus (passez le nom du secret Secret Manager, pas la valeur)
 
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing.
 Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée pour que l'adresse persiste lors des redéploiements.
@@ -231,7 +231,7 @@ sont disponibles.
 
 ---
 
-## 3. Crawl4AI Application Behaviour {#3-crawl4ai-application-behaviour}
+## 3. Comportement de l'application Crawl4AI {#3-crawl4ai-application-behaviour}
 
 - **Séquence de démarrage Supervisord.** À chaque démarrage de pod, supervisord (PID 1)
   démarre d'abord Redis (priorité 10), puis Gunicorn (priorité 20). L'endpoint `/health`
@@ -294,7 +294,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_description` | _(défini)_ | Annotation de description de la charge de travail. |
 | `application_version` | `0.7.8` | Tag de version de l'image Crawl4AI ; épingler à un tag spécifique pour la production. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -319,7 +319,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets. `PYTHONUNBUFFERED` et `REDIS_TASK_TTL` sont définis automatiquement. **Ne définissez pas `REDIS_HOST` ou `REDIS_PORT`**. Surcharges reconnues : `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_TEMPERATURE`, `CRAWL4AI_HOOKS_ENABLED`. |
 | `secret_environment_variables` | `{}` | Mappage de variable d'environnement → nom de secret Secret Manager. Utilisez pour `SECRET_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, etc. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -330,7 +330,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `reserve_static_ip` | `true` | Réserver une IP externe statique pour l'équilibreur de charge afin que l'adresse persiste lors des redéploiements (valeur par défaut à l'échelle de la flotte selon la campagne GKE — une IP éphémère risquant sinon de laisser une configuration `GKE_SERVICE_URL` / auto-référencée pointant vers un DNS interne inaccessible). |
 | `static_ip_name` | `""` | Nom d'une IP statique existante à utiliser. Laissez vide pour une création automatique. |
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
 Non applicable pour Crawl4AI — le service est sans état et ne comporte aucune base de données.
 `backup_schedule` et `backup_retention_days` sont présents pour la compatibilité
@@ -349,7 +349,7 @@ il n'y a aucune cible vers laquelle restaurer.
 | `quota_memory_limits` | `64Gi` | **Doit utiliser des unités binaires** — même contrainte que `quota_memory_requests`. |
 | `quota_max_pods` | `20` | Nombre maximal de pods dans l'espace de noms. |
 
-### Group 9 — CI/CD & GitHub Integration {#group-9--cicd--github-integration}
+### Groupe 9 — CI/CD et intégration GitHub {#group-9--cicd--github-integration}
 
 Intégration Cloud Build / Cloud Deploy standard d'App_GKE — voir
 [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
@@ -446,7 +446,7 @@ de localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

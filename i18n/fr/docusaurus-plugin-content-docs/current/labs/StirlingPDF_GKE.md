@@ -128,7 +128,7 @@ Exécutez à nouveau le bloc de nom dérivé après la tâche 1, une fois que l'
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -177,7 +177,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **Non** | L'ID du projet GCP où les ressources sont déployées. (ex. 'mon-projet-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Health.** `/api/v1/info/status` est le chemin des sondes de démarrage, de vivacité et de disponibilité (readiness) et
    de la vérification de santé de la Gateway, qui nécessite un littéral `200` :
@@ -241,23 +241,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Oui | Libellés clés-valeurs appliqués à toutes les ressources. (ex. &#123; environment = "dev", team = "platform" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -267,11 +267,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -291,17 +291,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification. Le bucket vérifié est le bucket de sauvegardes (vide) du socle, le seul bucket que possède ce module. *Vérifié sur `App_GKE`, Groupe 2 ; non réexécuté sur Stirling-PDF.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/api/v1/info/status" >/dev/null; done`) pour voir les panneaux de requêtes et de processeur bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -312,14 +312,14 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objective :** Modifier ce que les opérateurs voient concernant l'application, définir les paramètres régionaux de l'interface utilisateur de Stirling-PDF et sa propre connexion, et épingler la version de l'image — sans perturber aucun nom de ressource.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils apparaissent · modifier `default_locale` et le relire dans le pod · activer `enable_login` et voir ce qui change · épingler `application_version` et tracer la nouvelle image · comprendre pourquoi `application_name` est fixe.
 **Durée :** 15 à 20 min · **Coût :** aucun · **Prérequis / configuration externe :** le composant `support_users` du Lab 2 fait exister le tableau de bord, c'est là que le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -332,7 +332,7 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 **Ce que font les deux champs Stirling-PDF.** Ce sont les seuls paramètres d'application que le module configure lui-même. `default_locale` devient la variable d'environnement `SYSTEM_DEFAULTLOCALE` et `enable_login` devient `SECURITY_ENABLELOGIN` (`"true"`/`"false"`) ; toutes deux vont dans la spec du pod, de sorte que toute modification de l'une ou l'autre entraîne le redémarrage (rolling) du pod. `application_display_name` et `application_description` sont des libellés réservés aux opérateurs.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Stirling-PDF (lab)"     # shows up in the dashboard title
@@ -340,11 +340,11 @@ default_locale           = "de-DE"                  # SYSTEM_DEFAULTLOCALE
 application_version      = "latest"                 # leave as-is for now; see Explore further
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Le tableau de bord est mis à jour sur place et le Deployment déploie un nouveau pod (RollingUpdate : le nouveau pod devient Ready avant que l'ancien ne s'arrête). La sonde de démarrage (startup probe) laisse environ cinq minutes à la JVM et à LibreOffice pour démarrer. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Stirling-PDF (lab)"
@@ -354,7 +354,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- printenv SYSTEM_DEFAULTLOCALE  # de-DE
 
 Ouvrez `$URL` dans une nouvelle session de navigateur : l'interface s'ouvre désormais en allemand. *Le titre du tableau de bord et la transmission de l'environnement ont été vérifiés sur `App_GKE`, Groupe 3 ; le rendu de la locale relève du comportement du produit Stirling-PDF, non testé sur ce module.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Propre connexion de Stirling-PDF.** Définissez `enable_login = true` et **Update**, puis confirmez que
   `kubectl exec -n "$NS" "$WL" -c "$APP" -- printenv SECURITY_ENABLELOGIN` affiche `true` et que
@@ -364,13 +364,13 @@ Ouvrez `$URL` dans une nouvelle session de navigateur : l'interface s'ouvre dés
   - Les sondes et la vérification de santé du Gateway appellent `/api/v1/info/status`. Si votre version de Stirling-PDF place ce chemin derrière la connexion, le pod ne devient jamais Ready et le Gateway renvoie 503 — vérifiez `curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/info/status"` immédiatement après la modification, et définissez `enable_login = false` s'il n'est pas à 200.
 - **Épingler une version.** `application_version` est le tag de l'image. Définissez-le sur un tag de version spécifique de Stirling-PDF existant sur Docker Hub (par exemple, l'un d'eux issu de la page des releases du projet), faites un apply, et relisez l'image : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'`. Le socle copie d'abord ce tag dans Artifact Registry ; il n'y a pas de Cloud Build. Un tag qui n'existe pas échoue lors de la copie et la charge de travail conserve son image précédente. *Chemin d'image préconstruit vérifié sur Homepage_GKE (exécution représentative du 18/11/2026).*
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - `application_name` est la base de chaque nom — espace de noms (namespace), Service, Gateway et buckets. Le modifier crée un second déploiement à côté du premier. Pour cette raison, il n'est pas sécurisé pour les mises à jour.
 - Avec le `latest` par défaut, l'image que vous exécutez est celle de `latest` lors de sa dernière copie ; épinglez un tag pour tout ce que vous avez besoin de reproduire.
 - Laisser `enable_login = false` sur une URL publique signifie que n'importe qui peut utiliser votre instance pour traiter des documents avec votre processeur. Associez-le à l'IAP (Lab 20) ou à Cloud Armor (Lab 21).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Stirling-PDF"
@@ -381,13 +381,13 @@ application_version      = "latest"
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Dimensionner le pod Stirling-PDF et son plafond d'autoscaling, identifier les champs d'exécution que ce module ne prend pas en compte, et apprendre quels paramètres ne prennent effet qu'à la création de la charge de travail.
 
 **Vous allez :** augmenter le plafond du HPA et allonger le délai d'expiration (timeout) de l'équilibreur de charge pour les gros documents · constater que `min_instance_count` ne déplace pas le seuil minimal (floor) du HPA · modifier la taille du pod et voir son remplacement · voir ce que supprime le passage au VPA. **Temps :** 25 min · **Coût :** chaque pod supplémentaire ajouté par le HPA est facturé pour son CPU/mémoire demandé (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -416,7 +416,7 @@ application_version      = "latest"
 - `container_image`, `container_image_source`, `application_version` (Groupe 3) → pris en compte ; voir le Lab 3.
 - `enable_cloudsql_volume` doit rester `false` : avec `database_type = "NONE"`, le plan le refuse.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 max_instance_count = 5          # HPA ceiling / cost cap
@@ -424,11 +424,11 @@ timeout_seconds    = 300        # LB backend timeout: large OCR/conversion jobs 
 min_instance_count = 2          # try it: the HPA floor will NOT change (see Verify)
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le HPA et la politique de backend du Gateway sont mis à jour sur place. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"                     # MINPODS 1  MAXPODS 5
@@ -438,7 +438,7 @@ kubectl get pods -n "$NS" -l app="$APP"                 # still one pod at idle
 
 Attendu : `MAXPODS 5` mais `MINPODS 1` — le `min_instance_count = 2` que vous avez saisi a été appliqué sans erreur (green) et n'a rien changé. *Le seuil minimal (floor) est lu à partir du code (`StirlingPDF_GKE/stirlingpdf.tf` et `App_GKE/modules.tf`) — code uniquement ; la tuyauterie du HPA et du timeout a été vérifiée sur `App_GKE`, Groupe 4 ; non re-exécutée sur Stirling-PDF.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Redimensionner le réplica en cours.** Définissez `container_resources = { cpu_limit = "2000m", memory_limit = "4Gi" }`
   et faites un apply, puis lisez le réplica :
@@ -455,7 +455,7 @@ Attendu : `MAXPODS 5` mais `MINPODS 1` — le `min_instance_count = 2` que vous 
   Stirling-PDF ne conserve aucun état de session, de sorte que n'importe quel réplica peut servir n'importe quelle requête. *Non mesuré sur ce
   module.*
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` ne sont modifiables qu'à **la création** sur un
   déploiement en cours d'exécution : apply vert, aucun diff, aucune modification.
@@ -464,7 +464,7 @@ Attendu : `MAXPODS 5` mais `MINPODS 1` — le `min_instance_count = 2` que vous 
   configuration de Stirling-PDF n'embarque aucun Dockerfile, et la condition préalable du module de build refuse un
   build sans instructions Dockerfile. *Code uniquement.*
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 max_instance_count              = 3
@@ -475,14 +475,14 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement simples · observer une valeur nommée comme un token devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -492,7 +492,7 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 | `secret_rotation_period` | `"2592000s"` | Oui | Planning de rotation des secrets. (par ex., '2592000s' pour 30 jours) |
 | `secret_propagation_delay` | `30` | Yes | Secondes à attendre après la création d'un secret avant de continuer. (ex. : 30) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -516,11 +516,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -542,18 +542,18 @@ gcloud secrets get-iam-policy lab-gke-api-key --project="$PROJECT" \
 
 Un réplica qui est `1/1 Running` constitue en soi une preuve ici : un `secretKeyRef` impossible à résoudre empêche un réplica de démarrer. Stirling-PDF ignore les variables `LAB_*` ; elles démontrent seulement la livraison. `SYSTEM_MAXFILESIZE` est lu par Stirling-PDF lui-même — ce qu'il limite, et dans quelle unité, relève du comportement de Stirling-PDF qui n'a *pas été testé ici*. Ce module ne crée aucun secret Secret Manager propre, de sorte que le Secret Kubernetes `$PREFIX-secrets` ne contient que ce que vous y ajoutez. *Vérifié sur `App_GKE`, Groupe 5 ; non re-exécuté sur Stirling-PDF.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue environ toutes les **120 s**, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double soulignement (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait pivoter quoi que ce soit — il programme uniquement des notifications, et ce module ne possède aucun secret propre auquel les appliquer.
 - Les valeurs mises à jour atteignent le Secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'en cas de redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -572,7 +572,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 **Vous allez :** activer la segmentation réseau · prouver que Stirling-PDF dessert toujours les requêtes via la Gateway et reste inaccessible depuis un autre espace de noms · ajuster le délai de grâce et le délai d'expiration du déploiement.
 **Temps :** 20 min · **Coût :** aucun · **Prérequis / configuration externe :** Multi-Cluster Services nécessite une flotte enregistrée ; le service mesh nécessite Cloud Service Mesh — tous deux sont optionnels et non requis pour ce lab.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -588,7 +588,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `deployment_timeout` | `1800` | Oui | Nombre maximal de secondes pendant lesquelles Terraform attend que le déploiement Kubernetes se termine. |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de lancer le nouveau). Laissez à null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 enable_network_segmentation      = true    # default-deny with explicit allow rules
@@ -597,12 +597,12 @@ deployment_timeout               = 2400    # the JVM + LibreOffice start is slow
 session_affinity                 = "None"  # stateless: any pod can serve any request
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Crée une NetworkPolicy ; le modèle de réplica change (délai de grâce), le Deployment déploie donc un nouveau
 réplica (RollingUpdate — l'ancien réplica continue de desservir le trafic jusqu'à ce que le nouveau soit Ready). 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"
@@ -618,7 +618,7 @@ des trois derniers : il traite les téléchargements dans le réplica et ne néc
 *Vérifié sur `Odoo_GKE`, Groupe 6 ; non re-exécuté sur
 Stirling-PDF.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Lancez un réplica jetable dans un autre espace de noms et essayez d'atteindre Stirling-PDF directement — la requête doit
   expirer :
@@ -626,7 +626,7 @@ Stirling-PDF.*
   (lisez le port du Service avec `kubectl get svc "$SERVICE" -n "$NS"` s'il n'est pas 8080).
 - Lisez les règles de trafic sortant (egress) ; la règle Cloud SQL est présente alors même que Stirling-PDF n'a pas de base de données.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne tolèrent pas les modifications sans redéploiement : les changer délocalise
   l'application (et recrée la Gateway ainsi que son IP réservée). Si vous deviez les fixer, fixez-les aux
@@ -640,20 +640,20 @@ Stirling-PDF.*
 - Activer `configure_service_mesh` ou `enable_multi_cluster_service` sans la fonctionnalité
   de plateforme sous-jacente fait échouer l'apply ou ne produit aucun effet utile.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 `enable_network_segmentation = false`, `termination_grace_period_seconds = 30`, `deployment_timeout = 1800`.
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Attribuer à chaque réplica son propre disque de blocs persistant en faisant passer la charge de travail à un StatefulSet, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en un StatefulSet avec un PVC HDD de 10 GiB · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod et relire le marqueur depuis le pod de remplacement.
 **Temps :** 35 min · **Coût :** un disque persistant standard de 10 GiB par réplica (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -666,7 +666,7 @@ Stirling-PDF.*
 | `stateful_update_strategy` | `null` | Oui | Stratégie de mise à jour pour le StatefulSet ('RollingUpdate' ou 'OnDelete'). |
 | `stateful_fs_group` | `0` | Oui | GID défini comme fsGroup au niveau du pod dans le contexte de sécurité du StatefulSet. Définissez sur 0 pour ne pas le définir. |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -680,7 +680,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1000            # any non-zero GID makes the PVC group-writable for a non-root app user
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent pas être mis à jour en toute sécurité. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. ~10 minutes. Ensuite :
 
@@ -688,7 +688,7 @@ Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent p
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
@@ -704,7 +704,7 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- cat /srv/appdata/marker.txt   # 
 curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/info/status"   # 200, still serving
 ```
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Avec NFS activé (Lab 13), essayez de définir `stateful_pvc_mount_path` à une valeur égale à `nfs_mount_path` : le plan échoue — *"A container cannot mount two volumes at one path."* (Un conteneur ne peut pas monter deux volumes sur un même chemin.) |
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue en même temps que les paramètres de taille et de chemin associés s'ils sont manquants.
@@ -712,7 +712,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/info/status"   # 200, stil
 
 **Pourquoi Stirling-PDF n'en a pas besoin.** Le marqueur prouve le mécanisme, pas un besoin : Stirling-PDF traite chaque document dans un répertoire de travail propre à chaque requête et ne conserve rien entre les requêtes, de sorte que le disque resterait vide et coûterait de l'argent. Le seul cas où un disque pourrait importer est `enable_login = true` (Lab 3), dont les comptes sont stockés par Stirling-PDF sur le disque local — à un chemin situé dans l'image que ce guide n'a pas vérifié, ne montez donc le PVC à cet endroit qu'après confirmation. *La conversion en StatefulSet et l'enchaînement écriture-redémarrage-lecture ont été vérifiés sur `App_GKE`, Groupe 7 ; non rejoués sur Stirling-PDF.*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` ne s'applique qu'à la création sur un StatefulSet : le modifier ultérieurement applique un changement vert sans effet réel.
 - Revenir à un Deployment remplace à nouveau la charge de travail : deux rollouts, chacun avec le démarrage de la JVM prenant plusieurs minutes.
@@ -720,7 +720,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/info/status"   # 200, stil
 - La classe par défaut utilise des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; passer l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue occasionnellement avec le message *« Missing Resource Identity After Update »* (un bogue du provider). Le changement a généralement bien eu lieu : relancez **Update** sans modification, l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = null       # back to Deployment
@@ -738,14 +738,14 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les totaux de processeurs, de mémoire et d'objets que l'espace de noms peut consommer, avec un dimensionnement suffisant pour permettre les déploiements progressifs (rollouts) normaux.
 
 **Vous allez :** créer un objet ResourceQuota avec une marge de sécurité · lire l'utilisation en direct associée · constater que le plan refuse une valeur de mémoire sous forme de nombre entier brut.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -755,7 +755,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 | `quota_memory_requests` | `""` | Oui | Requêtes de mémoire totales autorisées sur l'ensemble des pods. Laissez vide pour ne pas appliquer de quota. Doit utiliser un suffixe d'unité binaire (ex. : '4Gi', '8192Mi'). |
 | `quota_memory_limits` | `""` | Oui | Limites de mémoire totales autorisées sur l'ensemble des pods. Laissez vide pour ne pas appliquer de quota. Doit utiliser un suffixe d'unité binaire (ex. : '8Gi', '16384Mi'). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -765,11 +765,11 @@ quota_memory_requests = "10Gi"    # 3 x 2Gi + surge + headroom; binary suffix: "
 quota_memory_limits   = "10Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -778,17 +778,17 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Attendu : `Used` montre le pod Stirling-PDF unique (pas de sidecar ; requêtes égales aux limites, 1 CPU / 2 Go) bien en deçà de `Hard`. `quota_max_pods`, `quota_max_services` et `quota_max_pvcs` sont déclarés sur ce module mais **non transmis** (voir l'Annexe), de sorte que les comptes de pods, de Services et de PVC ne sont pas plafonnés, peu importe ce que vous saisissez. *Vérifié sur `App_GKE`, Groupe 8 ; non rejoué sur Stirling-PDF.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définir `quota_memory_requests = "8"` : le plan échoue sur la validation des variables avant qu'aucun changement ne soit opéré.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par exemple `quota_cpu_requests` égal à la valeur utilisée) et effectuez une modification de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surcapacité (surge) est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris vos Jobs et CronJobs, les services supplémentaires (Lab 11) et chaque pod ajouté par le HPA. Dimensionnez pour le pic — `max_instance_count` pods plus un pod de surcapacité (surge) — et non pour le régime permanent.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les déploiements progressifs (deadlock).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -796,14 +796,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** Comprendre le PodDisruptionBudget déjà présent dans le socle — et pourquoi, avec le plancher fixe d'un seul pod de ce module, il ne permet aucune éviction volontaire — et répartir les réplicas entre les zones.
 
 **Vous allez :** lire le PDB de base et son `ALLOWED DISRUPTIONS` · choisir entre le conserver et laisser les mises à niveau des nœuds déplacer le pod · ajouter des contraintes de répartition par topologie (topology spread constraints) et les observer sur le manifeste du pod.
 **Temps :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -835,12 +835,12 @@ topology_spread_strict = false    # safe with few replicas/zones
 Définir `enable_pod_disruption_budget = false` à la place supprime entièrement le PDB ; dans les deux cas,
 vous acceptez une brève interruption pendant le drainage d'un nœud, ce qui, pour un outil sans état (stateless) doté d'un temps de démarrage de l'ordre de 2 à 5 minutes, constitue généralement le bon compromis.
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le PDB est mis à jour en place et le modèle de pod acquiert les contraintes de répartition (mise à
 jour par roulement). ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb "$PREFIX-pdb" -n "$NS"                     # MIN AVAILABLE 0  ALLOWED DISRUPTIONS 1
@@ -853,7 +853,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 Groupe 9 ; non rejoués sur Stirling-PDF.* Le constat d'absence de perturbations au niveau du socle découle du
 code (`App_GKE/pdb.tf` et le plancher fixe dans `StirlingPDF_GKE/stirlingpdf.tf`) — *code uniquement*.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `max_instance_count = 1` (Lab 4) : le socle ignore complètement le PDB
   (`kubectl get pdb -n "$NS"` → **No resources found**), car un PDB appliqué à un seul réplica n'a
@@ -861,13 +861,13 @@ code (`App_GKE/pdb.tf` et le plancher fixe dans `StirlingPDF_GKE/stirlingpdf.tf`
 - Définir `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant
   chaque réplica bloquerait définitivement les drains de nœuds.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de pods en cours d'exécution bloque chaque drainage jusqu'à ce que GKE le supplante.
   Avec ce module, c'est l'état par défaut au repos.
 - Les contraintes de répartition n'ont rien à répartir lorsqu'un seul pod s'exécute.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 pdb_min_available      = "1"
@@ -876,14 +876,14 @@ enable_topology_spread = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajuster les sondes qui déterminent quand le pod Stirling-PDF est démarré, vivant et prêt — ce qui, sur GKE, pilote également la vérification de santé de la Gateway — et ajouter une surveillance synthétique et basée sur les métriques.
 
 **Vous allez :** apprendre quels sont les quatre champs de sondes actifs à chaud · allonger la sonde de vivacité (liveness) et vérifier sa mise à jour sur le pod ainsi que dans le `HealthCheckPolicy` de la Gateway · créer un test de disponibilité (uptime check) ciblant l'hôte `nip.io` · ajouter une politique d'alerte personnalisée.
 **Temps :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** le `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -908,7 +908,7 @@ lit pas. Les valeurs par défaut :
 - `liveness_probe` — **HTTP** `GET /api/v1/info/status`, délai initial de 120 s, délai d'expiration de 5 s, toutes les
   30 s, 3 échecs. Le chemin renvoie littéralement un code 200, ce dont la sonde de santé de la Gateway a besoin.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 liveness_probe = {
@@ -936,11 +936,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Le modèle de pod change (une mise à jour par roulement), le `HealthCheckPolicy` est mis à jour, et un test de disponibilité et une règle d'alerte sont créés. ~5–8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -958,14 +958,14 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 Après quelques minutes, **Monitoring → Uptime checks** montre que le test réussit depuis plusieurs régions.
 *Le fait que la sonde `/api/v1/info/status` renvoie une vérification de santé correcte de la Gateway du premier coup, avec la Gateway répondant 200, a été consigné dans la référence 2026-08-12 ; le test de disponibilité et la règle d'alerte ont été vérifiés sur `App_GKE`, Groupe 10 ; non réexécuté sur Stirling-PDF.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Modifiez `health_check_config.path` en `/nope` et faites un apply : les sondes du pod ne changent pas — relisez-les comme ci-dessus. C'est le champ inerte, démontré.
 - Provoquez intentionnellement une panne de la sonde de vivacité (`liveness_probe.path = "/nope"`) : Stirling-PDF renvoie un code autre que 200, kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, et
   `kubectl get pods` montre l'augmentation des redémarrages — chaque redémarrage coûte un autre démarrage JVM de plusieurs minutes.
   Rétablissez sans tarder.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Ne réduisez pas `startup_probe` en deçà de quelques minutes ; le pod est supprimé en plein démarrage sur un nœud froid.
 - Un test de disponibilité n'est créé que lorsque l'point de terminaison possède un hôte public stable : un service LoadBalancer avec `reserve_static_ip = true` (testé en tant que `<ip>.nip.io` via HTTP), un domaine personnalisé, ou
@@ -973,7 +973,7 @@ Après quelques minutes, **Monitoring → Uptime checks** montre que le test ré
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 - Un chemin de sonde qui renvoie 3xx ou 204 satisfait kubelet mais fait échouer la sonde de santé de la Gateway (qui nécessite un code 200 littéral). Ne pointez pas `liveness_probe.path` vers `/` à moins d'avoir vérifié qu'il renvoie 200 au niveau du pod.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 liveness_probe = {
@@ -986,14 +986,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objective:** Exécuter des jobs ponctuels dans un ordre contrôlé, un CronJob planifié, et un service compagnon que l'application atteint via une URL injectée.
 
 **You will:** ajouter une chaîne de deux jobs ordonnés (Stirling-PDF n'a pas de jobs par défaut, il n'y a donc rien à réinitialiser) · ajouter un CronJob qui vérifie le point de terminaison d'état de Stirling-PDF et l'exécuter à la demande · ajouter un compagnon `nginx` et lire l'URL injectée pour celui-ci.
 **Time:** 30 min · **Cost:** un petit pod supplémentaire · **Prerequisites / external setup:** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1001,7 +1001,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Yes | Tâches de cluster planifiées (par exemple, pour la gestion périodique du cache). |
 | `additional_services` | `[]` | **No** | Services GKE sidecar ou auxiliaires. La suppression d'une entrée disposant d'un persistent_volume entraîne la suppression de ce disque ainsi que de ses données. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -1041,11 +1041,11 @@ additional_services = [{
 
 Remplacez `<SERVICE>` par la valeur de `$SERVICE`.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. Deux Jobs, un CronJob, un Deployment + Service pour `nginx`, et une mise à jour par roulement de l'application (elle intègre `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -1067,7 +1067,7 @@ Stirling-PDF ignore lui-même `NGINX_URL` ; le compagnon démontre uniquement l'
 accessibilité. *Vérifié sur `App_GKE`, Groupe 11 ;
 non réexécuté sur Stirling-PDF.* L'ajout de `additional_services` modifie le modèle de pod de l'application, ce qui entraîne le déploiement progressif d'un nouveau pod Stirling-PDF.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son `args` pour que le Job soit
   recréé). Les deux Jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ;
@@ -1076,7 +1076,7 @@ non réexécuté sur Stirling-PDF.* L'ajout de `additional_services` modifie le 
   cycle fait échouer le plan en nommant les jobs non positionnés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les Jobs ne sont recréés que lorsque leur définition change ; un apply sans modification laisse les
   Jobs terminés tranquilles.
@@ -1084,7 +1084,7 @@ non réexécuté sur Stirling-PDF.* L'ajout de `additional_services` modifie le 
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-status-manual -n "$NS"`) ; le module
   ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -1094,14 +1094,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son fonctionnement et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter les paramètres du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1114,17 +1114,17 @@ additional_services = []
 | `cloud_deploy_stages` | see `variables.tf` | **No** | Étapes du pipeline de promotion Cloud Deploy. La suppression d'une étape de la liste entraîne la suppression de la base de données et des buckets associés à cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la politique du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1150,17 +1150,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez à l'aide de `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, envoyez un commit (push) et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) ainsi qu'un espace de noms par étape ; les promotions vers `prod` nécessitent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Une politique qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestataire de la politique, y compris lors des retours arrière. `Services_GCP` possède son propre attestataire, l'image de cette application est donc refusée tant qu'il ne l'a pas signée également. Ne testez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1168,14 +1168,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objective:** Monter le partage NFS partagé dans le pod Stirling-PDF, prouver que les fichiers qui s'y trouvent survit à un remplacement de pod, et comprendre pourquoi un outil PDF sans état le laisse vide.
 
 **You will:** activer le partage sur un chemin de votre choix · écrire, redémarrer, lire · observer le basculement de la stratégie de déploiement vers `Recreate` · confirmer que Stirling-PDF n'écrit rien lui-même à cet emplacement.
 **Time:** 20 min · **Cost:** aucun (serveur NFS partagé) · **Prerequisites / external setup:** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1188,7 +1188,7 @@ enable_binary_authorization = false
 (`job_active_deadline_seconds` est déclaré sur ce module mais n'est pas transmis par
 `StirlingPDF_GKE/main.tf`, de sorte que le délai d'expiration (deadline) du job par défaut du socle s'applique, peu importe ce que vous définissez.)
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_nfs      = true
@@ -1196,13 +1196,13 @@ nfs_mount_path  = "/srv/shared"        # any path; Stirling-PDF does not read it
 nfs_volume_name = "lab-nfs-vol"
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (attention : `enable_nfs` n'est pas sécurisé pour les mises à jour). Le modèle de pod change et, le NFS
 étant désormais monté, le socle fait basculer le Deployment en `Recreate` : l'ancien pod s'arrête avant
 que le nouveau ne démarre, prévoyez donc une interruption de quelques minutes le temps que la JVM démarre. ~5-8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1225,19 +1225,19 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$R
 partage découle de sa conception (les téléversements sont traités dans un répertoire de travail propre à chaque requête à l'intérieur
 du conteneur) et du fait que le module ne monte rien pour lui — *non mesuré sur ce module*.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Avec `enable_nfs = true`, l'adresse du serveur NFS est également l'hôte Redis par défaut (Lab 15), c'est
   pourquoi le module associe les deux pour les applications qui utilisent Redis. Stirling-PDF n'utilise ni l'un ni l'autre.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - La stratégie `Recreate` qu'entraîne le NFS transforme chaque déploiement ultérieur en panne. Pour
   Stirling-PDF, il n'y a aucune raison de garder le partage actif.
 - Les stockages basés sur des verrous (SQLite, LevelDB, bbolt, LMDB) se comportent mal sur NFS ; utilisez un disque par pod (Lab 7)
   pour ceux-ci.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs      = false
@@ -1250,14 +1250,14 @@ La stratégie revient à `RollingUpdate`. Le fichier marqueur reste sur le parta
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non-root et le chiffrer à l'aide d'une clé gérée par le client (CMEK).
 
 **Vous allez :** créer un bucket `assets` avec versionnage · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1270,7 +1270,7 @@ La stratégie revient à `RollingUpdate`. Le fichier marqueur reste sur le parta
 | `delete_untagged_images` | `true` | Yes | Supprime automatiquement les images sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement basé sur un socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas (vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 jours, la valeur par défaut de Services_GCP). |
 | `image_retention_days` | `30` | Yes | Nombre de jours après lesquels les images peuvent être supprimées d'Artifact Registry. Définissez à 0 pour désactiver.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement basé sur un socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas (vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 jours, la valeur par défaut de Services_GCP). |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 create_cloud_storage = true
@@ -1290,11 +1290,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne résistent pas aux mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1308,20 +1308,20 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 
 L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le conteneur — la dernière commande le prouve. La sortie `id` vous indique sous quel utilisateur l'image Stirling-PDF s'exécute ; s'il s'agit de root, les options uid/gid sont inutiles mais inoffensives. Stirling-PDF lui-même ne lit pas le point de montage ; un bucket n'est utile que pour les fichiers que vous déplacez vous-même vers l'intérieur ou l'extérieur. *Vérifié sur `App_GKE`, Groupe 14 ; non réexécuté sur Stirling-PDF.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Retirez les options `uid`/`gid`/mode et écrivez à nouveau. Sur un Deployment, le montage appartient alors à root et un processus non root obtient typiquement `Permission denied` — le pilote GKE Fuse ne définit pas par défaut un propriétaire accessible en écriture pour les utilisateurs non root. (Sur un StatefulSet avec `stateful_fs_group` défini, le fsGroup le rend inscriptible pour le groupe à la place — c'est ainsi que cela a fonctionné lors des tests.)
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegardes `gcs-$SERVICE-backups` (Lab 17) existe indépendamment de `storage_buckets` ; `create_cloud_storage = true` est ce qui permet à `storage_buckets` de créer quoi que ce soit.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` **ne** tolère **pas** la mise à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1333,14 +1333,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** Comprendre exactement quelles variables Redis le module injecte, avec et sans mot de passe — et pourquoi Stirling-PDF, qui ne les lit jamais, doit garder Redis désactivé.
 
 **Vous allez :** activer Redis par rapport au Redis du serveur NFS partagé · lire les variables injectées · définir `redis_auth` et voir `REDIS_URL` disparaître et `REDIS_AUTH` apparaître sous forme de secret.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun. Stirling-PDF n'utilise pas Redis, ce lab inspecte donc uniquement la configuration injectée.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1356,21 +1356,21 @@ socle n'utilise **pas** par défaut `127.0.0.1` ou un sidecar : il utilise l'adr
 du serveur NFS partagé, et le plan refuse la combinaison à moins que `enable_nfs = true` ou un serveur NFS ne soit
 découvrable dans le projet.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_redis = true                        # default host = the NFS server (Services_GCP)
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Le pod se redéploie avec le nouvel environnement. ~5 minutes. Si le plan échoue avec l'erreur *"When
 enable_redis is true, either redis_host must be set, enable_nfs must be true, or an NFS server
 must be discoverable…"*, votre projet ne contient pas de serveur NFS partagé — définissez `redis_host` sur un Redis que
 vous exécutez, ou passez ce lab.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep REDIS
@@ -1384,12 +1384,12 @@ a disparu et `REDIS_AUTH` est un `secretKeyRef` vers `<PREFIX>-explicit-secrets`
 de manière identique du début à la fin. *Vérifié sur `App_GKE`,
 Groupe 15 ; non réexécuté sur Stirling-PDF.*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Activer Redis ici ne rapporte rien d'autre que des variables d'environnement ; laissez `enable_redis = false`.
 - Avec la segmentation réseau (Lab 6) activée, la NetworkPolicy gagne une règle de trafic sortant (egress) vers l'hôte Redis.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1400,14 +1400,14 @@ Toutes les variables `REDIS_*` disparaissent du pod.
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Stirling-PDF et les vérifications (guards) qui garantissent sa cohérence.
 
 **Vous allez :** confirmer qu'il n'y a pas de base de données, d'utilisateur ou de proxy Cloud SQL · voir le plan refuser un moteur de base de données, une rotation et le proxy · apprendre quels champs de ce groupe n'ont aucun effet sur Stirling-PDF.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1429,7 +1429,7 @@ Toutes les variables `REDIS_*` disparaissent du pod.
 
 **Ce qui s'applique ici.** `database_type = "NONE"` est la seule valeur proposée par le formulaire et la validation propre du module (`StirlingPDF_GKE/validation.tf`) en refuse toute autre, car une base de données serait provisionnée sans jamais être lue. Avec cette option, le socle ne crée aucune base de données, aucun utilisateur, aucun secret de mot de passe, aucun sidecar proxy et aucun job de base de données. Par conséquent, `application_database_name`, `application_database_user` et `database_password_length` ne modifient rien ; les paires `postgres_extensions` et `mysql_plugins` n'ont pas de base de données sur laquelle agir ; les alias `db_*_env_var_name` n'ont aucune connexion à associer ; et `rotation_propagation_delay_sec` n'est lu que lors de la rotation. (La description de `enable_auto_password_rotation` mentionne une « clé de session » ; Stirling-PDF n'en a pas — le module ne crée aucun secret.)
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Soumettez, un par un, chacun de ces éléments et lisez l'erreur du plan :
 
@@ -1445,11 +1445,11 @@ enable_auto_password_rotation = true     # refused: needs a database engine
 enable_cloudsql_volume = true            # Group 4 field; refused: no instance for the proxy
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour**. Chacune échoue au stade du plan — la première avec le message *« StirlingPDF does not use a database. database_type must be 'NONE'… »*, les autres avec un message nommant `database_type` `"NONE"` ; rien ne change.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[*]}{.name}{"\n"}{end}'   # no cloud-sql-proxy
@@ -1458,11 +1458,11 @@ kubectl get jobs,cronjobs -n "$NS"                                              
 
 *Les vérifications sont intégrées à la validation du module et du socle ; la configuration « sans base de données » sur GKE a été vérifiée sur Homepage_GKE (exécution représentative du 18/11/2026). La référence Stirling-PDF (12/08/2026) indiquait que le groupe 16 n'était pas applicable et mentionnait un pod `1/1`.*
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - N'essayez pas de contourner la vérification : Stirling-PDF n'a nulle part où utiliser de base de données.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 database_type                 = "NONE"
@@ -1472,7 +1472,7 @@ enable_cloudsql_volume        = false
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** comprendre pourquoi la sauvegarde de base de données du socle n'a rien à sauvegarder sur Stirling-PDF, et ce qu'il est préférable de protéger à la place.
 
@@ -1480,7 +1480,7 @@ enable_cloudsql_volume        = false
 rien sur quoi agir · voir le plan refuser un import. **Temps :** 10 min · **Coût :** aucun ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1493,17 +1493,17 @@ rien sur quoi agir · voir le plan refuser un import. **Temps :** 10 min · **Co
 
 **Ce qui s'applique ici.** Le CronJob d'export, sa planification et l'import fonctionnent tous sur une base de données Cloud SQL ou, pour un site qui en est dépourvu, sur un disque dédié, le disque partagé ou ses buckets. Avec `database_type = "NONE"`, le socle ne trouve aucune instance et ne crée ni `db-export` ni `files-export` CronJob, de sorte que `backup_schedule` ne change rien — et comme `NONE` est la seule option proposée par le formulaire, cela ne pourra jamais être le cas sur ce module. Le bucket de sauvegardes `gcs-$SERVICE-backups` est tout de même créé, et `backup_retention_days` n'a rien sur quoi agir : il ne s'agit pas d'une règle de cycle de vie du bucket, mais de la durée après laquelle un job de sauvegarde supprime ses propres archives, et ce site ne comporte aucun job de sauvegarde. `enable_backup_import = true` est refusé au moment du plan ; `backup_source`, `backup_file` et `backup_format` ne sont lus que lors d'un import. `backup_uri` (un champ d'annexe) est inerte.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 backup_retention_days = 21          # no effect here: this site has no backup job
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. Ce site n'a pas de job de sauvegarde, la valeur n'a donc aucun effet sur lequel agir ; la charge de travail n'est pas modifiée. ~2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                                                        # no …-db-export, no …-files-export
@@ -1514,11 +1514,11 @@ Envoyez à présent `enable_backup_import = true` et lisez l'erreur du plan : *�
 
 **Quoi protéger à la place.** Stirling-PDF ne conserve aucune donnée : les documents sont traités à la demande lors de chaque requête puis renvoyés. Ce qu'il convient de reproduire, c'est la **configuration** — les paramètres de ce déploiement (conservés par la plateforme) et, si vous en avez épinglé un, le `application_version`. Si vous avez activé `enable_login` (Lab 3), ses comptes résident sur le disque éphémère du pod et ne font l'objet d'aucune sauvegarde.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Le bucket de sauvegardes est supprimé avec le déploiement et, sur ce module, il ne contient rien, sauf si vous y déposez quelque chose.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_retention_days = 7
@@ -1527,14 +1527,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données et que le module les refuse au lieu de ne rien faire silencieusement.
 
 **Vous allez :** soumettre la fonctionnalité et lire le refus au moment de la génération du plan (plan-time).
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1545,7 +1545,7 @@ enable_backup_import  = false
 
 Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de l'application. Stirling-PDF n'en a pas.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -1553,15 +1553,15 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Rien n'est modifié. `custom_sql_scripts_use_root` est lu uniquement par ce job.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 La dernière opération du déploiement indique l'échec du plan, et Stirling-PDF continue de répondre (`curl -s -o /dev/null -w "%{http_code}\n" "$URL/api/v1/info/status"` → 200). *La vérification est intégrée à la validation du socle ; l'exécution de référence a classé le groupe 18 comme non applicable par conception (12/08/2026).*
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1571,14 +1571,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Comprendre l'équilibreur de charge global Gateway API par l'intermédiaire duquel Stirling-PDF est publié par défaut — son certificat `nip.io`, sa sonde de santé et son IP statique — et le rattacher à votre propre domaine.
 
 **Vous allez :** consulter la Gateway créée par la référence · voir sa sonde de santé refléter la sonde de vivacité de Stirling-PDF · ajouter votre propre domaine · comprendre l'effet du renommage de l'IP statique.
 **Durée :** 30 min (l'émission du certificat représente la majeure partie) · **Coût :** un équilibreur de charge applicatif externe global et une IP statique globale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1590,7 +1590,7 @@ custom_sql_scripts_path   = ""
 
 Les descriptions mentionnent « Ingress » ; sur ce socle, `enable_custom_domain` active une Gateway Gateway API, et non un Ingress.
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 La configuration de base a déjà activé la Gateway (`enable_custom_domain = true`, `application_domains = []`, `reserve_static_ip = true`), commencez donc directement par l'étape 3 pour la relire. Pour ajouter votre propre domaine :
 
@@ -1600,11 +1600,11 @@ application_domains  = ["pdf.example.com"]   # your domain
 reserve_static_ip    = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Mise à jour**. Un certificat Certificate Manager pour votre domaine est ajouté au mappage de certificats de la Gateway ; l'adresse IP de la Gateway ne change pas. Après l'apply, créez un enregistrement `A` pour le domaine pointant vers l'IP de la Gateway (`$GW_IP`) et accédez au nouvel hôte une fois la résolution DNS effectuée. Stirling-PDF ne génère aucun lien absolu basé sur une URL publique configurée dans ce module, de sorte qu'il dessert l'hôte que vous utilisez.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1628,7 +1628,7 @@ cet intervalle. *La Gateway répondant 200, avec une sonde de santé dérivée c
 sonde `/api/v1/info/status`, a été enregistrée dans la référence de base du 12-08-2026 ; les domaines personnalisés et le renommage d'IP statique sont vérifiés sur
 `App_GKE` (Groupe 19).*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - **Confirmez qu'il n'y a pas de deuxième porte.** `kubectl get svc "$SERVICE" -n "$NS"` affiche `ClusterIP`
   avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé sous la forme
@@ -1644,7 +1644,7 @@ sonde `/api/v1/info/status`, a été enregistrée dans la référence de base du
 - Définissez `network_tags = ["lab-tag", "nfsserver"]` et confirmez que rien ne change : le socle fusionne
   la valeur dans une variable locale que rien ne lit.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Activer ou désactiver la Gateway modifie l'adresse publique : activée, l'IP du LB régional est libérée ;
   désactivée, une nouvelle IP régionale est réservée. Mettez à jour les enregistrements DNS et les favoris en conséquence.
@@ -1654,7 +1654,7 @@ sonde `/api/v1/info/status`, a été enregistrée dans la référence de base du
 - Fichiers volumineux : le délai d'attente du backend de l'équilibreur de charge est de `timeout_seconds` (Lab 4, par défaut 60 s) ;
   un long job OCR transitant par la Gateway nécessite son augmentation.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = true
@@ -1667,14 +1667,14 @@ Si vous avez renommé l'IP statique, le retour arrière (rollback) réadresse à
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (`enable_custom_domain = true` du lab 19, ou `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les gardes de la phase de plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1685,13 +1685,13 @@ Si vous avez renommé l'IP statique, le retour arrière (rollback) réadresse à
 | `iap_oauth_client_secret` | `""` | Yes | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Yes | Adresse e-mail du support affichée sur l'écran de consentement OAuth. Requis lorsque enable_iap est défini sur true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Internal* (Interne) si votre projet se trouve dans une organisation, sinon *External* (Externe)), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1706,7 +1706,7 @@ iap_support_email       = "<your-email>"
 
 Testez d'abord **sans** l'ID/le secret client : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* (Lorsque enable_iap est vrai, iap_oauth_client_id et iap_oauth_client_secret doivent tous deux être fournis. Sans identifiants, l'IAP est désactivée silencieusement et l'application est exposée sans authentification.) — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et cliquez sur **Update** (Mettre à jour). Comptez environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1718,18 +1718,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous accédez à la grille d'outils Stirling-PDF (ou à sa propre page de connexion, si vous avez activé `enable_login` au Lab 3 — l'IAP constituant alors une deuxième barrière). Un utilisateur ne figurant pas sur la liste voit s'afficher une page d'accès refusé par l'IAP. Pour une boîte à outils PDF ouverte, l'IAP est le moyen le plus simple d'empêcher des inconnus de l'utiliser. *Les gardes au moment du plan ont été vérifiés sur `App_GKE` (Groupe 20) et la redirection 302 vers la connexion Google sur `Odoo_GKE` (Groupe 20) ; non réexécutés sur Stirling-PDF.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - La sonde de santé de la Gateway n'est pas affectée par IAP : `kubectl get healthcheckpolicy "$PREFIX-health-check-policy" -n "$NS"` reste inchangé et le pod demeure Ready.
 - Essayez `enable_cdn = true` avec l'IAP activée : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés ensemble.)
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - L'IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir le lab 19 *Pour aller plus loin*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière l'IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée lors du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1743,14 +1743,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la Gateway avec un certificat `nip.io` même sans le lab 19) · trouver la politique associée au service backend de la Gateway · observer le passage de 200 à 403 des sondes SQLi/XSS · activer le CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une politique Cloud Armor (frais mensuels + par règle) et le répartiteur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1759,7 +1759,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune politique n'est associée. |
 | `enable_cdn` | `false` | Yes (Oui) | Active Cloud CDN sur le backend de l'Ingress GKE. S'applique uniquement lorsque enable_custom_domain est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 ```hcl
 enable_cloud_armor = true
@@ -1767,11 +1767,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Update** (avertissement : `enable_cloud_armor` n'est pas sûr pour les mises à jour). La Gateway est déjà active sur la référence de base, la règle est donc simplement attachée à son service de backend. Environ 10 minutes, plus le temps nécessaire au certificat.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1801,19 +1801,19 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 
 *Vérifié sur `Odoo_GKE`, Groupe 21 — 403 XSS/SQLi après ~7 min ; non réexécuté sur Stirling-PDF.* Cloud Armor inspecte les lignes de requête et les en-têtes ; il ne scanne pas les fichiers PDF que vous téléchargez.
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/api/v1/info/status"; done | sort | uniq -c`) — dès que la règle basée sur le taux se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de politique — seule la politique propre du module est toujours associée.
 - Armor ne protège que la Gateway. Une IP L4 externe restante sur le Service (section *Pour aller plus loin* du Lab 19) n'est pas protégée.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1825,14 +1825,14 @@ La stratégie est détachée et supprimée ; la Gateway reste, car `enable_custo
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume de Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1842,7 +1842,7 @@ La stratégie est détachée et supprimée ; la Gateway reste, car `enable_custo
 | `organization_id` | `""` | Yes (Oui) | ID d'organisation GCP pour la politique VPC-SC. Découvert automatiquement s'il est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_audit_logging = true
@@ -1853,11 +1853,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1870,19 +1870,19 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et les violations en mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les configurations d'audit sont **à l'échelle du projet** : elles affectent la journalisation (et le coût) pour chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut interrompre simultanément les tirages d'images et les lectures Secret Manager.
 
 *Vérifié sur `App_GKE`, Groupe 22 ; non réexécuté sur Stirling-PDF.*
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -2032,7 +2032,7 @@ La libération d'une adresse IP statique peut prendre 20 à 30 minutes après la
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

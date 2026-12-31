@@ -23,7 +23,7 @@ les guides des plateformes ([Audiobookshelf_GKE](Audiobookshelf_GKE.md),
 
 ---
 
-## 1. What this layer provides {#1-what-this-layer-provides}
+## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
 
 | Domaine | Fourni par Audiobookshelf_Common | Où cela apparaît |
 |---|---|---|
@@ -157,7 +157,7 @@ orphelines la base de données SQLite existante et les métadonnées en cache.
 
 ---
 
-## 7. Health probe behaviour {#7-health-probe-behaviour}
+## 7. Comportement des sondes de santé {#7-health-probe-behaviour}
 
 Les sondes de démarrage et de vivacité par défaut ciblent **`/healthcheck`**, l'endpoint non authentifié d'Audiobookshelf qui renvoie `200` une fois que le serveur est prêt. Le chemin de la sonde étant public, elle réussit dès que le serveur HTTP se lie et ne nécessite pas d'authentification.
 

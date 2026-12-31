@@ -141,7 +141,7 @@ Flowise s'exécute comme un service Cloud Run v2 qui s'adapte automatiquement en
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement
 d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Flowise stocke toutes les données de l'application (définitions de flux, identifiants, exécutions) dans une instance Cloud SQL pour PostgreSQL 15 managée. Le service se connecte de manière privée via le **Cloud SQL Auth Proxy** sur un socket Unix (pas d'IP publique). Lors du premier déploiement, un job d'initialisation crée la base de données et l'utilisateur de l'application.
 
@@ -213,7 +213,7 @@ Monitoring, avec des tests de disponibilité et des règles d'alerte optionnels.
 
 ---
 
-## 3. Flowise Application Behaviour {#3-flowise-application-behaviour}
+## 3. Comportement de l'application Flowise {#3-flowise-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`) utilisant l'image `postgres:15-alpine` crée la base de données et l'utilisateur Flowise et accorde les privilèges avant que le service ne démarre. Il est idempotent et peut être relancé en toute sécurité.
 - **Sonde de santé.** Les sondes de démarrage et de vivacité ciblent l'endpoint de santé dédié de Flowise `/api/v1/ping`, qui renvoie HTTP 200 lorsque l'application est prête. La sonde de démarrage alloue un budget de démarrage maximal de 5 minutes (30 échecs × intervalle de 10 secondes) pour accommoder l'initialisation de la base de données au premier démarrage.
@@ -245,7 +245,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses e-mail ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -290,7 +290,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Cadence de notification de rotation. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -301,7 +301,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 **La clé des identifiants enregistrés.** Flowise chiffre chaque identifiant enregistré (clés API des fournisseurs de modèles et d'outils) avec `FLOWISE_SECRETKEY_OVERWRITE`, que ce module génère et conserve dans le secret nommé par la sortie `data_key_secrets`. La clé ne figure pas dans une sauvegarde. Sur un site doté d'une autre clé, les identifiants sont répertoriés mais vides, et Flowise ne signale aucune erreur. Chaque sauvegarde consigne donc une empreinte de la clé, et une restauration sur un site doté d'une autre clé s'arrête avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la clé là où vous gardez des copies de vos sauvegardes (`gcloud secrets versions access latest --secret=NAME`), et transmettez-la au site dans lequel vous restaurez lors de son premier déploiement via `restore_data_keys`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide du socle, « Clés après une restauration ».
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration Cloud Build / Cloud Deploy standard d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -384,7 +384,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -416,7 +416,7 @@ Retournées en cas de déploiement réussi — le moyen le plus rapide de locali
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

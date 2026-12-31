@@ -60,7 +60,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Si vous l'exécutez vous-même, un VPS exécutant Cloudreve et son propre backend de stockage coûte moins cher en espèces : une boîte Hetzner CPX22 ou DigitalOcean 2 vCPU/4 Go coûte environ 24 $ par mois, ou une GCP `e2-standard-2` environ 49 $ par mois — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL géré par RAD, Secret Manager et la surveillance couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de mettre Cloudreve en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Cloudreve s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'intégralité du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à Cloudreve dont vous n'avez besoin qu'occasionnellement qu'une exécution en continu.
 
@@ -90,7 +90,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Cloudreve s'exécute sous la forme d'un unique binaire Go qui dessert à la fois l'interface Web et l'API de stockage de fichiers. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -322,16 +322,16 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager (aucun secret de service n'existe pour la rotation par défaut). |
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Expression cron de sauvegarde automatisée (UTC). Comme il n'y a pas de base de données Cloud SQL, le job `SERVICE-files-export` archive le dossier `/cloudreve` sur le disque partagé (avec une copie vérifiée du fichier SQLite) et copie le bucket. |
 | `backup_retention_days` | `7` | Rétention ; augmentez cette valeur pour la production ou la conformité. |
 | `enable_backup_import` / `backup_source` / `backup_format` | options de restauration | Restaure l'archive des fichiers dans un nouveau site lors du déploiement, à partir du bucket de sauvegardes uniquement — voir [App_CloudRun](App_CloudRun.md). |
 | `additional_containers` / `additional_services` | `[]` | Déclaré uniquement pour la mise en miroir du Foundation ; Cloudreve n'utilise pas de conteneurs sidecar ni de services supplémentaires. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -343,7 +343,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ### Group 9 — Custom SQL Scripts & NFS Instance Selection {#group-9--custom-sql-scripts--nfs-instance-selection}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Non applicable — Cloudreve ne possède pas de base de données SQL. |
 | `nfs_instance_name` / `nfs_instance_base_name` / `nfs_volume_name` | auto-discover / `app-nfs` / `nfs-data-volume` | Permet de sélectionner l'instance NFS qui prend en charge `/cloudreve` (`enable_nfs` est activé par défaut et doit le rester pour Cloudreve sur Cloud Run). Parmi ceux-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
@@ -377,7 +377,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `database_type` | `NONE` | Fixé par `Cloudreve_Common` — Cloudreve n'a pas de base de données SQL. |
 | `database_password_length` / `enable_auto_password_rotation` / `rotation_propagation_delay_sec` / `db_host_env_var_name` / `db_user_env_var_name` / `db_name_env_var_name` / `db_port_env_var_name` / `db_password_env_var_name` / `service_url_env_var_name` / `application_database_name` / `application_database_user` / `enable_mysql_plugins` / `mysql_plugins` / `enable_postgres_extensions` / `postgres_extensions` / `sql_instance_name` / `sql_instance_base_name` | _(divers)_ | Tous déclarés pour la mise en miroir des variables de la Fondation uniquement et **non transmis** dans `main.tf` — Cloudreve n'a pas de base de données à laquelle l'une de ces variables pourrait s'appliquer. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -442,7 +442,7 @@ Notez que, contrairement à la plupart des modules d'application, il n'y a
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 **The address in share links.** Cloudreve start avec `http://localhost` comme propre adresse. À chaque démarrage, le module remplace cette première valeur par la véritable adresse du site (`CLOUDRUN_SERVICE_URL`) afin que les liens de partage s'ouvrent pour les personnes qui les reçoivent. Une adresse que vous enregistrez vous-même sous **Site URL** sur la page d'administration n'est jamais modifiée. Si vous utilisez votre propre domaine, configurez-le ici. Pour utiliser une autre adresse dès le départ, définissez `CLOUDREVE_SITE_URL` dans `environment_variables`.
 

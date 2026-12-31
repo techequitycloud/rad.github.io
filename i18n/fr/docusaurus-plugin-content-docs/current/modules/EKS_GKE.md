@@ -70,7 +70,7 @@ Comme il n'y a pas de frais de module, redéployer ce module à partir de zéro 
 - **Supprimez ce que ce module utilise.** Le Connect Agent et l'enregistrement Fleet côté GCP s'arrêtent immédiatement ; le cluster EKS AWS n'est touché dans aucun des deux cas, et son coût continue de courir sur AWS jusqu'à ce que vous agissiez de ce côté-là séparément.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous, et le rattachement d'un cluster réexécute le provisionnement côté AWS pour le rôle IAM du Connect Agent ; conservez une note du nom et de la région de votre cluster EKS.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant dispose de son propre déploiement de ce module dans un projet Google Cloud pour une durée de 15 minutes à 24 heures, dans le cadre d'un quota fixé par le formateur. Soit le formateur finance chaque place, soit chaque participant paie pour son propre compte. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur. **Les coûts AWS pour le cluster EKS lui-même ne font pas partie de ce quota** et restent à la charge de la personne qui détient le compte AWS sur lequel s'exécute le cluster.
 - **Environnements gérés (Managed Environments), pour les sociétés de conseil.** Un partenaire exécute ce module pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client du côté GCP. Si le portefeuille s'épuise, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire transmet le projet et le déploiement devient celui du client.
@@ -80,7 +80,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud issus de l'API Cloud Billing Catalog ; frais propres de RAD et estimations des crédits quotidiens sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme et la fenêtre de pause/restauration. Les coûts d'AWS EKS et du réseau sont fixés par la grille tarifaire d'Amazon et ne sont pas reproduits ici.
 
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Le module crée deux ensembles de ressources — l'un sur Google Cloud, l'autre sur AWS — puis les connecte. Le plan de contrôle EKS continue de s'exécuter entièrement sur AWS ; Google Cloud se dote d'un canal de gestion vers celui-ci via un Connect Agent sortant uniquement, installé à l'intérieur du cluster.
 
@@ -217,7 +217,7 @@ Deux rôles à moindre privilège sont créés : l'un assumé par le service EKS
 
 ---
 
-## 3. Behaviour {#3-behaviour}
+## 3. Comportement {#3-behaviour}
 
 **Lors de l'apply, le module :**
 
@@ -243,11 +243,11 @@ Deux rôles à moindre privilège sont créés : l'un assumé par le service EKS
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -258,7 +258,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `aws_secret_key` | _(requis, sensible)_ | Clé d'accès secrète AWS (AWS Secret Access Key) associée à `aws_access_key`. Stockée de manière sécurisée ; obtenez-la lors de la création de la clé (elle ne peut pas être récupérée ultérieurement). |
 | `trusted_users` | _(requis)_ | Adresses e-mail de comptes Google se voyant accorder le rôle `cluster-admin` Kubernetes via la Connect gateway. Il n'y a pas de valeur par défaut — fournissez une liste vide `[]` pour accorder les droits d'administrateur de cluster uniquement à l'élément déployant (ce dernier est toujours inclus automatiquement). Les entrées ne doivent pas être vides et doivent être uniques. |
 
-### Group 2 — Network {#group-2--network}
+### Groupe 2 — Réseau {#group-2--network}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -281,7 +281,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Les outputs Terraform du module sont `deployment_id` (l'ID de déploiement résolu — la valeur que vous avez fournie ou un identifiant hexadécimal généré automatiquement si aucun n'a été spécifié) et `project_id` (le projet Google Cloud dans lequel le cluster est enregistré). Aucun de ces éléments ne permet de localiser le cluster lui-même ; veillez donc à consigner les identifiants suivants après un déploiement réussi afin de pouvoir le localiser et l'exploiter :
 
@@ -296,7 +296,7 @@ Les outputs Terraform du module sont `deployment_id` (l'ID de déploiement réso
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

@@ -63,7 +63,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Headscale n'a pas besoin de sa propre base de données dans ce déploiement (il utilise SQLite en interne), donc la majeure partie de son coût d'exécution en projet propre ci-dessus est le petit serveur de fichiers NFS, et non une instance Postgres gérée.
 - Le compromis administratif est de la même forme que chaque entrée ici : un VPS moins cher, auto-patché, contre le serveur de fichiers géré de RAD, Secret Manager et la surveillance.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage majeur d'un projet géré par RAD, et cela ne coûte rien pendant qu'il est en pause.
 Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
@@ -108,7 +108,7 @@ par carte, virement bancaire ou argent mobile.
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Headscale s'exécute sous forme d'un unique binaire Go sur Cloud Run v2, construit à partir d'une image amont personnalisée basée sur `ko`. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -206,7 +206,7 @@ avec des tests de disponibilité et des politiques d'alerte facultatifs.
 
 ---
 
-## 3. Headscale Application Behaviour {#3-headscale-application-behaviour}
+## 3. Comportement de l'application Headscale {#3-headscale-application-behaviour}
 
 - **SQLite s'initialise automatiquement au démarrage.** Il n'y a pas de job
   de configuration de base de données distinct : au premier démarrage, Headscale
@@ -278,7 +278,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | `"latest"` se résout en la build amont épinglée `HEADSCALE_VERSION=0.26.1` — un ARG de build Dockerfile, pas un passe-partout de version générique. |
 | `server_url` | `""` | URL publique du plan de contrôle, intégrée à l'enregistrement de chaque client. Par défaut, l'URL Cloud Run déterministe de ce service lorsqu'elle est laissée vide. La modifier ultérieurement nécessite de réenregistrer chaque nœud. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

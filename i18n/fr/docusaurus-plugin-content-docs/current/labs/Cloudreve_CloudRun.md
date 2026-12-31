@@ -76,7 +76,7 @@ export REGION="us-central1"          # the region you deploy into
 
 Le module nomme le service `<application_name><tenant_id><8-character hash>` (par exemple `cloudrevedemo1a2b3c4d`), et les ressources associées à l'application prennent ce nom en préfixe : le compartiment de stockage est `gcs-$SERVICE-storage`. La Tâche 1 définit `SERVICE` et `SERVICE_URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Mise à jour en mode avancé.** Sur la page **Deployments** (Déploiements), ouvrez votre déploiement, cliquez sur **Update** (Mettre à jour), cochez **Enable advanced mode** (Activer le mode avancé) pour afficher tous les groupes, modifiez les saisies selon les noms du lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des logs en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms des champs correspondent aux noms de variables.
 - **Sécurité des mises à jour.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple, un bucket, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'étape *Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** (Appliquer la sécurité des mises à jour) du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -87,7 +87,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Cloudreve (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut, et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue de confirmation du déploiement (**Deployment Confirmation**) et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, comme la vérification d'un projet que vous fournissez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -118,7 +118,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant de locataire (tenant) utilisé pour nommer les ressources. Partagé par chaque module déployé pour le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple, prod, dev, t1) ; la limite est fixée par la contrainte de 30 caractères maximum de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisé comme valeur de repli (fallback) lorsque la découverte du réseau ne permet pas de déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond :
 
@@ -163,9 +163,9 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque exécutable et ressource pour le reporting des coûts, et exécuter Cloudreve sous son propre compte de service à moindre privilège (least-privilege) au sein d'un projet partagé.
 
@@ -174,7 +174,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être
 accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -184,7 +184,7 @@ accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une règle d'interdiction IAM (IAM deny policy) permet uniquement à son propre compte de service et aux administrateurs de barrière (fence_administrators) d'y accéder, de sorte que le compte partagé du locataire perd son accès à l'échelle du projet sur ces éléments. Nécessite dedicated_service_account_id. L'acteur du déploiement doit disposer des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources isolées de cette application lorsque fence_enabled est activé : quiconque effectue le déploiement, ainsi que les administrateurs de secours (break-glass). (par exemple, ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -194,11 +194,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois règles d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -224,20 +224,20 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 
 Connectez-vous ensuite et téléchargez le fichier que vous avez envoyé lors de la tâche 2 (Task 2) : la base de données et le fichier résident tous les deux sur le partage NFS, de sorte qu'un téléchargement réussi prouve que la nouvelle identité y accède bien. Vérifié sur App_CloudRun (le groupe 2 est du code de socle (Foundation) appelé tel quel par ce module).
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du locataire : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet pour les secrets de chaque application du locataire ; le compte dédié est limité aux secrets de cette application, ce qui l'empêche de lire les identifiants d'une autre application.
 - Cette application ne possède aucun secret propre ; son attribution spécifique par application concerne son bucket de stockage :
   `gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-storage"`.
 - **Barrière (guide pas à pas en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les autorisations de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **l'opération échoue au moment du plan (plan-time)** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` associée aux ressources de l'application ainsi qu'une règle d'interdiction (deny policy) qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération pendant une période creuse. Le fait de vider ce champ ramène Cloudreve sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (sa portée est limitée à l'application) ; le compte partagé du locataire ne l'est pas.
 - `support_users` constituent de véritables attributions IAM sur le projet, et pas de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -253,14 +253,14 @@ Le retour arrière (revert) du compte crée une nouvelle révision s'exécutant 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre la révision d'une version jusqu'à obtenir une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -269,7 +269,7 @@ Le retour arrière (revert) du compte crée une nouvelle révision s'exécutant 
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif du déploiement. (par ex., « Stockage de fichiers auto-hébergé Cloudreve ») |
 | `application_version` | `"latest"` | Oui | Tag de version de l'image Docker Cloudreve. Utilisez « latest » pour la version la épous récente, ou épinglez une version spécifique. (par ex., « latest », « v1.9.0 ») |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Cloudreve (lab)"                # free text, safe to change any time
@@ -279,11 +279,11 @@ application_version      = "3.8.3"                          # was "latest" — a
 
 `description` est la variable propre de ce module : la configuration partagée la transmet au socle en tant que description de l'application, qui est inscrite sur le service Cloud Run. Le paramètre `application_description` du socle (Annexe) n'est pas lu par ce wrapper. `application_version` atteint le Dockerfile sous forme d'argument de build `CLOUDREVE_VERSION` ; `latest` est traduit en `3.8.3` épinglé pour le build, de sorte que passer de `latest` à `3.8.3` compile la même version sous un tag honnête.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 Faites un **Apply** (apply) en mode avancé. Le changement de version lance Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -305,18 +305,18 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 Vous pouvez toujours vous connecter avec le mot de passe défini lors de la tâche 2, et le journal du point d'entrée de la nouvelle révision indique `already defines [Database] — leaving it alone` — la base de données réside sur le partage NFS, pas dans la révision. Vérifié sur App_CloudRun (incrémentation de version → nouveau build et nouvelle révision).
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et relancez l'apply : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute d'après le tag. Lisez plutôt le **digest** (condensé) de l'image dans la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Relancez l'apply avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — un nouveau build nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire ne prévient pas. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un tout nouveau service doté d'un tout nouveau répertoire de données sur le partage, ce qui fait que Cloudreve démarre à vide et génère un nouveau mot de passe administrateur.
 - **Restez sur Cloudreve v3.** La structure du module (SQLite intégré à `/cloudreve/cloudreve.db`, mot de passe administrateur affiché au premier démarrage) est celle de la v3. L'exemple `'v1.9.0'` de la description `application_version` n'est pas un tag Cloudreve ; épinglez une version `3.x` telle que `3.8.3`.
 - `application_name` et `tenant_id` réunis doivent respecter la limite de 63 caractères pour les noms — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Cloudreve"` et la valeur par défaut `description`. Laisser `application_version = "3.8.3"` est sans conséquence (c'est la même version `latest` builds) ; le réinitialiser à `latest` déclenche un autre build.
 
@@ -325,14 +325,14 @@ Restaurez `application_display_name = "Cloudreve"` et la valeur par défaut `des
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Cloudreve pour les transferts de fichiers, constater que le plan refuse une deuxième instance, et choisir délibérément entre une instance chaude et le passage à zéro (scale-to-zero).
 
 **Vous allez :** augmenter le CPU, la mémoire et le délai d'expiration des requêtes · soumettre deux instances et lire l'erreur du plan · tester le passage à zéro et chronométrer le démarrage à froid.
 **Durée :** 25–35 min · **Coût :** la configuration par défaut maintient une instance active ; une taille supérieure génère plus de frais tant qu'elle fonctionne · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -354,7 +354,7 @@ Restaurez `application_display_name = "Cloudreve"` et la valeur par défaut `des
 
 `cpu_limit` et `memory_limit` sont les variables propres de ce module : la configuration partagée les convertit en limites de ressources du conteneur (le paramètre `container_resources` du socle dans l'Annexe n'est pas lu par ce wrapper). `min_instance_count` et `max_instance_count` transitent également par la configuration partagée. Trois descriptions ci-dessus contiennent du texte hérité : Cloudreve ne charge pas d'index au démarrage (`min_instance_count`), il ne dispose pas d'interface gRPC (conservez `container_protocol = "http1"`), et ce module ne déclare pas `cpu_always_allocated`, la facturation CPU basée sur les requêtes du socle s'applique donc.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit          = "2000m"   # 2 vCPU for concurrent uploads and thumbnailing
@@ -366,11 +366,11 @@ service_labels     = { tier = "files" }
 service_annotations = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour en place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -379,21 +379,21 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1'`, `timeoutSeconds: 900`, ainsi que votre libellé et votre annotation. Le dimensionnement et le scaling sont vérifiés sur App_CloudRun.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **La protection contre l'écriture concurrente (single-writer guard).** Définissez `max_instance_count = 2` et soumettez : le plan échoue avec l'erreur `Cloudreve uses an embedded SQLite database and local file storage on a single persistent volume;
   max_instance_count must be 1`. Rien n'est modifié.
 - **Passage à zéro (Scale to zero).** Définissez `min_instance_count = 0`, appliquez, laissez le service inactif pendant 20 minutes, puis chronométrez une requête : `time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"`. La première requête subit un démarrage à froid (montage du NFS et ouverture de la base de données) ; les suivantes non. Cloudreve n'a pas besoin qu'une instance existe entre les requêtes contrairement à un collecteur en arrière-plan, il s'agit donc d'un choix financier plutôt que d'une contrainte technique.
 - **Répartition du trafic** (à lire, ne l'exécutez pas sur des données qui vous importent). `traffic_split` maintient deux révisions actives simultanément, c'est-à-dire deux instances ouvrant le même fichier SQLite sur le partage, ce qui correspond exactement à ce que la protection ci-dessus est conçue pour empêcher ; la protection ne le détecte pas.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `container_port` doit rester sur 5212 — Cloudreve y écoute et les sondes l'interrogent.
 - `execution_environment = "gen1"` est refusé au moment du plan lorsque le NFS est activé.
 - `memory_limit` en dessous de 512Mi est rejeté par Cloud Run gen2.
 - `min_instance_count = 1` est ce qui rend le test de disponibilité du Lab 14 possible.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -408,7 +408,7 @@ service_annotations = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Cloudreve et exiger une connexion Google avant qu'quiconque ne voie la page de connexion Cloudreve.
 
@@ -573,14 +573,14 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre ce que ce groupe fait pour une application dont la base de données est un fichier SQLite intégré, apprendre ce que fait ici une importation de sauvegarde et découvrir ce que contient la sauvegarde.
 
 **Vous allez :** trouver le job de sauvegarde des fichiers et son planificateur · lire ce que ferait une importation de sauvegarde · localiser la base de données et les fichiers de Cloudreve.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -598,7 +598,7 @@ Ce que cela fait ici, d'après le code :
   "gdrive"` est refusé au plan pour cette application : l'archive est lue exclusivement depuis le bucket de sauvegardes.
 - **`backup_uri` est inerte.** Sa description indique qu'il est transmis en tant que `backup_file`, mais `main.tf` transmet la variable d'annexe `backup_file`, et non `backup_uri`. Rien ne lit `backup_uri`.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à configurer : la sauvegarde des fichiers s'exécute avec les valeurs par défaut. Laissez l'import désactivé sur ce site en cours d'exécution (voir ci-dessus) :
 
@@ -607,12 +607,12 @@ backup_schedule      = "0 2 * * *"   # the default: the scheduler starts the fil
 enable_backup_import = false
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Rien à appliquer si vous avez conservé les valeurs par défaut. (Avant l'existence de la sauvegarde des fichiers, une **Update** avec `enable_backup_import = true` échouait au **plan** avec `enable_backup_import = true requires
 database_type to be set to a valid database engine (not "NONE")`.)
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --format="value(name)" | grep "$SERVICE" || echo "no scheduler jobs"
@@ -624,12 +624,12 @@ gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format="yaml(lifec
 
 Ce que l'archive contient correspond à tout ce qui se trouve sous `/cloudreve` sur le partage NFS : `conf.ini`, `cloudreve.db` et `data/` (téléversements et avatars). Le lab 13 crée un job planifié capable de lire ce répertoire. Le job de sauvegarde des fichiers, son planificateur et le job d'importation font partie du code du socle (`App_CloudRun/files_backup.tf`) et n'ont pas été exécutés sur ce module : ils sont *uniquement du code* ici — lisez les commandes de liste ci-dessus plutôt que de vous fier à cette phrase.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une copie de `cloudreve.db` que vous effectuez vous-même pendant que Cloudreve écrit peut être incohérente. Copiez-le depuis une instance au repos, ou copiez le fichier `-journal` avec lui. (La propre copie du job de sauvegarde dans `sqlite_copies/` est vérifiée ; une copie altérée fait échouer la sauvegarde.)
 - La suppression du déploiement ne supprime **pas** nécessairement les données avec lui : les fichiers résident sur le serveur NFS partagé du locataire, dont `Services_GCP` est propriétaire. Vérifiez ce qu'il reste après un nettoyage (Tâche 6).
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import = false
@@ -637,14 +637,14 @@ enable_backup_import = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, voir ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre à partir du service et de ses dépendances · voir une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build à chaque push · *(externe)* promouvoir une release via dev → staging → prod.
 **Temps :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -657,7 +657,7 @@ enable_backup_import = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque la politique l'exige via des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -674,11 +674,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -700,30 +700,30 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre locataire et le nom de votre application, ainsi qu'un nouveau build (et révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : avec le déclencheur en état de marche, configurez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service. Chaque étape représente un Cloudreve distinct doté de son propre mot de passe administrateur de premier démarrage ; ne présumez pas que `dev` et `prod` partagent des fichiers.
 - Vérifié sur App_CloudRun (relecture de Binary Authorization et gardes-fous Cloud Deploy au moment du plan) ; les chemins GitHub et Cloud Deploy nécessitent une configuration externe et relèvent *uniquement du code* pour ce module.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false` et `cicd_enable_cloud_deploy = false` si vous les avez définis). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont retirés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** voir le plan refuser du SQL personnalisé sur une application sans base de données Cloud SQL, et contrôler quel serveur NFS héberge les données de Cloudreve.
 
 **Vous allez :** soumettre une configuration SQL personnalisée et lire l'erreur du plan · consulter le serveur NFS monté par le service et la façon dont `nfs_instance_name` le fixerait.
 **Durée :** 15 à 20 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -740,7 +740,7 @@ serveur NFS partagé que `Services_GCP` fournit ; un nom épingle une VM NFS sp�
 `nfs_instance_base_name` nomme la VM créée par le socle lui-même uniquement lors d'un déploiement
 autonome sans `Services_GCP`.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -748,12 +748,12 @@ custom_sql_scripts_bucket = "gcs-<service>-storage"   # any bucket; the plan fai
 custom_sql_scripts_path   = "sqlscripts"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. La mise à jour échoue au stade du **plan** avec `enable_custom_sql_scripts = true requires
 database_type to be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 # Which NFS server the revision mounts
@@ -765,7 +765,7 @@ Attendu : l'adresse `server:` sur la révision est égale à l'IP interne de la 
 qui doit être `RUNNING`. La protection anti-SQL personnalisé est du code du socle (`App_CloudRun/validation.tf`) ;
 la découverte NFS est vérifiée sur Odoo_CloudRun.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Ne pointez pas `nfs_instance_name` vers un serveur différent sur un déploiement en cours d'exécution.** Le répertoire
   de données se trouve sur l'ancien serveur ; le nouveau montage est vide, Cloudreve initialise une nouvelle base de
@@ -773,7 +773,7 @@ la découverte NFS est vérifiée sur Odoo_CloudRun.
 - Si la VM NFS est arrêtée ou en rupture de stock, la révision ne peut pas monter `/cloudreve` et n'est
   jamais prête.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -783,7 +783,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Cloudreve derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web (WAF),
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -794,7 +794,7 @@ activer le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert
 globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -806,7 +806,7 @@ globale, une IP statique et une politique Cloud Armor sont facturées tant qu'el
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. (ex. true) REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé en interne (inline). Dans un déploiement de socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à la valeur de Services_GCP (30). |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. Définissez sur 0 pour désactiver. (ex. 30) REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé en interne (inline). Dans un déploiement de socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à la valeur de Services_GCP (30). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -815,13 +815,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Prévoyez environ 15 à 17 nouvelles ressources (politique de sécurité, NEG, service backend, mappage d'URL, IP globale,
 certificat, proxy HTTPS, règles de transfert) et un changement de trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -846,7 +846,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 incluent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE et un blocage basé sur le débit (rate-based ban), et les deux
 URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de charge, les règles WAF, la commutation du trafic entrant et la protection CDN sont du code du socle).
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `files.<your-domain>` pointant vers `LB_IP`, puis configurez
   `application_domains = ["files.<your-domain>"]`. Surveillez le certificat avec
@@ -857,7 +857,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de ch
   puis répétez `curl -sI "https://$LB_HOST/<that-path>" | grep -i -E "age|cache"` plusieurs fois.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant d'en conclure que la politique ne fonctionne pas.
@@ -867,7 +867,7 @@ URL de sonde renvoient **403**. Vérifié sur App_CloudRun (l'équilibreur de ch
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est activé.
 - Ne combinez pas CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -883,7 +883,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse à côté du partage NFS sans déplacer
 > les données de Cloudreve, et prouver que la base de données et les fichiers importés sont durables.
@@ -893,7 +893,7 @@ import et sur la base de données.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un trousseau de clés KMS et des clés ; elles n'ont pas été utilisées sur ce module.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -918,7 +918,7 @@ Fonctionnement du stockage sur ce module, lu à partir du code :
   aucun, votre liste représente donc l'ensemble complet ; l'affirmation de la description `gcs_volumes` selon laquelle le bucket de stockage
   est "ajouté automatiquement" n'est pas vraie tant que NFS est actif.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 storage_buckets = [
@@ -930,11 +930,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-exports` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -959,12 +959,12 @@ importé via l'application a été téléchargé avec des octets identiques depu
 dérivation du nom du bucket sont du code Foundation vérifié sur Odoo_CloudRun. (La mise à jour **Update** suivante
 supprime à nouveau la variable `LAB_RESTART` ; cela est sans conséquence.)
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-exports" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne désactivez pas `enable_nfs`**, et ne déplacez pas `nfs_mount_path` hors de `/cloudreve`. S'il est désactivé,
   la base de données bascule vers GCS Fuse et l'instance ne parvient pas à démarrer ; s'il est déplacé, le partage se monte
@@ -973,7 +973,7 @@ supprime à nouveau la variable `LAB_RESTART` ; cela est sans conséquence.)
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket et son contenu (`force_destroy`
   étant défini sur true par défaut).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -984,7 +984,7 @@ Ceci supprime `gcs-$SERVICE-exports`.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** confirmer à partir du service en cours d'exécution que Cloudreve utilise sa propre base de données SQLite et non
 > Cloud SQL, et observer le plan refuser la rotation du mot de passe.
@@ -993,7 +993,7 @@ Ceci supprime `gcs-$SERVICE-exports`.
 lire l'erreur du plan.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1008,18 +1008,18 @@ protections au moment du plan de foundation, et le module définit également en
 de Cloudreve est le fichier SQLite `/cloudreve/cloudreve.db` situé sur le partage NFS, dont le chemin est écrit
 par le point d'entrée dans `conf.ini`.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation = true   # will be refused at plan
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour (Update).** Le plan échoue avec `enable_auto_password_rotation = true requires database_type to
 be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json \
@@ -1032,12 +1032,12 @@ Résultat attendu : aucun socket Cloud SQL parmi les volumes, uniquement le volu
 et des valeurs `DB_*` vides ou absentes. Le chemin `database_type = "NONE"` et ses protections sont
 vérifiés sur App_CloudRun.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - `database_password_length` et les paramètres de rotation n'ont aucun effet ici ; les modifier
   n'apporte ni bien ni mal. Le mot de passe administrateur de Cloudreve se modifie au sein de Cloudreve.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1045,7 +1045,7 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs Cloud Run uniques et récurrents aux côtés de Cloudreve,
 > dont un qui lit le répertoire de données de Cloudreve sur le partage NFS.
@@ -1054,7 +1054,7 @@ enable_auto_password_rotation = false
 rapporte l'utilisation des transferts sur le partage · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1065,7 +1065,7 @@ Ce module ne fournit **aucun** job d'initialisation propre, il n'y a donc rien �
 ce que vous listez constitue l'ensemble complet. Un job avec `mount_nfs = true` monte le partage au
 même `nfs_mount_path` que celui utilisé par le service, `/cloudreve`.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1085,12 +1085,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-uploads-size` ainsi que le déclencheur
 Scheduler, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1110,7 +1110,7 @@ le planificateur est `ENABLED` avec votre cron ; l'exécution manuelle affiche l
 ainsi qu'un listing comprenant `conf.ini`, `cloudreve.db` et `data`. Le chaînage de jobs, la planification cron et
 les montages NFS dans les jobs sont vérifiés sur Odoo_CloudRun.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Transformez le job cron en sauvegarde : ajoutez le montage `exports` du Lab 11 (`mount_gcs_volumes = ["exports"]`)
   et modifiez la commande en `tar czf /mnt/exports/cloudreve-$(date +%F).tgz -C /cloudreve .`.
@@ -1118,7 +1118,7 @@ les montages NFS dans les jobs sont vérifiés sur Odoo_CloudRun.
 - Définissez `paused = true` sur l'entrée cron et faites un nouvel apply : le job du planificateur
   devient `PAUSED`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Conservez les jobs en **lecture seule** (read-only) par rapport à `/cloudreve`. Le service en cours
   d'exécution est le seul auteur de la base de données ; un job qui y écrit entre en concurrence avec
@@ -1127,7 +1127,7 @@ les montages NFS dans les jobs sont vérifiés sur Odoo_CloudRun.
   pas Cloudreve ni son point d'entrée.
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1138,7 +1138,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de Cloudreve, configurer un test de disponibilité qui vous
 > contacte par bip, et ajouter votre propre alerte sur métrique.
@@ -1149,7 +1149,7 @@ ajouter une alerte sur le volume de requêtes.
 est requise — voir ci-dessous) · **Prérequis :** `min_instance_count >= 1` (par défaut ici) pour le test de
 disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1160,7 +1160,7 @@ disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité Google Cloud Monitoring pour le service Cloudreve. |
 | `alert_policies` | `[]` | Oui | Politiques d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4 default; a scale-to-zero service deliberately gets no uptime check
@@ -1185,12 +1185,12 @@ partir de celles-ci. `startup_probe_config` et `health_check_config` (également
 du socle de ce wrapper — les modifier ne change rien. (La description de `health_check_config` qualifie `/`
 d'"endpoint de vivacité dédié de Cloudreve" ; il s'agit de l'interface web.)
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique
 d'alerte, puis déploie une nouvelle révision pour la modification de sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1207,7 +1207,7 @@ indique que le test réussit depuis plusieurs régions en quelques minutes. Le c
 test de disponibilité et des alertes est vérifié sur App_CloudRun ; le fait que `/` réponde par
 200 sur cette image provient du run de référence.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Définissez `min_instance_count = 0` et faites un nouvel apply : le test de disponibilité est supprimé. C'est
   voulu — un test effectué sur un service à mise à l'échelle à zéro (scale-to-zero) signale soit qu'il
@@ -1216,7 +1216,7 @@ test de disponibilité et des alertes est vérifié sur App_CloudRun ; le fait q
 - Modifiez `startup_probe_config` ou `health_check_config` et observez l'absence de changement sur la révision — confirmant
   ainsi quels champs sont actifs.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité sur `/healthz` : le frontal de Cloud Run répond lui-même à
   cet emplacement, de sorte qu'un test externe échouerait indéfiniment alors même que le service est en
@@ -1227,7 +1227,7 @@ test de disponibilité et des alertes est vérifié sur App_CloudRun ; le fait q
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans
   l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1242,14 +1242,14 @@ liveness_probe = {
 
 ---
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a bien été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour le VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet niché dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien en externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable sans recréation | Ce qu'elle fait |
 |---|---|---|---|
@@ -1259,7 +1259,7 @@ liveness_probe = {
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active Cloud Audit Logs en détail pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1270,11 +1270,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour** (~3 à 5 min). Dans un projet sans organisation, ou niché dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1295,17 +1295,17 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Lisez le secret créé par le lab 6 (`gcloud secrets versions access latest --secret=lab-api-key --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 - Vérifié sur App_CloudRun (relecture de la configuration d'audit, et VPC-SC signalé comme ignoré dans un projet sans organisation).
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de sa première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, le VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1315,7 +1315,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la plus récente et saine) :
@@ -1345,7 +1345,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux :
 
@@ -1370,7 +1370,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics
 au niveau de la plateforme qui ne changent pas avec la charge de travail déployée à l'intérieur du conteneur.
@@ -1404,7 +1404,7 @@ au niveau de la plateforme qui ne changent pas avec la charge de travail déploy
 Consultez la section *Configuration Pitfalls* du guide de configuration pour connaître
 les pièges spécifiques à certains paramètres.
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (déploiements), ouvrez le déploiement et cliquez sur l'icône de **Trash** (corbeille) (**Delete** (supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (supprimer)) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — le service Cloud Run, les buckets GCS, tous les jobs Cloud Run que vous avez ajoutés et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le serveur NFS partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1422,13 +1422,13 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Cloudreve-specific notes for Tasks 3–6 {#cloudreve-specific-notes-for-tasks-36}
+### Notes propres à Cloudreve pour les tâches 3 à 6 {#cloudreve-specific-notes-for-tasks-36}
 
 - **Mise à niveau de Cloudreve.** Définissez `application_version` sur un tag exact `3.x` (Lab 3) ; l'image est reconstruite et la nouvelle révision ouvre la même base de données sur le partage. Archivez d'abord `/cloudreve` (Lab 13) — un changement de schéma ne peut pas être annulé par un retour arrière (rollback) de la révision. Passer à une version majeure avec une disposition des données différente dépasse ce que ce module prend en charge.
 - **Mot de passe administrateur.** Il est généré une seule fois, lors du premier démarrage sur un répertoire vide, et affiché dans les logs. Modifiez-le dans Cloudreve ; rien dans Secret Manager ne le stocke.
 - **Avant de supprimer,** archivez `/cloudreve` si vous souhaitez conserver les fichiers (Lab 13). Le fait que le répertoire de données sur le serveur NFS partagé soit supprimé ou non avec le déploiement est déterminé par le teardown du socle, et non par ce module ; vérifiez le partage par la suite avec un job ponctuel qui liste l'export NFS plutôt que de supposer l'un ou l'autre.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
@@ -1485,7 +1485,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
 <!-- translated-from: docs/labs/Cloudreve_CloudRun.md @ 3ab7d334 sha256:333a1f4da39c -->
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

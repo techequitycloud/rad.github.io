@@ -7,7 +7,7 @@ description: "Lab pratique : déployez VictoriaMetrics sur GKE Autopilot dans vo
 
 📖 **[Guide de configuration](https://docs.radmodules.dev/docs/modules/VictoriaMetrics_GKE)**
 
-## Overview {#overview}
+## Vue d'ensemble {#overview}
 
 **Temps estimé :** parcours principal (tâches 1 et 2) environ 30 à 40 minutes, la plus grande partie étant consacrée à l'attente du premier déploiement ; chaque lab thématique dure entre 5 et 35 minutes ; l'ensemble des labs de bout en bout prend environ 6 heures.
 
@@ -23,20 +23,20 @@ VictoriaMetrics est une base de données de séries temporelles rapide et compat
 
 Ce lab porte sur l'exploitation du **module GKE et de la plateforme Google Cloud**, et non sur la création de tableaux de bord. Il s'agit de nombreux labs en un : tout le monde déploie et vérifie une base de référence, puis vous choisissez les labs thématiques qui vous intéressent dans le menu ci-dessous.
 
-### How this lab is organised {#how-this-lab-is-organised}
+### Comment ce lab est organisé {#how-this-lab-is-organised}
 
 - **Partie 1 — Socle (Tâches 1 et 2).** Déployez une base de référence avec les valeurs par défaut et vérifiez-la, y compris un aller-retour écriture-requête. Tout le monde réalise cette partie.
 - **Partie 2 — Labs thématiques.** Un lab par groupe de variables sur le formulaire de déploiement, numérotés par groupe (Lab 4 = Groupe 4). Après la base de référence, ils sont indépendants les uns des autres et peuvent être exécutés dans n'importe quel ordre. Chacun indique son objectif, son temps, son coût et ses prérequis, puis vous guide à travers les étapes de configuration, d'apply, de vérification, d'exploration et de retour arrière. Trois groupes (Redis, base de données, SQL personnalisé) n'ont aucune action pour VictoriaMetrics ; leurs labs sont courts et le signalent.
 - **Partie 3 — Exploitation, observabilité, dépannage et suppression (Tâches 3 à 6).**
 
-### What was tested, and how {#what-was-tested-and-how}
+### Ce qui a été testé et comment {#what-was-tested-and-how}
 
 Ce lab a été élaboré à partir de tests du code du socle partagé et de déploiements antérieurs de ce catalogue. Chaque étape n'a pas été réexécutée sur ce module. Chaque étape de *vérification* (Verify) indique sur quoi elle s'appuie :
 
 - *Vérifié sur* un autre module : l'étape y a été exécutée, et ce module utilise le même code de socle.
 - *Code uniquement* : l'étape décrit ce que fait le code et n'a pas été exécutée.
 
-### Lab menu {#lab-menu}
+### Menu des labs {#lab-menu}
 
 | Lab | Groupe | Objectif (ce que vous serez capable de faire) | Temps | Ajoute un coût ? | Configuration externe |
 |---|---|---|---|---|---|
@@ -63,7 +63,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Constater que Cloud Armor et le CDN nécessitent également IAP ici, et ce que le WAF apporte en amont | 35 min | Oui (politique Armor, équilibreur de charge) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'enregistrement des audits du projet ; parcourir un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -73,7 +73,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 - Expliquer pourquoi le module refuse un point de terminaison public sans IAP, et l'exposer avec IAP si nécessaire.
 - Modifier n'importe quel groupe de paramètres avec **Update**, vérifier le changement sur les objets Kubernetes et Google Cloud en direct, et l'annuler — tout en reconnaissant les paramètres qui ne changent rien ici.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Filestore, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -112,7 +112,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 `NS`, `SERVICE` et `PREFIX` sont vides tant que le premier déploiement n'est pas terminé ; réexécutez le bloc après la tâche 1. Ce module ne possède pas de base de données : `INSTANCE` et `DB_SECRET` (qui peuvent récupérer l'instance ou le secret d'une autre application dans un projet partagé) ne sont utilisés nulle part ci-dessous.
 La tâche 1 lance un port-forward et définit `VM=http://localhost:8428`, l'adresse qu'utilisent tous les labs ci-dessous ; plusieurs labs écrits pour le formulaire générique du socle font référence à `LB_IP`, qui correspond sur ce module à l'adresse **interne** du LoadBalancer, accessible uniquement depuis l'intérieur du VPC.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres nommés dans le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Mises à jour sans risque vs avec risque.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées du module. Un champ signalé comme sûr pour la mise à jour (update-safe) peut être modifié sur un déploiement en cours d'exécution. Un champ **ne disposant pas** de ce fanion affiche un avertissement avant toute modification, car celle-ci peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non signalés sont en lecture seule — il s'agit d'une protection de la plateforme pour un déploiement en production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -123,7 +123,7 @@ La tâche 1 lance un port-forward et définit `VM=http://localhost:8428`, l'adre
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le profil de base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer ; il est donc traité ici plutôt que dans un lab dédié.
 
@@ -154,7 +154,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `project_id` | *(requis)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez accorder le rôle Propriétaire (Owner) au compte de service de l'agent du projet GCP RAD lors d'un déploiement dans un projet externe (par ex. 'my-project-123'). |
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques en minuscules, sans tirets (par ex. prod, dev, t1) — la limite est fixée par la contrainte de 30 caractères maximum de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que VictoriaMetrics fonctionne :
 
@@ -192,23 +192,23 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels l'accès au projet Google Cloud, aux alertes de surveillance et aux notifications doit être accordé (par ex., ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés fusionnés avec les libellés de chaque ressource (aux côtés des libellés `application`, `deployment`, `tenant`, `managed-by`, `module` propres au module). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -218,11 +218,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `Homepage_GKE` (exécution représentative du 2026-11-18)*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -244,17 +244,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une seconde adresse et confirmez qu'un second canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$VM/health" >/dev/null; done`) pour voir les panneaux de requêtes et de processeur bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -265,14 +265,14 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils s'affichent · comprendre pourquoi `application_name` est figé · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** l'élément `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -281,7 +281,7 @@ Le retour arrière (revert) supprime les canaux, les alertes et le tableau de bo
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif du déploiement VictoriaMetrics. Alimente la description de la charge de travail GKE et la documentation de la plateforme. (par ex., 'VictoriaMetrics time-series metrics store') |
 | `application_display_name` | `"VictoriaMetrics"` | Oui | Nom d'application lisible par l'humain à des fins d'affichage. (par ex., "VictoriaMetrics") |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Lab Metrics Store"                  # shows up in the dashboard title
@@ -290,11 +290,11 @@ description              = "VictoriaMetrics lab deployment"     # see the note b
 
 **`description` sur ce module.** Son texte indique qu'il "alimente la description de la charge de travail GKE". Ce n'est pas le cas : la valeur atteint la description de l'application du socle, qu'aucune ressource ne lit, de sorte que rien dans le cluster ou le projet ne change.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `Homepage_GKE` (exécution représentative du 2026-11-18)*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -303,16 +303,16 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SERVICE — names did not move
 ```
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Montée de version (version bump) :** définissez `application_version` sur un tag de version de VictoriaMetrics tel que `v1.148.0` (celui que `latest` compile déjà) ; le tag devient l'argument de build `VM_VERSION` de l'image, il doit donc s'agir d'un tag publié par VictoriaMetrics, avec le `v` initial. L'exemple `v1.9.0` de la description est une version très ancienne. Surveillez **Cloud Build → History** pour un nouveau build, puis confirmez le nouveau tag : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, de sorte qu'une image recompilée sous un tag réutilisé est tout de même récupérée (pulled).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Une montée de version recompile l'image — elle teste Cloud Build autant que le module. Si le build échoue, la charge de travail conserve l'image précédente.
 - Le profil de base (baseline) est un StatefulSet à un seul réplica (replica), de sorte qu'un déploiement de version arrête l'ancien pod avant que le nouveau ne démarre : l'ingestion s'interrompt pendant cet intervalle, et les clients tels que `vmagent` mettent en cache (buffer) et réessayent.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "VictoriaMetrics"
@@ -320,14 +320,14 @@ description              = "VictoriaMetrics — a fast, Prometheus-compatible ti
 application_version      = "latest"     # only if you bumped it; triggers another build
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le CPU et la mémoire de VictoriaMetrics, comprendre pourquoi le service reste sur un seul réplica et voir quels paramètres d'exécution ne sont appliqués qu'à la création de la charge de travail.
 
 **Vous allez :** lire les ressources du pod · modifier `memory_limit` et voir le pod remplacé · lire l'annotation interne de LoadBalancer · constater que le plan refuse un LoadBalancer public.
 **Durée :** 25 min · **Coût :** le pod plus grand est facturé à sa taille jusqu'à ce que vous fassiez un retour arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -346,7 +346,7 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 
 **Ce que font réellement ces paramètres.** `cpu_limit` et `memory_limit` dimensionnent le conteneur (l'objet `container_resources` du groupe 0 est déclaré mais non transmis — utilisez ces deux-là). `min_instance_count` / `max_instance_count` pilotent le HPA, et tous deux ont pour valeur par défaut `1` — conservez-les ainsi : chaque réplica StatefulSet obtient son **propre** PVC, de sorte qu'un deuxième réplica serait une deuxième base de données vide derrière le même Service, et les écritures et requêtes seraient partagées entre elles. `service_annotations` porte l'annotation de répartiteur de charge `Internal` — sa suppression est refusée au moment du plan (Étape 1). `enable_cloudsql_volume` et `cloud_sql_proxy_version` n'ont aucune base de données sur laquelle agir ; gardez le volume désactivé. `enable_image_mirroring` met l'image de base en amont en miroir dans Artifact Registry.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 memory_limit = "2Gi"     # upstream guidance: about 1 GiB per million active series
@@ -359,11 +359,11 @@ Ensuite, essayez séparément la protection — soumettez ceci et lisez l'erreur
 service_annotations = {}   # drop the Internal annotation
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. La première modification remplace le pod par la nouvelle taille : l'ancien pod s'arrête avant que le nouveau ne démarre, attendez-vous donc à une courte interruption. La seconde échoue au niveau du plan avec le message *"A LoadBalancer Service without the networking.gke.io/load-balancer-type = Internal annotation … puts VictoriaMetrics on the internet unauthenticated."* et ne modifie rien.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *La nouvelle taille est lue à partir du code (`App_GKE/container_sizes.tf`) ; la protection par annotation a été testée au niveau du plan lors de son ajout (18-11-2026). Non réexécuté pour ce lab.*
 
@@ -374,17 +374,17 @@ kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 
 kubectl get svc "$SERVICE" -n "$NS" -o jsonpath='{.metadata.annotations}{"\n"}'
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - `curl -s "$VM/metrics" | grep -E '^process_resident_memory_bytes|^vm_cache_size_bytes'` indique la proportion de la limite utilisée par VictoriaMetrics ; l'amont recommande de maintenir sa propre utilisation en dessous d'environ la moitié de la mémoire, laissant le reste au cache de pages.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - Une modification de `cpu_limit`/`memory_limit` remplace le pod : les métriques ne sont pas collectées pendant la courte interruption.
 - N'augmentez pas `max_instance_count` au-dessus de 1 — voir la note ci-dessus.
 - `enable_vertical_pod_autoscaling = true` supprime le HPA ; avec un seul réplica, cela est autorisé, mais ce n'est pas testé sur ce module.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 memory_limit = "1Gi"
@@ -394,14 +394,14 @@ service_annotations = { "networking.gke.io/load-balancer-type" = "Internal" }
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — des valeurs textuelles en tant que variables d'environnement, des secrets de Secret Manager via la synchronisation GKE Secret Manager, et des valeurs textuelles ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement textuelles · observer une valeur nommée comme un jeton (token) devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -413,7 +413,7 @@ service_annotations = { "networking.gke.io/load-balancer-type" = "Internal" }
 
 **VictoriaMetrics ne lit pas les variables d'environnement.** Il est configuré uniquement par des arguments en ligne de commande, et le point d'entrée (entrypoint) de l'image transmet un ensemble fixe (`-storageDataPath`, `-httpListenAddr`, `-retentionPeriod`) sans `-envflag.enable`, le paramètre qui lui permettrait de lire des arguments depuis l'environnement. Ce lab illustre par conséquent le mécanisme de transmission du socle — les variables atteignent la spécification du pod — mais VictoriaMetrics les ignore lui-même. L'exemple de la description, `QDRANT__LOG_LEVEL`, appartient à un autre produit. Modifier la rétention ou tout autre argument nécessite une modification du point d'entrée de l'image, ce qui ne figure pas sur le formulaire.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant entraîne l'échec du déploiement). Éinglez le réplica sur votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -436,11 +436,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le secret est ajouté au SecretSync, les secrets Kubernetes sont mis à jour et le pod est redémarré (rolling update). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `Homepage_GKE` (exécuté le 18-11-2026)*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -461,18 +461,18 @@ gcloud secrets describe lab-gke-api-key --project="$PROJECT" --format="yaml(rota
 
 Un pod qui est `1/1 Running` constitue en soi une preuve ici : un élément `secretKeyRef` impossible à résoudre empêche un pod de démarrer.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes effectue une rotation toutes les **120 s** environ, de sorte qu'en ~1 à 2 minutes, `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom comportant un double souligné (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait tourner (rotate) rien du tout — il planifie uniquement des notifications.
 - Les valeurs modifiées par rotation atteignent le secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -486,14 +486,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 <!-- translated-from: docs/labs/VictoriaMetrics_GKE.md @ 3ab7d334 sha256:eec8e9c10a76 -->
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** choisir le type de Service et le contrôleur de charge de travail en toute sécurité pour une base de données non authentifiée, et isoler l'espace de noms avec une NetworkPolicy sans couper le trafic légitime.
 
 **Vous allez :** voir quels types de Service le module accepte · configurer le délai de grâce (grace period) et l'affinité de session · activer la segmentation réseau et prouver que VictoriaMetrics dessert toujours les requêtes au sein de l'espace de noms.
 **Durée :** 25 min · **Coût :** nul · **Prérequis / configuration externe :** le service mesh nécessite Cloud Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD ; les CIDR `prereq_*` s'appliquent uniquement à un cluster intégré (inline).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -526,7 +526,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 - `extra_service_ports` est déclaré sur ce module mais n'est pas transmis (il n'apparaît pas sur le
   formulaire).
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 session_affinity                 = "None"
@@ -535,12 +535,12 @@ deployment_timeout               = 1800
 enable_network_segmentation      = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Une NetworkPolicy est créée et la modification du modèle de pod (délai de grâce) redémarre le pod —
 redémarrez votre `port-forward` ensuite. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence du 18/11/2026)*, qui appelle le même code socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -554,14 +554,14 @@ kubectl run vm-np -n "$NS" --rm -i --restart=Never --image=curlimages/curl:8.11.
   curl -s -o /dev/null -w '%{http_code}\n' "http://$SERVICE/health"                  # 200
 ```
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Répétez la dernière commande avec `-n default` (et le nom complet
   `http://$SERVICE.$NS.svc.cluster.local/health`) : avec la segmentation activée, elle devrait expirer (timeout).
   **Cela inclut Prometheus ou Grafana dans d'autres espaces de noms** — cartographiez d'abord vos clients réels.
 - Définissez `service_type = "ClusterIP"` : l'adresse interne disparaît ; `port-forward` fonctionne toujours.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - N'activez la segmentation qu'après avoir cartographié qui écrit et effectue des requêtes vers VictoriaMetrics. La politique
   autorise le trafic à l'intérieur de l'espace de noms ainsi qu'en provenance des plages du load-balancer et des sondes de santé de Google.
@@ -569,7 +569,7 @@ kubectl run vm-np -n "$NS" --rm -i --restart=Never --image=curlimages/curl:8.11.
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors de l'apply avec
   l'erreur `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 termination_grace_period_seconds = 60
@@ -578,14 +578,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** comprendre le disque de blocs sur lequel repose la base de données de séries temporelles, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** inspecter le StatefulSet, le PVC et `fsGroup` créés par la configuration de base · écrire un échantillon, remplacer le pod et relire l'échantillon par une requête · comprendre pourquoi le chemin du PVC et le repli (fallback) GCS ne doivent pas être modifiés.
 **Durée :** 30 min · **Coût :** le disque de 20 GiB fait déjà partie de la configuration de base · **Prérequis / configuration externe :** la redirection de port (port-forward) de la tâche 1.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -615,7 +615,7 @@ enable_network_segmentation      = false
 
 `stateful_pvc_size` doit pouvoir contenir toute la fenêtre de rétention de **12 mois** plus environ 20 % d'espace libre pour les fusions. La rétention est fixée par l'image ; ce n'est pas une variable.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à modifier — ce sont les valeurs par défaut de la configuration de base :
 
@@ -627,11 +627,11 @@ stateful_pvc_storage_class = "rad-hdd-rwo"
 stateful_fs_group          = 3000
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Rien à appliquer. Passez directement à Verify.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence du 18/11/2026)*, qui appelle le même code socle,
 pour le câblage du StatefulSet et du PVC. Le test d'écriture-remplacement-lecture ci-dessous n'a pas été exécuté sur ce module.
@@ -652,14 +652,14 @@ curl -s "$VM/api/v1/query?query=lab_marker" | grep -o '"lab":"7"'            # "
 
 Un échantillon récupéré après le remplacement du pod a bien été lu depuis le PVC, et non depuis la mémoire.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - `curl -s "$VM/metrics" | grep -E '^vm_free_disk_space_bytes'` — l'espace libre que VictoriaMetrics
   perçoit sur le PVC. Il cesse d'accepter les écritures lorsque cet espace devient insuffisant, surveillez-le donc (Lab 10).
 - `kubectl get pv "$(kubectl get pvc data-$SERVICE-0 -n "$NS" -o jsonpath='{.spec.volumeName}')" -o jsonpath='{.spec.csi.volumeHandle}{"\n"}'`
   nomme le disque persistant sous-jacent à la réclamation (le Lab 17 en prend des instantanés).
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une valeur de `stateful_pvc_size` plus grande agrandit le disque existant lors de la mise à jour suivante. Un disque ne peut pas rétrécir :
   une taille plus petite bloque l'exécution du plan.
@@ -667,26 +667,26 @@ Un échantillon récupéré après le remplacement du pod a bien été lu depuis
 - La suppression du déploiement (Task 6) supprime le PVC et tous les échantillons qu'il contient.
 - Une mise à jour de StatefulSet échoue parfois avec le message *"Missing Resource Identity After Update"* (un bogue du fournisseur). Exécutez **Update** à nouveau sans modification.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 Rien à annuler.
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner le nombre total de processeurs, de mémoire et d'objets que l'espace de noms peut utiliser, avec une taille suffisante pour que les déploiements normaux passent toujours.
 
 **Vous allez :** créer un ResourceQuota avec une marge de sécurité · lire l'utilisation en direct par rapport à celui-ci · voir le plan rejeter une valeur de mémoire sous forme d'entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `enable_resource_quota` | `false` | **Non** | Crée un ResourceQuota Kubernetes dans l'espace de noms de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -699,11 +699,11 @@ quota_max_services    = "10"
 quota_max_pvcs        = "5"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence du 18/11/2026)*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -714,17 +714,17 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Attendu : `Used` montre le ou les pods en cours d'exécution — l'application plus le sidecar proxy — largement en dessous de `Hard`.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définir `quota_memory_requests = "8"` : le plan échoue sur la validation de variable avant que quoi que ce soit ne change.
 - Réduire le quota juste au-dessus de l'utilisation actuelle (par exemple `quota_cpu_requests` égal à la valeur utilisée) et effectuer une montée de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surtension est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, pas pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les mises à jour progressives (rolling updates).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -732,14 +732,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** Maintenir l'application en service lors de perturbations volontaires telles que les mises à niveau de nœuds Autopilot, et répartir les réplicas entre domaines de défaillance.
 
 **Vous allez :** exécuter deux réplicas avec un PDB qui autorise exactement une éviction · ajouter des contraintes de répartition topologique (topology spread constraints) et les voir sur le spec du pod · apprendre quelles valeurs de PDB bloquent les drains indéfiniment.
 **Durée :** 20 min · **Coût :** un deuxième pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -748,7 +748,7 @@ enable_resource_quota = false
 
 **Pour VictoriaMetrics spécifiquement**, deux réplicas correspondent à deux pods StatefulSet dotés de disques **distincts** — deux bases de données indépendantes derrière un même Service, chacune recevant environ la moitié des écritures et répondant aux requêtes à partir de sa propre moitié. Ce lab passe à deux uniquement pour montrer le PDB et les paramètres de répartition ; revenez en arrière immédiatement et supprimez le deuxième disque. Une version hautement disponible de VictoriaMetrics est la version cluster, que ce module ne déploie pas.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -759,11 +759,11 @@ enable_topology_spread       = true
 topology_spread_strict       = false  # safe with few replicas/zones
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le PDB est mis à jour, le modèle de pod intègre les contraintes de répartition (un déploiement progressif ou rollout), et le HPA passe à 2. ~5–10 minutes. Sur un StatefulSet (si vous avez conservé le Lab 7), vous risquez de voir l'erreur du fournisseur « Missing Resource Identity » — relancez **Update**.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence du 18/11/2026)*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -775,18 +775,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 # kubernetes.io/hostname       ScheduleAnyway
 ```
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définir `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` vaut `0` — 50 % d'un réplica arrondi à l'entier supérieur donne un, donc un seul pod ne peut jamais être évincé volontairement.
 - Définir `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant tous les réplicas bloquerait définitivement les drains de nœuds.
 - `topology_spread_strict = true` avec deux réplicas s'exécute généralement toujours sur Autopilot ; avec plus de réplicas que de zones, surveillez les événements `FailedScheduling`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque chaque drain et chaque mise à niveau GKE. Conservez une marge.
 - `pdb_min_available = "1"` sur un réplica unique autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 min_instance_count     = 1
@@ -799,14 +799,14 @@ Supprimez le disque du deuxième pod : `kubectl delete pvc data-$SERVICE-1 -n "$
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Comprendre quels paramètres de sonde (probe) sont actifs sur VictoriaMetrics et ajouter une surveillance basée sur les métriques qui ne dépend pas d'un point de terminaison public.
 
 **Vous allez :** lire les sondes en direct · voir quelles variables les pilotent · ajouter une règle d'alerte · comprendre pourquoi aucun test de disponibilité (uptime check) n'est créé sur un service privé.
 **Durée :** 20 min · **Coût :** aucun · **Prérequis / configuration externe :** l'élément `support_users` du Lab 2 si vous souhaitez que l'alerte notifie quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -821,7 +821,7 @@ Supprimez le disque du deuxième pod : `kubectl delete pvc data-$SERVICE-1 -n "$
 
 **`uptime_check_config` n'a rien à vérifier par défaut.** Un test de disponibilité (uptime check) nécessite un hôte public ; le LoadBalancer interne n'en a pas, le socle l'ignore donc.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 alert_policies = [{
@@ -834,11 +834,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Une règle d'alerte est créée ; le pod n'est pas modifié. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence du 18/11/2026)*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -850,17 +850,17 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 gcloud monitoring uptime list-configs --project="$PROJECT" --filter="displayName~$SERVICE"   # none
 ```
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - VictoriaMetrics se supervise lui-même sur `$VM/metrics` (taux d'ingestion, séries actives, disque libre). Scrapez-le avec `vmagent` ou Prometheus dans VictoriaMetrics lui-même, et déclenchez une alerte sur `vm_free_disk_space_bytes` — une saturation du disque stoppe l'ingestion.
 - Modifiez `health_check_config` et appliquez : les sondes du pod ne changent pas — ce qui confirme quelle variable est active.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne pointez pas `liveness_probe` vers un chemin qui redirige ou renvoie 204** : le pod reste Ready (Prêt) et seul la Gateway (si activée) échoue.
 - Activer `uptime_check_config` ne change rien tant que le service est privé.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 alert_policies = []
@@ -868,14 +868,14 @@ alert_policies = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objective:** exécutez vos propres jobs dans un ordre contrôlé et un CronJob planifié qui vérifie VictoriaMetrics depuis l'intérieur du cluster.
 
 **Vous allez :** ajouter une chaîne de deux jobs ordonnés · ajouter un CronJob qui interroge `/health` et l'exécuter à la demande · ajouter un service jumeau `nginx` et lire l'URL injectée par le socle.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -885,7 +885,7 @@ alert_policies = []
 
 VictoriaMetrics ne nécessite aucun job d'initialisation et la liste par défaut est vide, il n'y a donc rien à reformuler. Aucun des deux jobs ci-dessous ne touche à une base de données : définissez `needs_db = false` afin qu'aucun proxy Cloud SQL ne soit attaché. L'exécution du 2026-08-12 a créé un vrai CronJob suspendu sur ce module.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -922,11 +922,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un déploiement + un service pour `nginx`, et un redémarrage de VictoriaMetrics (qui intègre `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -945,18 +945,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 
 Le CronJob s'exécute dans l'espace de noms de VictoriaMetrics, de sorte que le nom de service nu se résout ; le service écoute sur le port 80. Remplacez `<service-name>` par la sortie de `echo $SERVICE` avant de soumettre.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et réexécutez (modifiez son `args` pour que le job soit recréé) : les deux jobs démarrent désormais à la même seconde — `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` fait en sorte que Terraform attende leur **achèvement**.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - VictoriaMetrics n'utilise pas `NGINX_URL` ; le service jumeau illustre uniquement le mécanisme.
 - Les pods jumeaux sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`).
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -966,14 +966,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objective:** Activez l'autorisation binaire (Binary Authorization) pour cette application, observez ce qu'elle fait et ne fait pas, et comprenez la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -986,17 +986,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les vérifie et que la politique du projet exige des attestations. Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (le formulaire prévient : paramètre non update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. ~5-8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `Homepage_GKE` (exécution représentative du 2026-11-18)*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1011,7 +1011,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations **et** que le cluster vérifie les images. Les deux sont définis dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous configureriez :
 
@@ -1024,17 +1024,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Une politique exigeant des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestateur de la politique, y compris lors des retours arrière. `Services_GCP` possède son propre attestateur, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. Testez ceci uniquement dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte l'ensemble des charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur de CI/CD est refusé au moment du plan — les versions proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms dédiés à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1042,14 +1042,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS partagé où l'application écrit, prouver que les fichiers survivent au remplacement d'un pod, et comprendre que la VM NFS fournit également Redis.
 
 **Vous allez :** déplacer le point de montage vers un nouveau chemin et un nouveau nom de volume · écrire, redémarrer, lire · comparer `NFS_SERVER_IP` avec `REDIS_HOST` · définir l'échéance du job (Job deadline).
 **Temps :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1061,7 +1061,7 @@ enable_binary_authorization = false
 
 **Ne déplacez jamais la base de données de séries temporelles sur ce partage.** Le fichier de verrouillage et les parties mappées en mémoire de VictoriaMetrics nécessitent un appareil à blocs (Lab 7) ; le NFS est la classe de stockage exclue par les règles de verrouillage du dépôt. VictoriaMetrics n'utilise le partage pour rien, ce lab montre donc uniquement le mécanisme. Les outils propres à l'image ne sont pas nécessaires : le lab lit le point de montage à partir de la spécification du pod et écrit via un pod jetable.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs                  = true
@@ -1070,11 +1070,11 @@ nfs_volume_name             = "lab-nfs-vol"
 job_active_deadline_seconds = 1800
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour**. Le modèle de pod change et le StatefulSet remplace son pod — redémarrez votre `port-forward`. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence le 18/11/2026)*, qui appelle le même code du module socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1086,16 +1086,16 @@ kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[0].en
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Confirmez que les données de séries temporelles n'ont pas bougé : `curl -s "$VM/flags" | grep storageDataPath` affiche toujours `/victoria-metrics-data`, le PVC.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Montez le partage là où l'application **écrit réellement**. Un montage au mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seule une séquence écriture–redémarrage–lecture le prouve.
 - Les stockages basés sur le verrouillage (SQLite, LevelDB, bbolt, LMDB) se comportent mal sur NFS ; utilisez un disque par pod (Lab 7) pour ceux-ci.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs                  = false
@@ -1108,7 +1108,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non-root, et le chiffrer avec une clé gérée par le client.
 
@@ -1117,7 +1117,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 **VictoriaMetrics lui-même n'a besoin d'aucun bucket et ne doit pas conserver ses données sur l'un d'eux.** Les descriptions `storage_buckets` et `gcs_volumes` indiquent qu'un « bucket de stockage VictoriaMetrics » est ajouté automatiquement ; il n'en est rien — la liste des buckets du module est vide, et le seul bucket présent dans le socle de base est le `gcs-<service>-backups` du module socle (Foundation). Ce lab montre le mécanisme GCS Fuse avec un bucket que vous ajoutez, monté à un endroit où VictoriaMetrics n'écrit pas.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1130,7 +1130,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneurs sans tag d'Artifact Registry. (ex. : true) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement basé sur le module socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez sur 0 pour désactiver. (ex. : 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement basé sur le module socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1149,11 +1149,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas update-safe). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence le 18/11/2026)*, qui appelle le même code du module socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1169,20 +1169,20 @@ kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[0].vo
 
 VictoriaMetrics ne lit jamais le point de montage, ce lab prouve donc seulement que le bucket est provisionné, chiffré et monté. L'écriture à travers le point de montage depuis l'intérieur du conteneur n'a pas été testée sur ce module.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - **Ne montez jamais un bucket sur `/victoria-metrics-data`.** Un montage GCS à cet endroit remplacerait le PVC en tant que répertoire de données de VictoriaMetrics — le stockage qu'il ne peut pas utiliser. Le plan refuse un chemin de montage GCS égal au chemin du PVC.
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` n'est **pas** update-safe et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé gère sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification lors du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1196,14 +1196,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** constater que Redis est désactivé pour VictoriaMetrics et comprendre le rôle du seul champ restant.
 
 **Vous allez :** confirmer qu'aucune variable Redis n'atteint le pod · découvrir pourquoi `redis_auth` ne change rien.
 **Temps :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1214,15 +1214,15 @@ manière inconditionnelle — les champs `enable_redis` et `redis_host`/`redis_p
 sur le formulaire. Le seul champ restant, `redis_auth`, est transmis "pour des raisons de
 compatibilité" ; avec Redis désactivé, le socle n'en injecte rien.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à configurer.
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Rien à appliquer.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[0].env[*]}{.name}{"\n"}{end}' | grep -c REDIS   # 0
@@ -1230,20 +1230,20 @@ kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[0].en
 
 *Code uniquement : `enable_redis = false` est défini en dur dans l'appel du wrapper au socle.*
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 Rien à annuler.
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration "sans base de données" de VictoriaMetrics et voir quels champs de ce groupe n'ont par conséquent aucun effet.
 
 **Vous allez :** confirmer l'absence de base de données Cloud SQL, d'utilisateur, de secret de mot de passe ou de proxy · comprendre pourquoi les champs ici sont inactifs.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1272,15 +1272,15 @@ concernant l'"absence de base de données" contrôlent une saisie `database_type
 jamais, ce module n'obtient donc pas leur refus au moment du plan (plan-time), et le comportement de la
 rotation dans ce cas n'est pas testé.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Rien à configurer.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Rien à appliquer.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[*]}{.name}{"\n"}{end}'   # no cloud-sql-proxy
@@ -1291,20 +1291,20 @@ kubectl get jobs,cronjobs -n "$NS"                                              
 *L'exécution du 12-08-2026 sur ce module a enregistré le Groupe 16 comme
 "PARTIAL: VictoriaMetrics is its own TSDB and uses no Cloud SQL", avec le pod `1/1` — aucun proxy.*
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 Rien à annuler.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** voir comment le socle sauvegarde un site dépourvu de base de données (via une archive planifiée de son disque), et effectuer vous-même un instantané (snapshot) de disque.
 
 **Vous allez :** confirmer le CronJob `files-export` · définir la durée de conservation de ses archives · effectuer un instantané (snapshot) du PVC.
 **Temps :** 20 min · **Coût :** un instantané de disque (quelques centimes par Go et par mois) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1337,17 +1337,17 @@ d'exécution** : l'étape s'arrête avec une erreur si le disque contient déjà
 fichier ne correspond pas à une telle archive, empêchant le démarrage du pod. *Extrait du code du
 socle (`App_GKE/files_backup.tf`) ; non exécuté sur ce module.*
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps its archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; la charge de travail n'est pas touchée. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Extrait du code du socle ; cette étape n'a pas été exécutée sur ce module.*
 
@@ -1368,12 +1368,12 @@ gcloud compute snapshots create "victoriametrics-lab-$(date +%Y%m%d)" --source-d
 
 Un instantané d'une instance VictoriaMetrics en cours d'exécution est cohérent en cas de plantage (crash-consistent). VictoriaMetrics propose également des instantanés instantanés (`$VM/snapshot/create`) et l'outil distinct `vmbackup` pour des copies cohérentes vers le stockage objet ; aucun d'eux ne fait partie de ce module. *Code uniquement ; non testé.*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Le bucket de sauvegardes est supprimé avec le déploiement, tout comme les archives qu'il contient. Copiez-les ailleurs si vous souhaitez les conserver.
 - Les instantanés ne sont **pas** supprimés avec le déploiement — supprimez-les vous-même (Tâche 6).
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_retention_days = 7
@@ -1381,14 +1381,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés n'ont pas de base de données sur laquelle s'exécuter sur ce module.
 
 **Vous allez :** lire pourquoi cette fonctionnalité ne fait rien ici.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1399,24 +1399,24 @@ backup_retention_days = 7
 
 Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de l'application. VictoriaMetrics n'en a pas et ne gère pas le SQL. Laissez `enable_custom_sql_scripts` désactivé : comme dans le lab 16, la vérification « nécessite une base de données » du socle évalue une entrée que ce wrapper ne définit jamais, ce qui ne vous bloquera pas, et le résultat n'est pas testé. `custom_sql_scripts_bucket`, `custom_sql_scripts_path` et `custom_sql_scripts_use_root` ne sont lus que par ce job.
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 Rien à configurer.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 Rien à annuler.
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre pourquoi VictoriaMetrics n'a pas d'adresse publique et ce que l'activation de la Gateway implique.
 
 **Vous allez :** lire les valeurs par défaut de mise en réseau · soumettre une Gateway sans IAP et lire le refus · découvrir le rôle de `reserve_static_ip` et `network_tags` ici.
 **Durée :** 20 min · **Coût :** aucun, sauf si vous enchaînez avec le lab 20 · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1429,7 +1429,7 @@ Rien à annuler.
 
 **Les valeurs par défaut la maintiennent privée.** `enable_custom_domain = false` (pas de Gateway, pas de certificat `nip.io`), `reserve_static_ip = false` (l'adresse réservée serait externe, ce qui ne peut pas servir de backend à un LoadBalancer interne) et aucun `application_domains`. Toute Gateway publique (domaine personnalisé, Cloud Armor ou CDN) est refusée sauf si `enable_iap = true` (lab 20). `network_tags` (par défaut `["nfsserver"]`) n'est pas appliqué aux nœuds Autopilot et ne modifie rien. `gateway_backend_stage` n'a d'importance qu'avec Cloud Deploy.
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 Soumettez ceci et lisez l'erreur du plan :
 
@@ -1437,11 +1437,11 @@ Soumettez ceci et lisez l'erreur du plan :
 enable_custom_domain = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update**. Le plan échoue avec le message : *"VictoriaMetrics has no authentication of its own: a public Gateway (enable_custom_domain/enable_cdn/enable_cloud_armor) would let anyone use it. Set enable_iap = true, or keep the default (no Gateway)."* Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Testé par plan sur ce module lors de l'ajout de la vérification (18-11-2026) ; non réexécuté pour ce lab.*
 
@@ -1451,12 +1451,12 @@ gcloud compute addresses list --project="$PROJECT" --filter="name~$SERVICE"   # 
 kubectl get svc "$SERVICE" -n "$NS" -o wide                        # LoadBalancer with an RFC1918 EXTERNAL-IP
 ```
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Une Gateway est le **seul** chemin public autorisé, et uniquement avec IAP. Ne contournez pas la vérification avec `service_type = "NodePort"`.
 - L'adresse interne est éphémère ; si un client a besoin d'une adresse fixe, pointez-le vers le nom DNS du Service à l'intérieur du cluster ou notez l'adresse après chaque recréation.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = false
@@ -1464,7 +1464,7 @@ enable_custom_domain = false
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque d'accéder à l'application.
 
@@ -1473,7 +1473,7 @@ enable_custom_domain = false
 
 **Sur ce module, IAP est ce qui rend une Gateway autorisée** (lab 19). Notez à quoi cela correspond : IAP demande une connexion Google, ce qui permet à un utilisateur dans un navigateur (l'interface de requête intégrée `vmui` de VictoriaMetrics à l'adresse `/vmui`) de passer, mais les clients automatisés — `vmagent`, remote-write de Prometheus, source de données de Grafana — ne peuvent pas finaliser cette connexion. Conservez-les sur l'adresse interne.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1483,13 +1483,13 @@ enable_custom_domain = false
 | `iap_oauth_client_id` | `""` | Oui | ID client OAuth pour IAP. Requis lorsque enable_iap est à true. |
 | `iap_oauth_client_secret` | `""` | Oui | Secret client OAuth pour IAP. Requis lorsque enable_iap est à true. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services (APIs et services) → OAuth consent screen (Écran de consentement OAuth)** : configurez-le (type *Internal* si votre projet appartient à une organisation, sinon *External*), avec votre e-mail de support.
 2. **APIs & Services (APIs et services) → Credentials (Identifiants) → Create credentials (Créer des identifiants) → OAuth client ID (ID client OAuth)**, type **Web application (Application Web)**. Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1504,7 +1504,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client ni le secret : le plan échoue avec le message : *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — ainsi que la vérification associée pour une identité autorisée. Saisissez-les ensuite et faites un **Update**. Comptez ~5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1518,18 +1518,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Définissez d'abord `HOST` depuis la Gateway (`GW_IP=$(kubectl get gateway -n "$NS" -o jsonpath='{.items[0].status.addresses[0].value}'); export HOST="$(echo "$GW_IP" | tr . -).nip.io"`). Ouvrez `https://$HOST/vmui` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion, vous accédez à l'interface de requêtes de VictoriaMetrics. Un utilisateur ne figurant pas sur la liste voit s'afficher une page de refus d'accès IAP.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - `curl -s "https://$HOST/whoami"` depuis une session de navigateur autorisée affiche `X-Goog-Iap-Jwt-Assertion` parmi les **noms** d'en-têtes — l'assertion d'identité signée qu'une application peut vérifier.
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - IAP ne protège que le chemin de la **Gateway**. Lorsque la Gateway est activée, un Service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir la section *Explore further* du lab 19) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, ce qui ouvre également d'autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisation vide est refusée au moment du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1541,7 +1541,7 @@ iap_support_email       = ""
 
 `curl` vers `https://$HOST/` renvoie à nouveau 200. Supprimez le client OAuth dans la Console si vous n'en avez plus besoin.
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
@@ -1550,7 +1550,7 @@ iap_support_email       = ""
 
 **Sur ce module, Cloud Armor et CDN nécessitent également IAP** : l'un ou l'autre crée une passerelle publique, ce que le module refuse sans `enable_iap = true` (lab 19). Exécutez ce lab par-dessus le lab 20. Le CDN n'a rien d'utile à mettre en cache sur une API de requêtes.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1559,7 +1559,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Avec Armor activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; sans Armor, aucune stratégie n'est associée. |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN via GCPBackendPolicy. (ex. : false) |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1567,11 +1567,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Mise à jour** (avertissement : `enable_cloud_armor` n'est pas update-safe). Si la passerelle n'était pas déjà active (lab 19 annulé), elle est créée maintenant avec un certificat `nip.io`, et l'IP du LB régional est libérée. ~10 minutes, plus le temps d'émission du certificat.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1601,19 +1601,19 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/health"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant qu'`admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles du WAF.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les règles mettent **5 à 10 minutes** à se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de stratégie — seule la stratégie propre au module est toujours associée.
 - Armor protège uniquement la passerelle. Une IP L4 externe restante sur le Service (*Explore further* du lab 19) n'est pas protégée.
 - Un paramètre CDN que vous ajoutez hors bande est géré par le contrôleur de passerelle de GKE, qui peut le réinitialiser lors d'une réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1625,14 +1625,14 @@ La stratégie est dissociée et supprimée. Annulez également le lab 20 pour su
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud détaillés pour le projet, et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** augmentation du volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, l'opérateur du déploiement a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'activation des journaux d'audit ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1642,7 +1642,7 @@ La stratégie est dissociée et supprimée. Annulez également le lab 20 pour su
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1653,11 +1653,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 *Vérifié sur `Homepage_GKE` (exécution représentative du 18/11/2026)*, qui appelle le même code Foundation ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1672,17 +1672,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'application contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et les violations en mode simulation sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service configurées par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violation avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Les configurations d'audit s'appliquent **à l'échelle du projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut interrompre simultanément les téléchargements d'images, le proxy Cloud SQL et les lectures de Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -1691,7 +1691,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter la charge de travail** — contrôleur, pods, autoscaler, budget de perturbation (disruption budget) et volumes :
 
@@ -1729,7 +1729,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'Explorateur de journaux (Logs Explorer) :
 
@@ -1753,7 +1753,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lorsque ce module a été testé groupe par groupe sur un projet en direct.
 
@@ -1780,7 +1780,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**,ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela amène RAD à oublier le déploiement). Cette action supprime tout ce que le module a créé : la charge de travail et l'espace de noms Kubernetes,
 la base de données et l'utilisateur, les secrets Secret Manager, les buckets GCS,
@@ -1814,7 +1814,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 
 ---
 
-### VictoriaMetrics-specific notes for Tasks 3–6 {#victoriametrics-specific-notes-for-tasks-36}
+### Notes propres à VictoriaMetrics pour les tâches 3 à 6 {#victoriametrics-specific-notes-for-tasks-36}
 
 - **Mise à niveau.** Éinglez `application_version` à un tag de version incluant son préfixe `v` (Lab 3). Le format sur disque à nœud unique est mis à niveau sur place par les versions plus récentes ; effectuez d'abord un instantané de disque (Lab 17).
 - **Les données disparaissent après un redémarrage.** VictoriaMetrics a écrit sur son disque éphémère : vérifiez que le PVC est lié et monté exactement sur `/victoria-metrics-data` (Lab 7) et que `$VM/flags` affiche le même `storageDataPath`.
@@ -1882,7 +1882,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré (inline). Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget de temps réel pour un Job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, donc le premier job après une période d'inactivité attend qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, donc la valeur par défaut propre à App_GKE s'applique — le même modèle inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

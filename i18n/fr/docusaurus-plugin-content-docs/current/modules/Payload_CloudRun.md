@@ -122,7 +122,7 @@ Cloud Run passe déjà à zéro entre les requêtes. L'option ci-dessus s'appliq
 - **RAD ne recrée pas un déploiement supprimé à votre place** ; vous saisissez à nouveau les paramètres
   lorsque vous déployez.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur lance une session pour une classe. Chaque participant
   obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota
@@ -141,7 +141,7 @@ le ZAR, par carte, virement bancaire ou mobile money.
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Payload s'exécute en tant que conteneur Node.js (Next.js) sur Cloud Run v2. Il n'existe **pas d'image Docker
 officielle Payload** — ce module construit une application de démarrage réelle, vérifiée localement, à partir du code source (un
@@ -185,7 +185,7 @@ associe un ensemble ciblé de services Google Cloud :
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans
 les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Payload service {#a-cloud-run--the-payload-service}
+### A. Cloud Run — le service Payload {#a-cloud-run--the-payload-service}
 
 Payload s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement en fonction de la charge de requêtes entre le nombre d'instances minimal et
 maximal. Chaque déploiement crée une révision immuable.
@@ -246,7 +246,7 @@ le job `payload-migrate`). Le mot de passe de la base de données est géré sé
 
 Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Le service est accessible via son URL `run.app` par défaut. Un équilibreur de charge HTTPS externe avec un
 domaine personnalisé, Cloud CDN et Cloud Armor peut être superposé.
@@ -260,7 +260,7 @@ domaine personnalisé, Cloud CDN et Cloud Armor peut être superposé.
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les journaux des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Run et Cloud SQL affluent vers Cloud Monitoring,
 avec des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels.
@@ -273,7 +273,7 @@ avec des tests de disponibilité (uptime checks) et des politiques d'alerte opti
 
 ---
 
-## 3. Payload Application Behaviour {#3-payload-application-behaviour}
+## 3. Comportement de l'application Payload {#3-payload-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** `db-init` (utilisant `postgres:15-alpine`) se connecte via le
   Cloud SQL Auth Proxy et crée de manière idempotente le rôle d'application et la base de données.
@@ -317,36 +317,36 @@ avec des tests de disponibilité (uptime checks) et des politiques d'alerte opti
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques
 ou notables pour Payload sont répertoriés ; tous les autres paramètres d'entrée sont hérités de
 [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `project_id` | _(required)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `tenant_id` | `demo` | Suffixe court qui rend les noms de ressources uniques par environnement. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `payload` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `display_name` | `Payload CMS` | Nom explicite affiché dans la console. Texte résiduel provenant de la source du clone du module — remplacez-le par `Payload CMS` (ou toute étiquette de votre choix) lors du déploiement ; il est purement cosmétique. |
 | `application_version` | `latest` | Tag de suivi de déploiement intégré dans l'image via l'argument de build Cloud Build `application_version`. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `cpu_limit` / `memory_limit` | `1000m` / `2Gi` | Payload (Next.js) a besoin de marge pour le serveur autonome ainsi que pour l'empreinte TypeScript/CLI du job de migration. |
@@ -357,61 +357,61 @@ ou notables pour Payload sont répertoriés ; tous les autres paramètres d'entr
 | `enable_cloudsql_volume` | `true` | Cloud SQL Auth Proxy pour les connexions par socket. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image construite dans Artifact Registry. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `ingress_settings` | `all` | Public par défaut. |
 | `enable_iap` | `false` | Exiger la connexion Google — empêche les visiteurs anonymes d'accéder à `/admin`. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres non secrets supplémentaires. Ne définissez pas `PAYLOAD_SECRET` ou `DATABASE_URL` ici — tous deux sont calculés automatiquement. |
 | `secret_environment_variables` | `{}` | Correspondance variable d'environnement → nom du secret Secret Manager. |
 
 ### Group 11 — Cloud Storage & Filesystem {#group-11--cloud-storage--filesystem}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_gcs_storage` | `false` | Déclaré dans `variables.tf` mais **non transmis** à `Payload_Common` — n'a aucun effet. Le compartiment média est créé et monté que cette valeur soit `true` ou `false`. |
 | `gcs_volumes` | `[]` | Montages de volumes GCS Fuse. Vos entrées sont ajoutées au montage par défaut du compartiment média sur `/app/media`. Une entrée sur `/app/media` prend sa place. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe ; Payload nécessite PostgreSQL. |
 | `db_name` / `db_user` | `payload` / `payload` | Nom de la base de données PostgreSQL et utilisateur de l'application. Immuable après le premier déploiement. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne intégrée `db-init` → `payload-migrate`. Les jobs que vous ajoutez s'exécutent en parallèle ; un job portant le même nom remplace le job intégré. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/admin`, délai de 120s, période de 15s, 40 essais | Fenêtre totale d'environ 12 minutes. Les migrations s'exécutent avant le démarrage dans le job `payload-migrate`. Les 120 premières secondes constituent une attente fixe à chaque démarrage. |
 | `liveness_probe` | HTTP `/admin`, délai de 30s | Sonde de vivacité. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` / `redis_host` / `redis_port` / `redis_auth` | `true` / `""` / `6379` / `""` | **Inerte.** Déclaré dans `variables.tf` (avec une description affirmant que Payload v0.4+ nécessite Redis) mais jamais transmis à `Payload_Common`, qui ne dispose d'aucun câblage Redis. Définir ces valeurs n'a aucun effet. |
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources
 en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -434,12 +434,12 @@ en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen**
 > (coût ou dégradation partielle) — **Faible** (mineur).
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `PAYLOAD_SECRET` (généré automatiquement) | Ne jamais faire tourner après le premier démarrage | Critique | Sa rotation invalide chaque session active, obligeant tous les utilisateurs à se reconnecter. |
 | `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application possède une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
@@ -460,7 +460,7 @@ partagée avec la variante GKE est décrite dans
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Payload CMS sur Cloud Run](../labs/Payload_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Payload CMS sur GKE Autopilot](Payload_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

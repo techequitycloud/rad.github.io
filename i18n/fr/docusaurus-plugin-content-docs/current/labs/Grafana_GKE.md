@@ -59,7 +59,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attacher un WAF Cloud Armor qui bloque les attaques SQLi/XSS et applique une limitation de débit, et voir ce que fait et ne fait pas `enable_cdn` | 35 min | Oui (politique Armor, équilibreur de charge) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'audit des logs du projet ; analyser un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -67,7 +67,7 @@ Ce lab a été élaboré à partir de tests du code du socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution, et prouver que chaque modification a pris effet en relisant la charge de travail déployée, le job, le bucket, le secret ou la politique.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -105,7 +105,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX"
 
 Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois l'espace de noms créé. Trois variables supplémentaires proviennent du déploiement en cours d'exécution et sont définies dans les tâches 1 et 2 : `HOST` (le nom d'hôte HTTPS public), `URL` et `GF_PW` (le mot de passe administrateur de votre choix).
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plans) et applique le module sur le même déploiement. Les fragments HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Sécurité des mises à jour.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées du module. Un champ marqué comme sécurisé pour la mise à jour (update-safe) peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce marqueur affiche un avertissement avant la modification, car celle-ci peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non marqués sont en lecture seule — c'est la plateforme qui protège un déploiement de production, il ne s'agit pas d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -116,7 +116,7 @@ Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois l'es
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle de base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc traité ici plutôt que dans un lab dédié.
 
@@ -156,7 +156,7 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `project_id` | *(requis)* | **Non** | L'ID du projet GCP où les ressources sont déployées (par ex. 'my-project-123'). |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé pour nommer les ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex. prod, dev, t1) — la limite est imposée par la limite de 30 caractères des ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Health.** `/api/health` est public et renvoie la vérification de la propre base de données de Grafana. C'est le chemin
    des sondes de démarrage et de vivacité (liveness), et donc de la sonde de santé du Gateway, qui nécessite un
@@ -216,23 +216,23 @@ Paramètres du groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent à un espace de noms (namespace), un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs disposant d'un accès et des alertes de surveillance. (ex. : ['admin@example.com']) |
 | `resource_labels` | `{}` | Oui | Libellés clé-valeur appliqués à toutes les ressources. (ex. : &#123; environment = "dev" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -242,11 +242,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour en place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service (service account) et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -268,17 +268,17 @@ Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notifi
 
 *Vérifié sur `App_GKE`, Groupe 2 ; non rejoué sur Grafana.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/login" >/dev/null; done`) pour voir bouger les panneaux de requête et de processeur (CPU).
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles de nommage des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -289,14 +289,14 @@ La rétrogradation (revert) supprime les canaux, les alertes et le tableau de bo
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et comprendre quels champs d'identité du formulaire de Grafana ont réellement un effet.
 
 **Vous allez :** définir la description transmise au socle · constater que le nom d'affichage (display name) n'atteint pas le tableau de bord sur ce module · comprendre pourquoi `application_name` est figé · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** le `support_users` du lab 2 permet l'existence du tableau de bord.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -314,18 +314,18 @@ configuration de Grafana ne définit aucun nom d'affichage — par conséquent, 
 `application_description` ne modifient rien**, et le tableau de bord conserve le titre générique
 `GKE Application - GKE Dashboard (…)`. Aucun de ces champs ne modifie le nom d'une ressource.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 description              = "Grafana lab deployment"   # reaches the foundation's application description
 application_display_name = "Lab Grafana"              # inert on this module — watch it not appear
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Aucune modification de la charge de travail (workload). Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "GKE Dashboard"
@@ -337,7 +337,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 du nom d'affichage est vérifié pour les modules qui le transmettent sur `App_GKE`
 (Groupe 3).*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Montée de version :** définissez `application_version` sur une version de Grafana plus récente publiée sous
   le nom de `grafana/grafana:<version>` sur Docker Hub (vérifiez d'abord que le tag existe — le build échoue si le
@@ -346,7 +346,7 @@ du nom d'affichage est vérifié pour les modules qui le transmettent sur `App_G
   effectue la migration de son schéma PostgreSQL lors du premier démarrage de la nouvelle version ; `/api/health` indique le
   nouvel `version`.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne rétrogradez pas (do not downgrade).** Les migrations de schéma de Grafana ne vont que de l'avant ; définir un
   `application_version` plus ancien sur une base de données vers laquelle une version plus récente de Grafana a migré peut l'empêcher de démarrer.
@@ -356,21 +356,21 @@ du nom d'affichage est vérifié pour les modules qui le transmettent sur `App_G
 - L'image personnalisée réutilise son tag lorsque vous reconstruisez la même version ; les pods utilisent
   `imagePullPolicy: Always`, de sorte qu'un redémarrage extrait l'image reconstruite.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 description              = "Grafana observability platform on GKE Autopilot"
 application_display_name = "Grafana Dashboards"
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Contrôler le nombre de pods en cours d'exécution et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et découvrir quels paramètres d'exécution ne s'appliquent qu'au moment de la création de la charge de travail.
 
 **Vous allez :** augmenter le seuil minimal et maximal du HPA et observer l'apparition d'un second pod · allonger le délai d'attente de l'équilibreur de charge · modifier la taille du pod et le voir remplacé · constater que le plan refuse un VPA avec un minimum supérieur à 1.
 **Durée :** 30 min · **Coût :** chaque pod supplémentaire est facturé pour ses demandes de CPU et de mémoire (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -390,7 +390,7 @@ application_display_name = "Grafana Dashboards"
 | `service_annotations` | `{}` | Oui | Annotations personnalisées appliquées à la ressource Service Kubernetes. |
 | `service_labels` | `{}` | Oui | Libellés personnalisés appliqués spécifiquement à la ressource Service Kubernetes. |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts
@@ -404,11 +404,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le HPA est mis à jour sur place et redimensionne le Deployment à 2 pods en une à deux minutes. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 2  MAXPODS 5  REPLICAS 2
@@ -423,12 +423,12 @@ Attendu : le HPA indique `2/5` et deux pods s'exécutent. Les colonnes de ressou
 
 *Vérifié le `App_GKE`, Groupe 4 ; non re-exécuté sur Grafana.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la protection du plan :** définissez `enable_vertical_pod_autoscaling = true` alors que `min_instance_count = 2`. La mise à jour échoue au stade du plan avec le message *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Essayez ensuite `min_instance_count = 1` avec le VPA activé : cela s'applique, `kubectl get vpa -n "$NS"` indique `$SERVICE-vpa` et `kubectl get hpa -n "$NS"` indique **No resources found**.
 - **Image pré-construite :** `container_image_source = "prebuilt"` avec un `container_image` vide fait échouer le plan — essayez-le pour voir le message. Une véritable image pré-construite doit écouter sur `container_port` et répondre au chemin de la sonde, sinon le déploiement (rollout) ne devient jamais Ready.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` s'appliquent **uniquement lors de la création** sur un déploiement en cours d'exécution : apply vert, pas de diff, aucun changement.
 - Sur Autopilot, vous payez pour les **requêtes**. Si vous ne définissez pas les requêtes, elles deviennent égales aux limites.
@@ -436,7 +436,7 @@ Attendu : le HPA indique `2/5` et deux pods s'exécutent. Les colonnes de ressou
 - **Plus d'un réplica Grafana duplique les notifications d'alerte** à moins que la haute disponibilité des alertes de Grafana ne soit configurée (`GF_UNIFIED_ALERTING_HA_PEERS` et paramètres associés, Lab 5) : chaque réplica évalue les règles d'alerte qu'il lit dans la base de données partagée et envoie ses propres notifications. Le plafond HPA par défaut de 5 permet cela sous charge. Si vous utilisez les alertes Grafana et ne configurez pas la haute disponibilité, définissez `max_instance_count = 1`. *Comportement documenté par Grafana ; non mesuré sur ce module.*
 - Les tableaux de bord, les utilisateurs et les sessions se trouvent dans PostgreSQL, de sorte que n'importe quel réplica peut servir n'importe quel utilisateur.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count = 1
@@ -450,14 +450,14 @@ Le HPA redimensionne à nouveau pour revenir à un seul pod.
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Configurer Grafana via des variables d'environnement — sa véritable URL publique et un mot de passe administrateur conservé dans Secret Manager — et voir comment chaque valeur est transmise au pod.
 
 **Vous allez :** définir `GF_SERVER_ROOT_URL` à partir de l'URL du service · injecter un secret Secret Manager en tant que `GF_SECURITY_ADMIN_PASSWORD` · observer le déplacement d'une valeur en clair d'apparence sensible vers un Secret Kubernetes · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -469,7 +469,7 @@ Le HPA redimensionne à nouveau pour revenir à un seul pod.
 
 **Ce qui s'applique ici.** Grafana lit chaque paramètre à partir des variables d'environnement `GF_<SECTION>_<KEY>`, ce groupe est donc la méthode pour configurer Grafana lui-même. Deux d'entre eux sont utilisés ici à titre d'exemple : `GF_SERVER_ROOT_URL`, l'adresse pour les liens absolus (notifications d'alerte, liens partagés, redirections OAuth), que le module définit déjà sur l'adresse du site ; et `GF_SECURITY_ADMIN_PASSWORD`, pour lequel le module génère son propre secret. Ne définissez pas `GF_DATABASE_*` : le script de démarrage les écrase avec les variables `DB_*` de la plateforme.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Épinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -492,11 +492,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # How each value is delivered in the pod spec
@@ -517,19 +517,19 @@ gcloud secrets get-iam-policy lab-grafana-admin --project="$PROJECT" \
 
 Un pod qui est `2/2 Running` constitue ici une preuve en soi : un `secretKeyRef` impossible à résoudre empêche un pod de démarrer. *La distribution des secrets, la protection des noms `_TOKEN` et la sentinelle `$(GKE_SERVICE_URL)` sont vérifiées sur `App_GKE` (Groupe 5) ; la relecture des paramètres Grafana relève uniquement du code.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret et redémarrez le pod. Le mot de passe administrateur ne change **pas** : Grafana applique `GF_SECURITY_ADMIN_PASSWORD` uniquement lors de la création de l'utilisateur administrateur dans une base de données vide. Sur un déploiement existant, modifiez-le dans l'interface utilisateur, sous votre profil.
 - Envoyez une notification de test depuis **Alerting → Contact points** avec un point de contact par e-mail ou webhook et vérifiez que ses liens utilisent l'hôte `nip.io` plutôt que `localhost:3000`.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échouera.
 - `secret_rotation_period` ne fait rien pivoter — il programme uniquement des notifications.
 - Les valeurs ayant subi une rotation atteignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'en cas de redémarrage.
 - Si vous déplacez ultérieurement Grafana vers votre propre domaine (Lab 19), définissez `GF_SERVER_ROOT_URL` sur cet hôte : la sentinelle suit l'URL de service du module, qui reste l'hôte `nip.io`.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -539,14 +539,14 @@ secret_propagation_delay     = 30
 
 Il est recommandé de conserver `GF_SERVER_ROOT_URL`. Si vous supprimez le secret administrateur, supprimez-le ensuite : `gcloud secrets delete lab-grafana-admin --project="$PROJECT" --quiet` — le mot de passe déjà présent dans la base de données n'est pas affecté.
 
-### Lab 6 — GKE Backend & Cluster (Group 6) {#lab-6--gke-backend--cluster-group-6}
+### Lab 6 — Backend GKE et cluster (Groupe 6) {#lab-6--gke-backend--cluster-group-6}
 
 > **Objectif :** isoler l'espace de noms Grafana avec une NetworkPolicy et ajuster les délais de terminaison et de déploiement, tout en maintenant le chemin du répartiteur de charge opérationnel.
 
 **Vous allez :** activer la segmentation réseau ; prouver que Grafana accède toujours à Cloud SQL et que le chemin vers Internet fonctionne toujours ; voir l'impact de la politique sur les sources de données de Grafana ; ajuster la période de grâce et le délai d'expiration du déploiement.
 **Durée :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** Multi-Cluster Services nécessite un fleet enregistré ; le service mesh nécessite Cloud Service Mesh — tous deux facultatifs et non requis pour ce lab.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -562,7 +562,7 @@ Il est recommandé de conserver `GF_SERVER_ROOT_URL`. Si vous supprimez le secre
 | `deployment_timeout` | `1800` | Oui | Secondes maximales pendant lesquelles Terraform attend que le déploiement GKE se termine. (par ex., 1800) |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de démarrer le nouveau). Laissez null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — la définition de cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 enable_network_segmentation      = true    # default-deny with explicit allow rules
@@ -572,11 +572,11 @@ session_affinity                 = "ClientIP"
 service_type                     = "LoadBalancer"
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Crée une NetworkPolicy ; le modèle de pod change (période de grâce), ce qui entraîne le redémarrage de Grafana. 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"
@@ -591,33 +591,33 @@ La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les 
 
 *Vérifié sur `Odoo_GKE`, Groupe 6 ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Démarrez un pod jetable dans un autre espace de noms et essayez d'atteindre Grafana directement — la connexion doit expirer (timeout) :
   `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local:3000/api/health`.
 - **Vérifiez vos sources de données.** Le rôle de Grafana est d'interroger d'autres systèmes. La segmentation étant activée, ajoutez une source de données pointant vers une cible extérieure aux destinations autorisées et utilisez **Save & test** : si la requête expire, c'est que la NetworkPolicy la bloque. *Code uniquement : les flux sortants (egress) laissés ouverts par la politique au-delà des destinations listées n'ont pas été mesurés avec une source de données Grafana.*
 - Lisez les règles de trafic sortant (egress) et notez que la règle Cloud SQL cible l'IP privée réelle de l'instance.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne sont pas sécurisés pour les mises à jour (update-safe) : les modifier déplace l'application (et recrée la Gateway ainsi que son IP réservée). Si vous devez les fixer, fixez-les aux valeurs dérivées que vous voyez aujourd'hui (`$CLUSTER`, `$NS`).
 - `deployment_strategy` est déduit comme étant `RollingUpdate` pour Grafana (pas de NFS). Deux pods Grafana partagent brièvement la base de données lors d'une mise à jour, ce que Grafana prend en charge. Sa description indique qu'il n'est jamais référencé ; le socle le lit toutefois pour les Deployments. Vérifiez avec `kubectl get deploy "$SERVICE" -n "$NS" -o jsonpath='{.spec.strategy.type}'`.
 - Activer `configure_service_mesh` ou `enable_multi_cluster_service` sans la fonctionnalité de plateforme sous-jacente entraîne l'échec de l'apply ou n'a aucun effet utile.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 `enable_network_segmentation = false`, `termination_grace_period_seconds = 30`, `deployment_timeout = 1800`.
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** convertir Grafana en StatefulSet avec un disque persistant par pod à `/var/lib/grafana` et prouver la persistance via un cycle écriture-redémarrage-lecture.
 
 **Vous allez :** basculer la charge de travail vers un StatefulSet · confirmer que le disque est accessible en écriture par l'utilisateur de Grafana via `fsGroup` 472 · écrire, remplacer le pod, relire · comprendre ce que Grafana conserve sur ce disque et ce qu'il n'y stocke pas.
 **Durée :** 35 min · **Coût :** un disque de 10 Gio par pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -632,7 +632,7 @@ La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les 
 
 **Ce qui s'applique ici.** PostgreSQL étant configuré, Grafana conserve les tableaux de bord, les utilisateurs, les sources de données et les règles d'alerte dans la base de données, de sorte que la configuration de base ne perd rien d'important lorsqu'un pod est remplacé. `/var/lib/grafana` contient ce que Grafana conserve sur le disque local : les plugins installés au moment de l'exécution, les images rendues et d'autres fichiers. Un disque à cet endroit ne vaut la peine que si vous installez des plugins depuis l'interface utilisateur ou la CLI. Les valeurs par défaut du module pointent déjà vers le bon chemin (`/var/lib/grafana`) et le bon groupe (`472`, l'utilisateur Grafana) ; le PVC est désactivé par défaut.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -646,7 +646,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 472             # Grafana's user; makes the disk writable
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire avertit que `workload_type` et `stateful_pvc_enabled` ne sont pas sécurisés pour les mises à jour. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé ; attendez-vous donc à une brève interruption. ~10 minutes. Ensuite :
 
@@ -654,7 +654,7 @@ Le formulaire avertit que `workload_type` et `stateful_pvc_enabled` ne sont pas 
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
@@ -671,18 +671,18 @@ curl -s "$URL/api/health"; echo                   # still serving, database ok
 
 *La conversion en StatefulSet et le cycle écriture-redémarrage-lecture sont vérifiés sur `App_GKE` (Groupe 7) ; non réexécutés sur Grafana. Le fichier `config/deploy.tfvars` inclus dans le dépôt pour ce module active également le PVC, cette configuration a donc été appliquée, mais aucun résultat de persistance n'est enregistré pour celle-ci.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Installez un plugin dans le pod en cours d'exécution (`kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- grafana cli plugins install grafana-clock-panel`), supprimez le pod et vérifiez `ls /var/lib/grafana/plugins` après son redémarrage : le plugin est toujours présent. Sans le PVC, il aurait disparu. *Code uniquement.* Pour les plugins dont vous avez toujours besoin, préférez `GF_INSTALL_PLUGINS` (Lab 5), qui les réinstalle à chaque démarrage et ne nécessite aucun disque.
 - Augmentez `min_instance_count` à 2 : un second pod `$SERVICE-1` ne démarre qu'une fois que `-0` est prêt (Ready) (`OrderedReady`) et obtient **son propre** PVC `data-$SERVICE-1`, si bien qu'un plugin installé via un pod sera absent sur l'autre.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` s'applique uniquement lors de la création sur un StatefulSet : le modifier ultérieurement s'affiche en vert (apply) mais ne change rien.
 - Le `stateful_pvc_storage_class` par défaut du module est `standard-rwo` (SSD), et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; réduire à zéro (scaling to zero) **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un bug du fournisseur). Le changement a généralement bien eu lieu : relancez **Update** à l'identique, l'opération se terminera.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = null       # back to Deployment
@@ -696,14 +696,14 @@ stateful_update_strategy       = null
 Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). **Les PVC ne sont pas supprimés avec le StatefulSet** — supprimez-les pour éviter de continuer à payer :
 `kubectl delete pvc data-$SERVICE-0 -n "$NS"`.
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner le total des vCPU, de la mémoire et du nombre d'objets que l'espace de noms peut consommer, avec une taille suffisante pour que les déploiements normaux passent toujours.
 
 **Vous allez :** créer un ResourceQuota avec de la marge · lire l'utilisation en direct par rapport à ce quota · voir le plan refuser une valeur de mémoire sous forme d'entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -713,7 +713,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 | `quota_memory_requests` | `""` | Oui | Total des demandes de mémoire autorisées sur l'ensemble des pods. Doit utiliser des suffixes d'unités binaires. Utilisé uniquement lorsque enable_resource_quota est true. (par ex., '4Gi') |
 | `quota_memory_limits` | `""` | Oui | Total des limites de mémoire autorisées sur l'ensemble des pods. Doit utiliser des suffixes d'unités binaires. Utilisé uniquement lorsque enable_resource_quota est true. (par ex., '8Gi') |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -726,11 +726,11 @@ quota_max_services    = "10"
 quota_max_pvcs        = "5"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -741,17 +741,17 @@ Attendu : `Used` affiche le ou les pods en cours d'exécution (l'application plu
 
 *Vérifié sur `App_GKE`, Groupe 8 ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue lors de la validation de la variable avant toute modification.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par ex., `quota_cpu_requests` égal à la valeur utilisée) et effectuez une montée de version ou `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surtension est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, et non pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les mises à jour progressives (rolling updates).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -759,14 +759,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** Maintenir le service de l'application lors de perturbations volontaires telles que les mises à niveau de nœuds Autopilot, et répartir les réplicas entre les domaines de défaillance.
 
 **Vous allez :** exécuter deux réplicas avec un PDB qui autorise exactement une éviction · ajouter des contraintes de répartition topologique (topology spread constraints) et les observer sur la spécification du pod · découvrir quelles valeurs de PDB bloquent les drains indéfiniment.
 **Durée :** 20 min · **Coût :** un deuxième pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -775,7 +775,7 @@ enable_resource_quota = false
 | `enable_topology_spread` | `false` | Oui | Ajoute des TopologySpreadConstraints pour répartir uniformément les pods entre les zones de nœuds GKE. Recommandé pour la production avec min_instance_count > 1. |
 | `topology_spread_strict` | `false` | Oui | Si défini sur true, les pods sont rejetés si la répartition topologique ne peut pas être satisfaite. Utilisé uniquement lorsque enable_topology_spread est true. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -786,11 +786,11 @@ enable_topology_spread       = true
 topology_spread_strict       = false  # safe with few replicas/zones
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le PDB est mis à jour, le modèle de pod intègre les contraintes de répartition (un rollout) et le HPA passe à 2. ~5–10 minutes. Sur un StatefulSet (si vous avez conservé le Lab 7), vous pouvez rencontrer l'erreur "Missing Resource Identity" du fournisseur — relancez **Update**.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb "$PREFIX-pdb" -n "$NS"                     # MIN AVAILABLE 1  ALLOWED DISRUPTIONS 1
@@ -802,18 +802,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 
 *Vérifié sur `App_GKE`, Groupe 9 ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` vaut `0` — 50 % d'un réplica est arrondi à l'entier supérieur (soit un), de sorte qu'un pod unique ne peut jamais être évincé volontairement.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant chaque réplica bloquerait définitivement les drains de nœuds.
 - `topology_spread_strict = true` avec deux réplicas est généralement planifié sans problème sur Autopilot ; avec plus de réplicas que de zones, surveillez les événements `FailedScheduling`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque chaque drain et mise à niveau GKE. Conservez une marge.
 - `pdb_min_available = "1"` sur un réplica unique autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 min_instance_count     = 1
@@ -824,14 +824,14 @@ enable_topology_spread = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajuster les sondes qui déterminent le démarrage, la vivacité et la disponibilité d'un pod, et ajouter une surveillance synthétique et basée sur des métriques.
 
 **You will:** set probe timings and see them on the live pod · create an uptime check against the default `nip.io` host · add a custom alert policy.
 **Durée :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :** Le `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -842,7 +842,7 @@ enable_topology_spread = false
 | `startup_probe` | voir `variables.tf` | Oui | Sonde de démarrage Kubernetes transmise à la configuration Grafana_Common. |
 | `liveness_probe` | voir `variables.tf` | Oui | Sonde de vivacité Kubernetes transmise à la configuration Grafana_Common. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 **Sur Grafana, `startup_probe` et `liveness_probe` sont les paramètres actifs.** Le wrapper les transmet dans la configuration de l'application Grafana, que le socle lit pour la sonde de démarrage et pour les sondes de vivacité et de disponibilité (et par conséquent pour le test de santé de la Gateway). `startup_probe_config` et `health_check_config` sont également transmis, mais le socle les ignore lorsque l'application fournit ses propres sondes, de sorte que leur modification ne change rien. Les deux sondes actives ont pour valeur par défaut `/api/health`, qui renvoie littéralement 200.
 
@@ -881,11 +881,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Le modèle de pod est modifié (un rollout), un test de disponibilité et une règle d'alerte sont créés. ~5–8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -903,20 +903,20 @@ Après quelques minutes, **Monitoring → Uptime checks** (Tests de disponibilit
 
 *Vérifié sur `App_GKE`, Groupe 10 ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Modifiez `uptime_check_config.path` en `/api/health` : cela rapporte également le test de base de données de Grafana, ce que `/login` ne fait pas.
 - Définissez `health_check_config.path = "/nope"` et appliquez : les sondes du pod ne changent pas — preuve que le champ est ignoré sur ce module.
 - Interrompez intentionnellement la sonde de vivacité (`path = "/nope"`) : l'application renvoie 404, le kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, et `kubectl get pods` montre que les redémarrages augmentent. Rétablissez rapidement.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un test de disponibilité n'est créé que lorsque l'end-point dispose d'un hôte public stable : un service LoadBalancer avec `reserve_static_ip = true` (testé en tant que `<ip>.nip.io` via HTTP), un domaine personnalisé, ou la Gateway avec `enable_custom_domain = true`. Sur une IP éphémère ou un service ClusterIP, le test est ignoré silencieusement.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont supprimées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 - Un chemin de sonde renvoyant 3xx ou 204 maintient le kubelet satisfait mais fait échouer le test de santé de la Gateway (qui nécessite un 200 littéral). Le `/` de Grafana renvoie 302 — ne l'utilisez jamais comme chemin de sonde ; conservez `/api/health`.
 - Conservez un budget généreux pour le démarrage : lors d'un changement de version, Grafana exécute ses migrations de schéma avant que `/api/health` ne réponde.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 startup_probe        = { enabled = true, type = "HTTP", path = "/api/health", initial_delay_seconds = 30, timeout_seconds = 5, period_seconds = 10, failure_threshold = 12 }
@@ -926,14 +926,14 @@ uptime_check_config  = { enabled = false, path = "/" }
 alert_policies       = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié et un service auxiliaire (sibling) que l'application joint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs init (Grafana n'a pas de job init par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un service auxiliaire `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Temps :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -941,7 +941,7 @@ alert_policies       = []
 | `cron_jobs` | `[]` | Yes | Tâches de cluster planifiées utilisant des CronJobs Kubernetes. |
 | `additional_services` | `[]` | **No** | Services GKE sidecar ou auxiliaires déployés aux côtés du conteneur Grafana principal. La suppression d'une entrée dotée d'un persistent_volume supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -978,11 +978,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. Nouveaux Jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -1002,20 +1002,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'curl -s -o /dev/null -w "%{http_
 
 *Vérifié sur `App_GKE`, Groupe 11 ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et réexécutez (modifiez son `args` pour que le Job soit recréé). Les deux Jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** du job ; seul `execute_on_apply = true` fait en sorte que Terraform attende la **fin**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Grafana ne fournit aucun job init, votre liste est donc ajoutée à côté du propre `db-create` du socle ; rien n'a besoin d'être redéfini. Grafana crée son schéma lui-même au démarrage.
 - Les Jobs ne sont recréés que lorsque leur définition ou leur script monté change ; un apply sans modification laisse les Jobs terminés tranquilles.
 - Les pods auxiliaires comptent pour un ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les Jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -1025,14 +1025,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, observer ce qu'elle fait et ne fait pas, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous possédez un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (`repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1045,17 +1045,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Étapes du pipeline de promotion Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque le cluster les vérifie et que la politique du projet exige des attestation (attestations). Les deux sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update** (le formulaire avertit : non update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste telle quelle. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1070,7 +1070,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 *Vérifié sur `App_GKE`, Groupe 12 ; non réexécuté sur Grafana.*
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un token, vous configureriez :
 
@@ -1083,30 +1083,30 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Une politique exigeant des attestation (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestor de la politique, y compris lors des retours arrière. `Services_GCP` possède son propre attestor, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. Ne testez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur de CI/CD est refusé au moment du plan — les versions (releases) proviennent uniquement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms par étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
 ```
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS dans Grafana, prouver que les fichiers qu'il contient surviennent au remplacement d'un réplica, et comprendre pourquoi le NFS fournit également Redis.
 
 **Vous allez :** activer le NFS sur un chemin de votre choix · écrire, redémarrer et lire à travers · comparer `NFS_SERVER_IP` et `REDIS_HOST`.
 **Durée :** 20 min · **Coût :** nul (le serveur NFS est partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1118,7 +1118,7 @@ enable_binary_authorization = false
 
 **Ce qui s'applique ici.** `enable_nfs` est désactivé par défaut et Grafana n'en a pas besoin : son état se trouve dans PostgreSQL. Un partage n'est utile que pour les fichiers que vous souhaitez voir sur chaque réplica, comme un répertoire de plugins (`GF_PATHS_PLUGINS`, Lab 5) ou des fichiers de provisioning. La description du champ indique que le NFS est utile pour le "partage de tableaux de bord" — sur ce module, les tableaux de bord sont dans la base de données et déjà partagés.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs                  = true
@@ -1126,11 +1126,11 @@ nfs_mount_path              = "/mnt/nfs"           # the default; Grafana does n
 job_active_deadline_seconds = 1800
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour**. Le modèle de pod change et la stratégie devient `Recreate` (les applications basées sur NFS ne superposent jamais deux pods sur un même partage). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1148,17 +1148,17 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo NFS=$NFS_SERVER_IP REDIS=$R
 
 *Le montage NFS ainsi que ses opérations d'écriture, de redémarrage et de lecture sont vérifiés sur `App_GKE` (Groupe 13) ; ils ne sont pas réexécutés sur Grafana.* Grafana s'exécute en tant qu'uid 472 et non en root ; si l'écriture est refusée avec `Permission denied`, le partage n'est pas accessible en écriture pour cet utilisateur — non mesuré sur ce module.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `enable_redis = true` avec `enable_nfs = true` et sans `redis_host` : `REDIS_HOST` est désormais égal à `NFS_SERVER_IP`, car la VM NFS exécute également Redis.
 - Désactivez à nouveau le NFS avec `enable_redis = true` et sans `redis_host` : le plan échoue — c'est la constatation du Groupe 15 issue d'un test précédent.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne **montez pas** le partage sur `/var/lib/grafana` pendant que la PVC (Lab 7) est active — deux volumes sur un même chemin font échouer le plan.
 - Montez le partage là où Grafana **lit réellement** : un point de montage inutilisé est un partage sain et vide.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs                  = false
@@ -1170,14 +1170,14 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket pour l'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur applicatif non-root, et le chiffrer à l'aide d'une clé gérée par le client.
 
 **Vous allez :** créer un bucket `assets` avec versionnement · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1190,7 +1190,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneurs sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc AUCUN effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez à 0 pour désactiver. (ex. : 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage ; cette valeur n'a donc AUCUN effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1210,11 +1210,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas sécurisés pour les mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1230,21 +1230,21 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 
 *Vérifié sur `App_GKE`, Groupe 14 ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Supprimez les options `uid`/`gid`/mode et réessayez d'écrire. Sur un Deployment, le point de montage appartiendra alors à root et Grafana (uid 472) obtiendra généralement `Permission denied` — le pilote GKE Fuse ne définit pas par défaut un propriétaire inscriptible pour les utilisateurs non-root. *Non mesuré sur Grafana.*
 - Le module crée déjà un bucket `grafana-data` (`gcs-$SERVICE-grafana-data`) sur lequel rien n'est monté ; vous pouvez l'utiliser ici au lieu de créer le vôtre. Ne placez pas le fichier SQLite de Grafana ni le répertoire de plugins sur un bucket — le stockage d'objets ne peut pas fournir le verrouillage de fichiers dont ils ont besoin.
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` n'est **pas** sécurisé pour les mises à jour et `force_destroy` a pour valeur par défaut `true` : supprimer une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` ainsi que les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur une fondation Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être identique au chemin de montage de la PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1256,14 +1256,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** pointer l'application vers un serveur Redis et comprendre exactement quelles variables le module injecte, avec et sans mot de passe.
 
 **Vous allez :** modifier le port Redis · définir `redis_auth` et observer la disparition de `REDIS_URL` et l'apparition de `REDIS_AUTH` sous forme de secret.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun. Grafana ne lit pas les variables `REDIS_*` injectées par le module ; ce lab les inspecte et montre ce dont Grafana a besoin à la place.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1272,7 +1272,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis (par ex. '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour Redis. Laissez vide si non requis. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://host:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH sous forme de SECRET plutôt que comme simple variable d'environnement et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit par conséquent le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Le NFS est désactivé par défaut, de sorte que `enable_redis = true` seul fait échouer le plan — l'hôte Redis par défaut est le serveur NFS. Fournissez un hôte explicite (un test précédent a rencontré exactement ce cas) :
 
@@ -1283,11 +1283,11 @@ redis_port   = "6380"                      # visible change in the pod env
 redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Le secret explicit-secrets est mis à jour et le pod fait l'objet d'un redémarrage progressif (roll). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep REDIS
@@ -1301,17 +1301,17 @@ La ligne de base ne comportait aucun de ces éléments. Grafana les ignore tous 
 `GF_REMOTE_CACHE_TYPE=redis` et `GF_REMOTE_CACHE_CONNSTR=addr=<host>:<port>,password=<pw>`
 (Lab 5). La description du champ (« Active Redis pour le stockage des sessions ou le cache de Grafana ») est par conséquent trompeuse en soi. *Vérifié sur `App_GKE` (Groupe 15) pour les variables injectées ; l'utilisation qu'en fait Grafana relève uniquement du code.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définir `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'est le réglage approprié pour les applications qui n'utilisent pas Redis.
 - Pointer `redis_host` vers l'IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour un Redis managé.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Activer `enable_redis` ne modifie rien dans Grafana par lui-même. Pour utiliser Redis, ajoutez les deux variables `GF_REMOTE_CACHE_*` du Lab 5, avec le mot de passe comme variable d'environnement secrète. Les sessions de Grafana résident dans PostgreSQL dans les deux cas.
 - Pointer `redis_host` vers une adresse inexistante se déploie correctement et n'échoue qu'au sein de l'application. Lorsque la segmentation réseau (Lab 6) est activée, la NetworkPolicy autorise le trafic sortant (egress) vers l'hôte Redis configuré.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1322,14 +1322,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** étendre la base de données PostgreSQL de Grafana avec une extension, exposer sa connexion sous des noms de variables d'environnement supplémentaires, et exécuter une véritable rotation de mot de passe que Grafana supporte sans interruption.
 
 **Vous allez :** installer `pg_trgm` · ajouter des alias `LAB_DB_*` · activer la rotation automatique, exécuter une rotation de bout en bout et redémarrer Grafana avec le nouveau mot de passe.
 **Durée :** 40 min · **Coût :** faible (un job Cloud Run et un déclencheur Eventarc pour la rotation) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1354,7 +1354,7 @@ redis_auth   = ""
 `pg_trgm` n'est qu'un exercice. `application_database_name` et `application_database_user`
 ne modifient rien : la base de données et l'utilisateur sont toujours nommés d'après le service.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 database_type                  = "POSTGRES_15"
@@ -1369,12 +1369,12 @@ db_password_env_var_name       = "LAB_DB_PASSWORD"
 db_name_env_var_name           = "LAB_DB_NAME"
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Crée le job d'extensions, le job de rotation `<service>-pw-rotator`, le déclencheur Eventarc
 `<service>-pw-rot-trigger`, et effectue un redémarrage progressif du pod avec les variables d'alias. 8 à 15 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get jobs -n "$NS" | grep -i ext
@@ -1400,12 +1400,12 @@ curl -s "$URL/api/health"; echo                      # "database": "ok"
 
 *Extensions, alias et rotation vérifiés sur `Odoo_GKE` (Groupe 16) ; non re-exécuté sur Grafana. Le Groupe 16 figurait également parmi les groupes ayant réussi lors du test des groupes GKE du 12-08-2026.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Observez le redémarrage : `kubectl logs -n "$NS" "$WL" -c "$APP" | grep -i -E "database|migrat" | head`
   montre Grafana en train de se connecter et de vérifier ses migrations.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Redémarrage après une rotation.** Les pods en cours d'exécution conservent le mot de passe avec lequel ils ont démarré ; une fois l'ancienne version désactivée, les nouvelles connexions échouent jusqu'à ce que les pods redémarrent. Rien ne les redémarre automatiquement à votre place.
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours d'exécution.** Cela écrit un nouveau mot de passe dans Secret Manager alors que la base de données conserve l'ancien ; les connexions échouent jusqu'à ce que le job de configuration de la base de données soit relancé. Utilisez plutôt la rotation.
@@ -1415,20 +1415,20 @@ curl -s "$URL/api/health"; echo                      # "database": "ok"
   *Code uniquement.*
 - `"POSTGRES"` et `"POSTGRES_15"` sélectionnent tous deux PostgreSQL. Les paramètres des plugins MySQL n'ont aucun effet.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 `enable_postgres_extensions = false`, `postgres_extensions = []` (l'extension installée demeure dans
 la base de données — sans conséquence), `enable_auto_password_rotation = false` (le job et le déclencheur sont supprimés ;
 le mot de passe actuel reste valide), et réinitialisation des cinq variables `db_*_env_var_name` à `""`.
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Planifier l'export de la base de données, effectuer une sauvegarde à la demande et savoir comment en restaurer une.
 
 **Vous allez :** modifier le planning et la rétention du CronJob de sauvegarde · lancer un export immédiat et trouver le fichier dans le bucket de sauvegarde · voir ce qu'une restauration nécessite et quelle est la clé.
 **Temps :** 25 min · **Coût :** faible (stockage du bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1439,18 +1439,18 @@ le mot de passe actuel reste valide), et réinitialisation des cinq variables `d
 | `backup_format` | `"sql"` | Yes | Format du fichier de sauvegarde (ex. 'sql', 'tar', 'gz'). |
 | `backup_uri` | `""` | **No** | Non utilisé. L'import lit `backup_file`, un nom de fichier dans le bucket de sauvegardes. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update**. Le planning du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
@@ -1464,7 +1464,7 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"    # a new backup-<tim
 
 *Planning, rétention et export vérifiés sur `App_GKE`, Groupe 17 ; non réexécuté sur Grafana.*
 
-#### Step 4 — A restore, if you need one {#step-4--a-restore-if-you-need-one}
+#### Étape 4 — Une restauration, si vous en avez besoin {#step-4--a-restore-if-you-need-one}
 
 Une sauvegarde effectuée par ce module contient la base de données : tableaux de bord, utilisateurs, sources de données et règles d'alerte. Une sauvegarde ne peut être restaurée que dans une base de données **vide** ; sur un site qui contient déjà des données, l'import s'arrête et ne modifie rien. Restaurez donc dans un nouveau déploiement et conservez l'ancien jusqu'à ce que vous ayez vérifié le résultat.
 
@@ -1495,19 +1495,19 @@ Une sauvegarde effectuée par ce module contient la base de données : tableaux 
 
 *Une sauvegarde d'un site Grafana a été restaurée dans un nouveau site sur GKE avec sa clé : le mot de passe enregistré fonctionnait et le tableau de bord était identique à l'original.*
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et visualisez son contenu (`tar tzf <file>`) : `database.sql`. Les tables de Grafana (`dashboard`, `user`, `data_source`, `alert_rule`, …) y figurent toutes, avec le hash du mot de passe administrateur : traitez les exports comme des secrets.
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* (contient déjà … tables, la sauvegarde n'a donc pas été restaurée) et la mise à jour échoue. Définissez `enable_backup_import = false` et mettez à jour à nouveau.
 - `backup_file` est un nom de fichier, pas une URI `gs://`.
 - Supprimez votre job manuel par la suite : `kubectl delete job lab-export-now -n "$NS"`.
 - `backup_uri` n'a aucun effet sur ce module : l'import ne lit que `backup_file`.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1517,14 +1517,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** Exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre importe · les exécuter en tant qu'utilisateur de l'application · lire les logs du job prouvant l'ordre d'exécution.
 **Temps :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à ce bucket.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1533,7 +1533,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe de chemin dans le bucket GCS pour les scripts SQL. Requis lorsque enable_custom_sql_scripts est défini sur true. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécute les scripts SQL en tant qu'utilisateur racine de la base de données. À activer uniquement lorsque des privilèges élevés sont nécessaires. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1552,11 +1552,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le job de scripts sont créés. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 gcloud storage buckets get-iam-policy "gs://$SQL_BUCKET" --format="table(bindings.role,bindings.members)" | grep objectViewer
@@ -1568,17 +1568,17 @@ kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLET
 
 *Vérifié sur `App_GKE`, Groupe 18 ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez un script pour que le job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés en toute sécurité.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent dans quel cas le rôle root est nécessaire.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les scripts s'exécutent dans l'ordre alphabétique des **noms de fichiers** ; préfixez-les par `01-`, `02-`…
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fera en sorte que le job ne trouve rien.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1590,14 +1590,14 @@ Supprimez ensuite le bucket préparé (la tâche 6 le liste également) : `gclou
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre le répartiteur de charge global Gateway API par lequel Grafana est publié par défaut — son certificat `nip.io`, sa sonde de santé et son IP statique — et le basculer vers votre propre domaine.
 
 **Vous allez :** relire la passerelle (Gateway) déjà créée par le socle · voir sa sonde de santé refléter la sonde de vivacité Grafana `/api/health` · ajouter votre propre domaine · apprendre l'effet d'un renommage de l'IP statique et de la désactivation de la passerelle.
 **Durée :** 40 min (l'émission du certificat représente l'essentiel) · **Coût :** un Application Load Balancer externe global et une IP statique globale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la capacité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1607,7 +1607,7 @@ Supprimez ensuite le bucket préparé (la tâche 6 le liste également) : `gclou
 | `reserve_static_ip` | `true` | Yes | Provisionne une IP externe statique globale pour le répartiteur de charge. Recommandé pour la production. |
 | `static_ip_name` | `""` | **No** | Nom de l'adresse IP statique. Laissez vide pour une génération automatique. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 Le socle a déjà la passerelle activée (`enable_custom_domain = true`, `application_domains = []`,
 `reserve_static_ip = true`), commencez donc par l'étape 3 pour la relire. Pour ajouter votre propre domaine :
@@ -1621,12 +1621,12 @@ reserve_static_ip    = true
 Définissez également `GF_SERVER_ROOT_URL = "https://grafana.example.com/"` dans le Lab 5, afin que les liens de Grafana utilisent
 le nouvel hôte.
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Update**. Un certificat Certificate Manager pour votre domaine est ajouté à la table de certificats de la passerelle ; l'IP de la passerelle ne change pas. Après l'apply, créez un enregistrement `A` pour le
 domaine pointant vers l'IP de la passerelle (`$GW_IP`).
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1647,7 +1647,7 @@ Une nouvelle passerelle peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à
 via ce chemin par défaut lors du test du groupe GKE du 12-08-2026 ; les domaines personnalisés et le renommage d'IP statique sont
 vérifiés sur `App_GKE` (Groupe 19).*
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - **Confirmer qu'il n'y a pas de deuxième porte.** `kubectl get svc "$SERVICE" -n "$NS"` affiche `ClusterIP`
   avec `EXTERNAL-IP <none>`.
@@ -1657,7 +1657,7 @@ vérifiés sur `App_GKE` (Groupe 19).*
 - **Renommage d'IP statique (non update-safe) :** `static_ip_name = "lab-gke-ip"` réadresse la
   passerelle — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - L'activation ou la désactivation de la passerelle modifie l'adresse publique, et `GF_SERVER_ROOT_URL` (Lab 5)
   doit suivre ce changement.
@@ -1668,7 +1668,7 @@ vérifiés sur `App_GKE` (Groupe 19).*
 - Grafana Live (flux de panneaux en temps réel) utilise des WebSockets via ce répartiteur de charge, limités par le
   délai d'attente (timeout) du backend (`timeout_seconds`, Lab 4). Non mesuré sur ce module.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = true
@@ -1681,14 +1681,14 @@ Si vous avez renommé l'IP statique, le retour arrière (revert) réadresse à n
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant d'accéder à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (`enable_custom_domain = true` du Lab 19 ou `enable_cloud_armor = true` du Lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les vérifications de plan de l'étape 2 se déclenchent sans elle.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1699,13 +1699,13 @@ Si vous avez renommé l'IP statique, le retour arrière (revert) réadresse à n
 | `iap_oauth_client_secret` | `""` | Yes | Secret client OAuth 2.0 pour IAP. Recommandé lorsque enable_iap est défini à true. |
 | `iap_support_email` | `""` | Yes | E-mail de support affiché sur l'écran de consentement OAuth. Recommandé lorsque enable_iap est défini à true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → Écran de consentement OAuth** (OAuth consent screen) : configurez-le (type *Interne* si votre projet est dans une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **APIs & Services → Identifiants (Credentials) → Créer des identifiants (Create credentials) → ID client OAuth** (OAuth client ID), type **Application Web**. Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1720,7 +1720,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client et le secret : le plan échoue avec l'erreur *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et effectuez un **Update**. ~5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1734,18 +1734,18 @@ Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur auto
 
 *Vérifié sur `App_GKE`, Groupe 20 ; non réexécuté sur Grafana.*
 
-#### Explore further {#explore-further-18}
+#### Pour aller plus loin {#explore-further-18}
 
 - Pour connecter les utilisateurs à Grafana avec leur identité Google, le proxy d'authentification de Grafana peut lire l'en-tête ajouté par IAP (`GF_AUTH_PROXY_ENABLED=true`, `GF_AUTH_PROXY_HEADER_NAME=X-Goog-Authenticated-User-Email`, Lab 5). La valeur de l'en-tête comporte un préfixe `accounts.google.com:`, vérifiez donc comment Grafana nomme les utilisateurs qu'il crée. *Code uniquement.*
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - IAP protège uniquement le chemin de la **passerelle**. Lorsque la passerelle est active, un Service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de deuxième adresse (voir Lab 19 *Explore further*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il ouvre donc également d'autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste blanche vide est refusée au moment du plan plutôt que de bloquer l'accès à tout le monde.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1759,7 +1759,7 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor en amont de l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
@@ -1842,7 +1842,7 @@ La règle est détachée et supprimée ; la Gateway reste présente, car `enable
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet, et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
@@ -1959,7 +1959,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — à partir de `kubectl` ou de l'explorateur de journaux (Logs Explorer) :
 
@@ -1984,7 +1984,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lorsque ce module a été testé groupe par groupe sur un projet en direct.
 
@@ -2014,7 +2014,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cette action supprime tout ce que le module a créé : la charge de travail et l'espace de noms Kubernetes, la base de données et son utilisateur, les secrets Secret Manager, les buckets GCS, les jobs Kubernetes, la Gateway et les IP statiques, la règle Cloud Armor et les objets de surveillance. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE, le serveur Cloud SQL partagé, le serveur NFS, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -2047,7 +2047,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 **Remarques sur la suppression spécifique à Grafana.** Exportez tout ce que vous souhaitez conserver avant la suppression : l'exportation nocturne dans `gs://gcs-$SERVICE-backups/` est supprimée avec le déploiement. Les tableaux de bord peuvent également être sauvegardés individuellement au format JSON depuis l'interface utilisateur (**Share → Export**). Supprimez le secret `lab-grafana-admin` si vous l'avez créé dans le Lab 5.
 
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Elles ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
@@ -2083,7 +2083,7 @@ Elles ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | voir `""` | **Non** | `/28` du plan de contrôle du cluster intégré. Intégré uniquement. |
 | `job_active_deadline_seconds` | voir `3600` | Oui | Budget calendaire pour un Job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non du démarrage du pod. Sur Autopilot, cette distinction importe : le cluster passe à zéro, le premier job après une période d'inactivité attend donc qu'un nœud soit approvisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le module socle (Foundation) ; main.tf ne le transmet pas, donc la valeur par défaut propre à App_GKE s'applique - le même modèle inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

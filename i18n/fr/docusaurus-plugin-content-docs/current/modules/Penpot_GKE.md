@@ -140,7 +140,7 @@ Les zones de configuration suivantes sont fournies par le module sous-jacent `Ap
 
 ---
 
-## How Penpot GKE Relates to App GKE {#how-penpot-gke-relates-to-app-gke}
+## Lien entre Penpot GKE et App GKE {#how-penpot-gke-relates-to-app-gke}
 
 `Penpot GKE` transmet toutes les variables à `App GKE` et ajoute un sous-module `Penpot Common` qui fournit les valeurs par défaut et la configuration d'application spécifiques à Penpot. Les principaux effets sont les suivants :
 
@@ -293,7 +293,7 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 
 ---
 
-## Group 7: Environment Variables & Secrets {#group-7-environment-variables--secrets}
+## Groupe 7 : Variables d'environnement et secrets {#group-7-environment-variables--secrets}
 
 Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-5--environment-variables--secrets).
 
@@ -350,7 +350,7 @@ kubectl logs -n NAMESPACE POD_NAME | grep -i "smtp\|email\|mail"
 
 ---
 
-## Group 9: Jobs & Scheduled Tasks {#group-9-jobs--scheduled-tasks}
+## Groupe 9 : Jobs et tâches planifiées {#group-9-jobs--scheduled-tasks}
 
 Ces variables se comportent comme décrit dans [App_GKE](./App_GKE.md#group-11--workload-automation).
 
@@ -366,7 +366,7 @@ La variable `cron_jobs` est disponible pour les tâches planifiées personnalis�
 
 ---
 
-## Group 10: Storage & Filesystem — NFS {#group-10-storage--filesystem--nfs}
+## Groupe 10 : Stockage et système de fichiers — NFS {#group-10-storage--filesystem--nfs}
 
 Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-13--nfs-storage).
 
@@ -379,7 +379,7 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 
 ---
 
-## Group 11: Storage & Filesystem — GCS {#group-11-storage--filesystem--gcs}
+## Groupe 11 : Stockage et système de fichiers — GCS {#group-11-storage--filesystem--gcs}
 
 Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE Groupe 14](./App_GKE.md#group-14--cloud-storage).
 
@@ -401,7 +401,7 @@ Les variables `create_cloud_storage`, `storage_buckets`, `gcs_volumes`, `manage_
 
 ---
 
-## Group 12: Database Configuration {#group-12-database-configuration}
+## Groupe 12 : Configuration de la base de données {#group-12-database-configuration}
 
 Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-16--database-configuration).
 
@@ -431,7 +431,7 @@ Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](.
 
 ---
 
-## Group 13: Custom SQL Scripts {#group-13-custom-sql-scripts}
+## Groupe 13 : Scripts SQL personnalisés {#group-13-custom-sql-scripts}
 
 Identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-18--custom-sql-scripts).
 
@@ -439,7 +439,7 @@ Variables disponibles : `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`
 
 ---
 
-## Group 14: Observability & Health {#group-14-observability--health}
+## Groupe 14 : Observabilité et santé {#group-14-observability--health}
 
 Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-10--observability).
 
@@ -506,7 +506,7 @@ kubectl exec -n NAMESPACE FRONTEND_POD_NAME -- \
 
 ---
 
-## Group 15: Reliability Policies {#group-15-reliability-policies}
+## Groupe 15 : Politiques de fiabilité {#group-15-reliability-policies}
 
 Ces variables se comportent de manière identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-9--reliability).
 
@@ -521,7 +521,7 @@ Variables disponibles : `enable_pod_disruption_budget`, `pdb_min_available`, `en
 
 ---
 
-## Group 15: Custom Domain & Static IP {#group-15-custom-domain--static-ip}
+## Groupe 15 : Domaine personnalisé et adresse IP statique {#group-15-custom-domain--static-ip}
 
 Identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-19--access--networking).
 

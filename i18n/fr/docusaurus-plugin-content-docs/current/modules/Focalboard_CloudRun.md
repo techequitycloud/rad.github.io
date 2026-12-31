@@ -93,7 +93,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Focalboard s'exécute en tant que conteneur Go unique sur Cloud Run v2. Le déploiement associe
 un ensemble ciblé de services Google Cloud :
@@ -153,7 +153,7 @@ révision immuable ; le trafic peut être réparti entre les révisions pour des
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et
 la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Focalboard stocke toutes les données des tableaux (tableaux, cartes, blocs, utilisateurs, sessions) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte de manière privée — sur Cloud Run via l'IP privée du VPC avec `sslmode=require`, ou via le socket Unix **Cloud SQL Auth Proxy** lorsque `enable_cloudsql_volume = true` ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données de l'application et le rôle.
 
@@ -231,7 +231,7 @@ Monitoring, avec des vérifications de disponibilité et des politiques d'alerte
 
 ---
 
-## 3. Focalboard Application Behaviour {#3-focalboard-application-behaviour}
+## 3. Comportement de l'application Focalboard {#3-focalboard-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de `postgres:15-alpine`. Il crée de manière idempotente le rôle applicatif (`LOGIN CREATEDB`) et la base de données, accorde les privilèges et réattribue le propriétaire du schéma `public` au rôle de l'application afin que Focalboard puisse exécuter ses migrations. Aucune extension Postgres n'est installée. Le job peut être relancé sans risque.
 - **Le vrai mot de passe du rôle est un secret dédié composé uniquement de caractères alphanumériques, et non `database_password_secret`.** Le mot de passe de base de données standard de la flotte du socle (jeu de caractères `_%@`) peut contenir un `%` qui fait planter le pilote Go postgres de Focalboard — sa barrière de validation de DSN basée sur `url.Parse` et son connecteur `lib/pq` réel sont en désaccord sur le décodage des pourcentages, de sorte qu'aucun encodage unique de ce mot de passe ne satisfait les deux. `Focalboard_Common` génère un mot de passe séparé (`secret-<resource_prefix>-focalboard-safe-db-password`), remplace le `DB_PASSWORD` du SERVICE par celui-ci et le transmet à `db-init` en tant que `FOCALBOARD_SAFE_DB_PASSWORD`, ce qui correspond effectivement au mot de passe défini pour le rôle. La sortie `database_password_secret` (§5) indique le nom du secret à l'échelle de la flotte, qui ne s'authentifie pas auprès de ce rôle.
@@ -256,7 +256,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 spécifiques ou notables pour Focalboard sont listés ; toutes les autres entrées sont héritées de
 [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -280,9 +280,9 @@ spécifiques ou notables pour Focalboard sont listés ; toutes les autres entré
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image `mattermost/focalboard` dans Artifact Registry. |
 | `cpu_always_allocated` | `false` | Facturation basée sur les requêtes (démarrage à froid). Focalboard n'a pas de workers en arrière-plan ni de serveur WebSocket, donc la mise à l'échelle à zéro est sûre. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Fixe — Focalboard nécessite PostgreSQL 15. |
 | `application_database_name` | `crappdb` | Nom de la base de données Cloud SQL, injecté sous la forme `DB_NAME`. Immuable après le premier apply. |
@@ -313,7 +313,7 @@ Toutes les autres entrées suivent le comportement et les valeurs par défaut st
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

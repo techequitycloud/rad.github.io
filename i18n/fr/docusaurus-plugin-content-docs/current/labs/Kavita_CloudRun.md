@@ -94,7 +94,7 @@ La tâche 1 ajoute `SERVICE` et `SERVICE_URL`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** (Catalogue de solutions → Modules RAD) dans la navigation supérieure de la plateforme RAD, ouvrez **Kavita (Cloud Run)** dans la liste **Platform Modules** (Modules de la plateforme) et choisissez **Configuration Form** (Formulaire de configuration) sous *How would you like to configure this deployment?* (Comment souhaitez-vous configurer ce déploiement ?) (le formulaire s'ouvre sur l'**Assistant conversationnel** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module** (Déployer le module). Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** (Confirmation de déploiement) et cliquez sur **Submit** (Soumettre) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm** (Confirmer)). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -120,7 +120,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Vérifiez que Kavita répond. Les sondes de démarrage et de vivacité appellent toutes deux `/api/health` :
 
@@ -171,16 +171,16 @@ Attendez-vous à un job (le job de sauvegarde des fichiers, lab 7), un secret (l
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le rapport des coûts et exécuter Kavita sous son propre compte de service à moindre privilège dans un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -190,7 +190,7 @@ Attendez-vous à un job (le job de sauvegarde des fichiers, lab 7), un secret (l
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -200,11 +200,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -228,19 +228,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/health"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la règle IAM du bucket de stockage pour voir l'attribution par bucket : `gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-storage"`. (Le seul secret propre à Kavita est le mot de passe de l'administrateur.)
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération au cours d'une période calme. L'effacement de ce paramètre ramène Kavita vers le compte partagé. La nouvelle identité doit également pouvoir accéder à `gcs-$SERVICE-storage` pour `/kavita/config` ; le socle lui accorde l'accès aux propres buckets de l'application.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -255,14 +255,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre une montée de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -271,7 +271,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif du déploiement. (par ex., « Serveur de BD/manga/e-books Kavita ») |
 | `application_version` | `"latest"` | Oui | Tag de version de l'image Docker de Kavita. Utilisez « latest » pour la version la plus récente ou épinglez une version spécifique. (par ex., « latest », « v1.9.0 ») |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Kavita (lab)"              # free text
@@ -285,11 +285,11 @@ application_version      = "<an exact jvmilazz0/kavita tag>"   # default "latest
 - `description` est transmis à la configuration de l'application Kavita, et le socle l'utilise comme description du service Cloud Run.
 - `application_version` est le tag `jvmilazz0/kavita` (Docker Hub) avec lequel l'image wrapper est buildée `FROM`. Il est transmis comme argument de build `KAVITA_VERSION` (et non `APP_VERSION`, que le socle définit lui-même). La valeur `latest` est traduite vers le `0.9.2` épinglé, de sorte que le build par défaut soit reproductible ; toute autre valeur est utilisée telle quelle comme tag. Les tags de Kavita sont de simple versions telles que `0.9.2` — l'exemple `v1.9.0` du formulaire est copié à partir d'un autre module et ne constitue pas un tag de Kavita.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Un changement de version exécute un build **Cloud Build** de l'image wrapper (quelques minutes) et crée une nouvelle révision ; la description met à jour le service sur place. La base de données SQLite et `appsettings.json` se trouvent dans le bucket `/kavita/config`, et non dans le conteneur, de sorte qu'une nouvelle révision les conserve.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -302,18 +302,18 @@ gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$R
 
 Puis connectez-vous via l'URL en tant qu'administrateur de la tâche 2 : cela fonctionne toujours sur la nouvelle révision, car `kavita.db` se trouve dans le bucket. *Version bump, build et nouvelle révision vérifiés sur `App_CloudRun` ; le maintien du compte administrateur lors d'une nouvelle révision forcée a été observé sur Kavita lors d'un test précédent (2026-09-10).*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Comparez le digest de l'image avant et après : le wrapper n'ajoute rien à l'image amont, le build consiste donc en un réétiquetage (re-tag) vers Artifact Registry suivi d'une nouvelle révision.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'émet aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; une modification crée un service, des buckets et des secrets flambant neufs, tout en rendant orphelins ou en détruisant les anciens — y compris `gcs-$SERVICE-storage`, qui contient la base de données du serveur.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 - Un tag qui n'existe pas fait échouer l'étape Cloud Build ; le service conserve sa révision précédente.
 - Kavita met à jour le schéma de sa base de données au démarrage d'une version plus récente. Le retour à une ancienne version `application_version` après une mise à jour n'a pas été testé ; copiez le bucket avant de changer de version (lab 7).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Kavita"
@@ -323,14 +323,14 @@ application_version      = "latest"
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le conteneur de Kavita, comprendre pourquoi il exécute exactement une instance active (warm), et voir quels changements d'exécution (runtime) placeraient deux rédacteurs (writers) sur ses fichiers SQLite.
 
 **Ce que vous allez faire :** augmenter le CPU, la mémoire et le délai d'attente (timeout) des requêtes · étiqueter et annoter le service · découvrir pourquoi `max_instance_count`, `traffic_split` et la mise à l'échelle à zéro (scale-to-zero) ne sont pas modifiés sur ce module.
 **Durée :** 20 à 30 min · **Coût :** faible — la configuration de base maintient déjà une instance active (`min_instance_count = 1`) ; augmenter le CPU et la mémoire accroît son prix · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -352,7 +352,7 @@ application_version      = "latest"
 
 **Pourquoi ces valeurs par défaut ont été choisies.** Kavita est un processus .NET unique ; 1 vCPU / 1 Gio constituent la valeur par défaut du module, et `DOTNET_gcServer=0` maintient le runtime .NET sur son ramasse-miettes (garbage collector) de station de travail, qui est plus petit. `min_instance_count = 1` maintient une instance active, ce qui évite tout démarrage à froid et garantit la longévité de l'instance qui maintient `kavita.db` ouvert (la formulation "chargement de l'index" du champ est reprise d'un autre module). `max_instance_count = 1` est le paramètre le plus important : la base de données est un fichier SQLite situé sur le point de montage GCS Fuse à `/kavita/config`, et GCS Fuse ne peut pas fournir les verrous (locks) de SQLite. Par conséquent, une seconde instance agirait comme un second rédacteur non coordonné sur le même fichier. Le module n'expose pas `cpu_always_allocated`, c'est donc la valeur par défaut du socle qui s'applique : le CPU n'est alloué que pendant le traitement d'une requête. Kavita exécute également des tâches de fond (analyses planifiées de bibliothèques, génération de couvertures) ; avec un CPU basé sur les requêtes, ces tâches sont ralenties entre les requêtes. L'impact réel de ce comportement n'a pas été mesuré.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 Modifiez uniquement les paramètres qui n'ajoutent pas de rédacteur :
 
@@ -364,11 +364,11 @@ service_labels      = { tier = "media" }
 service_annotations = { "lab/owner" = "<your-name>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Une nouvelle révision est créée (les ressources, les étiquettes et les annotations font partie du modèle). Les données présentes dans le bucket ne sont pas modifiées. Durée estimée : 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -377,20 +377,20 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendu : `cpu: 2000m` (ou `'2'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1'`, `cpu-throttling: 'true'` (CPU basé sur les requêtes), `execution-environment: gen2`, `timeoutSeconds: 900`, ainsi que votre étiquette et votre annotation. *Vérifié sur `App_CloudRun` ; non réexécuté sur Kavita.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Lisez les paramètres du nombre de rédacteurs sans les modifier.** `traffic_split` acheminerait une partie du trafic depuis une ancienne révision — soit une seconde instance en cours d'exécution sur les mêmes fichiers `/kavita/config`. `max_instance_count = 2` permet à Cloud Run d'en ajouter une sous charge. Ces deux options violent l'hypothèse d'un rédacteur unique sur laquelle repose le module ; aucune d'elles n'a été testée ici.
 - `min_instance_count = 0` se réduit à zéro après environ 15 minutes d'inactivité. Les données restent dans le bucket, rien n'est donc perdu, mais la visite suivante subit un démarrage à froid, et le test de disponibilité (uptime check) du lab 14 n'est alors pas créé. *Code uniquement.*
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour voir la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `container_port` doit rester `5000` : Kavita écoute sur le port 5000 selon sa propre configuration, le module ne définit rien qui puisse modifier ce comportement, et les deux sondes appellent ce port — une valeur différente acheminerait le trafic et les sondes vers un port sur lequel Kavita n'écoute pas. N'ajoutez pas de variable d'environnement `PORT` (lab 6).
 - `execution_environment = "gen1"` n'est pas pris en charge pour les volumes GCS Fuse ; conservez `gen2`.
 - `cloudsql_volume_mount_path` et `container_protocol` n'ont aucun effet ici (pas de base de données ; Kavita utilise HTTP/1.1 — la mention du "gRPC de Kavita" dans le texte du champ de protocole provient d'un autre module).
 - Cloud Run superpose les révisions lors d'un déploiement : pendant un bref instant, l'ancienne et la nouvelle révision peuvent s'exécuter en même temps sur `/kavita/config`. Cette fenêtre est inhérente à chaque mise à jour et faisait partie du test round-55 qui a réussi ; évitez les scans de bibliothèques pendant qu'une mise à jour est en cours de déploiement.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -402,14 +402,14 @@ service_annotations = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Kavita et exiger une connexion Google avant d'accéder à Kavita.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -419,7 +419,7 @@ service_annotations = {}
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP (ex. : ['user:alice@example.com']). |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via IAP (ex. : ['group:engineering@example.com']). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -428,11 +428,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise sur place (in-place), environ 2 minutes. Aucun changement de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -443,7 +443,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api/health` renvoie 200. *Vérifié sur `App_CloudRun` ; non rejoué sur Kavita.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -460,13 +460,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
 - **Filets de sécurité, sans marque :** configurez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. Le plan échoue avant que quoi que ce soit ne soit modifié. C'est voulu : activer IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Kavita accessible par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` fait passer les appels sortants de Kavita (vérifications de mise à jour et recherches de métadonnées éventuelles) par Cloud NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic d'entrée interne ; page `Error 404 (Not Found)!!1` de Google = permission invoker manquante ; propre réponse de Kavita = chemin incorrect.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 - IAP ajoute une connexion en amont de Kavita ; Kavita demande toujours sa propre connexion en aval. Les clients qui ne sont pas un navigateur — les lecteurs OPDS par exemple — ne peuvent pas finaliser une connexion IAP et cessent donc de fonctionner lorsque IAP est activé. *Non testé ici.*
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -480,14 +480,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -497,7 +497,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer. Permet la fin de la réplication globale de Secret Manager. Plage valide : 0 à 300 (ex. : 30). |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager (ex. : '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -519,11 +519,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -544,13 +544,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`. *Vérifié sur `App_CloudRun` ; non rejoué sur Kavita.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` par `"604800s"` (7 jours) et vérifiez le secret créé par le module pour `LAB_PASSWORD` : `gcloud secrets describe "$(gcloud secrets list --project="$PROJECT" --filter="name~${SERVICE}-env-lab-password" --format="value(name.basename())" --limit=1)" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour voir la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -558,13 +558,13 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 - Le module définit une variable qui lui est propre, `DOTNET_gcServer = "0"`. Elle est fusionnée après votre `environment_variables`, de sorte qu'une entrée portant ce nom est écrasée par la valeur du module. Le chemin des données de Kavita est fixé par l'image (`/kavita/config`) et non par une variable d'environnement, donc rien ici ne peut le déplacer hors du bucket.
 - **Ne définissez jamais `PORT`.** Cloud Run le définit à partir de `container_port` et rejette une révision qui le définit.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** voir ce que la sauvegarde planifiée du socle copie sur un module sans base de données, et comment effectuer vous-même une copie des données de Kavita.
 
@@ -572,7 +572,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 ici · apprendre ce que fait un import ici · copier le bucket `/kavita/config`.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -594,17 +594,17 @@ qu'il fait ici. `backup_source` et `backup_format` ne sont lus que par un import
 pas transmis du tout au socle par `Kavita_CloudRun/main.tf` (le socle lit
 `backup_file`).
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps archives (this site has none)
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; le service n'est pas touché. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
@@ -635,13 +635,13 @@ gcloud storage ls "gs://gcs-$SERVICE-backups/"
 
 Kavita dispose également de sa propre tâche de sauvegarde de base de données dans ses paramètres de serveur, qui écrit dans son répertoire de configuration — sur ce déploiement, dans le même bucket. *Comportement du produit, non testé ici.* Le lab 13 présente un job planifié qui lit le point de montage.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `backup_retention_days` ne s'applique qu'aux archives du job de sauvegarde dans `backups/` : une copie que vous placez vous-même dans le bucket de sauvegardes n'est jamais supprimée par lui. Copiez ailleurs pour une conservation à long terme.
 - Le bucket de sauvegardes et le bucket de stockage sont tous deux supprimés avec le déploiement (`force_destroy`). Téléchargez une copie avant de tout détruire.
 - Une copie effectuée pendant que Kavita écrit peut capturer `kavita.db` et son fichier `-wal` de manière désynchronisée ; effectuez-la lorsque l'application est inactive et copiez toujours les trois fichiers ensemble.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -650,14 +650,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -670,7 +670,7 @@ enable_backup_import  = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -689,11 +689,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -717,31 +717,31 @@ Attendez-vous à un trigger dont le nom contient votre tenant et le nom de votre
 
 Kavita est déjà construit à partir d'un Dockerfile (le wrapper d'une ligne dans la configuration de Kavita), un dépôt contenant ce Dockerfile suffit donc pour que le déclencheur lance le build.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Filet de sécurité.** Soumettre `enable_cicd_trigger` sans `enable_cloud_deploy = true` provoque l'échec de la phase de plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur spécifié dans la politique, y compris lors des retours arrière.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service et ses propres jobs. Le fait que chaque étape dispose de son propre montage de bucket `/kavita/config` sur Kavita n'a pas été testé ; vérifiez les volumes des services de l'étape avant d'y saisir de vraies données.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données et que le module les refuse au lieu de ne rien faire silencieusement.
 
 **Vous allez :** soumettre la fonctionnalité et lire le refus au moment du plan · découvrir le rôle des deux champs NFS renseignés dans ce groupe.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -756,7 +756,7 @@ Des scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de
 
 Les deux champs NFS de ce groupe sont associés au lab 11 : `nfs_instance_name` cible une VM de serveur NFS spécifique au lieu de découvrir automatiquement celle de Services_GCP, et `nfs_instance_base_name` nomme une VM NFS intégrée dans un déploiement autonome. Tous deux sont transmis au socle mais ne sont lus que lorsque `enable_nfs = true`, que Kavita laisse désactivé.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -764,15 +764,15 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Rien n'est modifié. `custom_sql_scripts_use_root` est lu uniquement par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement affiche l'échec du plan et le service continue de desservir sa révision actuelle (`curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"` → 200). *La protection est assurée par la validation du socle ; l'absence de base de données (« no database ») est validée sur `App_CloudRun`.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -782,14 +782,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Kavita derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · joindre Kavita sur un nom d'hôte `nip.io` automatique · prouver que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé requiert un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -801,7 +801,7 @@ custom_sql_scripts_path   = ""
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneurs sans tag d'Artifact Registry. (ex. : true) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez sur 0 pour désactiver. (ex. : 30) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -810,13 +810,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -839,7 +839,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur le débit, et les deux URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Kavita.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `books.<your-domain>` pointant vers `LB_IP`, puis configurez `application_domains = ["books.<your-domain>"]`. Surveillez le certificat à l'aide de `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le protocole HTTP sur le port 80 redirige vers HTTPS tout en préservant l'hôte :
@@ -847,7 +847,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 - Vérifiez les accès au CDN avec `curl -sI "https://$LB_HOST/" | grep -i -E "age|cache"` lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -859,7 +859,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
   l'Artifact Registry partagé que Services_GCP possède (voir le tableau).
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -873,14 +873,14 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** relire le montage GCS Fuse qui héberge la base de données de Kavita, ajouter un bucket multimédia en tant que dossier de bibliothèque sans le perdre, et prouver que les données survit à une nouvelle révision.
 
 **Vous allez :** lire le montage `/kavita/config` depuis la révision · ajouter un bucket multimédia et le monter à côté de `/kavita/config` · effectuer une écriture → une nouvelle révision → une relecture.
 **Durée :** 30 min · **Coût :** faible (stockage multimédia) · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés et des clés KMS ; elles n'ont pas été exercées lors du test du groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -904,7 +904,7 @@ liste et celle du module par `name`. Seule une entrée nommée `storage` remplac
 n'utilisez pas ce nom : avec un autre chemin, Kavita démarrerait sur le disque vide du conteneur avec une
 nouvelle base de données et une nouvelle clé JWT. *À lire dans le code.*
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -917,11 +917,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et une nouvelle révision avec les deux volumes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -952,7 +952,7 @@ vérifiés sur `Odoo_CloudRun` ; sur Kavita,
 un test précédent (10/09/2026) a prouvé que le compte administrateur survit au forçage d'une nouvelle révision — une bibliothèque media
 ne faisait pas partie de ce test.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets à l'aide d'une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-storage" --format="value(default_kms_key)"`.
@@ -962,7 +962,7 @@ ne faisait pas partie de ce test.*
 - `enable_nfs = true` monterait le partage NFS partagé sur `nfs_mount_path` (`/mnt/nfs`), que
   Kavita n'utilise pas à moins d'y pointer une bibliothèque. *Non testé.*
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne nommez pas une entrée `gcs_volumes` `storage`** (ci-dessus). Si vous le faisiez, les données seraient en sécurité dans le
   bucket ; la suppression de l'entrée rétablit le montage `/kavita/config` lors de la révision suivante.
@@ -973,7 +973,7 @@ ne faisait pas partie de ce test.*
   est écrit dans SQLite sur le même type de montage. Les scans volumineux et les longues sessions de lecture
   n'ont pas été testés sur cette disposition.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []     # DELETES gs://gcs-<SERVICE>-media and the books in it
@@ -982,14 +982,14 @@ gcs_volumes     = []     # the module's own /kavita/config mount stays
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration "sans base de données" du module et les contrôles qui garantissent sa cohérence.
 
 **Vous allez :** confirmer l'absence de base de données Cloud SQL ou de proxy · voir le plan refuser la rotation · identifier les champs de ce groupe qui n'ont aucun effet sur ce module.
 **Temps :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1008,7 +1008,7 @@ ce module ne possède pas), et `rotation_propagation_delay_sec` n'est lu que par
 SQL est désactivé dans le wrapper lui-même (`enable_cloudsql_volume = false` dans
 `Kavita_CloudRun/main.tf`).
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Soumettez ceci et lisez l'erreur du plan :
 
@@ -1016,11 +1016,11 @@ Soumettez ceci et lisez l'erreur du plan :
 enable_auto_password_rotation = true     # refused: needs a database engine
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Elle échoue au plan avec l'erreur *'enable_auto_password_rotation = true requires database_type to be set to a valid database engine (not "NONE").'* ; rien ne change.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1033,13 +1033,13 @@ champ `DB_HOST` vide : le socle les injecte quel que soit le type de base de don
 AdGuardHome_CloudRun lors d'un test précédent). Kavita ne les lit pas. *`database_type = "NONE"` avec
 `enable_cloudsql_volume = false` est prouvé sur `App_CloudRun` ; non réexécuté sur Kavita.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La garde lit le champ `database_type` du formulaire. Le définir sur un moteur permettrait à la rotation
   de passer sa vérification au moment du plan alors que le socle ne provisionne toujours pas de base de données ; laissez-le
   sur `NONE`.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1047,7 +1047,7 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents à côté de Kavita.
 
@@ -1055,7 +1055,7 @@ enable_auto_password_rotation = false
 bucket `/kavita/config` et rapporte sa taille · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1064,7 +1064,7 @@ bucket `/kavita/config` et rapporte sa taille · exécuter le job planifié à l
 
 Kavita ne possède **pas de job d'initialisation par défaut** (le serveur crée sa base de données au premier démarrage), il n'y a donc rien à redéfinir. Les jobs s'exécutent en tant que Cloud Run Jobs séparés ; ils peuvent monter le même volume `storage` (`mount_gcs_volumes = ["storage"]`), mais ne doivent y accéder en lecture que pendant que le service est en cours d'exécution, car SQLite sur GCS Fuse ne gère pas le verrouillage entre les deux.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1085,11 +1085,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-data-size` ainsi que le déclencheur du planificateur (scheduler), et exécute les deux jobs d'initialisation dans l'ordre. Le service lui-même n'est pas modifié. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1106,18 +1106,18 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-data-size\"" --project=
 
 Attendu : les deux jobs d'initialisation ont réussi, `lab-second` après `lab-first` ; le planificateur est `ENABLED` avec votre cron ; l'exécution manuelle journalise la taille du répertoire de configuration et liste `kavita.db`. *Vérifié sur `Odoo_CloudRun`, lab 13, ordre des jobs et planificateur ; non réexécuté sur Kavita.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Transformez la tâche cron en une copie nocturne du bucket de données (lab 7) avec `image = "gcr.io/google.com/cloudsdktool/google-cloud-cli:slim"` et `args = ["gcloud storage cp -r gs://<storage-bucket>/* gs://<backups-bucket>/nightly/"]` (noms de buckets littéraux — Cloud Run ne développe pas `$(VAR)`). *Code uniquement.*
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 - `mount_gcs_volumes` nomme un volume issu de la liste des volumes GCS du service. Le volume `storage` du module reste dans cette liste lorsque vous ajoutez le vôtre au lab 11.
 - N'écrivez pas dans `/kavita/config` depuis un job pendant que le service est en cours d'exécution.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1128,14 +1128,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes de Kavita `/api/health`, identifier les champs de sonde actifs, puis ajouter un test de disponibilité (uptime check) et votre propre alerte.
 
 **Vous allez :** lire les sondes actives · ajouter un test de disponibilité sur `/api/health` · ajouter une alerte sur le volume de requêtes · voir quels champs de sonde sont inactifs.
 **Temps :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `support_users` (lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1153,7 +1153,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 `startup_probe_config` et `health_check_config` sont déclarés et transmis, mais le socle utilise à la place les sondes de la configuration de l'application. Les modifier n'a donc aucun effet sur la révision. Ignorez la phrase dans la description de `liveness_probe` qui indique *"Ne remplacez pas par /api/health"* — la sonde utilise déjà `/api/health` ; cette phrase a été copiée d'un autre module et le chemin qu'elle contenait a été remplacé.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/api/health", check_interval = "60s", timeout = "10s" }
@@ -1169,11 +1169,11 @@ alert_policies = [{
 
 `min_instance_count` vaut déjà 1, le test de disponibilité est donc créé (le socle l'ignore sur un service avec mise à l'échelle à zéro).
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour (Update)**. Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte ; la révision reste inchangée. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1186,11 +1186,11 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur Kavita.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Remplacez `health_check_config.path` par `/nope` et faites un apply : la sonde de vivacité de la révision appelle toujours `/api/health`. C'est le champ inactif, ainsi démontré.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
   qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1198,7 +1198,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1207,14 +1207,14 @@ alert_policies      = []
 
 ---
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1224,7 +1224,7 @@ alert_policies      = []
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1235,11 +1235,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1260,18 +1260,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Lisez le mot de passe de l'administrateur (tâche 2) ou un secret que vous avez créé (lab 6) et trouvez l'entrée correspondante dans l'explorateur de journaux (Logs Explorer) — les entrées d'accès aux données n'existent que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
 *Vérifié sur `App_CloudRun`, journalisation d'audit et chemin d'exclusion VPC-SC ; non réexécuté sur Kavita.*
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1388,7 +1388,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Port 5000.** Kavita écoute sur le port 5000 (`container_port = 5000`) ; une variable explicite `PORT` est rejetée par Cloud Run.
 - **Mises à niveau.** Modifiez `application_version` (Lab 3) ; le wrapper est recompilé par Cloud Build. Copiez d'abord le bucket.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit. Bon nombre d'entre elles ne sont déclarées que pour refléter le socle : `Kavita_CloudRun/main.tf` ne les transmet pas, donc les modifier n'a aucun effet — ces lignes le signalent. Les alias `db_*_env_var_name` sont transmis, mais sans base de données, ils ne feraient que répéter les valeurs fictives `DB_*` décrites dans le Lab 12.
 

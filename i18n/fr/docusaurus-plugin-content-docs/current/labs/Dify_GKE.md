@@ -59,7 +59,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 | [Lab 21](#lab-21--redis-cache-group-21) | 21 | Voir ce qui est indiqué à Dify concernant Redis et l'impact d'un mauvais port ; éventuellement placer Cloud Armor en amont de l'API | 15 à 35 min | Optionnel (politique Cloud Armor) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'audit des journaux du projet ; parcourir un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de journaux) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -67,7 +67,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution et prouver que chaque modification a bien pris effet en consultant la charge de travail, le job, le bucket, le secret ou la politique déployés.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -107,7 +107,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX"
 D'autres variables proviennent du déploiement en cours d'exécution et sont définies dans la tâche 1 et la tâche 2 : `HOST` (le nom d'hôte HTTPS public de l'API), `URL` (l'API), `WEB_URL` (la console), `INSTANCE` et
 `DB_SECRET`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Sécurité des mises à jour (Update-safe).** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées du module. Un champ marqué comme sûr pour la mise à jour peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce marquage affiche un avertissement avant toute modification, car celle-ci peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non marqués sont en lecture seule — c'est la plateforme qui protège un déploiement de production, il ne s'agit pas d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -118,7 +118,7 @@ D'autres variables proviennent du déploiement en cours d'exécution et sont dé
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base de référence (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -165,7 +165,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez accorder le rôle de Propriétaire au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe. (par exemple, 'my-project-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant de locataire utilisé dans la nomenclature des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple prod, dev, t1) — la limite est fixée par la limite GCP de 30 caractères pour l'ID de compte de service. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Health.** `/health` est le chemin de la sonde de vivacité et de démarrage de l'API et, étant donné que la sonde de santé de la Gateway reflète la sonde de vivacité, c'est également le cas de la sonde de santé de la Gateway :
 
@@ -251,23 +251,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'imputation des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun au-delà des objets d'alerte/tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet Google Cloud et aux alertes de surveillance. (ex. : ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés clé-valeur appliqués à toutes les ressources. (ex. : &#123; env = "prod", team = "engineering" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -277,11 +277,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -303,17 +303,17 @@ Attendu : les deux libellés présents sur les trois éléments ; un canal `$SER
 
 *Vérifié sur `App_GKE`, Groupe 2 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/health" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de processeur.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les libellés doivent avoir des clés/valeurs en minuscules (règles des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -324,14 +324,14 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils s'affichent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** le `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -340,18 +340,18 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. (ex. : 'Dify - Open-source LLM application development platform') |
 | `application_version` | `"1.19.0"` | Oui | Tag de version appliqué à l'image de conteneur. (ex. : '0.15.0', 'latest') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name = "Lab GKE App"           # shows up in the dashboard title
 description  = "Dify lab deployment"   # documentation only
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Seul le tableau de bord est mis à jour sur place ; aucune modification de charge de travail. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Lab GKE App"
@@ -360,16 +360,16 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 *Vérifié sur `App_GKE`, Groupe 3 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Montée de version :** définissez `application_version` sur une version plus récente de Dify. L'image de l'API (compilée à partir de `langgenius/dify-api:<version>`) et l'image `web` (`langgenius/dify-web:<version>`) suivent cette version. Ne nommez jamais une version antérieure à celle qu'exécute le site : Dify migre sa base de données au premier démarrage de l'API et ne peut pas revenir en arrière. Effectuez d'abord une sauvegarde (Lab 17). Surveillez **Cloud Build → History** pour un nouveau build, puis confirmez le nouveau tag : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. `latest` désigne la version avec laquelle ce module a été testé (`1.19.0`), et non la plus récente de Dify.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Une montée de version reconstruit l'image — elle teste Cloud Build autant que le module. Si le build échoue, la charge de travail conserve l'image précédente.
 - Le scénario de base utilise la stratégie **Recreate** (le système NFS est monté), de sorte qu'un déploiement de version entraîne une brève interruption pendant que l'ancien pod s'arrête avant que le nouveau ne démarre.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "Dify - LLM Application Platform"
@@ -384,14 +384,14 @@ Sur ce module, les deux champs de nom sont `display_name` (le titre du tableau d
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Contrôler le nombre de pods en cours d'exécution et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et découvrir quels paramètres de runtime sont appliqués uniquement lors de la création de la charge de travail.
 
 **Vous allez :** augmenter le seuil minimal et maximal du HPA et observer l'apparition d'un second pod · allonger le délai d'expiration (timeout) de l'équilibreur de charge · modifier la taille du pod et voir son remplacement · constater que le plan refuse un VPA avec un minimum supérieur à 1.
 **Durée :** 30 min · **Coût :** chaque pod supplémentaire est facturé pour ses demandes de CPU et de mémoire (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -410,7 +410,7 @@ Sur ce module, les deux champs de nom sont `display_name` (le titre du tableau d
 | `enable_pod_disruption_budget` | `false` | Oui | Crée un PodDisruptionBudget pour garantir une disponibilité minimale des pods lors de la maintenance des nœuds. |
 | `pdb_min_available` | `1` | Oui | Nombre minimal de pods qui doivent rester disponibles pendant les perturbations. Utilisé uniquement lorsque enable_pod_disruption_budget est à true (par ex. 1). |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts
@@ -420,11 +420,11 @@ cpu_limit          = "1000m"    # resizes the running pods
 memory_limit       = "2Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le HPA est mis à jour sur place et redimensionne le Deployment à 2 pods. Les pods sont remplacés par la nouvelle taille (Recreate, attendez-vous donc à une courte interruption). ~5–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 2  MAXPODS 5  REPLICAS 2
@@ -439,13 +439,13 @@ Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressou
 
 *Vérifié sur `App_GKE`, Groupe 4 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la protection du plan :** définissez `enable_vertical_pod_autoscaling = true` alors que `min_instance_count = 2`. La mise à jour échoue au stade du plan avec l'erreur *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Essayez ensuite `min_instance_count = 1` avec le VPA activé : l'application réussit, `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa`, et `kubectl get hpa -n "$NS"` affiche **No resources found**.
 - **Budget de perturbation :** `enable_pod_disruption_budget = true` avec `pdb_min_available = 1` crée un PodDisruptionBudget (`kubectl get pdb -n "$NS"`). Avec un seul réplica d'API, ce budget bloque toute éviction volontaire, y compris les mises à niveau GKE — veillez à garder `min_instance_count` supérieur à `pdb_min_available`.
 - **Image pré-construite — ne l'utilisez pas pour l'API Dify.** L'image en amont `dify-api` ne dispose d'aucun script de démarrage pour mapper les variables `DB_*` et Redis de la plateforme vers les noms de Dify, ni pour démarrer le worker Celery aux côtés de l'API ; conservez `container_image_source = "custom"`.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Sur Dify, les paramètres de dimensionnement sont `cpu_limit` et `memory_limit`.** Ils atteignent le socle via la configuration de Dify ; `container_resources` est masqué sur ce module et n'est pas transmis. Toute modification entraîne le remplacement des pods en cours d'exécution.
 - `service_annotations` et `service_labels` s'appliquent **uniquement lors de la création** sur le Service en cours d'exécution : apply vert, aucun diff, aucun changement.
@@ -455,7 +455,7 @@ Attendu : le HPA affiche `2/5` et deux pods s'exécutent. Les colonnes de ressou
 - Sur Autopilot, vous payez pour les **requêtes**. Laisser les requêtes non définies les rend égales aux limites.
 - Le produit `max_instance_count` × les connexions à la base de données par pod doit rester inférieur à la limite `max_connections` de Cloud SQL.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count = 1
@@ -473,14 +473,14 @@ Le HPA redimensionne le déploiement à un seul pod.
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation GKE Secret Manager, et valeurs en clair ressemblant à des identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · observer une valeur nommée comme un jeton se transformer en `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -490,7 +490,7 @@ Le HPA redimensionne le déploiement à un seul pod.
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création d'un secret avant de continuer (par ex. 30). |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager (par ex. '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -513,11 +513,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (rolling update). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -542,18 +542,18 @@ Ici, un pod qui est `2/2 Running` constitue en soi une preuve : une variable `se
 
 *Vérifié sur `App_GKE`, Groupe 5 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation entre Secret Manager et Kubernetes s'effectue environ toutes les **120 s**, donc en ~1–2 minutes, `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en cours **d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom contenant un double tiret bas (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exiger d'exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échouera.
 - `secret_rotation_period` ne fait tourner aucun secret — il planifie uniquement les notifications.
 - Les valeurs mises en rotation rejoignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -565,14 +565,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** configurer la manière dont la charge de travail est exposée au sein du cluster et dont elle se met à jour, et isoler l'espace de noms avec une NetworkPolicy sans couper le trafic réel.
 
 **Vous allez :** ajouter un deuxième port de Service · basculer l'affinité de session · définir le délai de grâce et le délai d'expiration du rollout · activer la segmentation réseau et prouver que l'application sert toujours ses pages et accède toujours à sa base de données et à Redis.
 **Durée :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** le service mesh nécessite Cloud Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD ; les CIDR `prereq_*` s'appliquent uniquement à un cluster intégré (et non au parcours de socle de ce lab).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -589,7 +589,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 `extra_service_ports` est déclaré par ce module mais masqué et **non transmis au socle**, il ne peut donc pas ajouter de port au Service Dify.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 session_affinity                 = "None"   # spread requests across pods
@@ -598,11 +598,11 @@ deployment_timeout               = 1800
 enable_network_segmentation      = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Le Service est mis à jour en place, une NetworkPolicy est créée, et la modification du modèle de pod déclenche un rollout. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get svc "$SERVICE" -n "$NS" -o jsonpath='{range .spec.ports[*]}{.name} {.port}->{.targetPort}/{.protocol}{"\n"}{end}{.spec.sessionAffinity}{"\n"}'
@@ -625,20 +625,20 @@ La NetworkPolicy autorise explicitement la plage du répartiteur de charge et de
 
 *Vérifié sur `App_GKE`, Groupe 6 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `deployment_strategy = "RollingUpdate"` et effectuez une modification de version : deux pods se chevauchent brièvement. Avec NFS monté, c'est exactement la situation que la valeur déduite `Recreate` évite.
 - Avec la Gateway activée (valeur par défaut de Dify), le Service API est déjà `ClusterIP`, peu importe ce que dit `service_type` ; le Service `-web` reste un LoadBalancer dans tous les cas. Accédez directement à l'API avec `kubectl port-forward -n "$NS" svc/"$SERVICE" 5001:80`.
 - `namespace_name = "lab-shared"` (sur un déploiement neuf) place l'application dans un espace de noms que vous nommez ; `NS` et `SERVICE` diffèrent alors.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - **Testez un chat après avoir activé la segmentation.** Les appels API de Dify contactent vos fournisseurs de modèles via HTTPS ; si ces appels sont bloqués, les chats échouent alors que `/health` reste à 200.
 - N'activez la segmentation qu'après avoir cartographié le trafic réel de l'application. Le module couvre la base de données, Redis, le DNS, les Google APIs et le LB ; tout le reste (une API tierce sur un port autre que le 443, un autre espace de noms) est bloqué.
 - `extra_service_ports` doit rester en TCP uniquement sur un Service LoadBalancer — mélanger avec UDP bloque définitivement le Service.
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors de l'apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 extra_service_ports              = []
@@ -649,14 +649,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** attribuer à chaque réplica son propre disque de blocs persistant en faisant basculer la charge de travail vers un StatefulSet, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en StatefulSet avec un PVC HDD de 10 Gio · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod, et relire le marqueur depuis le pod de remplacement.
 **Durée :** 35 min · **Coût :** un disque persistant standard de 10 Gio par réplica (conservé jusqu'à ce que vous le supprimiez) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -669,7 +669,7 @@ enable_network_segmentation      = false
 | `stateful_update_strategy` | `null` | Oui | Stratégie de mise à jour pour le StatefulSet. Utilisez 'RollingUpdate' pour remplacer automatiquement les pods un par un. Utilisez 'OnDelete' pour mettre à jour les pods uniquement en cas de suppression manuelle. Vaut par défaut 'RollingUpdate' si null. |
 | `stateful_fs_group` | `0` | Oui | GID défini comme fsGroup au niveau du pod dans le contexte de sécurité du StatefulSet. Kubernetes appliquera un chown sur le point de montage du PVC vers ce GID lors de l'attachement. Définissez à 0 pour laisser fsGroup non défini. |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -683,7 +683,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1000            # a non-zero GID makes the PVC writable for a non-root process
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire avertit : `workload_type` et `stateful_pvc_enabled` ne sont pas update-safe. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. Environ 10 minutes. Puis :
 
@@ -691,7 +691,7 @@ Le formulaire avertit : `workload_type` et `stateful_pvc_enabled` ne sont pas up
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
@@ -710,21 +710,21 @@ curl -s "$URL/console/api/setup"; echo                 # accounts are in Postgre
 
 *Vérifié sur `App_GKE`, Groupe 7 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Dify n'a pas besoin de ce disque.** Ses données se trouvent dans PostgreSQL et dans le bucket `gcs-$SERVICE-storage`, un PVC sur Dify constitue donc une démonstration du socle. Ne le montez jamais par-dessus le répertoire d'application de l'image.
 - Essayez `stateful_pvc_mount_path = "/mnt/nfs"` (le chemin NFS) : le plan échoue — *"A container cannot mount two volumes at one path."*
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue ainsi que les paramètres de taille et de chemin associés s'ils sont manquants.
 - Augmentez `min_instance_count` à 2 : un deuxième pod `$SERVICE-1` ne démarre qu'une fois que `-0` est Ready (`OrderedReady`) et obtient **son propre** PVC `data-$SERVICE-1` — le stockage par pod n'est pas du stockage partagé (utilisez NFS, Lab 13, pour cela).
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` ne s'applique qu'à la création sur un StatefulSet : le modifier ultérieurement apparaît en vert dans le plan mais ne change rien.
 - Modifier `stateful_pvc_storage_class` ultérieurement n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans différence dans le plan.
 - La classe par défaut utilise des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; passer l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un bogue du provider). Le changement a généralement bien été appliqué : relancez **Update** sans modification, l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = null       # back to Deployment
@@ -740,14 +740,14 @@ stateful_fs_group              = 0
 
 Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). **Les PVC ne sont pas supprimés avec le StatefulSet** — supprimez-les pour cesser de payer : `kubectl delete pvc -n "$NS" -l app="$APP"` (ou `kubectl delete pvc data-$SERVICE-0 -n "$NS"`).
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajuster les sondes qui déterminent le démarrage, la vivacité et la disponibilité d'un pod, et ajouter une surveillance synthétique et basée sur des métriques.
 
 **Vous allez :** définir les délais des sondes et les observer sur le pod en direct · créer un test de disponibilité (uptime check) ciblant l'hôte `nip.io` par défaut · ajouter une règle d'alerte personnalisée.
 **Durée :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :** `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -756,7 +756,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration du test de disponibilité (uptime check). Exemple : &#123; enabled = true, path = "/health", check_interval = "60s", timeout = "10s" }. |
 | `alert_policies` | `[]` | Oui | Alertes personnalisées : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (défaut `ALIGN_MEAN` ; utilisez `ALIGN_RATE` pour les compteurs). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 **Sur Dify, les sondes sont `startup_probe` et `liveness_probe`, et se trouvent dans le groupe 14 du formulaire** (leurs lignes figurent dans le tableau du Lab 14). Le socle prend en charge la sonde de démarrage, les sondes de vivacité et de disponibilité (readiness), ainsi que la vérification de santé (health check) de la Gateway qui les réplique à partir de la configuration Dify, que ce module construit à partir de ces deux variables. `startup_probe_config` et `health_check_config`, listés ci-dessus, sont transmis mais ne modifient rien ici. Tous ces éléments régissent uniquement l'**API** ; le pod `web` possède sa propre sonde de démarrage sur `/apps`, fixée par le module.
 
@@ -795,11 +795,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. Le modèle de pod change (un rollout), un test de disponibilité et une règle d'alerte sont créés. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -817,19 +817,19 @@ Après quelques minutes, **Monitoring → Uptime checks** (Tests de disponibilit
 
 *Vérifié sur `App_GKE`, Groupe 10 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `health_check_config` sur un chemin différent et faites un nouvel apply : les sondes du pod ne changent pas. Il s'agit de la variable inerte décrite ci-dessus.
 - `/health` prouve que le processus de l'API est actif, et non que Celery fonctionne. Surveillez plutôt les documents bloqués à l'état *Queuing* (En file d'attente) dans une base de connaissances.
 - Provoquez intentionnellement une panne de la sonde de vivacité (`path = "/nope"`) : l'application renvoie une erreur 404, kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, et `kubectl get pods` montre l'augmentation des redémarrages. Rétablissez la situation sans tarder.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Un test de disponibilité n'est créé que lorsque l'endpoint dispose d'un hôte public stable : un service LoadBalancer avec `reserve_static_ip = true` (testé en tant que `<ip>.nip.io` via HTTP), un domaine personnalisé ou la Gateway avec `enable_custom_domain = true`. Sur une IP éphémère ou un service ClusterIP, le test est ignoré silencieusement.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 - Un chemin de sonde qui renvoie 3xx ou 204 satisfait kubelet mais fait échouer la vérification de santé de la Gateway (qui exige un code 200 littéral) lorsque vous arrivez au Lab 19.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 startup_probe = { enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 30,
@@ -842,14 +842,14 @@ alert_policies       = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs d'initialisation ponctuels dans un ordre contrôlé, un CronJob planifié et un service connexe (sibling) que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter votre propre chaîne ordonnée de jobs · ajouter un CronJob et l'exécuter à la demande · ajouter un service connexe `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -857,7 +857,7 @@ alert_policies       = []
 | `cron_jobs` | `[]` | Oui | Liste des CronJobs à déployer. |
 | `additional_services` | `[]` | **Non** | Liste des services Kubernetes supplémentaires à déployer aux côtés de Dify (par ex. le frontend web Dify). Supprimer une entrée disposant d'un volume persistant (persistent_volume) supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 initialization_jobs = [               # added to Dify's own db-init and dify-prepare
@@ -894,11 +894,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Nouveaux jobs, un CronJob, un déploiement (Deployment) et un service pour `nginx`, ainsi qu'un rollout de l'application (qui intègre `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -919,13 +919,13 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- python3 -c \
 
 *Vérifié sur `App_GKE`, Groupe 11 ; non réexécuté sur Dify.* *Le chemin `additional_services` fourni par le module (ici, le service `web` de Dify) a été vérifié sur N8N_AI (exécution représentative du 2026-11-18).*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Retirez `execute_on_apply = true` de `lab-base` et relancez (modifiez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` force Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → chaîné → profond). Un cinquième niveau ou un cycle provoque l'échec du plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Vos `initialization_jobs` sont **ajoutés** aux propres `db-init` et `dify-prepare` de Dify. Seul un job portant le même nom remplace celui du module : n'utilisez pas ces noms, sous peine de vous retrouver avec un nouveau site sans base de données ou sans administrateur.
 - La configuration de Dify reconstruit chaque job à partir d'une liste fixe de champs et ne transporte pas `needs_db` ou `needs_secrets`. Par conséquent, sur ce module, chaque job obtient de toute façon le conteneur secondaire (sidecar) Cloud SQL proxy et les secrets ; et un job omettant `execute_on_apply` se voit attribuer `false`.
@@ -934,7 +934,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- python3 -c \
 - Les pods conjoints (siblings) sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 initialization_jobs = []        # removes your jobs; Dify's own stay
@@ -944,14 +944,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, observer ses effets (et ce qu'elle ne fait pas), et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et vérifier le paramètre du cluster ainsi que la règle du projet · constater que la règle par défaut ne bloque rien · parcourir les paramètres CI/CD et Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (GitHub Personal Access Token) (`repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -964,17 +964,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. Supprimer une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la règle par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque le cluster les vérifie et que la règle du projet exige des attestations. Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour** (le formulaire avertit : non modifiable sans risque). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La règle du projet reste inchangée. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -989,7 +989,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 *Vérifié sur `App_GKE`, Groupe 12 ; non rejoué sur Dify.*
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un token, vous définiriez :
 
@@ -1002,17 +1002,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit et observez **Cloud Build → History** builder et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Une règle qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestateur de la règle, retours arrière compris. `Services_GCP` possède son propre attestateur, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. Ne testez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - La règle Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé au moment du plan (plan time) — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_binary_authorization = false
@@ -1020,14 +1020,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS partagé sur lequel l'application écrit, prouver que les fichiers surviennent à un remplacement de pod, et comprendre que la machine virtuelle NFS fournit également Redis.
 
 **Vous allez :** déplacer le point de montage vers un nouveau chemin et un nouveau nom de volume · écrire, redémarrer, lire · comparer `NFS_SERVER_IP` avec `REDIS_HOST` · définir l'échéance du job (Job deadline).
 **Temps :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -1037,7 +1037,7 @@ enable_binary_authorization = false
 | `nfs_instance_name` | `""` | **Non** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour en découvrir une automatiquement ou en créer une. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base de la VM GCE NFS intégrée (inline). (par ex. 'app-nfs') Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_nfs                  = true
@@ -1046,11 +1046,11 @@ nfs_volume_name             = "lab-nfs-vol"
 job_active_deadline_seconds = 1800
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. Le modèle de pod change et le pod est recréé (stratégie Recreate). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1069,18 +1069,18 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format=
 
 *Vérifié sur `App_GKE`, Groupe 13 ; non rejoué sur Dify.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Définir `enable_nfs = false` alors que `enable_redis = true` est actif et sans `redis_host` : le plan échoue, car le serveur Redis par défaut **est** le serveur NFS. Des valeurs `NFS_SERVER_IP` et `REDIS_HOST` égales signifient que le NFS joue un rôle critique, même si le partage est vide.
 - Avec `enable_nfs = false` (et Redis désactivé ou pointant ailleurs), la stratégie déduite devient `RollingUpdate` — vérifiez `.spec.strategy.type`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Dify n'écrit rien sur ce partage** — ses fichiers vont vers `gcs-$SERVICE-storage` —, mais le serveur NFS héberge son Redis, donc `enable_nfs` doit rester activé à moins que `redis_host` ne pointe ailleurs (Lab 21).
 - Montez le partage là où l'application **écrit réellement**. Un montage au mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seule une séquence écriture–redémarrage–lecture le prouve.
 - Les stockages basés sur des verrous (SQLite, LevelDB, bbolt, LMDB) se comportent mal sur NFS ; utilisez plutôt un disque par pod (Lab 7) pour ceux-ci.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 nfs_mount_path              = "/mnt/nfs"
@@ -1092,14 +1092,14 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non-root et le chiffrer à l'aide d'une clé gérée par le client.
 
 **Vous allez :** créer un bucket `assets` avec le versioning activé · le monter sur `/srv/gcs` avec les options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer le chiffrement CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1114,7 +1114,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 | `startup_probe` | voir `variables.tf` | Oui | Configuration de la sonde de démarrage pour Dify. Exemple : &#123; enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 10, failure_threshold = 30 }. |
 | `liveness_probe` | voir `variables.tf` | Oui | Configuration de la sonde de vivacité (liveness) pour Dify. Exemple : &#123; enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 30, failure_threshold = 3 }. |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 create_cloud_storage = true
@@ -1134,11 +1134,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne prennent pas en charge les mises à jour sans recréation). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1154,7 +1154,7 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 
 *Vérifié sur `App_GKE`, Groupe 14 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Supprimez les options `uid`/`gid`/mode et réessayez d'écrire. Sur un Deployment, le montage appartiendra alors à root et un processus non-root obtiendra généralement `Permission denied` — le pilote GKE Fuse ne définit pas par défaut un propriétaire accessible en écriture pour les utilisateurs non-root. (Sur un StatefulSet avec `stateful_fs_group` configuré, le paramètre fsGroup le rend accessible en écriture pour le groupe à la place — c'est ainsi que cela a fonctionné lors des tests.)
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et llistez-le depuis le pod après expiration du cache stat (60 s).
@@ -1162,14 +1162,14 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 - **Les propres uploads de Dify** vont vers `gcs-$SERVICE-storage` (d'après la configuration de Dify, et non depuis `storage_buckets`) via l'API Cloud Storage, et non via un montage. Téléchargez un fichier dans une base de connaissances et listez-le avec `gcloud storage ls -r "gs://gcs-$SERVICE-storage/"`.
 - **Les deux lignes de sondes dans le tableau de ce groupe** (`startup_probe`, `liveness_probe`) correspondent aux paramètres de sondes en direct pour Dify ; elles sont abordées dans le Lab 10.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - `storage_buckets` ne prend **pas** en charge les mises à jour et `force_destroy` a pour valeur par défaut `true` : supprimer une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` ainsi que les durées de vie (TTL) du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient en rien un socle Services_GCP, dont le registre partagé gère sa propre politique.
 - Un chemin de montage GCS ne doit pas être identique au chemin de montage PVC (vérification au moment du plan).
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 gcs_volumes            = []
@@ -1184,7 +1184,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** exposer la connexion PostgreSQL de Dify sous des noms de variables d'environnement supplémentaires et faire tourner son mot de passe sans interrompre Dify.
 
@@ -1192,7 +1192,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 **Durée :** 40 min · **Coût :** faible (un job Cloud Run et un déclencheur Eventarc pour la rotation) ·
 **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1211,7 +1211,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 **Paramètres ici qui ne modifient rien sur Dify.** `db_name` et `db_user` indiquent qu'ils nomment la base de données et l'utilisateur, mais le socle nomme toujours les deux d'après le service (`$SERVICE`, les tirets devenant des underscores). `enable_mysql_plugins` et `mysql_plugins` s'appliquent uniquement à MySQL. Le moteur et les extensions sont fixés par la configuration de Dify (`POSTGRES_15`, `vector`) ; `database_type`, `enable_postgres_extensions` et `postgres_extensions` sont masqués et ne sont pas transmis.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_auto_password_rotation  = true
@@ -1225,11 +1225,11 @@ db_name_env_var_name           = "LAB_DB_NAME_ALIAS"
 
 Dify ne lit pas les alias ; ils illustrent le mécanisme.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée le job de rotation `<service>-pw-rotator`, le déclencheur Eventarc `<service>-pw-rot-trigger`, et redémarre l'API avec les variables d'environnement d'alias. 8 à 15 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 # Aliases equal the standard variables
@@ -1263,29 +1263,29 @@ Dify lit `DB_PASSWORD` au démarrage (son script de démarrage le copie égaleme
 
 *Vérifié sur `Odoo_GKE`, Groupe 16 ; non re-exécuté sur Dify.* *Le fait que `POST /console/api/setup` atteigne PostgreSQL sur Dify a été mesuré lors de la référence du 2026-09-10 (201).*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `db_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$INSTANCE" --project="$PROJECT"`) et `DB_NAME` dans le pod reste inchangé.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Redémarrage après une rotation.** Le pod en cours d'exécution conserve le mot de passe avec lequel il a démarré ; une fois l'ancien mot de passe désactivé, les nouvelles connexions à la base de données depuis ce pod peuvent échouer jusqu'à son redémarrage. Le worker Celery s'exécute dans le même conteneur, un seul redémarrage couvre donc les deux.
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours d'exécution.** Cela écrit un nouveau mot de passe dans Secret Manager tandis que la base de données conserve l'ancien, et l'ancienne version du secret est détruite — les connexions à la base de données échouent jusqu'à ce que le job de configuration de la base de données soit relancé. La rotation (ci-dessus) est la méthode prise en charge pour modifier le mot de passe.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 `enable_auto_password_rotation = false` (le job et le déclencheur sont supprimés ; le mot de passe actuel reste valide), les cinq `db_*_env_var_name` reviennent à `""`, ainsi que `db_name = "dify_db"` si vous l'avez modifié.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Planifier la sauvegarde, en lancer une à la demande et comprendre le fonctionnement d'une restauration.
 
 **Vous allez :** modifier le planning CronJob de sauvegarde et la rétention · lancer un export immédiat et retrouver le fichier dans le bucket de sauvegarde · lire le fonctionnement d'une restauration sur un nouveau site.
 **Durée :** 25 min · **Coût :** faible (stockage du bucket de sauvegarde) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1296,7 +1296,7 @@ Dify lit `DB_PASSWORD` au démarrage (son script de démarrage le copie égaleme
 | `backup_uri` | `""` | **No** | Non utilisé. L'import lit `backup_file`, un nom de fichier dans le bucket de sauvegardes. |
 | `backup_format` | `"sql"` | Yes | Format du fichier de sauvegarde (par ex. « sql » ou « tar »). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
@@ -1305,11 +1305,11 @@ backup_retention_days = 21
 
 Laissez `enable_backup_import = false` ; la restauration fait l'objet d'une visite guidée dans la section *Explore further*.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Le planning du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
@@ -1326,19 +1326,19 @@ dans `backup_file`. Définir `backup_uri` ne change rien.
 
 *Vérifié sur `App_GKE`, Groupe 17 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Téléchargez l'export que vous venez de faire (`gcloud storage cp gs://gcs-$SERVICE-backups/<file> .`) et examinez son contenu : c'est le dump que vous restaureriez avec `backup_file = "<file>"`.
 - **Restauration sur un nouveau site (visite guidée ; non exécutée sur ce module).** Effectuez un nouveau déploiement avec `deploy_application = false`, transférez la sauvegarde dans son bucket de sauvegardes, puis définissez `deploy_application = true`, `enable_backup_import = true`, `backup_file = "<its name>"` et le paramètre `backup_format` correspondant. Une sauvegarde Dify appartient au `SECRET_KEY` sous lequel elle a été prise et aux fichiers copiés de `gcs-$SERVICE-storage` (`backup_include_buckets = true` les copie à côté de la sauvegarde).
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"*, et la mise à jour échoue. Définissez `enable_backup_import = false` et relancez la mise à jour.
 - `backup_file` est un nom de fichier, pas une URI `gs://`.
 - Supprimez votre Job manuel ensuite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1350,14 +1350,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** Exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre importe · les exécuter en tant qu'utilisateur de l'application · lire les logs du Job prouvant l'ordre d'exécution.
 **Durée :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (Étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à celui-ci.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1366,7 +1366,7 @@ backup_retention_days = 7
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Yes | Exécuter les scripts SQL personnalisés en tant qu'utilisateur root de la base de données au lieu de l'utilisateur de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1385,11 +1385,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud storage buckets get-iam-policy "gs://$SQL_BUCKET" --format="table(bindings.role,bindings.members)" | grep objectViewer
@@ -1401,17 +1401,17 @@ kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLET
 
 *Vérifié sur `App_GKE`, Groupe 18 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez un script pour que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent quand le rôle root est nécessaire.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Les scripts s'exécutent dans l'ordre alphabétique des **noms de fichiers** ; préfixez-les par `01-`, `02-`…
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fait en sorte que le Job ne trouve rien.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1423,14 +1423,14 @@ Supprimez ensuite le bucket préparé (la tâche 6 le liste également) : `gclou
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Servir l'application en HTTPS via l'équilibreur de charge mondial Gateway API — avec un certificat `nip.io` sans configuration ou votre propre domaine — et contrôler son IP statique.
 
 **Vous allez :** activer la Gateway avec `enable_custom_domain = true` et sans domaine · observer le certificat géré devenir ACTIVE et naviguer sur `https://<a-b-c-d>.nip.io` · voir la sonde de santé de la Gateway refléter votre sonde de vivacité · comprendre l'impact du renommage de l'IP statique.
 **Durée :** 40 min (l'émission du certificat représente la majeure partie) · **Coût :** un équilibreur de charge d'application externe mondial et une IP statique mondiale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1440,7 +1440,7 @@ Supprimez ensuite le bucket préparé (la tâche 6 le liste également) : `gclou
 | `reserve_static_ip` | `true` | Yes | Réserver une IP externe statique pour une configuration de point de terminaison prévisible. Recommandé pour la production. |
 | `static_ip_name` | `""` | **No** | Nom de l'IP statique réservée. Laisser vide pour une génération automatique à partir du préfixe de la ressource. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate (Dify's default)
@@ -1458,11 +1458,11 @@ Ce sont les valeurs par défaut de Dify. Sur une base de référence inchangée,
 
 Pour utiliser votre propre domaine à la place, définissez `application_domains = ["app.example.com"]` et, après l'apply, créez un enregistrement `A` pointant vers l'IP de la Gateway.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update** (avertissement : `enable_custom_domain` n'est pas update-safe). Attendez-vous à une IP mondiale `$SERVICE-gateway-ip`, une Gateway `$PREFIX-gateway`, un HTTPRoute `$PREFIX-route`, un `HealthCheckPolicy`, un `GCPBackendPolicy`, et des objets Certificate Manager `$SERVICE-cert-nipio` / `$SERVICE-cert-map`. L'adresse régionale `$SERVICE-lb-ip` est **libérée** (la Gateway possède désormais l'adresse stable). ~10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1499,21 +1499,21 @@ Une nouvelle Gateway peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à 15
 
 *Vérifié sur `App_GKE`, Groupe 19 ; non réexécuté sur Dify.* *La base de référence Dify a été exécutée avec la Gateway désactivée, le chemin de la Gateway sur Dify n'est donc pas mesuré.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - **Confirmer l'absence de deuxième porte.** `kubectl get svc "$SERVICE" -n "$NS"` affiche désormais `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé sous la forme `ClusterIP`, de sorte que rien ne contourne IAP ou Cloud Armor pour atteindre l'API. Le service `web` conserve son adresse, qui ne redirige qu'une fois le https actif, et dès le départ si IAP ou Cloud Armor sont activés. L'ancienne IP L4 est libérée lorsque vous activez la Gateway, et une nouvelle lui est assignée si vous la désactivez à nouveau. `NodePort` n'est pas converti et ses ports de nœud ne se trouvent pas derrière la Gateway — évitez-le avec IAP ou Cloud Armor.
 - La Gateway étant active, ajoutez `uptime_check_config = { enabled = true, path = "/" }` (Lab 10) : la vérification sonde désormais `https://<a-b-c-d>.nip.io`.
 - **Renommage de l'IP statique (non update-safe) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat. Vérifiez avec `gcloud compute addresses list --filter="name=lab-gke-ip"`.
 - Définissez `network_tags = ["lab-tag", "nfsserver"]` et confirmez que rien ne change (`kubectl get nodes -o wide` ne montre aucun nouveau tag, NFS est toujours monté).
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Activer ou désactiver la Gateway modifie l'adresse publique : lorsqu'elle est activée, l'IP de l'équilibreur de charge régional est libérée ; lorsqu'elle est désactivée, une nouvelle IP régionale est réservée. Mettez à jour les enregistrements DNS et les favoris en conséquence.
 - Utilisez la forme avec des **tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec des points résout également mais n'a pas de certificat.
 - **La console suit l'adresse de l'API.** `CONSOLE_API_URL` dans le pod `web` ainsi que l'API `SERVICE_API_URL` et `FILES_URL` sont tous générés à partir de celle-ci. Après tout changement d'adresse (activation/désactivation de la Gateway, renommage de l'IP statique, domaine personnel), les pods sont régénérés avec la nouvelle valeur ; vérifiez à nouveau les trois valeurs ci-dessus avant de blâmer Dify.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_custom_domain = true
@@ -1526,14 +1526,14 @@ Avec `enable_custom_domain = true`, la Gateway est conservée (c'est la base de 
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** exiger une connexion Google, limitée à des utilisateurs ou des groupes désignés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend du Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; le Gateway actif (`enable_custom_domain = true` du lab 19, ou `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les contrôles au moment du plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1543,13 +1543,13 @@ Avec `enable_custom_domain = true`, la Gateway est conservée (c'est la base de 
 | `iap_oauth_client_id` | `""` | Oui | ID de client OAuth pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_oauth_client_secret` | `""` | Oui | Secret de client OAuth pour IAP. Requis lorsque enable_iap est défini sur true. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs et services → Écran de consentement OAuth** : configurez-le (type *Interne* si votre projet se trouve dans une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **APIs et services → Identifiants → Créer des identifiants → ID client OAuth**, type **Application Web**. Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisée `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1564,7 +1564,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client ni le secret : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — ainsi que le contrôle associé pour une identité autorisée. Renseignez-les ensuite et faites un **Update**. Comptez ~5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1578,18 +1578,18 @@ Ouvrez `https://$HOST/health` dans un navigateur connecté en tant qu'utilisateu
 
 *Vérifié sur `App_GKE`, Groupe 20 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - **IAP couvre la console et l'API, en tant que deux backends d'une même adresse.** La question de savoir si la connexion Google d'un navigateur pour la console compte également pour ses appels à l'API n'a pas été testée sur Dify. Les clients d'API qui appellent des applications Dify publiées se voient refuser l'accès.
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - IAP protège uniquement le chemin du **Gateway**. Lorsque le Gateway est activé, un Service `LoadBalancer` est créé sous le nom `ClusterIP`, il n'y a donc pas de seconde adresse (voir le lab 19 *Pour aller plus loin*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Le rôle d'accédant IAP est accordé au niveau du **projet**, il ouvre donc également d'autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée au moment du plan plutôt que de bloquer l'accès à tout le monde.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_iap              = false
@@ -1603,7 +1603,7 @@ iap_support_email       = ""
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** découvrir ce qui est communiqué à Dify concernant Redis et l'impact d'une valeur erronée ; et, en option,
 > placer un WAF Cloud Armor devant l'API.
@@ -1619,7 +1619,7 @@ dans le cas contraire · **Prérequis / configuration externe :** aucun (la VM N
 > dans le pod — un serveur Redis plus ancien, ou votre propre Redis — Dify utilise les bases de données 0 et 1 : ne laissez pas
 > deux sites Dify partager un tel serveur.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1642,18 +1642,18 @@ ou celui fourni par la plateforme pour le Redis partagé du tenant (`RAD_REDIS_P
 références secrètes. Le socle ajoute également `REDIS_URL` (ou `REDIS_AUTH` lorsque `redis_auth` est défini) ; Dify
 ne lit ni l'un ni l'autre.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_redis = true
 redis_port   = "6380"     # changes only what Dify is told; the Redis server still listens on 6379
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update**. Le pod de l'API est redémarré (Recreate). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep REDIS
@@ -1689,13 +1689,13 @@ curl -s -o /dev/null -w "sqli:   %{http_code}\n" "$URL/health?id=1%27%20OR%20%27
 
 *Vérifié sur `App_GKE`, Groupe 21 ; non réexécuté sur Dify.*
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` : le plan échoue, car
   l'hôte Redis par défaut **est** le serveur NFS.
 - Pointez `redis_host` vers l'adresse IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour un Redis géré.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Le mot de passe du
   Redis partagé du tenant est géré par la plateforme. N'utilisez `redis_auth` qu'avec un Redis que vous exploitez avec
@@ -1703,7 +1703,7 @@ curl -s -o /dev/null -w "sqli:   %{http_code}\n" "$URL/health?id=1%27%20OR%20%27
 - Dify a besoin de Redis : `enable_redis = false` laisse Celery sans broker.
 - Cloud Armor couvre la console et l'API. Tant qu'il est activé, l'ancienne adresse (`$WEB_URL`) effectue uniquement une redirection.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 redis_port         = "6379"
@@ -1713,14 +1713,14 @@ enable_cloud_armor = false
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module déploie — ou refuse honnêtement de déployer — un périmètre VPC Service Controls.
 
 **Ce que vous allez faire :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, l'opérateur du déploiement a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et pour un projet imbriqué dans un dossier, `organization_id` est nécessaire. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'audit logging ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Modifiable sans recréer | Ce qu'elle fait |
 |---|---|---|---|
@@ -1730,7 +1730,7 @@ enable_cloud_armor = false
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_audit_logging = true
@@ -1741,11 +1741,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1760,17 +1760,17 @@ Si vous avez également demandé VPC-SC, le journal d'apply contient un avertiss
 
 *Vérifié sur `App_GKE`, Groupe 22 ; non re-exécuté sur Dify.*
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - Dans **IAM et administration → Journaux d'audit (IAM & Admin → Audit Logs)**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Les configurations d'audit s'appliquent à **l'ensemble du projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux du mode simulation (dry-run) peut interrompre simultanément le téléchargement d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_audit_logging = false
@@ -1779,7 +1779,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter la charge de travail** — contrôleur, pods, autoscaler, budget de perturbation et volumes :
 
@@ -1827,7 +1827,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1853,7 +1853,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lorsque ce module a été testé groupe par groupe sur un projet en direct.
 
@@ -1880,7 +1880,7 @@ Consultez la section *Configuration Pitfalls* (Pièges de configuration) du guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône **Trash** (Corbeille) (**Delete** (Supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (Supprimer)) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail Kubernetes
 et l'espace de noms, la base de données et l'utilisateur, les secrets Secret Manager, les buckets GCS,
@@ -1914,7 +1914,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 
 ---
 
-### Dify-specific notes for Tasks 3–6 {#dify-specific-notes-for-tasks-36}
+### Notes propres à Dify pour les tâches 3 à 6 {#dify-specific-notes-for-tasks-36}
 
 - **Trois charges de travail (workloads).** Les commandes qui nomment `$WL` couvrent l'API ; répétez-les pour `deploy/$SERVICE-plugin` lorsqu'un modèle ou un outil échoue, et pour
   `deploy/$SERVICE-web` lorsque la console pose problème.
@@ -1931,7 +1931,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 - **Suppression (tear-down).** La suppression du déploiement supprime la base de données de Dify (applications, conversations, utilisateurs et embeddings), le secret `SECRET_KEY` et `gcs-$SERVICE-storage`. Effectuez d'abord un export (Lab 17)
   et conservez la valeur `SECRET_KEY` correspondante avec celui-ci.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 **Non transmis au module socle par ce module, et donc inactifs ici** quel que soit le contenu du tableau ci-dessous :
 `application_display_name` et `application_description` (utilisez `display_name` et `description`,
@@ -1981,7 +1981,7 @@ Ces éléments ne s'affichent jamais dans le formulaire ; ils sont définis par 
 | `prereq_gke_master_cidr_override` | voir `""` | **Non** | `/28` du plan de contrôle du cluster intégré. Intégré (inline) uniquement. |
 | `job_active_deadline_seconds` | voir `3600` | Oui | Budget de temps calendaire pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB et non du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, de sorte que le premier job suivant une période d'inactivité attend qu'un nœud soit provisionné, et cette attente est déduite de ce budget avant qu'aucun travail ne commence. Il s'agit également d'un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le module socle ; main.tf ne le transmet pas, c'est donc la valeur par défaut d'App_GKE qui s'applique — selon le même schéma inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

@@ -151,7 +151,7 @@ NocoDB s'exécute sous forme de conteneur Node.js sur Cloud Run v2. Le déploiem
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de services et de ressources sont
 rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the NocoDB service {#a-cloud-run--the-nocodb-service}
+### A. Cloud Run — le service NocoDB {#a-cloud-run--the-nocodb-service}
 
 NocoDB s'exécute en tant que service Cloud Run v2 qui met à l'échelle automatiquement selon la charge des requêtes entre les nombres
 minimum et maximum d'instances. Chaque déploiement crée une révision immuable ;
@@ -290,7 +290,7 @@ Monitoring, avec des tests de disponibilité optionnels ciblant `/api/v1/health`
 
 ---
 
-## 3. NocoDB Application Behaviour {#3-nocodb-application-behaviour}
+## 3. Comportement de l'application NocoDB {#3-nocodb-application-behaviour}
 
 - **Configuration de la base de données lors du premier déploiement.** Un Job d'initialisation (`db-init`) crée la
   base de données NocoDB et l'utilisateur avant le démarrage du service. Il est idempotent.
@@ -397,7 +397,7 @@ hérités de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 | `backup_retention_days` | `7` | Rétention ; augmenter pour la production/conformité. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restauration | Restaurer à partir d'une sauvegarde lors du déploiement. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard App_CloudRun Cloud Build / Cloud Deploy — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

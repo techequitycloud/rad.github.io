@@ -105,7 +105,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET` et `JWT_SECRET_NAME`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **OnlyOffice (Cloud Run)** dans la liste des **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut, et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -138,7 +138,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 Document Server n'a pas de page de connexion ni d'administrateur à créer. Les étapes du premier lancement sont les suivantes : confirmer qu'il est sain, récupérer le secret JWT que chaque appelant doit partager, et prouver qu'une requête signée fonctionne tandis qu'une requête non signée est refusée.
 
@@ -216,16 +216,16 @@ Document Server n'a pas de page de connexion ni d'administrateur à créer. Les 
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter Document Server sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -235,7 +235,7 @@ Document Server n'a pas de page de connexion ni d'administrateur à créer. Les 
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -245,11 +245,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -275,21 +275,21 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/healthcheck"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la règle IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$JWT_SECRET_NAME" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` a posteriori réaffecte chaque job et le service ; effectuez cette opération lors d'une période calme. Effacer cette valeur ramène Document Server sur le compte partagé.
 - Le secret JWT est nommé d'après le tenant, et non d'après le service, mais il reste le secret de cette application : le compte dédié y a accès tout comme au mot de passe de la base de données.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -302,14 +302,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** versionner délibérément Document Server, suivre un changement de version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision, et observer l'impact des deux champs de nommage.
 
 **Vous allez :** épingler `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · définir un nom d'affichage et une description puis les relire · identifier le nom qui ne doit jamais changer.
 **Temps :** 15 à 20 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -330,7 +330,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
   et `application_description` du Groupe 0 ne sont pas transmis par ce
   wrapper (voir l'annexe).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "<an onlyoffice/documentserver tag>"   # e.g. a published 8.x tag; was "latest" (= 8.3.3)
@@ -338,13 +338,13 @@ display_name        = "ONLYOFFICE (lab)"
 description         = "Document Server lab deployment"
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update** en mode avancé. Le changement de version lance Cloud Build (plusieurs minutes — l'image de base
 est volumineuse) et crée une nouvelle révision, dont le premier démarrage prend le temps habituel
 de Document Server, soit quelques minutes. Les champs de nom mettent à jour le service sur place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -366,7 +366,7 @@ Attendez-vous à une nouvelle référence d'image (ou digest), à une nouvelle r
 `/healthcheck` répondant toujours 200 une fois la révision prête. Le journal de build montre que
 `FROM onlyoffice/documentserver:<your tag>` et le test `grep -q` du correctif `sed` réussissent.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un changement de version.
 - Avec `latest`, lisez l'**empreinte** (digest) de l'image à partir du réplica plutôt que de faire confiance au tag
@@ -376,7 +376,7 @@ Attendez-vous à une nouvelle référence d'image (ou digest), à une nouvelle r
   `grep -q` sur le résultat. Si un futur tag modifie la formulation de ce script, le **build échoue**
   au lieu de livrer une image qui attendrait la base de données indéfiniment.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le
   formulaire n'émet aucun avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un nouveau service,
@@ -386,7 +386,7 @@ Attendez-vous à une nouvelle référence d'image (ou digest), à une nouvelle r
 - Effectuez une sauvegarde de la base de données (lab 7) avant de déplacer `application_version` dans un sens ou dans l'autre ;
   les rétrogradations n'ont pas été testées.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_version = "latest"
@@ -398,7 +398,7 @@ Revenir à `latest` déclenche un autre build (de `8.3.3`).
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Document Server, supprimer son démarrage à froid lent et comprendre pourquoi
 > l'exécution de plus d'une instance demande de la précaution.
@@ -409,7 +409,7 @@ le trafic entre les révisions · identifier les champs d'exécution dynamiques 
 une instance 24h/24 (avec 2 vCPU / 4 Go, c'est le coût principal du déploiement) ·
 **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -449,7 +449,7 @@ une instance 24h/24 (avec 2 vCPU / 4 Go, c'est le coût principal du déploiemen
   et rien dans la configuration d'OnlyOffice ne définit de mode SSL pour le client de base de données du Document Server ;
   ce chemin n'a jamais été testé.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "4000m"   # conversions are CPU-bound
@@ -462,11 +462,11 @@ service_labels       = { tier = "documents" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**, qui nécessite ensuite le temps de démarrage du Document Server avant de traiter du trafic. Comptez environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -490,7 +490,7 @@ seul conteneur, et chaque conteneur signe les liens de téléchargement avec son
 un seul, six navigateurs ont édité le même document et ont vu le texte des uns et des autres. Redis n'aide pas : cette
 édition ne l'utilise pas.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec une balise stable pour chacune :
 
@@ -516,7 +516,7 @@ un seul, six navigateurs ont édité le même document et ont vu le texte des un
   été mesuré.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` en dessous de `4Gi` : la description du module indique 4 Gio comme minimum.
 - `container_port` doit rester 80, et `execution_environment = "gen1"` est refusé lors de la phase de plan
@@ -526,7 +526,7 @@ un seul, six navigateurs ont édité le même document et ont vu le texte des un
 - Chaque nouvelle révision ou instance génère un nouveau `secretString`, de sorte que les liens de téléchargement émis avant
   un déploiement cessent de fonctionner après celui-ci ; l'application hôte demande simplement la conversion à nouveau.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -544,7 +544,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et arrête la 
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` du Document Server, et comprendre pourquoi
 > la connexion Google (IAP) placée devant un moteur d'édition perturbe les applications hôtes qui l'appellent.
@@ -552,7 +552,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et arrête la 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -562,7 +562,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et arrête la 
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs autorisés à accéder via l'IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder via l'IAP. (ex. : ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -571,11 +571,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -595,7 +595,7 @@ l'hôte lorsqu'un document est enregistré). L'entrée `internal` ne convient qu
 VPC *et* dont les utilisateurs accèdent au Document Server par un autre moyen, tel que l'équilibreur de charge
 du Lab 10.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -623,7 +623,7 @@ du Lab 10.
   `PRIVATE_RANGES_ONLY`, les adresses privées passent déjà par le VPC et les publiques directement
   vers l'extérieur. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = entrée interne ;
   la page `Error 404 (Not Found)!!1` de Google = autorisation d'appel manquante ; 404 de nginx provenant de l'intérieur
@@ -633,7 +633,7 @@ du Lab 10.
   l'option par défaut `ingress_settings = "all"`, n'importe qui peut accéder à l'URL et à ses pages statiques, mais seules
   les requêtes signées pour ouvrir ou convertir un document sont honorées.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -647,7 +647,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre des configurations et des identifiants au Document Server en toute sécurité, et voir le
 > module empêcher l'affichage de valeurs d'identifiants en clair.
@@ -655,7 +655,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion automatique d'une variable au nom d'identifiant en secret.
 **Temps :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -666,7 +666,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Yes | Secondes à attendre après la création d'un secret avant de continuer. (ex. : 30) |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation des secrets dans Secret Manager. (ex. : '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qui est requis pour les projets gérés par RAD) :
 
@@ -686,12 +686,12 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Prévoir un nouveau secret (pour `LAB_PASSWORD`), des attributions IAM sur les secrets et une nouvelle révision.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -706,7 +706,7 @@ et les propres `JWT_SECRET` du module comportent des blocs `secretKeyRef` (pas d
 `secret-$SERVICE-env-lab-password-...` existe. Document Server ignore les variables `*LAB*` ;
 elles montrent seulement le mécanisme.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et relancez l'apply : `LAB_PASSWORD` s'affiche
   désormais en clair pour toute personne ayant un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
@@ -717,13 +717,13 @@ elles montrent seulement le mécanisme.
   le protocole WOPI (`/hosting/discovery` renvoyait 404 dans la version de base car il est désactivé).
   *Code uniquement* — non exécuté sur ce module ; n'activez WOPI que pour un hôte qui le prend en charge.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus au démarrage d'une instance. L'ajout d'une nouvelle version d'un secret référencé n'est pris en compte par
   Document Server qu'au moment de la révision suivante ou du redémarrage de l'instance.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec réplication automatique (globale) est refusé par la politique d'emplacement.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -736,14 +736,14 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete oo-lab
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier les sauvegardes de base de données, en lancer une à la demande et comprendre ce que ce module vous permet de restaurer.
 
 **Vous allez :** modifier le planning et la durée de rétention des sauvegardes · exécuter une sauvegarde à la demande et trouver le fichier · voir quel fichier une restauration lit réellement.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage Cloud Storage) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -764,18 +764,18 @@ n'est pas une sauvegarde des fichiers des utilisateurs.
 Contrairement à l'application d'exemple du socle, la configuration d'OnlyOffice ne fournit **aucun** `backup.sql`, de sorte que
 `enable_backup_import = true` n'a rien à lire tant que vous n'avez pas importé un dump sous ce nom.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -791,12 +791,12 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives dans `backups/` plus anciennes que cette durée et conserve les trois plus récentes), ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes après l'export.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Effectuez donc un second déploiement avec d'autres `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom du fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - `backup_file` est un nom de fichier, et non un URI. Un nom incorrect fait échouer le job d'importation, ainsi que l'apply
@@ -804,7 +804,7 @@ Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supp
 - Une importation qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données
   et le secret ont divergé (Lab 12) ; réexécutez `$SERVICE-db-create`, puis `$SERVICE-db-init`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -814,14 +814,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -834,7 +834,7 @@ enable_backup_import  = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -855,11 +855,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -883,31 +883,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Barrière de sécurité.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de Document Server dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** un bucket pour les scripts. Ce lab utilise le bucket `gcs-$SERVICE-data` par défaut du module, qui existe toujours tant que `create_cloud_storage = true`.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -916,7 +916,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL personnalisés en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre provoquerait un échec explicite.
 Ils utilisent leur propre table et ne touchent pas aux tables de Document Server :
@@ -934,11 +934,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -951,25 +951,25 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - Ne modifiez pas les tables de Document Server de cette manière : il crée et gère lui-même ce schéma lors
   du premier démarrage.
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Document Server derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web,
 > d'un CDN facultatif et d'un nom d'hôte avec un certificat géré.
@@ -979,7 +979,7 @@ Document Server sur un nom d'hôte `nip.io` automatique · prouver que les sonde
 le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transmission globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -991,7 +991,7 @@ le CDN.
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. (ex. : 30)  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -1000,13 +1000,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1032,7 +1032,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/healthcheck"             
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles
 comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE et un blocage basé sur le taux, et les deux URL de sonde renvoient **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `docs.<your-domain>` pointant vers `LB_IP`, puis configurez
   `application_domains = ["docs.<your-domain>"]`. Surveillez le certificat avec
@@ -1049,7 +1049,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
   journaux de la politique avant d'assouplir quoi que ce soit.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -1061,7 +1061,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1075,7 +1075,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** voir où Document Server conserve ses fichiers, ajouter un bucket et un point de montage GCS Fuse
 > en toute sécurité, et prouver que le stockage de conversion sur NFS survit à une nouvelle révision.
@@ -1085,7 +1085,7 @@ point de montage GCS Fuse · effectuer une opération écriture–redémarrage�
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un anneau de clés et des clés KMS ; elles n'ont pas été testées lors du test de référence.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1105,7 +1105,7 @@ créent un anneau de clés et des clés KMS ; elles n'ont pas été testées lor
 - `nfs_mount_path` déplace le point de montage **et** le magasin de fichiers en même temps, car tous deux lisent la même variable. Les fichiers déjà présents sur le partage restent sous l'ancienne disposition.
 - `storage_buckets` utilise par défaut un bucket `data` ; la configuration d'OnlyOffice y ajoute un bucket `storage` par-dessus, qui reste tel que vous l'avez défini dans la liste. **Aucun des deux n'est monté ou utilisé par Document Server.** `gcs_volumes` est vide par défaut, donc l'en ajouter un ne supprime rien.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1119,11 +1119,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et déploie une nouvelle révision avec le volume supplémentaire. Comptez 5 à 10 minutes, y compris le démarrage de Document Server.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1146,7 +1146,7 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-share-size\"" --project
 
 Attendez-vous à voir `data/conv_<your key>…` et `forgotten/` sur le partage, appartenant à l'uid 105, après le changement de révision. *Une conversion atterrissant dans `data/conv_…/output.pdf` sur le partage, appartenant à l'uid 105, avec `forgotten/` à côté, a été observée sur Cloud Run dans la référence de base de 2026-09-10.* (La **Mise à jour** suivante supprime à nouveau la variable `LAB_RESTART`, ce qui est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Lisez la ligne des journaux de démarrage qui prouve que le magasin a été déplacé :
   `…/App_Data/cache/files -> /opt/onlyoffice/storage (shared, durable)` (tâche 2, étape 2). Avec
@@ -1154,13 +1154,13 @@ Attendez-vous à voir `data/conv_<your key>…` et `forgotten/` sur le partage, 
   documents in work stay on this container's own disk`, et chaque conversion et document non sauvegardé ne vit que le temps de l'instance.
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Un montage sur le partage ne prouve pas qu'il est utilisé.** Avant un correctif récent, ce module montait le même partage et n'y écrivait rien. Prouvez-le avec un test d'écriture–redémarrage–lecture, comme ci-dessus.
 - La suppression d'une entrée de `storage_buckets` (y compris la valeur par défaut `data`) supprime ce bucket ainsi que son contenu (`force_destroy` vaut true par défaut).
 - Ne désactivez pas `enable_nfs` : cela supprime à la fois le magasin de fichiers persistant et, sauf si vous définissez `redis_host`, Redis.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data" }]
@@ -1171,14 +1171,14 @@ Cela supprime `gcs-$SERVICE-media` et retire le point de montage.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver l'identité de la base de données de Document Server, voir quels paramètres la nomment réellement et faire pivoter son mot de passe automatiquement sans perturber le service.
 
 **Vous allez :** lire le nom de la base de données, l'utilisateur et l'hôte à partir de la révision · confirmer les variables qui sont inertes · activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service répartiteur) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1191,18 +1191,18 @@ Cela supprime `gcs-$SERVICE-media` et retire le point de montage.
 
 **`db_name` et `db_user` ne nomment rien.** Le module socle crée toujours la base de données et l'utilisateur sous des noms dérivés du nom du service (`$SERVICE`, les tirets devenant des underscores) et les injecte en tant que `DB_NAME` et `DB_USER` ; le job `db-init` et Document Server les lisent tous les deux. Conservez les valeurs par défaut pour les deux. `database_type` doit rester une version de PostgreSQL : une vérification au moment du plan refuse MySQL. Les variables d'alias `DB_*` (`db_host_env_var_name` et consorts) sont des variables de câblage de la plateforme dans ce module (Annexe), et non du formulaire ; Document Server n'en a pas besoin — le script de démarrage associe déjà `DB_PASSWORD` au `DB_PWD` qu'il lit.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute le job de rotation, un service répartiteur, un déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1232,12 +1232,12 @@ gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION"
 
 La rotation s'exécute également selon sa propre planification : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `db_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance=<instance> --project="$PROJECT"`) et `DB_NAME` reste inchangé.
 - Soumettez `database_type = "MYSQL_8_0"` et lisez l'erreur du plan : OnlyOffice ne prend en charge que PostgreSQL.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt la connexion s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager alors que la base de données conserve l'ancien. Pour rétablir la situation, réexécutez les jobs de base de données idempotents :
   `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`,
@@ -1246,20 +1246,20 @@ La rotation s'exécute également selon sa propre planification : `gcloud eventa
 - **Ne modifiez pas `database_type`** sur un déploiement en cours d'exécution, pas même entre des versions de PostgreSQL : le formulaire le permet, mais le schéma créé par Document Server réside dans la base de données actuelle.
 - Conservez `enable_cloudsql_volume = true` (lab 4).
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et périodiques autour de Document Server sans perdre le job `db-init` essentiel du module.
 
 **Vous allez :** enchaîner votre propre job après le job intégré `db-init` · ajouter un job nocturne qui rapporte la taille du magasin de fichiers partagé · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1268,7 +1268,7 @@ Définissez `enable_auto_password_rotation = false` et appliquez. Le job de rota
 
 **Comment le propre job du module est remplacé.** Vos jobs s'exécutent parallèlement au propre `db-init` d'OnlyOffice ; les jobs sont fusionnés par nom. Seul un job de votre part nommé `db-init` le remplace, et il doit alors effectuer le même travail, comme décrit ci-dessous.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1287,11 +1287,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-share-size` et le déclencheur du planificateur (scheduler), et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1313,12 +1313,12 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-share-size\"" --project
 
 Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne (`lab-marker` se termine après `db-init`), le planificateur est `ENABLED` avec votre expression cron, et l'exécution manuelle enregistre la taille du partage et liste `lab-marker.txt` à côté des répertoires `data/` et `forgotten/` de Document Server (une fois qu'une conversion a eu lieu).
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Comptez les entrées `forgotten/` au fil du temps avec le même job : ce sont des documents dont la session d'édition s'est fermée sans que l'hôte ne les sauvegarde, que l'hôte peut toujours récupérer.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs répertoriés dans `initialization_jobs` s'exécutent **en plus** du job intégré `db-init`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
 - Un chemin relatif `script_path` est résolu à partir du répertoire du **socle** (`modules/App_CloudRun`), c'est pourquoi le job de l'exemple accède au script OnlyOffice via `../OnlyOffice_Common/`.
@@ -1326,7 +1326,7 @@ Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne (`lab
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 - Ne supprimez jamais sous `data/` ou `forgotten/` à partir d'un job lorsque des éditeurs sont ouverts.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1337,14 +1337,14 @@ Le paramètre `db-init` par défaut du module revient ; vos jobs et le déclench
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes de Document Server, obtenir un test de disponibilité (uptime check) qui vous alerte, et ajouter votre propre alerte sur métrique.
 
 **Vous allez :** inspecter les sondes en direct et leur budget de démarrage · créer un test de disponibilité sur `/healthcheck` · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité ; une instance toujours active est requise — voir ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1357,7 +1357,7 @@ Le paramètre `db-init` par défaut du module revient ; vos jobs et le déclench
 
 **Quels paramètres de sonde sont actifs.** `startup_probe` et `liveness_probe` sont les paramètres actifs : la configuration d'OnlyOffice les transmet au socle, qui génère les sondes de la révision à partir de ceux-ci. Tous deux utilisent par défaut HTTP `GET /healthcheck` sur le port 80. La sonde de démarrage s'exécute toutes les 5 secondes dès le début et autorise 120 échecs (soit 10 minutes au total), car Document Server démarre plusieurs services et crée son schéma lors du premier amorçage. `startup_probe_config` et `health_check_config` ne sont pas utilisés par ce module.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1376,11 +1376,11 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte, et déploie une nouvelle révision pour la modification de la sonde. Environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1394,13 +1394,13 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Attendu : les deux sondes sur `/healthcheck`, la sonde de vivacité disposant désormais de `periodSeconds: 60` ; un test de disponibilité `$SERVICE-uptime-check` sur `/healthcheck` ciblant l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 10 est appliqué) ; une politique `$SERVICE-oo-request-volume`. Dans la console, **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions en quelques minutes.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et ré-appliquez : le test de disponibilité est supprimé. C'est intentionnel — un test ciblant un service à mise à l'échelle à zéro (scale-to-zero) le déclarera soit indisponible pendant son sommeil (le démarrage à froid de Document Server est bien plus long qu'un test de 10 secondes), soit le maintiendra actif et le facturera silencieusement comme toujours en marche.
 - Modifiez `startup_probe_config` et observez l'absence de modification sur la révision — ce qui confirme quels champs
   sont actifs.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
   qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1409,7 +1409,7 @@ Attendu : les deux sondes sur `/healthcheck`, la sonde de vivacité disposant d�
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1423,14 +1423,14 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objective :** voir exactement ce que le module indique à Document Server concernant Redis, comment le script de démarrage le renomme, et que cette édition ne l'utilise pas.
 
 **Vous allez :** lire les variables Redis injectées et les noms que Document Server lit réellement · pointer explicitement `redis_host` vers le serveur · voir la vérification au moment du plan (plan-time).
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1442,7 +1442,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 **Comment Redis accède à Document Server.** Le socle injecte `REDIS_HOST` (l'IP du serveur NFS lorsque `redis_host` est vide), `REDIS_PORT`, et — uniquement lorsque `redis_auth` est défini — `REDIS_AUTH` en tant que secret. Document Server ne lit aucun de ces noms : le script de démarrage les copie vers `REDIS_SERVER_HOST`, `REDIS_SERVER_PORT` et `REDIS_SERVER_PASS` avant que le lanceur ne démarre.
 L'édition Community ne les utilise ensuite **pas** : elle conserve son état en mémoire. Une vérification au moment du plan refuse un `redis_host` vide alors que `enable_redis` est activé, sauf si `enable_nfs` est activé pour en fournir un.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Lisez d'abord les valeurs actuelles (Étape 3), puis pointez explicitement `redis_host` vers le même serveur, afin qu'aucun changement fonctionnel ne se produise :
 
@@ -1452,11 +1452,11 @@ redis_host   = "<the NFS_SERVER_IP value from Step 3>"
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Une nouvelle révision (~5 à 10 minutes, démarrage compris).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1469,7 +1469,7 @@ gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.se
 
 Attendu avant et après : `REDIS_HOST` égal à `NFS_SERVER_IP`, `REDIS_PORT = 6379`, et la ligne de démarrage `Using external Redis at <ip>:6379` provenant de chaque nouvelle instance. *`REDIS_SERVER_HOST` égal à l'IP du serveur NFS a été observé dans la référence (baseline) du 10-09-2026.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Soumettre `enable_redis = false` : le plan est accepté, les variables Redis disparaissent et l'éditeur
   fonctionne comme avant.
@@ -1480,7 +1480,7 @@ Attendu avant et après : `REDIS_HOST` égal à `NFS_SERVER_IP`, `REDIS_PORT = 6
   configuré avec ce mot de passe par ce module, ne le définissez donc que pour un Redis externe qui
   l'exige.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Des valeurs incorrectes
   génèrent un Document Server incapable de joindre Redis alors que le déploiement réussit — prouvez le
@@ -1489,7 +1489,7 @@ Attendu avant et après : `REDIS_HOST` égal à `NFS_SERVER_IP`, `REDIS_PORT = 6
   refuse la configuration, et avec une valeur, il supprime tout de même le stockage de fichiers
   durable (Lab 11).
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 redis_host = ""
@@ -1499,14 +1499,14 @@ redis_auth = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1516,7 +1516,7 @@ redis_auth = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1527,11 +1527,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1554,18 +1554,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 - `admin_ip_ranges` correspond également à la liste d'autorisation Cloud Armor (Lab 10) ; le vider lors du
   retour arrière ci-dessous efface les deux.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1730,7 +1730,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

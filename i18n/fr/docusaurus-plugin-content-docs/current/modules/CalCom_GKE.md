@@ -86,7 +86,7 @@ Dans votre propre projet, ou une fois la période de restauration de 30 jours é
 - La majeure partie du coût de fonctionnement provient généralement de la base de données et/ou de la machine virtuelle partagée de fichiers/cache ou du cluster. Ceux-ci ne s'arrêtent que lorsque plus rien d'autre dans le projet ne les utilise ; par conséquent, supprimer Cal.com alors qu'une autre application partage le projet ne permet d'économiser que la part de calcul propre à Cal.com.
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui ; veillez donc à copier la sauvegarde la plus récente avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour un groupe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Le formateur finance l'ensemble des places, ou chaque participant paie pour son propre compte. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le solde du portefeuille faibli, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de facturation inattendue. À la fin, le partenaire transmet le projet au client et les déploiements deviennent ceux de ce dernier.
@@ -95,7 +95,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, incluant le XAF, le
 
 **Sources (8 octobre 2026) :** Prix publics Google Cloud issus de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens tirés de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde concernant le bucket de sauvegarde ; [Tarification de Cal.com](https://cal.com/pricing) ; les prix sont susceptibles de changer, vérifiez chaque source avant de vous fier à un montant.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Cal.com s'exécute en tant que charge de travail web Next.js. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -136,7 +136,7 @@ Cal.com s'exécute en tant que charge de travail web Next.js. Le déploiement re
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Cal.com workload {#a-gke-autopilot--the-calcom-workload}
+### A. GKE Autopilot — la charge de travail Cal.com {#a-gke-autopilot--the-calcom-workload}
 
 Les pods Cal.com sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par les pods. L'autoscaling horizontal des pods (HPA) dimensionne le déploiement entre le nombre minimal et maximal de réplicas.
 
@@ -150,7 +150,7 @@ Les pods Cal.com sont planifiés sur Autopilot, qui facture le processeur et la 
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Cal.com stocke toutes les données applicatives (utilisateurs, types d'événements, réservations, identifiants de calendrier connectés) dans une instance gérée Cloud SQL pour PostgreSQL 15. Les pods y accèdent de manière privée via le conteneur secondaire **Cloud SQL Auth Proxy** sur `127.0.0.1` ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée la base de données et le rôle de l'application, et Cal.com applique son schéma via Prisma au démarrage.
 
@@ -177,7 +177,7 @@ Cal.com conserve tout son état dans PostgreSQL, par conséquent **aucun bucket 
 
 Consultez [App_GKE](App_GKE.md) pour les options CMEK et les montages GCS Fuse.
 
-### D. Redis (optional cache) {#d-redis-optional-cache}
+### D. Redis (cache facultatif) {#d-redis-optional-cache}
 
 Redis est **désactivé par défaut** (`enable_redis = false`). Lorsqu'il est activé, Cal.com l'utilise comme backend pour le cache et la limitation du débit. Lorsque `redis_host` est laissé vide et que `enable_nfs` est défini sur true, l'IP de la machine virtuelle du serveur NFS est utilisée comme point de terminaison Redis.
 
@@ -204,7 +204,7 @@ Deux secrets cryptographiques sont générés automatiquement et stockés dans S
 
 Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation avec Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing (`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré par Google peut être activé (`enable_custom_domain = true` par défaut), et une adresse IP statique est réservée afin que l'adresse survive aux redéploiements. Définissez `webapp_url` sur l'URL externe résultante afin que les liens de réservation/OAuth générés par Cal.com soient corrects.
 
@@ -217,7 +217,7 @@ Par défaut, la charge de travail est exposée via une adresse IP externe Cloud 
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les adresses IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 La sortie standard et les erreurs (stdout/stderr) des pods convergent vers Cloud Logging ; les métriques de GKE et de Cloud SQL vont vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte facultatifs sont disponibles.
 
@@ -230,7 +230,7 @@ La sortie standard et les erreurs (stdout/stderr) des pods convergent vers Cloud
 
 ---
 
-## 3. Cal.com Application Behaviour {#3-calcom-application-behaviour}
+## 3. Comportement de l'application Cal.com {#3-calcom-application-behaviour}
 
 - **Configuration de la base de données lors du premier déploiement.** Un job d'initialisation exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il se connecte via le proxy Cloud SQL Auth Proxy et crée de manière idempotente le rôle et la base de données de l'application tout en accordant les privilèges sur le schéma `public`. Il ne crée **pas** le schéma de l'application — c'est le rôle de Cal.com.
 - **Migrations de schéma au démarrage.** Le script de démarrage de l'image exécute `prisma migrate deploy` à chaque démarrage, créant le schéma lors du premier démarrage et appliquant les nouvelles migrations lors des mises à niveau de version — aucune étape de migration séparée n'est requise. Prévoyez plusieurs minutes pour le premier démarrage avant que le pod ne devienne Ready.
@@ -245,22 +245,22 @@ La sortie standard et les erreurs (stdout/stderr) des pods convergent vers Cloud
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Cal.com sont répertoriés ; tous les autres paramètres d'entrée sont hérités de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `project_id` | _(required)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `calcom` | Nom de base pour les ressources. Ne le modifiez pas après le premier déploiement. |
 | `application_display_name` | `Cal.com` | Nom explicite affiché dans la console. |
@@ -270,9 +270,9 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `container_port` | `3000` | Port sur lequel Cal.com écoute. |
@@ -285,9 +285,9 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres supplémentaires sans secret. Ne définissez pas `NEXTAUTH_SECRET`, `CALENDSO_ENCRYPTION_KEY` ou `DATABASE_URL` ici — ils sont gérés automatiquement. |
 | `secret_environment_variables` | `{}` | Table de correspondance entre variable d'environnement et nom de secret Secret Manager (par ex. identifiants SMTP ou OAuth). |
@@ -295,9 +295,9 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `service_type` | `LoadBalancer` | Mode d'exposition du service Kubernetes. |
 | `workload_type` | `Deployment` | `Deployment` (sans état) ou `StatefulSet`. Cal.com est sans état (stateless) — conservez `Deployment`. |
@@ -306,26 +306,26 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `false` | Activer les modèles de PVC (PVC templates). Inutile — Cal.com stocke tout son état dans PostgreSQL. |
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Volume partagé optionnel ; héberge également le service Redis colocalisé lorsqu'il est activé. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Activer Redis comme backend pour le cache et la limitation du débit. |
 | `redis_host` | `""` | Point de terminaison Redis. Laissez vide pour utiliser l'IP du serveur NFS (nécessite `enable_nfs = true`). |
@@ -334,9 +334,9 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `db_name` | `calcom` | Nom de la base de données PostgreSQL. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsqu'une application dispose d'une base de données, celle-ci et son utilisateur sont nommés d'après le déploiement. |
 | `db_user` | `calcom` | Utilisateur de la base de données applicative. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsqu'une application dispose d'une base de données, celle-ci et son utilisateur sont nommés d'après le déploiement. |
@@ -347,9 +347,9 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_domain` | `true` | Provisionner un Ingress pour les noms d'hôtes personnalisés + certificat géré. |
 | `application_domains` | `[]` | Noms d'hôtes à desservir. |
@@ -357,9 +357,9 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE.
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Exiger une connexion Google en amont de Cal.com. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Utilisateurs autorisés à accéder. |
@@ -369,9 +369,9 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 > Une personne autorisée à accéder à une application via IAP valide également la connexion Google des autres applications protégées par IAP dans le même projet : n'en prévoyez qu'une par projet, ou les mêmes personnes pour l'ensemble. Pour en savoir plus, consultez [App_GKE](./App_GKE.md#group-20--identity-aware-proxy).
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_vpc_sc` | `false` | Appliquer un périmètre VPC-SC (nécessite `organization_id`). |
 | `enable_audit_logging` | `false` | Journaux d'audit Cloud (Cloud Audit Logs) détaillés. |
@@ -380,7 +380,7 @@ Tous les autres paramètres d'entrée suivent le comportement standard d'App_GKE
 
 **Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` le nomme) — `CALENDSO_ENCRYPTION_KEY` : les identifiants des calendriers et applications connectés ainsi que les secrets d'authentification à deux facteurs des utilisateurs. Cette clé ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte (fingerprint), et une restauration dans un site doté d'une autre clé s'interrompt avant de modifier quoi que ce soit tout en indiquant la marche à suivre. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site dans lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { CALENDSO_ENCRYPTION_KEY = "..." }`. Une clé n'est créée qu'au moment de la génération du secret du site ; sur un site existant, le paramètre ne modifie rien. Détails : le guide App_GKE, section « Clés après une restauration ».
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -414,7 +414,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -445,7 +445,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Cal.com sur GKE Autopilot](../labs/CalCom_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Cal.com sur Google Cloud Run](CalCom_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

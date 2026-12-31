@@ -79,7 +79,7 @@ Si Dify s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'
 - **Ce que cela nécessite.** Vous devez posséder le projet (et non un projet personnel où RAD ne gère que la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours respecter le plancher du palier (100 crédits pour le palier sandbox utilisé pour la plupart des études et des démos). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 - **Une lacune réelle : le compartiment de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un compartiment (bucket) situé à l'intérieur du projet, et ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression douce Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé Dify et souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un compartiment externe au projet) avant de procéder à la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a aucune importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Cloud Run passe déjà à zéro entre deux requêtes. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la méthode pour cesser de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -88,7 +88,7 @@ Cloud Run passe déjà à zéro entre deux requêtes. L'option ci-dessus ne s'ap
 - **Conservez vos données en premier.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, alors copiez la dernière sauvegarde vers l'extérieur avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé à votre place ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions), pour la formation.** Un formateur anime une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés (Managed Environments), pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné (wallet) qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation s'interrompt et les données sont conservées, de sorte que personne ne reçoit de prélèvement imprévu. À la fin, le partenaire transfère le projet et les déploiements deviennent ceux du client.
@@ -97,7 +97,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix de liste Google Cloud issus de l'API Cloud Billing Catalog ; frais propres de RAD et estimations des crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle indique concernant les objets Cloud Storage sans suppression différée (soft delete) ; [Dify Cloud](https://dify.ai/pricing). Les prix changent ; consultez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Dify s'exécute sous la forme d'un conteneur d'API Python/Flask (avec un worker Celery intégré et un planificateur Celery beat sous supervisord) plus
 un service web frontend Next.js séparé. Le déploiement relie un ensemble ciblé de services
@@ -148,12 +148,12 @@ Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définies. Les noms des services et des ressources sont
 indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Dify services {#a-cloud-run--the-dify-services}
+### A. Cloud Run — les services Dify {#a-cloud-run--the-dify-services}
 
 Dify s'exécute sous la forme de deux services Cloud Run v2 : le service API+worker (Flask/gunicorn + Celery via
 supervisord) et le web frontend (Next.js). Chaque déploiement crée une révision immuable ;
@@ -171,7 +171,7 @@ le trafic peut être réparti entre les révisions pour des déploiements sécur
 Consultez [App_CloudRun](App_CloudRun.md) pour le scaling, la concurrence, l'environnement d'exécution
 et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Dify stocke toutes les données applicatives (workflows, bases de connaissances, comptes utilisateurs, clés d'API) dans une
 instance gérée Cloud SQL for PostgreSQL 15. Le service se connecte de manière privée via le
@@ -192,7 +192,7 @@ Le nom de l'instance, la base de données, l'utilisateur et le secret du mot de 
 [App_CloudRun](App_CloudRun.md) pour le modèle de connexion, les sauvegardes et la rotation
 des mots de passe.
 
-### C. Filestore (NFS) and Cloud Storage {#c-filestore-nfs-and-cloud-storage}
+### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
 Un partage **Filestore (NFS)** est monté dans le service. La machine virtuelle du serveur NFS exécute également le processus Redis utilisé comme broker Celery lorsqu'aucun hôte Redis externe n'est configuré. Un compartiment **Cloud Storage** dédié (`gcs-dify<tenant-prefix>-storage`) est provisionné pour les fichiers et ressources importés ; le pilote `google-storage` de Dify y accède via l'identité du service Cloud Run — aucun fichier de clé de compte de service n'est nécessaire.
 
@@ -239,7 +239,7 @@ Le paramètre `SECRET_KEY` de Dify (utilisé pour la signature JWT et le chiffre
 
 Consultez [App_CloudRun](App_CloudRun.md) pour plus de détails sur l'injection et la rotation.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Le service API est accessible par défaut via son URL `run.app` ; ouvrez la sortie `web_url` dans un navigateur pour accéder à la console Dify. Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, de Cloud CDN et de Cloud Armor peut être superposé.
 
@@ -252,7 +252,7 @@ Le service API est accessible par défaut via son URL `run.app` ; ouvrez la sort
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les logs des conteneurs sont acheminés vers Cloud Logging ; les métriques Cloud Run et Cloud SQL sont acheminées vers Cloud Monitoring, avec des tests de disponibilité et des politiques d'alerte facultatifs.
 
@@ -264,7 +264,7 @@ Les logs des conteneurs sont acheminés vers Cloud Logging ; les métriques Clou
 
 ---
 
-## 3. Dify Application Behaviour {#3-dify-application-behaviour}
+## 3. Comportement de l'application Dify {#3-dify-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation (`db-init`) se connecte à Cloud SQL via le proxy d'authentification (Auth Proxy) et crée de manière idempotente l'utilisateur de la base de données Dify ainsi que la base de données elle-même. Il s'exécute automatiquement lors du premier déploiement et peut être relancé en toute sécurité.
 - **Migrations au démarrage.** Chaque instance exécute les migrations de base de données Flask-Migrate de Dify au démarrage (`MIGRATION_ENABLED=true`), de sorte que la mise à niveau de la version de l'application applique automatiquement les modifications de schéma. Aucun job de migration séparé n'est nécessaire.
@@ -276,18 +276,18 @@ Les logs des conteneurs sont acheminés vers Cloud Logging ; les métriques Clou
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Dify sont répertoriés ; tous les autres paramètres d'entrée sont hérités de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -295,7 +295,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses électroniques bénéficiant d'un accès au projet et d'alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -305,7 +305,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `0.15.0` | Tag de version de l'image Dify ; s'applique à la fois aux conteneurs API et web. Épinglez à une version spécifique en production. |
 | `admin_email` | `admin@example.com` | Adresse e-mail de connexion du premier administrateur. Utilisé uniquement sur un nouveau site. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -321,26 +321,26 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_cloudsql_volume` | `true` | Sidecar Cloud SQL Auth Proxy pour les connexions par socket Unix. Requis pour la connectivité à la base de données. |
 | `traffic_split` | `[]` | Allocation du trafic Canary / blue-green entre les révisions. La somme de toutes les entrées doit être égale à 100. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `ingress_settings` | `all` | `all` (public), `internal` ou `internal-and-cloud-load-balancing`. |
 | `vpc_egress_setting` | `PRIVATE_RANGES_ONLY` | Achemine uniquement le trafic RFC 1918 via le connecteur VPC. |
 | `enable_iap` | `false` | Exige une connexion Google via Identity-Aware Proxy. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Utilisateurs autorisés à accéder via IAP. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets. À utiliser pour remplacer `WEB_API_CORS_ALLOW_ORIGINS`, `LOG_LEVEL`, etc. |
 | `secret_environment_variables` | `{}` | Table de correspondance entre var d'env et nom de secret Secret Manager. À utiliser pour les clés d'API des fournisseurs LLM. |
 | `secret_propagation_delay` / `secret_rotation_period` | _(set)_ | Délai d'attente de réplication / cadence de rotation. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC). |
 | `backup_retention_days` | `7` | Rétention ; à augmenter pour la production ou la conformité. |
@@ -351,7 +351,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 > **La sauvegarde et les plugins de Dify.** La sauvegarde contient également la base de données du démon de plugins (`<database>_plugin`), de sorte qu'un site restauré connaît les plugins installés. Les plugins eux-mêmes résident dans le bucket de stockage : veillez à copier également le dossier `files/` des anciens buckets de sauvegarde, et pas seulement l'archive, sous peine de voir les plugins répertoriés mais incapables de s'exécuter. Les sauvegardes réalisées avant cette modification ne contiennent aucune base de données de plugins : réinstallez ces plugins après une restauration.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -362,32 +362,32 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ### Group 9 — NFS Instance & Custom SQL {#group-9--nfs-instance--custom-sql}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `nfs_instance_name` / `nfs_instance_base_name` | _(set)_ | Instance NFS existante / nom de base pour une instance intégrée (inline). Parmi celles-ci, `nfs_instance_base_name` n'a aucun effet et n'apparaît pas dans le formulaire. |
 | `enable_custom_sql_scripts` / `custom_sql_scripts_bucket` / `custom_sql_scripts_path` / `custom_sql_scripts_use_root` | off | Exécute du SQL à partir d'un bucket GCS après le provisionnement. Voir [App_CloudRun](App_CloudRun.md). |
 
-### Group 10 — Domain, CDN, Cloud Armor & Image Retention {#group-10--domain-cdn-cloud-armor--image-retention}
+### Groupe 10 — Domaine, CDN, Cloud Armor et rétention d'images {#group-10--domain-cdn-cloud-armor--image-retention}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_domains` | `[]` | Noms d'hôtes personnalisés pour l'équilibreur de charge externe. |
 | `enable_cdn` | `false` | Active Cloud CDN sur le backend de l'équilibreur de charge. Nécessite `enable_cloud_armor = true`. |
 | `enable_cloud_armor` / `admin_ip_ranges` | off | Associe une règle WAF / restreint l'accès privilégié. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | _(set)_ | Politique de nettoyage Artifact Registry. |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Volume Filestore partagé ; fournit également l'hôte Redis par défaut. Nécessite gen2. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin de montage à l'intérieur du conteneur. |
 | `create_cloud_storage` / `storage_buckets` / `gcs_volumes` | _(set)_ | Buckets supplémentaires / montages GCS Fuse. Le bucket `storage` (`gcs-dify<tenant-prefix>-storage`) est toujours provisionné. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `POSTGRES_15` | Obligatoire — ne pas modifier. Dify prend uniquement en charge PostgreSQL. |
 | `db_name` | `dify_db` | Nom de la base de données. Néant dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
@@ -396,34 +396,34 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 | `db_host_env_var_name` / `db_name_env_var_name` / `db_user_env_var_name` / `db_port_env_var_name` / `service_url_env_var_name` | _(set)_ | Noms sous lesquels les détails de connexion sont injectés (substitutions optionnelles). |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laissez vide pour utiliser le job `db-init` intégré. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré. |
 | `cron_jobs` | `[]` | Jobs récurrents déclenchés par Cloud Scheduler. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` / `startup_probe_config` | HTTP `/health`, délai de 30 s | Sonde de démarrage (startup) — le conteneur ne reçoit aucun trafic tant que `/health` ne renvoie pas 200. |
 | `liveness_probe` / `health_check_config` | HTTP `/health` | Sonde de vivacité (liveness). |
 | `uptime_check_config` | désactivé, chemin `/health` | Test de disponibilité Cloud Monitoring ; définissez `enabled = true` pour le provisionner. |
 | `alert_policies` | `[]` | Politiques d'alerte sur métriques. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `true` | **Obligatoire.** Active Redis pour la file d'attente de tâches Celery et le streaming SSE/WebSocket. |
 | `redis_host` | `""` | Laissez vide pour utiliser l'IP du serveur NFS ; définissez cette valeur pour une instance Memorystore externe. |
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis optionnel (sensible). |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_vpc_sc` | `false` | Applique un périmètre VPC-SC (nécessite `organization_id`). |
 | `vpc_cidr_ranges` / `vpc_sc_dry_run` | _(set)_ | CIDR des niveaux d'accès / mode simulation (dry-run). |
@@ -431,11 +431,11 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `admin_password_secret` | Secret contenant le mot de passe généré du premier administrateur. |
 | `service_name` | Nom du service Cloud Run (API Dify). |
@@ -462,7 +462,7 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -492,7 +492,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Dify sur Cloud Run](../labs/Dify_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Dify sur GKE Autopilot](Dify_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

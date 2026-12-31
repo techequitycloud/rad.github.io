@@ -177,6 +177,6 @@ Pour la configuration spécifique à Filebrowser et orientée utilisateur (varia
 groupe, sorties et méthode d'exploration de chaque service depuis la Console et la
 CLI), consultez le guide de la plateforme : **[Filebrowser_GKE](Filebrowser_GKE.md)**.
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Filebrowser sur GKE Autopilot](Filebrowser_GKE.md) — cette configuration déployée sur GKE.

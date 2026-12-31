@@ -145,7 +145,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'Explorateur de journaux (Logs Explorer) :
 
@@ -160,7 +160,7 @@ export REGION="us-central1"           # the region you deploy into
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous êtes le plus susceptible de rencontrer. Il s'agit de diagnostics au niveau de la plateforme, qui ne changent pas selon les versions de Flarum.
 
@@ -185,16 +185,16 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de **Corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cette action supprime tout ce que le module a créé : la charge de travail Kubernetes et l'espace de noms, la base de données Cloud SQL, les secrets Secret Manager, le partage Filestore (NFS), le bucket GCS `flarum-assets` et les images Artifact Registry.
 Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE, la base Cloud SQL partagée, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
 ---
 
-## Summary {#summary}
+## Résumé {#summary}
 
-| Task | Type | Outcome |
+| Tâche | Type | Résultat |
 |---|---|---|
 | 1 — Deploy | Automated | Le module déploie la charge de travail GKE, Cloud SQL (MySQL 8.0), Filestore (NFS), le bucket de stockage, les secrets, et exécute db-init |
 | 2 — Access & verify | Manual | Connexion au cluster ; le test de santé réussit ; récupération de `FLARUM_ADMIN_PASS`, et connexion en tant que `admin` |

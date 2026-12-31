@@ -121,7 +121,7 @@ Le conteneur du serveur tire son nom de `application_name`, de sorte que `-c "$A
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -164,7 +164,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez accorder le rôle de Propriétaire au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe (par ex. 'my-project-123'). |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé.** `/api/server/ping` ne nécessite pas d'authentification et répond par `{"res":"pong"}`. C'est le chemin des sondes de démarrage, de vivacité et de disponibilité (readiness), ainsi que de la vérification de santé de la Gateway, qui requiert un littéral `200` :
 
@@ -227,23 +227,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet Google Cloud et aux alertes de surveillance. (par ex., ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Étiquettes clé-valeur appliquées à toutes les ressources. (ex. : &#123; env = "prod", team = "engineering" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -253,11 +253,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -277,17 +277,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `… - GKE Dashboard (…)` pour ce service. Google envoie un e-mail de vérification aux nouvelles adresses de notification. *Vérifié le `App_GKE`, Groupe 2 ; non réexécuté sur Immich.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/api/server/ping" >/dev/null; done`) pour voir les panneaux de requête et de processeur bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -298,14 +298,14 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et découvrir où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** Le `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -315,7 +315,7 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 | `application_version` | `"latest"` | Oui | Version d'Immich à exécuter, sous forme de tag exact de son image. 'latest' désigne la version testée 'v4.0.1', afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Le même tag est utilisé pour le serveur et l'image d'apprentissage automatique. Un tag mobile tel que 'release' suit chaque nouvelle version sans test et n'est pas recommandé. |
 | `admin_email` | `"admin@example.com"` | **No** | Adresse e-mail de connexion du premier administrateur, créée avec un mot de passe généré (Secret Manager, sortie `admin_password_secret`). Utilisé uniquement tant que le site ne compte encore aucun utilisateur. (par ex., 'admin@example.com') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name = "Immich (lab)"                       # shows up in the dashboard title
@@ -324,11 +324,11 @@ description  = "Immich lab deployment"              # documentation only
 
 **Noms utilisés par Immich.** Ce module appelle le nom d'affichage `display_name` et la description `description` (les champs `application_display_name` et `application_description` du socle sont ici des champs cachés du Groupe 0 et ne sont pas transmis). Tous deux transitent par la configuration de l'application Immich vers le socle, se comportant ainsi de la manière décrite ci-dessous.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Immich (lab)"
@@ -337,7 +337,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 Le tableau de bord n'existe que tant que la surveillance est activée (`support_users` du Lab 2). *Vérifié le `App_GKE`, Groupe 3 ; non réexécuté sur Immich.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Épinglage de version (version pin) :** définissez `application_version` sur un tag Immich publié exact (avec le `v` initial) qui n'est pas plus ancien que le `v4.0.1` en cours d'exécution. Surveillez **Cloud Build → History** pour observer la création d'un nouveau build de serveur, puis confirmez que les deux images ont évolué ensemble :
 
@@ -348,7 +348,7 @@ Le tableau de bord n'existe que tant que la surveillance est activée (`support_
 
   Le tag du serveur est un argument de build (`IMMICH_VERSION`) et le tag du ML est défini directement, tous deux à partir de la même valeur résolue, de sorte que les deux correspondent toujours.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne rétrogradez jamais (never downgrade).** Immich met à jour le schéma de sa base de données au démarrage ; une image plus ancienne face à un schéma plus récent peut refuser de démarrer. Effectuez une export de base de données (Lab 17) avant tout changement de version.
 - `latest` n'est pas un tag Immich publié — le module le convertit en la version testée `v4.0.1`, de sorte que le site ne change pas de version de lui-même.
@@ -356,7 +356,7 @@ Le tableau de bord n'existe que tant que la surveillance est activée (`support_
 - Le serveur utilise la stratégie **Recreate** (NFS est monté), ce qui fait qu'un déploiement de version entraîne une brève interruption pendant que l'ancien pod s'arrête avant que le nouveau ne démarre.
 - `application_name` nomme chaque ressource ; modifier ce paramètre sur un déploiement en cours crée un nouveau déploiement vide à côté de l'ancien.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "Immich Photo & Video Management"
@@ -369,14 +369,14 @@ application_version = "latest"     # only if you changed it; triggers another bu
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Dimensionner les pods du serveur Immich et d'apprentissage automatique, comprendre pourquoi Immich est limité à un seul réplica et apprendre quels paramètres d'exécution ne sont appliqués que lors de la création de la charge de travail.
 
 **Vous allez :** voir le plan refuser un deuxième réplica · augmenter le délai d'attente (timeout) de l'équilibreur de charge · modifier la taille des deux pods et les voir remplacés · découvrir où se trouve le dimensionnement du ML.
 **Durée :** 25 min · **Coût :** le pod plus grand est facturé à sa taille jusqu'à ce que vous reveniez en arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -399,7 +399,7 @@ application_version = "latest"     # only if you changed it; triggers another bu
 
 **Pourquoi un seul réplica.** Toute la bibliothèque forme un unique système de fichiers NFS et les job workers d'Immich s'exécutent au sein du processus serveur, de sorte qu'un deuxième pod serveur constituerait un deuxième rédacteur sur la même bibliothèque. Le module le refuse au moment du plan (`max_instance_count must be 1`). Le Deployment ML est également fixé à un seul réplica par le module. Avec `max_instance_count = 1`, le HPA reste à 1 pod et il n'y a **aucun PodDisruptionBudget** (un budget 1 sur 1 bloquerait indéfiniment les drainages de nœuds), de sorte que `enable_pod_disruption_budget` et `pdb_min_available` n'ont rien à gérer aux valeurs par défaut.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 Essayez d'abord un deuxième réplica pour observer la protection :
 
@@ -417,11 +417,11 @@ memory_limit       = "6Gi"
 ml_memory_limit    = "6Gi"      # and the ML pod with this one
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le délai d'attente (timeout) du backend est mis à jour sur la règle de la Gateway, et les deux pods sont remplacés par les nouvelles tailles. L'ancien pod serveur s'arrête avant que le nouveau ne démarre, prévoyez donc une courte interruption. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa,pdb -n "$NS"                                          # an HPA with MINPODS 1, MAXPODS 1; no PDB
@@ -437,7 +437,7 @@ Le HPA à un seul réplica est lu à partir du code.
 
 **Variables de dimensionnement d'Immich.** Dimensionnez le serveur avec `cpu_limit` et `memory_limit` et le service ML avec `ml_cpu_limit` et `ml_memory_limit`. Les deux premières parviennent au serveur par le biais de la configuration de l'application Immich ; la paire ML est écrite directement dans la définition du service ML de ce module. La variable `container_resources` du module est masquée dans le formulaire et n'est pas utilisée.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - `enable_vertical_pod_autoscaling = true` (avec `min_instance_count = 1`) ajoute un VPA qui redimensionne
   le serveur en le recréant — lisez sa recommandation avec `kubectl get vpa -n "$NS"` avant
@@ -445,7 +445,7 @@ Le HPA à un seul réplica est lu à partir du code.
 - `min_instance_count = 0` ne met **pas** Immich en veille : le socle ne rend jamais moins d'un
   réplica.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` sont applicables **uniquement à la création** sur un déploiement en cours d'exécution : apply vert, aucun diff, aucun
   changement.
@@ -453,7 +453,7 @@ Le HPA à un seul réplica est lu à partir du code.
 - `container_port` doit rester `2283` — le paramètre `IMMICH_PORT` d'Immich est fixé à 2283 par le module.
 - Sur Autopilot, vous payez pour les **requêtes**. Laisser les requêtes non définies les rend égales aux limites.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 timeout_seconds = 300
@@ -467,14 +467,14 @@ ml_memory_limit = "4Gi"
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement simples · observer une valeur nommée comme un token devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -484,7 +484,7 @@ ml_memory_limit = "4Gi"
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création d'un secret avant de continuer. (par ex. 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager (ex. : '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -507,11 +507,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -534,19 +534,19 @@ gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotatio
 
 Un pod qui est `2/2 Running` constitue ici une preuve en soi : une ressource `secretKeyRef` non résoluble empêche un pod de démarrer. Immich ignore les variables `LAB_*` ; elles démontrent seulement la transmission. Les cas d'utilisation réels concernent les propres paramètres d'Immich, par exemple `IMMICH_LOG_LEVEL = "verbose"` lors du débogage. *Vérifié sur `App_GKE`, Groupe 5 ; non réexécuté sur Immich.* Le Groupe 5 a également validé sur Immich lors de la baseline du 2026-08-12.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue environ toutes les **120 s**, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double soulignement (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait aucune rotation — il planifie uniquement des notifications.
 - Les valeurs mises à jour atteignent le Secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'en cas de redémarrage.
 - Ne surchargez pas `DB_VECTOR_EXTENSION`, `IMMICH_MEDIA_LOCATION` ou `IMMICH_PORT` ici : le module les définit délibérément (pgvector, le montage NFS, le port 2283), et `environment_variables` vient s'y superposer.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -558,14 +558,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** Définir la manière dont la charge de travail est exposée dans le cluster et dont elle se déploie, et isoler l'espace de noms avec une NetworkPolicy sans couper le trafic légitime.
 
 **Vous allez :** ajouter un second port de Service · commuter l'affinité de session · définir le délai de grâce (grace period) et le délai d'attente de déploiement (rollout timeout) · activer la segmentation réseau et prouver que l'application continue de servir et d'atteindre sa base de données et Redis.
 **Durée :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** le maillage de services (service mesh) requiert Cloud Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD ; les CIDR `prereq_*` s'appliquent uniquement à un cluster intégré (et non au chemin du socle de ce lab).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -580,7 +580,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `deployment_timeout` | `1800` | Oui | Nombre maximal de secondes pendant lesquelles Terraform attend que le déploiement Kubernetes se termine. (ex. : 1800) |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de lancer le nouveau). Laissez à null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 session_affinity                 = "None"   # one pod anyway; shows the Service field changing
@@ -591,11 +591,11 @@ enable_network_segmentation      = true
 
 Immich n'écoute que sur un seul port, ce lab n'ajoute donc pas de port de Service.
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Le Service est mis à jour en place, une NetworkPolicy est créée, et la modification du modèle de pod déclenche un rollout (Recreate, entraînant une courte interruption). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get svc "$SERVICE" -n "$NS" -o jsonpath='{range .spec.ports[*]}{.name} {.port}->{.targetPort}{"\n"}{end}{.spec.sessionAffinity}{"\n"}'
@@ -617,19 +617,19 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- node -e \
 
 Connectez-vous ensuite à l'interface web et ouvrez une photo : cette requête lit la base de données et la bibliothèque NFS. La NetworkPolicy autorise le trafic au sein de l'espace de noms (serveur ↔ ML), les plages de l'équilibreur de charge et des sondes de santé, le DNS, le protocole HTTPS vers les API Google, le trafic sortant vers l'adresse IP privée Cloud SQL réelle et vers l'hôte Redis. *Vérifié sur `Odoo_GKE`, Groupe 6 ; non réexécuté sur Immich.* Le Groupe 6 a également validé sur Immich lors de la baseline du 2026-08-12.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - `deployment_strategy` est transmis au socle sur ce module (sa description de formulaire indique
   le contraire). Laissez-le non défini : la valeur inférée `Recreate` est ce qui empêche deux réplicas de partager la bibliothèque ; `RollingUpdate` lancerait brièvement deux instances d'écriture.
 - La passerelle étant désactivée (Lab 19), `service_type = "ClusterIP"` supprime entièrement l'IP externe ;
   accédez à l'application avec `kubectl port-forward -n "$NS" svc/"$SERVICE" 2283:80`.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Activez la segmentation uniquement après avoir cartographié le trafic réel de l'application. Le module couvre la base de données, Redis, le DNS, les API Google et l'équilibreur de charge ; tout le reste (une API tierce sur un port autre que 443, un autre espace de noms) est bloqué. Les données de géocodage inversé et les modèles de machine learning d'Immich sont récupérés en HTTPS sur le port 443.
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors de l'apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 session_affinity                 = "ClientIP"
@@ -642,14 +642,14 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Attribuer à chaque réplica son propre disque de blocs persistant en faisant passer la charge de travail à un StatefulSet, et prouver que les données survivent au remplacement d'un pod.
 
 **Vous allez :** convertir le Deployment en un StatefulSet avec un PVC HDD de 10 GiB · ajouter un Service sans tête (headless) · écrire un fichier marqueur, supprimer le pod et relire le marqueur depuis le pod de remplacement.
 **Temps :** 35 min · **Coût :** un disque persistant standard de 10 GiB par réplica (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -662,7 +662,7 @@ enable_network_segmentation      = false
 | `stateful_update_strategy` | `null` | Oui | Stratégie de mise à jour pour le StatefulSet. Utilisez 'RollingUpdate' pour remplacer automatiquement les réplicas un par un. Utilisez 'OnDelete' pour mettre à jour les réplicas uniquement lors d'une suppression manuelle. Vaut par défaut 'RollingUpdate' lorsque la valeur est null. |
 | `stateful_fs_group` | `0` | Oui | GID défini comme fsGroup au niveau du réplica dans le contexte de sécurité du StatefulSet. Kubernetes appliquera un chown sur le point de montage du PVC vers ce GID lors de l'attachement. Définissez sur 0 pour laisser fsGroup non défini. |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"   # explicit, though stateful_pvc_enabled implies it
@@ -676,7 +676,7 @@ stateful_update_strategy       = "RollingUpdate"
 stateful_fs_group              = 1000            # Immich runs as root; a GID is harmless and shows the field
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent pas être mis à jour en toute sécurité. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. ~10 minutes. Ensuite :
 
@@ -684,7 +684,7 @@ Le formulaire prévient : `workload_type` et `stateful_pvc_enabled` ne peuvent p
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
@@ -703,20 +703,20 @@ curl -s "$URL/api/server/ping"; echo             # still serving
 Le fichier marqueur prouve que le disque fonctionne ; il ne déplace pas les données d'Immich. La bibliothèque reste sur NFS
 car `nfs_mount_path` (et donc `IMMICH_MEDIA_LOCATION`) est inchangé. *Vérifié sur `App_GKE`, Groupe 7 ; non réexécuté sur Immich.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Essayez `stateful_pvc_mount_path = "/mnt/nfs"` (le chemin NFS) : le plan échoue — *« Un conteneur ne peut pas monter deux volumes sur le même chemin. »*
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue en même temps que les paramètres de taille et de chemin associés s'ils sont manquants.
 - Immich ne pouvant pas exécuter un deuxième réplica (Lab 4), la nature par réplica d'un PVC n'importe jamais ici — mais notez que le PVC s'ajoute au NFS (**in addition to**). La photothèque reste sur le partage à l'adresse `/usr/src/app/upload` ; un PVC n'est utile que si vous pointez un élément écrit par Immich vers son chemin.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - `stateful_fs_group` ne s'applique qu'à la création sur un StatefulSet : le modifier ultérieurement applique un changement vert sans effet réel.
 - Modifier `stateful_pvc_storage_class` ultérieurement n'affecte que les nouveaux PVC ; les disques existants conservent leur classe sans différence dans le plan.
 - La classe par défaut utilise des SSD et le quota régional `SSD_TOTAL_GB` est faible sur les projets de lab ; passer l'échelle à zéro **conserve** les PVC.
 - Une mise à jour de StatefulSet échoue occasionnellement avec le message *« Missing Resource Identity After Update »* (un bogue du provider). Le changement a généralement bien eu lieu : relancez **Update** sans modification, l'opération se termine.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type                  = null       # back to Deployment
@@ -734,14 +734,14 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajuster les sondes qui déterminent quand un pod est démarré, vivant et prêt, et ajouter une surveillance synthétique et basée sur des métriques.
 
 **Vous allez :** configurer les délais des sondes et les observer sur le pod en direct · créer un test de disponibilité (uptime check) ciblant l'hôte par défaut `nip.io` · ajouter une règle d'alerte personnalisée.
 **Durée :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -755,7 +755,7 @@ Le StatefulSet est remplacé par un Deployment (`export WL="deploy/$SERVICE"`). 
 dans la configuration de l'application Immich, et le socle construit à partir de celles-ci la sonde de démarrage, la sonde de vivacité et la sonde de disponibilité (readiness) **ainsi que** la vérification de santé de la passerelle. `startup_probe_config`
 et `health_check_config` ci-dessus sont transmises mais **non utilisées** — les modifier ne change rien.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 startup_probe = {
@@ -792,11 +792,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. Le modèle de réplica change (un déploiement progressif ou rollout), le HealthCheckPolicy est mis à jour, et un test de disponibilité ainsi qu'une règle d'alerte sont créés. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -815,7 +815,7 @@ Après quelques minutes, **Monitoring → Uptime checks** (Tests de disponibilit
 *Vérifié sur `App_GKE`, Groupe 10 ; non réexécuté sur Immich.* Le fait que les sondes GKE proviennent de `liveness_probe`/`startup_probe` et non
 de `health_check_config` se lit dans le code (`App_GKE/modules.tf`).
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `health_check_config = { enabled = true, path = "/nope" }` et faites un apply : les sondes sur le réplica
   ne changent pas — preuve qu'il ne s'agit pas du paramètre effectif sur ce module.
@@ -823,7 +823,7 @@ de `health_check_config` se lit dans le code (`App_GKE/modules.tf`).
   kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, et la passerelle marque
   le backend comme non sain. Rétablissez la situation rapidement.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le service de machine learning possède sa propre sonde de démarrage (`/ping` sur le port 3003, définie dans le code
   du module) ; ces variables ne la modifient pas.
@@ -831,7 +831,7 @@ de `health_check_config` se lit dans le code (`App_GKE/modules.tf`).
   en permanence, il n'y a donc pas de mise à l'échelle à zéro (scale-to-zero) à contrer.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 startup_probe       = { enabled = true, path = "/api/server/ping", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 10, failure_threshold = 30 }
@@ -842,14 +842,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs de configuration ponctuelle dans un ordre contrôlé, un CronJob planifié, et un service compagnon que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'init (avec remplacement équivalent du job `db-init` par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un sidecar `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Temps :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -857,7 +857,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Yes | Liste des CronJobs à déployer. |
 | `additional_services` | `[]` | **Non** | Liste des services Kubernetes supplémentaires à déployer aux côtés d'Immich (par ex., l'interface Web d'Immich). La suppression d'une entrée dotée d'un persistent_volume entraîne la suppression de ce disque ainsi que de ses données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 initialization_jobs = [
@@ -905,11 +905,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -931,20 +931,20 @@ kubectl get deploy -n "$NS"                                              # $SERV
 
 Votre liste `additional_services` est **ajoutée** au service de machine learning propre à Immich, de sorte que le déploiement ML est conservé. Notez la valeur `NGINX_URL` : le socle la compose à partir du nom du sibling nu, c'est pourquoi l'URL ML propre d'Immich est définie par le module avec le nom de service `<SERVICE>-ml` complet à la place. *Vérifié sur `App_GKE`, Groupe 11 ; non retesté sur Immich.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son paramètre `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` amène Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Les jobs répertoriés dans `initialization_jobs` s'exécutent **en plus** du job intégré `db-init`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
 - Les jobs ne sont recréés que lorsque leur définition ou leur script monté change ; un apply sans modification laisse les jobs terminés tranquilles.
 - Les pods compagnons comptent pour une ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 initialization_jobs = []        # back to Immich's built-in db-init
@@ -954,14 +954,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son fonctionnement et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter les paramètres du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -974,7 +974,7 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets associés à cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la politique du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_binary_authorization = true
@@ -982,11 +982,11 @@ enable_binary_authorization = true
 
 `binauthz_evaluation_mode` est un champ masqué du Groupe 0 sur ce module et n'est **pas transmis**, de sorte que la valeur par défaut du socle, `ALWAYS_ALLOW` (chaque image s'exécute), s'applique toujours.
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1012,17 +1012,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez à l'aide de `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, envoyez un commit (push) et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) ainsi qu'un espace de noms par étape ; les promotions vers `prod` nécessitent une approbation.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur spécifié dans la politique, y compris lors des retours arrière.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_binary_authorization = false
@@ -1030,14 +1030,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Prouver que la photothèque d'Immich, sur le partage NFS mutualisé, survit au remplacement d'un pod, et constater que la VM NFS fournit également le Redis d'Immich.
 
 **Vous allez :** renommer le volume NFS · remplacer le pod et relire votre photo téléversée · comparer `NFS_SERVER_IP` à `REDIS_HOST` · voir le plan refuser `enable_nfs = false`.
 **Durée :** 20 min · **Coût :** aucun (serveur NFS mutualisé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1051,7 +1051,7 @@ enable_binary_authorization = false
 **est** l'emplacement multimédia d'Immich : le wrapper transmet `nfs_mount_path` dans `IMMICH_MEDIA_LOCATION`.
 Immich enregistre le chemin de fichier de chaque asset dans la base de données ; par conséquent, déplacer le point de montage sur une bibliothèque déjà alimentée fait pointer la base de données vers les anciens chemins. Ne modifiez ce paramètre que lors d'un déploiement initial.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_nfs      = true
@@ -1059,11 +1059,11 @@ nfs_mount_path  = "/usr/src/app/upload"   # unchanged — this is the library
 nfs_volume_name = "lab-nfs-vol"           # the Kubernetes volume name only
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. Le modèle de pod est modifié et le pod serveur est recréé (stratégie Recreate). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP",role=primary -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1085,17 +1085,17 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format=
 Rechargez l'interface web : la chronologie affiche toujours votre photo, servie par un nouveau pod à partir du même partage.
 Attendez-vous à une courte période sans pod serveur pendant son remplacement — c'est le comportement attendu de `Recreate` avec un seul réplica. *Vérifié sur `App_GKE`, Groupe 13 ; non retesté sur Immich.* (montage déplacé et cycle écriture–redémarrage–lecture prouvé).
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Définissez `enable_nfs = false` : le plan échoue à deux reprises — *"enable_nfs must be true for Immich. The ENTIRE photo/video library lives at IMMICH_MEDIA_LOCATION …"* — et, comme aucun `redis_host` n'est défini, la protection de l'hôte Redis se déclenche également. Le module refuse de placer la bibliothèque sur le disque éphémère du pod.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Des valeurs `NFS_SERVER_IP` et `REDIS_HOST` égales signifient que la VM NFS porte une double charge critique : elle héberge la bibliothèque **et** exécute la file d'attente de jobs d'Immich. Une panne de la VM NFS interrompt les deux.
 - Le partage se trouve sur la VM NFS mutualisée gérée par Services_GCP, et le job de sauvegarde (Lab 17) copie la bibliothèque qu'il contient dans chaque archive de sauvegarde. Le bucket de sauvegardes est supprimé avec le déploiement, conservez donc une copie d'une archive ailleurs si les photos ont de l'importance.
 - `job_active_deadline_seconds` (un champ masqué du Groupe 0) n'est pas transmis par ce module ; la valeur par défaut propre au socle s'applique.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 nfs_volume_name = "nfs-data-volume"
@@ -1103,14 +1103,14 @@ nfs_volume_name = "nfs-data-volume"
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, le chiffrer à l'aide d'une clé gérée par le client — et trouver les paramètres des sondes Immich situés dans ce groupe.
 
 **Vous allez :** créer un bucket `assets` avec versionnage · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1125,7 +1125,7 @@ nfs_volume_name = "nfs-data-volume"
 | `startup_probe` | voir `variables.tf` | Oui | Configuration de la sonde de démarrage (startup) pour Immich. Exemple : &#123; enabled = true, type = "HTTP", path = "/api/server/ping", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 10, failure_threshold = 30 }. |
 | `liveness_probe` | voir `variables.tf` | Oui | Configuration de la sonde de vivacité pour Immich. Exemple : &#123; enabled = true, type = "HTTP", path = "/api/server/ping", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 30, failure_threshold = 3 }. |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 create_cloud_storage = true
@@ -1144,11 +1144,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne résistent pas aux mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1166,20 +1166,20 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 
 **Paramètres des sondes d'Immich.** `startup_probe` et `liveness_probe` se trouvent dans ce groupe sur le formulaire, mais ce sont les paramètres des sondes actives pour le serveur et la vérification de santé de la Gateway — ils sont mis en œuvre dans le Lab 10.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - `kubectl exec -n "$NS" "$WL" -c "$APP" -- id` montre que `uid=0` : l'image du wrapper du module définit `USER root`, ce qui explique pourquoi ce point de montage ne nécessite aucune option de propriété. Une application sans privilèges root nécessiterait des options `uid`/`gid`/mode — le pilote GKE Fuse ne choisit pas de propriétaire inscriptible par défaut.
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - `storage_buckets` **ne** tolère **pas** la mise à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 gcs_volumes            = []
@@ -1194,7 +1194,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 
 > **Objectif :** exposer la connexion à la base de données d'Immich sous des noms de variables d'environnement supplémentaires, et faire pivoter son mot de passe sans perturber Immich.
@@ -1202,7 +1202,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 **Ce que vous allez faire :** ajouter les alias `LAB_DB_*` ; activer la rotation automatique et exécuter une rotation de bout en bout ; comprendre pourquoi les extensions sont figées par le module.
 **Temps :** 40 min · **Coût :** faible (un job Cloud Run et un déclencheur Eventarc pour la rotation) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1221,7 +1221,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 **La base de données d'Immich est figée par le module.** La configuration d'Immich définit le moteur (`POSTGRES_15` — Immich nécessite PostgreSQL 14 ou version ultérieure) et active l'extension `vector` ; `database_type`, `enable_postgres_extensions` et `postgres_extensions` sont des champs masqués du Groupe 0 ici et ne sont **pas transmis** par ce wrapper, il n'y a donc aucune extension à ajouter depuis le formulaire. Le job `db-init` crée en outre `earthdistance` (géocodage inversé) et accorde à l'utilisateur Immich `cloudsqlsuperuser`, de sorte que les migrations propres à Immich puissent gérer les extensions. `db_name` et `db_user` sont **inertes** : la base de données et l'utilisateur portent toujours le nom du service.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_auto_password_rotation  = true
@@ -1235,11 +1235,11 @@ db_name_env_var_name           = "LAB_DB_NAME"
 
 **Comment Immich utilise ces éléments.** Immich ne lit ni `DB_*` ni les alias pour l'hôte, l'utilisateur et le nom : son script de démarrage copie `DB_HOST`, `DB_USER` et `DB_NAME` dans `DB_HOSTNAME`, `DB_USERNAME` et `DB_DATABASE_NAME` (sur GKE `DB_HOST` est `127.0.0.1`, le sidecar Cloud SQL Auth Proxy). Le mot de passe fait exception : Immich lit `DB_PASSWORD` directement, sous le nom injecté par le socle. Les alias sont des copies supplémentaires destinées à d'autres outils ; ils ne modifient rien pour Immich.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée le job de rotation `<service>-pw-rotator`, le déclencheur Eventarc `<service>-pw-rot-trigger` et redémarre Immich avec les variables d'environnement d'alias. 8 à 15 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 # Aliases equal the standard variables
@@ -1271,11 +1271,11 @@ curl -s "$URL/api/server/ping"; echo                                         # {
 
 Connectez-vous ensuite à l'interface Web : la chronologie ne se charge que si Immich parvient à interroger la base de données avec le nouveau mot de passe. *Vérifié sur `Odoo_GKE`, Groupe 16 ; non réexécuté sur Immich.* Immich lui-même a validé le Groupe 16 et **survécu à une rotation de mot de passe** lors de la référence du 12/08/2026.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - `kubectl logs -n "$NS" "$WL" -c "$APP" | grep -A3 "Immich config"` indique la base de données et l'utilisateur réels : le nom du service avec des traits de soulignement à la place des tirets, et non `immich_db` / `immich_user`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Redémarrage après une rotation.** Immich lit `DB_PASSWORD` une seule fois, au démarrage. Le pod en cours d'exécution conserve le mot de passe avec lequel il a démarré ; une fois l'ancien mot de passe désactivé, les nouvelles connexions à la base de données provenant de ce pod peuvent échouer jusqu'à son redémarrage.
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours.** Cela écrit un nouveau mot de passe dans
@@ -1284,7 +1284,7 @@ Connectez-vous ensuite à l'interface Web : la chronologie ne se charge que si I
   méthode officielle pour renouveler le mot de passe.
 - `enable_mysql_plugins` / `mysql_plugins` n'ont aucun effet : Immich utilise exclusivement PostgreSQL.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 `enable_auto_password_rotation = false` (le job et le déclencheur sont supprimés ; le mot de passe actuel reste valide), tous les cinq `db_*_env_var_name` reviennent à `""`.
 
@@ -1293,14 +1293,14 @@ Connectez-vous ensuite à l'interface Web : la chronologie ne se charge que si I
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Programmer l'export de la base de données, effectuer une sauvegarde à la demande et savoir en restaurer une.
 
 **Ce que vous allez faire :** modifier la planification et la rétention du CronJob de sauvegarde · lancer un export immédiat et retrouver le fichier dans le bucket de sauvegarde · comprendre ce qu'implique une restauration.
 **Temps :** 25 min · **Coût :** faible (stockage dans le bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1311,18 +1311,18 @@ Connectez-vous ensuite à l'interface Web : la chronologie ne se charge que si I
 | `backup_uri` | `""` | **No** | Inutilisé. L'importation lit `backup_file`, un nom de fichier présent dans le bucket des sauvegardes. |
 | `backup_format` | `"sql"` | Oui | Format du fichier de sauvegarde. (ex. : 'sql' ou 'tar') |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour**. La planification du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
@@ -1360,19 +1360,19 @@ Une sauvegarde réalisée par ce module contient la base de données (utilisateu
 
 *Ces étapes sont déduites du code ; la restauration n'a pas été exécutée sur Immich.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et listez son contenu (`tar tzf <file>`) : `database.sql`, ainsi que la photothèque sous `nfs_files/`.
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - `backup_file` est un nom de fichier, et non un URI `gs://` ; `backup_uri` est ignoré.
 - Supprimez votre Job manuel ensuite : `kubectl delete job lab-export-now -n "$NS"`.
 - **La photothèque est entièrement sauvegardée.** Chaque archive contient l'ensemble des photos et des vidéos. Avec une grande photothèque, une sauvegarde prend donc du temps et le bucket de sauvegardes grandit de `backup_retention_days`.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1385,14 +1385,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** Exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre importe · les exécuter en tant qu'utilisateur de l'application · lire les logs du Job prouvant l'ordre.
 **Temps :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (Étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à celui-ci.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1401,7 +1401,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Yes | Préfixe du chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécuter les scripts SQL personnalisés en tant qu'utilisateur root de la base de données au lieu de l'utilisateur de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Préparez deux scripts où `02` échoue s'il s'exécute avant `01` :
 
@@ -1420,11 +1420,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le Job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud storage buckets get-iam-policy "gs://$SQL_BUCKET" --format="table(bindings.role,bindings.members)" | grep objectViewer
@@ -1436,19 +1436,19 @@ kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLET
 
 *Vérifié sur `App_GKE`, Groupe 18 ; non rejoué sur Immich.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez n'importe quel script pour que le Job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent quand root est nécessaire.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Immich gère son propre schéma et le migre à chaque démarrage. Utilisez des scripts personnalisés pour tout le reste (une vue de reporting, un rôle en lecture seule), mais jamais pour modifier les tables d'Immich.
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les avec `01-`, `02-`...
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fait en sorte que le Job ne trouve rien.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1460,14 +1460,14 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Exposer l'application en HTTPS via l'équilibreur de charge global Gateway API — avec un certificat `nip.io` zéro configuration ou votre propre domaine — et contrôler son IP statique.
 
 **Vous allez :** activer la Gateway avec `enable_custom_domain = true` et sans domaine · observer le certificat géré devenir ACTIVE et consulter `https://<a-b-c-d>.nip.io` · voir la sonde de santé de la Gateway refléter votre sonde de vivacité · comprendre l'effet du renommage de l'IP statique.
 **Temps :** 40 min (l'émission du certificat représente l'essentiel) · **Coût :** un équilibreur de charge d'application externe global et une IP statique globale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1477,7 +1477,7 @@ Supprimez ensuite le bucket préparé (la Tâche 6 le liste également) : `gclou
 | `reserve_static_ip` | `true` | Oui | Réserver une IP externe statique pour une configuration prévisible des points de terminaison. Recommandé pour la production. |
 | `static_ip_name` | `""` | **Non** | Nom de l'IP statique réservée. Laissez vide pour la générer automatiquement à partir du préfixe de ressource. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate
@@ -1487,11 +1487,11 @@ reserve_static_ip    = true
 
 **Ce sont les valeurs par défaut d'Immich : le socle s'exécute déjà derrière la passerelle (Gateway)** (tâche 1, étape 4). Par conséquent, les appliquer ne change rien. Utilisez ce lab pour inspecter la passerelle, puis déplacez-la vers votre propre domaine (`application_domains = ["photos.example.com"]`, et après l'apply, un enregistrement `A` pointant vers l'IP de la passerelle) ou, dans *Explore further*, désactivez-la.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Uniquement si vous définissez un domaine : **Update** (attention : `enable_custom_domain` ne gère pas les mises à jour sans risque). Les objets ci-dessous existent déjà à partir du socle : une IP globale `$SERVICE-gateway-ip`, une passerelle (Gateway) `$PREFIX-gateway`, un HTTPRoute `$PREFIX-route`, un `HealthCheckPolicy`, un `GCPBackendPolicy`, et les objets Certificate Manager `$SERVICE-cert-nipio` / `$SERVICE-cert-map`. ~10 minutes, puis jusqu'à une heure pour un nouveau certificat.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1513,21 +1513,21 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'echo $GKE_SERVICE_URL $DOMAIN'  
 
 Une nouvelle passerelle (Gateway) peut retourner `404`/`502` ou refuser le chiffrement TLS pendant 5 à 15 minutes après avoir signalé `PROGRAMMED`, et le certificat prend généralement 10 à 60 minutes. Ne diagnostiquez pas le module pendant cette période. *Vérifié sur `App_GKE`, Groupe 19 ; non rejoué sur Immich.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - **Confirmez qu'il n'y a pas de deuxième porte d'entrée.** `kubectl get svc "$SERVICE" -n "$NS"` affiche `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la passerelle (Gateway) est active, un paramètre `LoadBalancer` est créé en tant que `ClusterIP`, de sorte que rien n'atteint les pods contournant Cloud Armor. `NodePort` n'est pas converti et ses ports de nœud ne se trouvent pas derrière la passerelle — évitez-le avec Cloud Armor.
 - **Désactivez la passerelle (Gateway)** avec `enable_custom_domain = false` : le Service devient un vrai `LoadBalancer` doté de sa propre IP, desservi en HTTP simple. Immich déduit ses liens Web de la requête entrante, mais les **applications mobiles** stockent l'URL du serveur que vous avez saisie — changez l'adresse et chaque téléphone devra être reconfiguré. Décidez de l'adresse avant de connecter les téléphones.
 - **Renommage de l'IP statique (non sécurisé pour les mises à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la passerelle — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat.
 - Définissez `network_tags = ["lab-tag", "nfsserver"]` et confirmez que rien ne change (`kubectl get nodes -o wide` n'affiche aucun nouveau tag, NFS est toujours monté) : les tags sont calculés mais ne sont pas appliqués sur GKE.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Activer ou désactiver la passerelle (Gateway) modifie l'adresse publique. Mettez à jour les enregistrements DNS, les favoris et les applications mobiles en conséquence.
 - Utilisez la forme **avec tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points résout également l'adresse mais n'a pas de certificat.
 - Le téléchargement de vidéos volumineuses passe par l'équilibreur de charge : augmentez `timeout_seconds` (Lab 4) si les transferts échouent sur une liaison lente.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_custom_domain = true
@@ -1543,14 +1543,14 @@ Ce sont les valeurs par défaut du module, la passerelle (Gateway) reste donc ac
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Intégrer une connexion Google, limitée à des utilisateurs ou des groupes nommés, en amont d'Immich.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (`enable_custom_domain = true` du lab 19, ou `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les gardes de la phase de plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1562,13 +1562,13 @@ Ce sont les valeurs par défaut du module, la passerelle (Gateway) reste donc ac
 
 **Ce dont IAP a besoin ici.** La Gateway, que ce module possède par défaut, et un client OAuth personnel. L'e-mail du support appartient à l'écran de consentement de ce client, il n'y a donc pas de champ dédié dans le formulaire.
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services > Écran de consentement OAuth) : configurez-le (type *Internal* si votre projet se trouve dans une organisation, sinon *External*), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services > Identifiants > Créer des identifiants > ID client OAuth), choisissez le type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (avec le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_cdn              = false                      # IAP and CDN are mutually exclusive
@@ -1582,7 +1582,7 @@ iap_oauth_client_secret = "<client-secret>"
 Essayez d'abord **sans** l'ID client ni le secret : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided …"*, et rien n'est modifié. Une liste vide d'utilisateurs et de groupes est également refusée. Renseignez ensuite tous les champs et effectuez un **Update**.
 Environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1594,13 +1594,13 @@ Ouvrez `$URL` dans un navigateur en tant qu'utilisateur autorisé : après la co
 
 *Vérifié sur `App_GKE`, Groupe 20 ; non rejoué sur Immich.*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Le droit de passer l'IAP est accordé au niveau du **projet**, ce qui ouvre également d'autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - IAP protège uniquement le chemin de la **Gateway**. `service_type = "NodePort"` ne se trouve pas derrière l'IAP.
 - Les **applications mobiles** Immich ne peuvent pas finaliser une connexion Google en amont de l'API, ce qui bloque la sauvegarde mobile via IAP. La page de connexion propre d'Immich (et ses paramètres OAuth/OIDC, sous **Administration → Settings**) constitue la méthode habituelle pour contrôler l'accès.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_iap              = false
@@ -1623,7 +1623,7 @@ Supprimez le client OAuth dans la Console si vous n'en avez plus besoin.
 **Vous allez :** lire les variables Redis injectées et voir ce que le script de démarrage d'Immich en fait · voir l'apply refuser `enable_redis = false` · activer Cloud Armor et observer les sondes SQLi/XSS passer du code 200 au code 403.
 **Durée :** 40 min (propagation de la règle Armor ~5-10 min) · **Coût :** une stratégie Cloud Armor (frais mensuels et par règle) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1663,7 +1663,7 @@ Le plan échoue avec l'erreur *« Immich requires Redis (job queue and pub/sub) 
 
 #### Part B — Cloud Armor & CDN {#part-b--cloud-armor--cdn}
 
-##### Step 1 — Configure {#step-1--configure-15}
+##### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_cloud_armor = true
@@ -1671,11 +1671,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = false                  # see below
 ```
 
-##### Step 2 — Apply {#step-2--apply-15}
+##### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (attention : `enable_cloud_armor` ne gère pas les mises à jour sans interruption). La passerelle (Gateway) de référence existe déjà, seule la politique est donc créée et associée. Environ 10 minutes.
 
-##### Step 3 — Verify {#step-3--verify-16}
+##### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1694,19 +1694,19 @@ curl -s -o /dev/null -w "sqli:   %{http_code}\n" "$URL/api/server/ping?id=1%27%2
 
 *Vérifié sur `App_GKE`, Groupe 21 ; non re-exécuté sur Immich.*
 
-##### Explore further {#explore-further-15}
+##### Pour aller plus loin {#explore-further-15}
 
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 - **Importer une photo avec Armor activé.** Les règles WAF gérées n'inspectent les corps de requêtes que partiellement ; si un import légitime ou un appel API se voit refuser avec une erreur `403`, recherchez-la dans les journaux du load balancer (`jsonPayload.enforcedSecurityPolicy`) avant de rejeter la faute sur Immich.
 
-##### Watch out for {#watch-out-for-16}
+##### Points de vigilance {#watch-out-for-16}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de politique — seule la politique propre du module est toujours associée.
 - **La règle basée sur le taux peut bannir un téléphone effectuant sa première sauvegarde.** La sauvegarde automatique mobile d'une grande photothèque envoie de nombreuses requêtes en peu de temps depuis une même adresse IP. Ajoutez ce réseau à `admin_ip_ranges`, ou désactivez Armor pour une bibliothèque personnelle.
 - `enable_cdn` n'active pas la mise en cache sur GKE (la politique de backend de la passerelle ne comporte pas de champ CDN) ; elle force uniquement le chemin de la passerelle. L'API et les miniatures d'Immich étant propres à chaque utilisateur, un CDN en amont présente de toute façon peu d'utilité.
 
-##### Revert {#revert-16}
+##### Rétablir {#revert-16}
 
 ```hcl
 enable_cloud_armor = false
@@ -1720,14 +1720,14 @@ La politique est dissociée et supprimée. La passerelle (Gateway) est conservé
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume de Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1737,7 +1737,7 @@ La politique est dissociée et supprimée. La passerelle (Gateway) est conservé
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **No** | Active Cloud Audit Logs de manière détaillée pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_audit_logging = true
@@ -1748,11 +1748,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1767,17 +1767,17 @@ Si vous avez également demandé VPC-SC, le journal d'apply contient un avertiss
 
 *Vérifié sur `App_GKE`, Groupe 22 ; non re-exécuté sur Immich.*
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Les configurations d'audit sont **à l'échelle du projet** : elles affectent la journalisation (et le coût) pour chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_audit_logging = false
@@ -1917,7 +1917,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 
 ---
 
-### Immich-specific notes for Tasks 3–6 {#immich-specific-notes-for-tasks-36}
+### Notes propres à Immich pour les tâches 3 à 6 {#immich-specific-notes-for-tasks-36}
 
 - **Jour 2 : la bibliothèque se trouve dans la sauvegarde.** L'export nocturne (Lab 17) contient la base de données ainsi que les photos, stockées sur la VM NFS partagée sous `/share/<SERVICE>`. Si les photos ont de l'importance, copiez également une archive en dehors du bucket de sauvegardes, qui accompagne le déploiement ; la suppression de ce déploiement ne supprime pas la VM NFS, mais la suppression de Services_GCP le fait.
 - **Jour 2 : mises à jour.** Modifiez `application_version` (Lab 3) ; le serveur et le module ML sont mis à jour conjointement. Effectuez d'abord un export et ne procédez jamais à un retour arrière vers une version antérieure (downgrade).
@@ -1928,7 +1928,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 - **Dépannage : photos manquantes après un redémarrage.** Vérifiez que `df -h /usr/src/app/upload` dans le pod du serveur indique bien NFS. Le module interdit `enable_nfs = false`, par conséquent une bibliothèque vide signifie généralement que la VM NFS a été remplacée ou que son chemin de partage a changé.
 - **Suppression (Tear down) : les photos survivent au déploiement.** Le répertoire de la bibliothèque sur la VM NFS partagée n'est pas supprimé par l'action **Delete** ; supprimez `/share/<SERVICE>` sur la VM NFS si vous souhaitez l'effacer.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ces éléments ne s'affichent jamais sur le formulaire ; la plateforme les définit. **Dans ce module, la plupart d'entre eux ne sont pas transmis au socle.** Parmi les lignes ci-dessous, seuls les métadonnées `module_*`, `credit_cost`, `require_credit_purchases`, `enable_purge`, `public_access`, `resource_creator_identity`, `impersonation_service_account` et `backup_file` y parviennent. Toutes les autres lignes sont déclarées et validées mais demeurent inertes — y compris `application_display_name`, `application_description`, `database_type`, `container_image_source`, `container_resources`, `container_protocol`, `binauthz_evaluation_mode`, `enable_postgres_extensions`, `postgres_extensions`, `extra_service_ports`, `job_active_deadline_seconds` et `job_execution_wait_timeout`. Les valeurs réelles proviennent de la configuration de l'application Immich (par exemple `POSTGRES_15`, un build personnalisé, l'extension `vector`) ou des valeurs par défaut du socle. Les descriptions ci-dessous correspondent au texte générique du socle.
 

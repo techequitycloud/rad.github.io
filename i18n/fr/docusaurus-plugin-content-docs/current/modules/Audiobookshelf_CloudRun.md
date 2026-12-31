@@ -51,7 +51,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - **RAD n'est pas moins cher qu'un VPS nu en termes d'argent, et n'essaie pas de l'être.** Ce que RAD ajoute pour un prix similaire est une base de données gérée, Secret Manager pour les identifiants, et une surveillance que vous auriez autrement à configurer, patcher et sauvegarder vous-même.
 - **Le temps de l'administrateur est le coût réel qu'un VPS ne montre pas.** Les correctifs de sécurité, les sauvegardes et les mises à niveau de version sur un serveur nu sont un travail que quelqu'un doit continuer à faire ; les services gérés de RAD absorbent cela.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Audiobookshelf s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'intégralité du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un usage occasionnel — révision d'une certification, démonstration, besoin saisonnier — que l'exécution en continu d'Audiobookshelf.
 
@@ -184,7 +184,7 @@ Les logs des conteneurs sont envoyés à Cloud Logging ; les métriques Cloud Ru
 
 ---
 
-## 3. Audiobookshelf Application Behaviour {#3-audiobookshelf-application-behaviour}
+## 3. Comportement de l'application Audiobookshelf {#3-audiobookshelf-application-behaviour}
 
 > **Les derniers changements précédant un plantage peuvent être manquants.** La base de données en direct, avec sa bibliothèque, ses utilisateurs et la progression des écoutes, réside dans un bucket Cloud Storage. De par son format de fichier, elle devrait y enregistrer chaque modification immédiatement, comme le fait Chroma, où huit copies du bucket n'ont rien manqué. Cela n'a pas été mesuré sur cette application. La sauvegarde nocturne récupère toutes les parties de la base de données telles qu'elles se présentaient à un instant donné, puis ouvre et vérifie cette copie (jusqu'à 1 Go de bases de données). Pour un travail que vous ne pouvez pas refaire, utilisez [Audiobookshelf_GKE](Audiobookshelf_GKE.md), qui conserve par défaut la base de données sur son propre disque.
 
@@ -226,7 +226,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -268,7 +268,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -278,7 +278,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Tous les autres inputs suivent le comportement standard d'App_CloudRun.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Inputs clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
@@ -318,7 +318,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 | `initialization_jobs` | `[]` | Pas de job d'initialisation par défaut — Audiobookshelf s'initialise lui-même. Fournissez des jobs uniquement pour des tâches ponctuelles personnalisées. |
 | `cron_jobs` | `[]` | Jobs récurrents déclenchés par Cloud Scheduler. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -337,7 +337,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Obtenues lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

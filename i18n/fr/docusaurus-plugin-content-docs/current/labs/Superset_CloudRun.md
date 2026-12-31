@@ -104,7 +104,7 @@ export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format="value(proj
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Superset (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous disposez de crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -140,7 +140,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond :
 
@@ -193,9 +193,9 @@ code et des scripts du module, et ne sont pas recopiés de cette exécution.*
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter
 > Superset sous son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -203,7 +203,7 @@ code et des scripts du module, et ne sont pas recopiés de cette exécution.*
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -213,7 +213,7 @@ code et des scripts du module, et ne sont pas recopiés de cette exécution.*
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -223,11 +223,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -255,21 +255,21 @@ La nouvelle révision ne devient prête que si le compte dédié peut lire `DB_P
 `SUPERSET_SECRET_KEY` ; connectez-vous une fois de plus pour valider la connexion à la base de données sous ce compte.
 *Vérifié sur `Odoo_CloudRun`, Groupe 2 ; non re-exécuté sur Superset.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$KEY_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte chaque job et le service ; effectuez cette opération
   pendant une période calme. La vider ramène Superset sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -282,14 +282,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre une montée de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -302,7 +302,7 @@ Ce lab utilise `6.1.0`, la version testée que `latest` représente. Vérifiez q
 (**Settings → About**). Si c'est déjà la version 6.1.0, la redéfinir ne change rien : pour observer un build, utilisez
 un tag exact plus récent publié pour l'image. Ne rétrogradez pas vers une version plus ancienne. Effectuez d'abord une sauvegarde (Lab 7).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Superset (lab)"                # free text, safe to change any time
@@ -316,11 +316,11 @@ Registry et la variable `APP_VERSION`. Une modification déclenche une reconstru
 inexistant provoque l'échec du build, et le site en cours d'exécution reste inchangé. Passer à une version plus
 récente peut mettre à niveau la base de données de métadonnées, ce qui ne peut pas être annulé sans sauvegarde.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version exécute Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -345,7 +345,7 @@ base de données de métadonnées PostgreSQL, et non dans le conteneur. La nouve
 (son script fait partie du job), ce qui réapplique `superset db upgrade` — une opération sans effet (no-op) à moins que la nouvelle
 image n'embarque une version plus récente comportant de nouvelles migrations. *Vérifié sur `Odoo_CloudRun`, Groupe 3 ; non re-exécuté sur Superset.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et relancez un apply : cela correspond à `6.1.0`, et l'image construite est étiquetée `6.1.0`. Pour distinguer deux builds d'une même version, lisez le **digest** de l'image à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un changement de version.
@@ -353,18 +353,18 @@ image n'embarque une version plus récente comportant de nouvelles migrations. *
   une sauvegarde (Lab 7) avant tout changement de version : une version plus récente exécute des migrations de schéma sur la
   base de données de métadonnées qu'un retour arrière (rollback) de révision n'annule pas.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche pas d'avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; un changement crée un service, une base de données, des buckets et des secrets flambant neufs, tout en rendant les anciens orphelins ou en les détruisant.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Apache Superset"` et la description par défaut. Laissez `application_version` à `6.1.0`, ou remettez-le à `latest` (la même version) si vous préférez.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Superset, maintenir une deuxième instancia chaude, comprendre pourquoi il ne nécessite pas de
 > processeur (CPU) toujours alloué ici, et déployer en toute sécurité grâce au découpage du trafic.
@@ -374,7 +374,7 @@ répartir le trafic entre les révisions · découvrir la configuration du build
 **Durée :** 30 à 40 min · **Coût :** oui — la configuration de base maintient déjà une instance chaude ; une instance plus
 grande et une seconde instance chaude s'y ajoutent tant qu'elles existent · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -397,7 +397,7 @@ grande et une seconde instance chaude s'y ajoutent tant qu'elles existent · **P
 | `service_annotations` | `{}` | Yes | Annotations personnalisées de style Kubernetes appliquées à la ressource de service Cloud Run. (par ex., &#123; "run.googleapis.com/cloudsql-instances" = "project:region:instance" }) |
 | `service_labels` | `{}` | Yes | Libellés personnalisés appliqués spécifiquement à la ressource du service Cloud Run (par ex. &#123; category = "analytics", tier = "frontend" }). |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 container_resources = { cpu_limit = "4000m", memory_limit = "4Gi" }  # 4 Gunicorn workers x 20 threads
@@ -410,11 +410,11 @@ service_annotations = { "lab/owner" = "<your-email>" }
 
 `cpu_always_allocated` a pour valeur par défaut `false`, le CPU est donc basé sur les requêtes. Avec les paramètres par défaut, cela suffit : le conteneur exécute uniquement Gunicorn, sans travail entre les requêtes. Avec Redis activé (Lab 21), le conteneur exécute également un worker Celery, et ce worker dispose du CPU uniquement lorsque l'instance répond aux requêtes, sauf si vous définissez `cpu_always_allocated = true`. L'instance chaude (warm) existe pour éviter le démarrage de 30 à 60 s de Superset, et non pour maintenir un travail en arrière-plan en cours d'exécution.
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -432,7 +432,7 @@ depuis le code de ce module.*
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec une balise stable pour chacune :
 
@@ -460,7 +460,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 - Avec plus d'une instance et sans Redis, chaque instance conserve son propre cache en mémoire, de sorte qu'un graphique peut afficher un résultat mis en cache sur une instance et un résultat frais sur une autre. Le Lab 21 déplace le cache vers Redis.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - Le module présente 2 vCPU / 2 GiB comme le minimum confortable de Superset ; descendre en dessous n'a pas été
   mesuré et risque d'entraîner l'échec de la sonde de démarrage de 180 s de la révision.
@@ -473,7 +473,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du Lab 14 ; revenir à 0
   le supprime, et chaque démarrage à froid coûte alors les 30 à 60 s de démarrage de Superset.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 container_resources = { cpu_limit = "2000m", memory_limit = "2Gi" }
@@ -489,7 +489,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et revient à 
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Superset et exiger une
 > connexion Google avant que quiconque n'affiche la page de connexion de Superset.
@@ -497,7 +497,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et revient à 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -507,7 +507,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et revient à 
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés à accéder à l'application via IAP. S'applique uniquement lorsque enable_iap est défini à true. Utilisez le format 'user:email@example.com'. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés à accéder à l'application via IAP. S'applique uniquement lorsque enable_iap est défini à true. Utilisez le format 'group:name@example.com'. (par ex., ['group:analytics@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -516,11 +516,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -531,7 +531,7 @@ curl -s "$SERVICE_URL/health" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/login/` renvoie 200. *Vérifié sur `Odoo_CloudRun`, Groupe 5 ; non réexécuté sur Superset.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -554,7 +554,7 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/log
   met sur liste blanche une adresse d'égresse fixe (voir le `nat_static_ip_count` de Services_GCP). Vérifiez que le service
   renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic entrant interne ;
   page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; page 404 propre à Superset =
@@ -564,7 +564,7 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/log
   La protection IAP au moment du plan a été vérifiée sur `Odoo_CloudRun` (Groupe 5) ; une connexion IAP complète n'y a pas
   été exécutée (pas de marque OAuth), ni sur Superset.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -578,14 +578,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -595,7 +595,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager. Configure une notification Pub/Sub pour alerter lorsqu'une rotation est requise. Spécifiée sous forme de durée en secondes avec un suffixe 's'. Définissez à null pour désactiver les notifications de rotation. (par ex., '2592000s' pour 30 jours) |
 | `secret_propagation_delay` | `30` | Oui | Temps en secondes à attendre après la création ou la mise à jour d'un secret avant de poursuivre les opérations dépendantes. Permet à la réplication globale de Secret Manager de se terminer avant que l'application n'essaie de lire la valeur du secret. Plage valide : 0–300. (par ex., 30) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -617,11 +617,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -642,13 +642,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`. Superset ignore les variables `LAB_*` et `API_KEY` ; elles servent uniquement à démontrer la transmission. *Vérifié sur `Odoo_CloudRun`, Groupe 6 ; non réexécuté sur Superset.* La conversion des identifiants en secret a été vérifiée sur `App_CloudRun`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -661,13 +661,13 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
   variables d'environnement arbitraires. Par conséquent, la plupart des options de Superset ne peuvent pas être modifiées ici ; elles nécessitent une modification de
   ce fichier et un nouveau build.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de la base de données de métadonnées de Superset, en effectuer une à la demande et comprendre ce qu'une restauration lit.
 
@@ -677,7 +677,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 La base de données sauvegardée ici est la base de données de **métadonnées** de Superset — utilisateurs, rôles, tableaux de bord, graphiques, requêtes enregistrées et définitions de connexion. Les données contenues dans les bases de données que vous connectez à Superset
 n'en font pas partie.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -688,7 +688,7 @@ n'en font pas partie.
 | `backup_file` | `"backup.sql"` | **Non** | Nom du fichier de sauvegarde à restaurer, dans le bucket de sauvegardes de ce déploiement (gs://gcs-&lt;service>-backups/). Un nom de fichier simple, pas une URI gs:// : le module construit l'URI lui-même. Téléchargez le fichier dans ce bucket avant d'activer l'import. Utilisé uniquement lorsque enable_backup_import est à true (ex. : 'backup.sql', '2024-01-15-dump.sql.gz'). |
 | `backup_format` | `"sql"` | Oui | Format du fichier de sauvegarde à importer (ex. 'sql', 'gz', 'tar'). |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
@@ -697,11 +697,11 @@ backup_retention_days = 21
 
 Laissez `enable_backup_import = false` pour cette étape — il n'y a pas encore de fichier à importer.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # Schedule and retention
@@ -715,12 +715,12 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau planning, une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives dans `backups/` plus anciennes que cela et conserve les trois plus récentes), ainsi qu'un nouveau fichier dump dans le bucket de sauvegardes après l'export. *Vérifié sur `Odoo_CloudRun`, Groupe 7 ; non re-exécuté sur Superset.* L'export à la demande et l'import n'ont pas été exécutés là-bas ni sur Superset.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Effectuez donc un second déploiement avec d'autres `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom du fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - `backup_file` est un nom de fichier, pas un URI, et ce module le transmet bien. Un nom incorrect fait échouer le job d'importation, et l'apply avec lui.
@@ -728,7 +728,7 @@ Attendez-vous au nouveau planning, une règle de cycle de vie unique qui supprim
 - Un dump provenant d'une version de Superset plus ancienne n'est migré que lorsque `app-init` exécute `superset db upgrade`, ce qui se produit lors de la prochaine **Mise à jour** (Update), et non lors d'un simple redémarrage.
 - Un import qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données et le secret ont divergé (voir le Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -738,14 +738,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -758,7 +758,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | see `variables.tf` | **No** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. Utilisé uniquement lorsque enable_cloud_deploy est à true. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -777,11 +777,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -803,31 +803,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur (trigger) dont le nom contient votre tenant et le nom de votre application, ainsi qu'un nouveau build (et réplica) pour chaque push vers la branche. *Autorisation binaire vérifiée sur `Odoo_CloudRun`, Groupe 8 ; la CI/CD nécessite un dépôt GitHub externe et n'a pas été exécutée là-bas ni sur Superset.* Un dépôt que vous connectez doit contenir un Dockerfile qui construit Superset de la même manière que le fait ce module (pilote, `superset_config.py`, point d'entrée), faute de quoi l'image poussée ne démarrera pas.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Barrière de sécurité.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont s'exécuté dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le propre bucket `gcs-$SERVICE-data` du module, que Superset n'utilise pas par ailleurs.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -838,7 +838,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `nfs_instance_name` | `""` | **No** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour découvrir automatiquement une instance gérée par Services_GCP. |
 | `nfs_instance_base_name` | `"app-nfs"` | Yes | Nom de base pour la VM GCE NFS intégrée (inline) créée lorsqu'aucun serveur NFS existant n'est trouvé. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts où le second dépend du premier, de sorte qu'un mauvais ordre échoue bruyamment :
 
@@ -855,11 +855,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -872,17 +872,17 @@ Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE
 
 Les scripts s'exécutent sur la base de données de **métadonnées** de Superset. Ajouter vos propres tables n'a pas de conséquence, mais n'altérez jamais les propres tables de Superset : `superset db upgrade` est propriétaire de ce schéma.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
@@ -892,14 +892,14 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; fait
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Superset derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · joindre Superset sur un nom d'hôte automatique `nip.io` · prouver que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transmission globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -911,7 +911,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; fait
 | `delete_untagged_images` | `true` | Oui | Si défini sur true, supprime automatiquement les images de conteneur sans tag du dépôt Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc aucun effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 | `image_retention_days` | `30` | Yes | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définir à 0 pour désactiver la suppression basée sur l'âge. (ex. : 30)  REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage ; cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de Services_GCP, soit 30. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -920,13 +920,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -949,7 +949,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/health"                  
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE et un bannissement basé sur le taux, et les deux URLs de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun`, Groupe 10 ; non re-exécuté sur Superset.* (XSS/SQLi 403 via le nom d'hôte `nip.io` ; `run.app` 404 par conception).
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `superset.<your-domain>` pointant vers `LB_IP`, puis configurez
   `application_domains = ["superset.<your-domain>"]`. Surveillez le certificat avec
@@ -960,7 +960,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
   exécutez `curl -sI "https://$LB_HOST/<static-path>" | grep -i -E "age|cache"` sur des requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -968,7 +968,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `T
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -982,14 +982,14 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et un point de montage GCS Fuse, et prouver la durabilité du contenu de Superset.
 
 **Vous allez :** ajouter un bucket et activer le versionnement pour le bucket `data` du module · monter un bucket avec GCS Fuse · créer un tableau de bord et prouver qu'il survit à une nouvelle révision.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1001,7 +1001,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 | `manage_storage_kms_iam` | `false` | **Non** | Si défini sur true, crée un trousseau de clés KMS CMEK et une clé de chiffrement de stockage, et active le chiffrement CMEK sur tous les buckets de stockage. |
 | `enable_artifact_registry_cmek` | `false` | **Non** | Si défini sur true, crée une clé KMS Artifact Registry et accorde à l'identité de service Artifact Registry le rôle de chiffreur/déchiffreur. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1017,11 +1017,11 @@ gcs_volumes = [
 
 Superset n'a pas de point de montage par défaut, il n'y a donc rien à reformuler dans `gcs_volumes`. Il ne lit également jamais le point de montage : cette étape illustre le câblage, et non une fonctionnalité de Superset.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media`, active le versionnement pour `data` et déploie une nouvelle révision avec le volume. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="table(name,versioning_enabled)" | grep "$SERVICE"
@@ -1039,17 +1039,17 @@ gcloud run services update "$SERVICE" --project="$PROJECT" --region="$REGION" \
 
 Rechargez la page **Dashboards** : le tableau de bord est toujours répertorié. Superset conserve les tableaux de bord, les graphiques, les utilisateurs et les requêtes enregistrées dans la base de données de métadonnées PostgreSQL, et non sur le disque du conteneur, de sorte qu'ils survivent aux nouvelles révisions et au remplacement des instances. (La **Mise à jour** suivante supprime à nouveau la variable `LAB_RESTART` ; cela est sans conséquence.) *Vérifié sur `Odoo_CloudRun`, Groupe 11 ; non réexécuté sur Superset.* (les buckets et le volume GCS). L'affirmation concernant la durabilité de Superset est déduite du code du module, qui ne monte aucun volume persistant et pointe toutes les métadonnées vers Cloud SQL — *non mesuré sur Superset*.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La suppression d'une entrée de `storage_buckets` (y compris la valeur par défaut `data`) supprime ce bucket ainsi que son contenu (la valeur par défaut de `force_destroy` est true). Superset n'utilise pas `data`, mais le Lab 9 le fait.
 - `enable_nfs = true` monte le partage NFS partagé sur `nfs_mount_path` ; Superset n'y écrit rien. Ne l'activez que si vous avez besoin du Redis co-hébergé du serveur NFS sans qu'il soit détectable (Lab 21).
 - Le cache par instance de Superset (sans Redis) réside en mémoire et est perdu à chaque redémarrage ; cela est attendu et sans conséquence.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1061,14 +1061,14 @@ Supprimez le tableau de bord du lab dans Superset si vous n'en voulez pas.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver et utiliser l'identité de base de données de l'application, l'exposer sous les noms attendus par une application et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
 **Vous allez :** confirmer quelles variables nomment réellement la base de données · ajouter des alias de variables d'environnement et les comparer avec `DB_HOST` · activer la rotation automatique des mots de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1080,7 +1080,7 @@ Supprimez le tableau de bord du lab dans Superset si vous n'en voulez pas.
 | `rotation_propagation_delay_sec` | `90` | Oui | Nombre de secondes à attendre après un événement de rotation de mot de passe de base de données avant de redémarrer le service Cloud Run (ex. 90). |
 | `initialization_jobs` | `[]` | Oui | Liste des jobs Cloud Run exécutés une seule fois pendant ou après le déploiement pour initialiser Superset. Utilisations courantes : migrations de bases de données (superset db upgrade), initialisation de Superset (superset init) et création d'un utilisateur administrateur. |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 db_host_env_var_name     = "MYAPP_DB_HOST"
@@ -1093,11 +1093,11 @@ enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute les alias (nouvelle révision), le job de rotation, le service de répartition (dispatcher), le déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 # Aliases next to the canonical variables
@@ -1121,18 +1121,18 @@ Attendez `=== Rotation complete. New=… Old=… ===` et une nouvelle version `E
 
 La rotation s'exécute également selon sa propre planification : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `application_database_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `DB_NAME` reste inchangé. Un bloc de validation sur une variable ne prouve pas qu'elle est consommée par un composant.
 - `database_type = "NONE"` : soumettez-la alors que `enable_cloudsql_volume` est toujours `true` et lisez l'erreur du plan. **N'allez pas plus loin sur Superset** : il ne peut pas fonctionner sans sa base de données de métadonnées, et `db-init` et `app-init` échoueraient face à une base de données qui n'existe plus.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt la connexion s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données conserve l'ancien mot de passe. Pour corriger ce problème, réexécutez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - **Ne modifiez pas `database_type` sur un déploiement en cours d'exécution.** Le formulaire l'autorise, mais l'image de Superset n'emporte que le pilote PostgreSQL et son point d'entrée (entrypoint) ne construit que des URI `postgresql+psycopg2://`. Par conséquent, tout autre moteur (ou son absence) rendrait le démarrage impossible.
 - Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à la nouvelle tentative sans SSL de psql, et non à une défaillance TLS — corrigez les identifiants.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Remettez les six champs `*_env_var_name` à `""` et `enable_auto_password_rotation = false`, puis appliquez. Le job de rotation, le répartiteur (dispatcher), le déclencheur (trigger) et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
@@ -1163,7 +1163,7 @@ Il convient de mentionner deux autres paramètres de ce tableau : `application_d
 
 ---
 
-### Lab 13 — Cron Jobs, Additional Services & Sidecars (Group 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
+### Lab 13 — Tâches cron, services additionnels et sidecars (Groupe 13) {#lab-13--cron-jobs-additional-services--sidecars-group-13}
 
 > **Objectif :** exécuter des tâches planifiées parallèlement à Superset à l'aide d'un Cloud Run Job déclenché par Cloud Scheduler.
 
@@ -1172,13 +1172,13 @@ Il convient de mentionner deux autres paramètres de ce tableau : `application_d
 
 **Seul `cron_jobs` figure sur le formulaire de ce module.** Les services frères du socle (`additional_services`) et les sidecars intégrés à la révision (`additional_containers`) sont déclarés dans ce wrapper mais ne sont jamais transmis au socle (Annexe), de sorte que leur configuration n'a aucun effet. Cela inclut la suggestion de la description de `additional_services` concernant les workers Celery ou les planificateurs beat : il n'y a aucun moyen d'en ajouter un en tant que service à part entière via ce module. Pour les requêtes asynchrones, aucun n'est nécessaire : avec Redis activé, chaque conteneur exécute son propre worker (Lab 21).
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `cron_jobs` | `[]` | Oui | Liste de tâches récurrentes planifiées déployées sous forme de Cloud Run jobs déclenchés par Cloud Scheduler. Utile pour le préchauffage du cache Superset, la génération de rapports ou les tâches de nettoyage. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 cron_jobs = [{
@@ -1193,11 +1193,11 @@ cron_jobs = [{
 
 Collez le véritable `$SERVICE_URL` à la place de `<your-service-url>`. Le job s'exécute en tant que Cloud Run Job indépendant, et non à l'intérieur de Superset, de sorte qu'il accède à Superset via son URL publique comme n'importe quel autre client.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Update**. Crée le job et son déclencheur de planification ; le service lui-même n'est pas modifié (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 gcloud scheduler jobs describe "$SERVICE-health-ping-trigger" --project="$PROJECT" --location="$REGION" \
@@ -1209,18 +1209,18 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 *Les cron jobs planifiés ont été vérifiés sur `Odoo_CloudRun`, Groupe 13 ; non rejoués sur Superset.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur le cron job et confirmez que l'état du planificateur devient `PAUSED` tandis que le job reste exécutable manuellement.
 - Un cron job peut exécuter l'interface en ligne de commande (CLI) de Superset en laissant `image` vide (l'image de Superset) — mais le job contourne le point d'entrée de l'image, il n'a donc pas de `SQLALCHEMY_DATABASE_URI` à moins que votre commande ne le construise de la même manière que le fait `Superset_Common/scripts/app-init.sh`. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Dans les chaînes HCL, `%{` initie une directive de modèle — échappez-la sous la forme `%%{`.
 - Les jobs d'initialisation (exécutés une fois par apply, avant le service) se trouvent dans le Groupe 12 — voir le Lab 12. Les cron jobs s'exécutent ici selon un calendrier et ne bloquent jamais l'apply.
 - Un test de santé (health ping) provenant d'un cron job compte comme une requête : sur un service à mise à l'échelle à zéro (scale-to-zero), il réveillerait une instance. La configuration de base maintient de toute façon une instance chaude.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 cron_jobs = []
@@ -1230,7 +1230,7 @@ Le job et son déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de Superset à son temps de démarrage, configurer un test de disponibilité (uptime check) qui vous alerte par bpeep (pager), et ajouter votre propre alerte de métrique.
 
@@ -1239,7 +1239,7 @@ Le job et son déclencheur sont supprimés.
 **Quels champs de sonde sont actifs.** Quatre champs de sonde apparaissent dans ce groupe. Seuls `startup_probe` et `liveness_probe` atteignent la révision : ils transitent par la configuration de Superset, et le socle récupère ses sondes à partir de celle-ci. `startup_probe_config` et `health_check_config` sont également transmis au socle, mais celui-ci les ignore au profit des valeurs de la configuration — les modifier ne change donc rien. Les valeurs par défaut actives sondent `/health` via HTTP : démarrage après 60 s, toutes les 10 s, 12 échecs autorisés (environ 180 s de budget de démarrage) ; vivacité après 30 s, toutes les 30 s, 3 échecs autorisés.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité ; une instance toujours active est requise — voir ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1250,7 +1250,7 @@ Le job et son déclencheur sont supprimés.
 | `liveness_probe` | voir `variables.tf` | Oui | Configuration de la sonde de vivacité (liveness) Cloud Run pour Superset. Exemple : &#123; enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 30, timeout_seconds = 5, period_seconds = 30, failure_threshold = 3 }. |
 | `startup_probe` | voir `variables.tf` | Oui | Configuration de la sonde de démarrage (startup) Cloud Run pour Superset. Superset nécessite un temps de démarrage plus long. Exemple : &#123; enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 60, timeout_seconds = 5, period_seconds = 10, failure_threshold = 12 }. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1271,12 +1271,12 @@ liveness_probe = {
 
 `min_instance_count = 1` constitue déjà la référence (baseline).
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte,
 et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1293,7 +1293,7 @@ le Lab 10 est appliqué) ; une règle `$SERVICE-superset-request-volume`. Dans l
 *Vérifié sur `Odoo_CloudRun`, Groupe 14 ; non re-exécuté sur Superset.* Les sondes `/health` elles-mêmes ont fait passer la référence Superset du 18-08-2026 à une
 révision saine.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est voulu — un
   test ciblant un service passant à zéro instance signalera soit qu'il est hors service pendant son sommeil, soit le maintiendra chaud
@@ -1303,7 +1303,7 @@ révision saine.
   `failure_threshold = 18`) et observez le changement de `startupProbe`. *Inertie lue dans le code
   du socle ; non re-exécuté sur Superset.*
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
   qu'un test externe échouerait indéfiniment alors que le service est sain.
@@ -1315,7 +1315,7 @@ révision saine.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/health" }
@@ -1328,7 +1328,7 @@ liveness_probe = {
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** déplacer les caches de Superset vers Redis, démarrer le worker pour les requêtes asynchrones, voir exactement quels paramètres Redis Superset lit, et voir comment plusieurs sites partagent le Redis du tenant.
 
@@ -1356,7 +1356,7 @@ des caches et des files d'attente distincts. Sur un serveur de fichiers ne dispo
 utilise les bases de données 0 et 1 ; deux sites sur le même serveur les partageraient alors, veillez donc à attribuer au deuxième
 son propre serveur Redis. *Ces informations sont déduites du code ; elles n'ont pas été mesurées sur Superset.*
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1365,7 +1365,7 @@ son propre serveur Redis. *Ces informations sont déduites du code ; elles n'ont
 | `redis_port` | `6379` | Oui | Port TCP sur lequel le serveur Redis est à l'écoute (par exemple, 6379). |
 | `redis_auth` | `""` | Yes | Mot de passe d'authentification du serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Définir une valeur MODIFIE également ce que le socle injecte : tant qu'il est vide, le socle injecte REDIS_URL (redis://host:port) ; dès qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et CESSE d'injecter REDIS_URL, de sorte que le mot de passe n'est jamais placé dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1375,13 +1375,13 @@ redis_port   = 6379
 redis_auth   = ""      # only for a Redis of your own — see below
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Une nouvelle révision avec les variables Redis (~2 à 3 min). Le plan échoue si `redis_host` est
 vide, qu'aucun serveur NFS ne peut être découvert et que `enable_nfs` est désactivé — il n'y aurait alors aucun hôte
 de repli.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 Lisez les variables avant et après :
 
@@ -1395,14 +1395,14 @@ Attendez `REDIS_HOST` = l'IP de la machine virtuelle NFS, `REDIS_PORT = 6379`, `
 
 **À quoi sert `redis_auth`.** Il s'agit du mot de passe d'un serveur Redis personnel (`redis_host`). Sa définition amène le socle à injecter `REDIS_AUTH` sous forme de secret et à cesser d'injecter `REDIS_URL` (vérifié sur `App_CloudRun`, preuve). La configuration de Superset intègre `REDIS_AUTH` dans sa connexion à `REDIS_HOST:REDIS_PORT`. Pour le Redis partagé du tenant, laissez `redis_auth` vide : le socle fournit lui-même ce mot de passe. *Lu depuis le code ; non exécuté sur Superset.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - **Exécuter une requête de manière asynchrone.** Dans Superset, modifiez la connexion à la base de données et activez **Asynchronous query execution** (Exécution de requêtes asynchrones). Exécutez une requête dans SQL Lab, puis recherchez le worker dans les journaux : `gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION" --limit=100`.
   Le script de démarrage affiche `Starting the Celery worker`. *Lu depuis le code ; non exécuté sur Superset.*
 - Avec Redis activé, le même graphique ouvert sur deux instances (Lab 4, `min_instance_count = 2`) est servi à partir d'un cache partagé unique au lieu de deux caches privés.
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application qui ne peut pas se connecter tandis que le déploiement réussit.
 - Redis à lui seul ne rend pas une requête asynchrone. L'option **Asynchronous query execution** (Exécution de requêtes asynchrones) doit également être activée pour la connexion à la base de données dans Superset.
@@ -1410,7 +1410,7 @@ Attendez `REDIS_HOST` = l'IP de la machine virtuelle NFS, `REDIS_PORT = 6379`, `
 - Les alertes et les rapports restent indisponibles lorsque Redis est activé : l'image ne comporte pas de navigateur et aucun processus beat n'est présent.
 - Le cache conserve les résultats de requêtes provenant des bases de données que vous connectez. Sur le Redis partagé du tenant, toute autre application du tenant peut les lire ; utilisez un Redis dédié (`redis_host`) pour les données sensibles.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1424,14 +1424,14 @@ Désactivez d'abord **Asynchronous query execution** (Exécution de requêtes as
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1441,7 +1441,7 @@ Désactivez d'abord **Asynchronous query execution** (Exécution de requêtes as
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager de VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active Cloud Audit Logs (journaux d'audit Cloud) détaillés pour tous les services GCP pris en charge dans le projet. Recommandé pour les environnements sensibles en matière de conformité. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1452,11 +1452,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1477,18 +1477,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 22 ; non re-exécuté sur Superset.* (VPC-SC en mode simulation (dry-run) et journalisation d'audit).
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1617,7 +1617,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Plusieurs sites Superset dans un même tenant** utilisent chacun leurs propres bases de données sur le Redis partagé (Lab 21).
 - **Suppression (tear-down).** La destruction du déploiement supprime la base de données de métadonnées ainsi que l'ensemble des tableaux de bord, graphiques et requêtes enregistrées. Exportez d'abord ce dont vous avez besoin (`$SERVICE-db-export`, ou l'exportation de tableaux de bord propre à Superset), et copiez le bucket de sauvegardes si vous souhaitez conserver les dumps : `gcloud storage cp -r "gs://gcs-$SERVICE-backups" ./superset-backups`.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

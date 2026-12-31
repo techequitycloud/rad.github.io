@@ -346,7 +346,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Loki sur Cloud Run](../labs/Loki_CloudRun.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.
 - [Loki sur GKE Autopilot](Loki_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

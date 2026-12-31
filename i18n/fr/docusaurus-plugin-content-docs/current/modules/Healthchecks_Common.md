@@ -24,7 +24,7 @@ consultez les guides des plateformes ([Healthchecks_GKE](Healthchecks_GKE.md),
 
 ---
 
-## 1. What this layer provides {#1-what-this-layer-provides}
+## 1. Ce que fournit cette couche {#1-what-this-layer-provides}
 
 | Domaine | Fourni par Healthchecks_Common | Où cela apparaît |
 |---|---|---|
@@ -71,7 +71,7 @@ partagé de secrets et de Workload Identity.
 
 ---
 
-## 3. Database engine and bootstrap {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
 Healthchecks nécessite **PostgreSQL 15** ; le moteur est figé et la variable
 d'environnement `DB` est explicitement définie sur `"postgres"`. Sinon, l'image amont
@@ -144,7 +144,7 @@ amont `docker/Dockerfile` et `docker/uwsgi.ini`
 
 ---
 
-## 5. Core application settings {#5-core-application-settings}
+## 5. Paramètres principaux de l'application {#5-core-application-settings}
 
 `Healthchecks_Common` établit l'environnement de base pour que l'application
 démarre correctement et en toute sécurité lors du premier lancement :

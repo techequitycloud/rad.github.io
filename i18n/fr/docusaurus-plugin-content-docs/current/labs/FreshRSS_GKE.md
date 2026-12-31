@@ -67,7 +67,7 @@ Ce lab a été élaboré à partir de tests du code de socle (Foundation) partag
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attacher un WAF Cloud Armor qui bloque les injections SQL/XSS et limite le taux de requêtes, et observer ce que `enable_cdn` fait et ne fait pas | 35 min | Oui (règle Armor, équilibreur de charge) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'audit des logs du projet ; analyser un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -76,7 +76,7 @@ Ce lab a été élaboré à partir de tests du code de socle (Foundation) partag
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution et prouver que chaque modification a pris effet en relisant l'objet déployé.
 - Exploiter, observer, dépannner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, le serveur NFS, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -109,7 +109,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX"
 
 Deux autres proviennent du déploiement en cours et sont définies dans la tâche 1 : `HOST` (le nom de la `nip.io` de la Gateway) et `URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Sécurité des mises à jour.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées propres au module. Un champ marqué comme update-safe peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce drapeau affiche un avertissement avant la modification, car celle-ci peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non marqués sont en lecture seule — c'est la protection de la plateforme pour un déploiement de production, pas un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -120,7 +120,7 @@ Deux autres proviennent du déploiement en cours et sont définies dans la tâch
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer ; il est donc traité ici plutôt que dans un lab dédié.
 
@@ -160,7 +160,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex. 'us-central1'). Utilisée comme solution de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex. prod, dev, t1) — la limite supérieure est fixée par la limite de 30 caractères des ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé via l'équilibreur de charge.** `/i/` est le chemin de la sonde de vivacité et le chemin de la vérification de santé de la Gateway :
 
@@ -209,23 +209,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'imputation des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent à un espace de noms, un Deployment et un bucket **déjà existants**.
 **Temps :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Destinataires des e-mails d'alerte Cloud Monitoring. Une liste non vide active également la surveillance : un canal de notification par e-mail par adresse, des alertes d'utilisation du CPU et de la mémoire, ainsi qu'un tableau de bord GKE. Ne confère aucun accès IAM. |
 | `resource_labels` | `{}` | Oui | Libellés sous forme de paires clé-valeur appliqués à toutes les ressources créées par ce module. À utiliser pour appliquer les politiques organisationnelles de étiquetage telles que le centre de coûts, l'environnement ou l'équipe propriétaire (ex. &#123; environment = "dev", team = "platform" }). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -235,11 +235,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les buckets. Rien n'est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -259,17 +259,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `FreshRSS - GKE Dashboard (…)` (nommé d'après `application_display_name`, Lab 3). Google envoie un e-mail de vérification aux nouvelles adresses de notification. *Libellés, canaux et alertes par défaut vérifiés sur `App_GKE` ; non réexécutés sur FreshRSS.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/i/" >/dev/null; done`) pour voir les graphiques de CPU bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement à l'envoi d'alertes. L'accès à l'application est contrôlé par IAP (Lab 20) et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -280,16 +280,16 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, épingler une version de FreshRSS et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils apparaissent · épingler `application_version` et observer un redéploiement consécutif à un rebuild · comprendre pourquoi `application_name` est fixe.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `application_name` | `"freshrss"` | **Non** | Identifiant interne de l'application. Utilisé comme nom de base pour le déploiement Kubernetes, le dépôt Artifact Registry et les secrets Secret Manager. Doit être en minuscules, commencer par une lettre et ne contenir aucun espace (ex. 'freshrss', 'freshrss-prod'). |
 | `application_display_name` | `"FreshRSS"` | Oui | Nom lisible par l'homme pour l'application. Affiché dans l'interface de la plateforme et les tableaux de bord de surveillance (ex. 'FreshRSS', 'FreshRSS Production'). |
@@ -306,7 +306,7 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
   utilisez un tag `freshrss/freshrss`.
 - `application_name` (`freshrss`) est la base de chaque nom de ressource et du nom du conteneur.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "FreshRSS (lab)"
@@ -314,13 +314,13 @@ application_description  = "FreshRSS feed reader - lab"
 application_version      = "<an exact freshrss/freshrss tag, e.g. 1.31.1>"
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Un changement de version déclenche un build Cloud Build et remplace le pod (Recreate : une courte
 interruption). Au prochain démarrage, FreshRSS trouve `config.php` et applique ses propres migrations de schéma
 si la nouvelle version en comporte. ~8–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "FreshRSS (lab)"
@@ -331,17 +331,17 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- cat /var/www/FreshRSS/data/applied_migr
 
 *Montée de version, build et déploiement vérifiés sur `App_GKE` ; un changement de version de FreshRSS n'a pas été testé.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Trouvez `FRESHRSS_VERSION` parmi les arguments de build dans le journal de l'historique récent **Cloud Build → History**.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans chaque nom de ressource ; un changement crée un nouvel espace de noms, une nouvelle base de données et de nouveaux buckets, et supprime les anciens — y compris la base de données.
 - Passer à une version de FreshRSS plus ancienne que celle qui a migré la base de données en dernier n'est pas pris en charge par FreshRSS.
 - Un tag qui n'existe pas fait échouer l'étape `FROM` dans Cloud Build ; le pod conserve l'image précédente.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "FreshRSS"
@@ -350,7 +350,7 @@ application_description  = "FreshRSS wiki on GKE Autopilot"
 
 Laissez `application_version` sur la version vers laquelle vous avez migré.
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Dimensionner le pod FreshRSS, comprendre pourquoi il reste à un réplica et apprendre quels paramètres d'exécution prennent effet ou non.
 
@@ -450,14 +450,14 @@ upload_max_filesize = "64M"
 post_max_size       = "64M"
 ```
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre de manière sécurisée la configuration et les secrets au pod — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair d'apparence sensible automatiquement déplacées hors de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter comme variable d'environnement · ajouter des variables d'environnement en clair · observer une valeur nommée comme un jeton devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -467,7 +467,7 @@ post_max_size       = "64M"
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de notification de rotation sur les secrets gérés par le module (le suffixe `s` est obligatoire). Publie une notification ; ne fait aucune rotation par elle-même — voir le lab 16 pour la rotation réelle des mots de passe de base de données. |
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création ou la mise à jour d'un secret avant l'exécution des étapes dépendantes. |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -496,11 +496,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (rolling). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -524,19 +524,19 @@ gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotatio
 
 Un pod qui est `2/2 Running` constitue ici une preuve en soi : un `secretKeyRef` impossible à résoudre empêche un pod de démarrer. *Les variables en clair, sentinelles et adossées à des secrets ont été vérifiées sur `App_GKE` ; l'effet `CRON_MIN` repose sur le point d'entrée de l'image en amont qui écrit le planning cron au démarrage, ce qui n'a pas été testé ici — le contrôle `crontab` ci-dessus constitue la preuve.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes effectue une rotation toutes les **120 s** environ, donc en 1 à 2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus **en cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double souligné (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait aucune rotation — il programme uniquement des notifications.
 - Les variables d'installation `FRESHRSS_*` ne modifient rien sur un déploiement en cours d'exécution : l'installateur a déjà exécuté et `config.php` existe.
 - Les valeurs ayant subi une rotation atteignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -548,14 +548,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend & Cluster (Group 6) {#lab-6--gke-backend--cluster-group-6}
+### Lab 6 — Backend GKE et cluster (Groupe 6) {#lab-6--gke-backend--cluster-group-6}
 
 > **Objectif :** isoler l'espace de noms FreshRSS à l'aide d'une NetworkPolicy sans interrompre la récupération des flux, et affiner les délais d'arrêt et de déploiement, tout en maintenant le chemin du répartiteur de charge opérationnel.
 
 **Vous allez :** activer la segmentation réseau ; prouver que FreshRSS joint toujours Cloud SQL et Internet en HTTPS ; voir quels flux la politique bloquerait ; ajuster la période de grâce et le délai d'expiration du déploiement.
 **Durée :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** Multi-Cluster Services nécessite un fleet enregistré ; le service mesh nécessite Cloud Service Mesh — tous deux facultatifs et non requis pour ce lab.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -574,7 +574,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 **Ce que la politique autorise.** Avec `enable_network_segmentation = true`, la NetworkPolicy
 du module refuse tout ce qui n'est pas répertorié : le trafic entrant provenant des plages du répartiteur de charge et des sondes de santé de Google ainsi que de l'intérieur de l'espace de noms ; le trafic sortant vers le DNS, **le TCP 443 vers n'importe quelle adresse**, le serveur de métadonnées, la boucle locale (loopback) du proxy Cloud SQL, l'IP privée de l'instance et le serveur NFS. Les flux servis en **`http://` en clair** (port 80) ou sur un port inhabituel ne sont par conséquent plus récupérés — FreshRSS les indique comme défaillants alors que les sites fonctionnent correctement. *Lu depuis `App_GKE/network_policy.tf` ; l'effet FreshRSS n'a pas été testé.*
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 enable_network_segmentation      = true    # default-deny with explicit allow rules
@@ -582,11 +582,11 @@ termination_grace_period_seconds = 60      # let in-flight requests finish
 deployment_timeout               = 2400    # first boots and big images take time
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Crée une NetworkPolicy ; le modèle de pod change (période de grâce), FreshRSS redémarre donc (Recreate). 5–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"
@@ -602,13 +602,13 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationG
 `/i/` s'affiche à partir de la base de données, son code 200 prouve donc la règle Cloud SQL. *Application de la NetworkPolicy vérifiée sur `App_GKE` et
 `Odoo_GKE` ; non réexécuté sur FreshRSS.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Démarrez un pod jetable dans un autre espace de noms et essayez de joindre FreshRSS directement — cela doit expirer (timeout) :
   `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/i/`.
 - Dans FreshRSS, ajoutez un flux servi uniquement en `http://` et actualisez-le : il échoue tant que vous ne désactivez pas la segmentation.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne sont pas update-safe : les modifier déplace
   l'application (et recrée la Gateway ainsi que son IP réservée). Si vous devez les fixer, fixez-les aux
@@ -621,18 +621,18 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationG
 - Activer `configure_service_mesh` ou `enable_multi_cluster_service` sans la fonctionnalité
   de plateforme sous-jacente fait échouer l'apply ou ne produit aucun effet utile.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 `enable_network_segmentation = false`, `termination_grace_period_seconds = 30`, `deployment_timeout = 1800`.
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objective :** Donner au pod son propre disque de bloc persistant en faisant basculer la charge de travail vers un StatefulSet, prouver que les données survivent au remplacement d'un pod et comprendre pourquoi le répertoire de données de FreshRSS reste sur NFS.
 
 **Vous allez :** convertir le Deployment en un StatefulSet avec un PVC de 10 Gio sur HDD à un chemin distinct · écrire un fichier marqueur, supprimer le pod et le relire · constater que le plan refuse deux volumes sur le chemin de données de FreshRSS.
 **Durée :** 35 min · **Coût :** un disque persistant standard de 10 Gio (conservé jusqu'à sa suppression) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -647,7 +647,7 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationG
 
 **Le répertoire de données de FreshRSS est déjà durable.** Il s'agit du partage NFS (Lab 13), de sorte que la configuration de base n'a pas besoin de disque. `stateful_pvc_mount_path` utilise par défaut le **même** chemin, `/var/www/FreshRSS/data`, si bien que l'activation du PVC alors que NFS est actif place deux volumes sur un même chemin, ce que le plan refuse. Ce lab monte le disque sur un chemin distinct pour montrer le mécanisme. Déplacer le répertoire de données vers un disque signifierait désactiver NFS — le nouveau disque démarrerait vide, sans `config.php`, et le point d'entrée réexécuterait l'installateur sur une base de données qui possède déjà des tables. *Ce chemin n'a pas été testé ; ne l'essayez pas sur un déploiement que vous souhaitez conserver.*
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 workload_type                  = "StatefulSet"
@@ -658,7 +658,7 @@ stateful_pvc_storage_class     = "rad-hdd-rwo"      # HDD: keeps SSD_TOTAL_GB qu
 stateful_headless_service      = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Le formulaire avertit : `workload_type` et `stateful_pvc_enabled` ne sont pas protégés contre les mises à jour. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. Environ 10 minutes. Ensuite :
 
@@ -666,7 +666,7 @@ Le formulaire avertit : `workload_type` et `stateful_pvc_enabled` ne sont pas pr
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 10Gi rad-hdd-rwo
@@ -681,19 +681,19 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/i/"                           # 2
 
 *La conversion en StatefulSet et le cycle écriture–redémarrage–lecture ont été vérifiés sur `App_GKE` ; non réexécutés sur FreshRSS.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Définissez `stateful_pvc_mount_path = "/var/www/FreshRSS/data"` (sa valeur par défaut) alors que `enable_nfs = true` :
   le plan échoue — *« Un conteneur ne peut pas monter deux volumes sur un même chemin. »*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - La classe par défaut du module ici est `standard-rwo` (SSD), ce qui consomme le petit quota régional `SSD_TOTAL_GB` ; ce lab utilise `rad-hdd-rwo`.
 - `stateful_fs_group` ne peut être défini qu'à la création sur un StatefulSet.
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *« Missing Resource Identity After Update »* (un bogue du fournisseur). Exécutez à nouveau **Update** sans modifier les paramètres.
 - **Les PVC survivent au StatefulSet.**
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type             = null       # back to Deployment
@@ -707,14 +707,14 @@ stateful_headless_service = null
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objective :** Plafonner les totaux de processeur, de mémoire et le nombre d'objets que l'espace de noms peut utiliser, dimensionnés de manière à ce que les déploiements normaux tiennent toujours.
 
 **Vous allez :** créer un ResourceQuota doté d'une marge de sécurité · lire l'utilisation en direct par rapport à celui-ci · constater que le plan rejette une valeur mémoire exprimée en entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -724,7 +724,7 @@ stateful_headless_service = null
 | `quota_memory_requests` | `""` | Oui | Requêtes de mémoire totales. **Suffixe binaire requis** — un entier brut représente des octets et est rejeté au moment du plan. |
 | `quota_memory_limits` | `""` | Oui | Limites de mémoire totales ; ≥ requêtes. Suffixe binaire requis. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -734,11 +734,11 @@ quota_memory_requests = "8Gi"     # binary suffix: "8Gi", never "8"
 quota_memory_limits   = "16Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -747,17 +747,17 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Résultat attendu : `Used` montre le pod en cours d'exécution — FreshRSS ainsi que le sidecar proxy — largement en deçà de `Hard`. *ResourceQuota vérifié sur `App_GKE` ; non réexécuté sur FreshRSS.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue sur la validation des variables avant que quoi que ce soit ne soit modifié.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par ex. `quota_cpu_requests` égal à la valeur utilisée) et effectuez une montée de version ou `kubectl rollout restart "$WL" -n "$NS"`. FreshRSS utilise `Recreate`, de sorte que l'ancien pod est supprimé en premier et que le redémarrage passe toujours ; avec une stratégie RollingUpdate, le pod de surtension (surge) serait refusé (`kubectl get events -n "$NS" | grep -i quota` indique `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota comptabilise **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, pas pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble des éléments en cours d'exécution bloque les mises à jour progressives (rolling updates).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -765,14 +765,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objective :** Comprendre comment les paramètres de fiabilité s'appliquent à un lecteur de flux à réplica unique, et pourquoi le module omet le PodDisruptionBudget pour celui-ci.
 
 **You will:** confirmer l'absence de PDB à un réplica · ajouter des contraintes de répartition topologique (topology spread constraints) et les observer sur la spécification du pod · comprendre pourquoi deux répliques ne constituent pas la solution pour FreshRSS.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -783,18 +783,18 @@ enable_resource_quota = false
 
 **Un PDB nécessite deux réplicas, et FreshRSS ne doit en avoir qu'un.** Le module ne crée un PDB que lorsque `max_instance_count > 1`. Deux pods FreshRSS lanceraient tous les deux la tâche cron d'actualisation des flux et écriraient tous les deux dans le même répertoire de données NFS ; avec `Recreate` (déduit de NFS), une mise à jour arrête également tous les pods en même temps, de sorte qu'un second réplica n'éviterait même pas l'interruption de service liée à la mise à jour. Pour FreshRSS, une mise à niveau de nœud Autopilot se traduit donc par un bref intervalle pendant lequel le pod est replanifié ; `config.php` et la base de données y survivent.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_topology_spread = true
 topology_spread_strict = false   # ScheduleAnyway: never blocks scheduling
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le modèle de pod acquiert des contraintes de répartition et le pod est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                                  # No resources found (max_instance_count = 1)
@@ -805,29 +805,29 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 
 *Les règles de PDB et la répartition topologique ont été vérifiées sur `App_GKE` ; non réexécutées sur FreshRSS.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `max_instance_count = 2` et `pdb_min_available = "1"` sur un déploiement jetable : le PDB apparaît (`kubectl get pdb -n "$NS"`), et deux pods comptent chacun des processus cron (Tâche 2, étape 5) — le double rafraîchissement que le réplica unique évite.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque chaque vidage (drain) et chaque mise à niveau GKE.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_topology_spread = false
 max_instance_count     = 1
 ```
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** ajuster les sondes qui déterminent quand FreshRSS est démarré, vivant et prêt (ce qui pilote également la vérification de santé de la Gateway) et ajouter une surveillance synthétique et basée sur les métriques.
 
 **Vous allez :** modifier la sonde de vivacité et l'observer sur le pod et la politique de vérification de santé de la Gateway · créer un test de disponibilité ciblant l'hôte `nip.io` · ajouter une politique d'alerte personnalisée.
 **Temps :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :** le composant `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -851,7 +851,7 @@ sur ce câblage, les modifier ne change donc rien. Les valeurs par défaut :
   que kubelet accepte mais pas la vérification de santé de la Gateway — cette incohésion est le défaut qu'un test
   précédent a corrigé.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 liveness_probe = {
@@ -879,12 +879,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour** (avertissement : `uptime_check_config` n'est pas protégé contre les mises à jour). Le pod est remplacé (Recreate) ;
 un test de disponibilité et une politique d'alerte sont créés. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -901,19 +901,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 *La sonde de vivacité et la politique `/i/` ont été enregistrées sur ce module lors d'un test précédent ; le réglage des sondes,
 la création du test de disponibilité sur l'hôte de la Gateway et les alertes personnalisées sont vérifiés sur `App_GKE`.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `path = "/"` dans `liveness_probe` sur un déploiement jetable : le pod reste prêt (kubelet
   accepte le 302) tandis que `kubectl get healthcheckpolicy` affiche `/` et que la Gateway commence à répondre
   par **503** — le mode de défaillance enregistré lors d'un test précédent. Rétablissez rapidement.
 - Modifiez plutôt `health_check_config.path` et confirmez que rien ne change sur le pod ou sur la politique.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Conservez `initial_delay_seconds` généreux : le premier démarrage exécute le programme d'installation de FreshRSS.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont supprimées sans erreur.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 liveness_probe      = { enabled = true, type = "HTTP", path = "/i/", initial_delay_seconds = 300, timeout_seconds = 60, period_seconds = 60, failure_threshold = 3 }
@@ -923,14 +923,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié et un service auxiliaire (sibling) que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs init · ajouter un CronJob et l'exécuter à la demande · ajouter un service auxiliaire `nginx` et l'appeler depuis l'intérieur du conteneur FreshRSS.
 **Temps :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -938,7 +938,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Oui | CronJobs `<SERVICE>-<name>` : `schedule` (UTC), `image`, `command`, `args`, ressources, `concurrency_policy` (`Forbid`), limites d'historique, `suspend`, `mount_nfs`, `mount_gcs_volumes`, `script_path`. |
 | `additional_services` | `[]` | **Non** | Déploiements + Services supplémentaires `<SERVICE>-<name>` dans l'espace de noms. L'application obtient `<NAME>_URL = http://<SERVICE>-<name>:<port>` (ou `output_env_var_name`). Les champs incluent `image`, `port`, `env_vars`, `secret_env_vars`, les ressources, la mise à l'échelle (scaling), `persistent_volume`, les sondes. La suppression d'une entrée dotée d'un persistent_volume supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 **Le composant `db-init` par défaut et votre liste.** La configuration de l'application FreshRSS fournit un job
 d'initialisation, `db-init` (crée la base de données et l'utilisateur à l'aide d'un script du module FreshRSS). Les jobs que
@@ -980,11 +980,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, ainsi qu'un déploiement progressif de l'application (elle acquiert `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -1004,20 +1004,20 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- php -r 'echo substr(file_get_contents(g
 
 *Jobs ordonnés, CronJobs et services auxiliaires vérifiés sur `App_GKE` ; non réexécutés sur FreshRSS.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais dans la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` oblige Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle provoque l'échec du plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **aux côtés** du job intégré `db-init`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer la même tâche.
 - Les jobs ne sont recréés que lorsque leur définition ou leur script monté change ; un apply sans modification laisse les jobs terminés tranquilles.
 - Les pods auxiliaires (siblings) comptent dans un ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []      # restores the FreshRSS db-init job
@@ -1025,14 +1025,14 @@ cron_jobs           = []
 additional_services = []
 ```
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer l'autorisation binaire (Binary Authorization) pour cette application, observer ses effets, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer l'autorisation binaire et consulter les paramètres du cluster ainsi que la règle du projet · constater que la règle par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour l'autorisation binaire ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour l'autorisation binaire ; minutes de Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (GitHub Personal Access Token) (`repo`, `admin:repo_hook`) ou une installation de l'application Cloud Build GitHub. L'autorisation binaire ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Modifiable sans redéploiement | Ce qu'elle fait |
 |---|---|---|---|
@@ -1045,7 +1045,7 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Étapes : `name`, `target_name`, `namespace` (par défaut `<SERVICE>-<stage>`), `cluster`, `project_id`, `region`, `require_approval`, `auto_promote`. La suppression d'une étape de la liste supprime la base de données et les buckets associés à cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour l'autorisation binaire. Cela ne bloque rien en soi : la règle par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la règle du projet exige des attestations. Ces deux éléments sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true    # the mode is the foundation default, ALWAYS_ALLOW
@@ -1054,11 +1054,11 @@ enable_binary_authorization = true    # the mode is the foundation default, ALWA
 Le mode d'évaluation ne peut pas être choisi sur ce module : `binauthz_evaluation_mode` est déclaré dans
 le Groupe 0 et n'est pas transmis, de sorte que la valeur par défaut du socle `ALWAYS_ALLOW` (toutes les images s'exécutent) s'applique.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (le formulaire prévient : non modifiable sans redéploiement). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La règle du projet reste inchangée. ~5–8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1071,7 +1071,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la règle par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la règle du projet exige des attestations **et** que le cluster vérifie les images. Ces deux éléments sont définis dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster. *Autorisation binaire sur GKE vérifiée le `App_GKE` ; non réexécutée sur FreshRSS.*
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous configureriez :
 
@@ -1084,17 +1084,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Des modes plus stricts existent dans le socle mais ne peuvent pas être sélectionnés depuis le formulaire de ce module ; lisez la règle actuelle du projet avec `gcloud container binauthz policy export --project="$PROJECT"`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La règle d'autorisation binaire est un **singleton à l'échelle du projet** : son durcissement affecte l'ensemble des charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur de CI/CD est refusé lors du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1102,14 +1102,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Constater que le répertoire de données de FreshRSS **est** le partage NFS, prouver qu'il survit au remplacement d'un pod, et comprendre les conséquences d'une désactivation de NFS.
 
 **Vous allez :** lire le point de montage et les fichiers que FreshRSS y conserve · écrire, redémarrer, lire · lire les règles du plan concernant NFS.
 **Durée :** 20 min · **Coût :** nul (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Modifiable sans redéploiement | Ce qu'elle fait |
 |---|---|---|---|
@@ -1145,7 +1145,7 @@ kubectl logs -n "$NS" "$WL" -c "$APP" | head -20     # no install run: config.ph
 *Un test précédent a enregistré le partage en tant que montage `nfs4` de `/var/www/FreshRSS/data`, avec les fichiers que FreshRSS
 y écrit, ainsi qu'un fichier écrit avant le remplacement d'un pod et relu ensuite.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - `nfs_volume_name` ne fait que renommer le volume dans la spécification du pod ; essayez `nfs_volume_name = "lab-nfs-vol"`
   et lisez à nouveau la spécification.
@@ -1153,27 +1153,27 @@ y écrit, ainsi qu'un fichier écrit avant le remplacement d'un pod et relu ensu
   le propre disque du pod, de sorte que chaque remplacement de pod démarre sans `config.php` et que l'installateur s'exécute à nouveau
   face à une base de données qui contient déjà les tables de FreshRSS. *Non testé.*
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Modifier `nfs_mount_path` pour l'éloigner du répertoire de données amène FreshRSS à écrire sur le propre
   disque du pod — ce qui se traduit par un partage sain mais vide et une perte de configuration au redémarrage suivant.
 - `job_active_deadline_seconds` est déclaré dans le Groupe 0 mais n'est pas transmis sur ce module.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 Supprimez le marqueur : `kubectl exec -n "$NS" "$WL" -c "$APP" -- rm /var/www/FreshRSS/data/lab13-marker.txt`.
 Si vous avez renommé le volume, définissez `nfs_volume_name = "nfs-data-volume"`.
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket supplémentaire, le monter dans le pod FreshRSS avec le pilote CSI GCS Fuse, y écrire, et chiffrer les buckets du module avec une clé gérée par le client (CMEK).
 
 **Vous allez :** créer un bucket `assets` avec le versionage · le monter sur `/srv/gcs` avec les options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1186,7 +1186,7 @@ Si vous avez renommé le volume, définissez `nfs_volume_name = "nfs-data-volume
 | `delete_untagged_images` | `true` | Oui | Même portée que ci-dessus. |
 | `image_retention_days` | `30` | Oui | Même portée que ci-dessus. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 create_cloud_storage = true
@@ -1206,11 +1206,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (avertissement : `storage_buckets` et `manage_storage_kms_iam` ne sont pas update-safe). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1224,20 +1224,20 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 
 L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le conteneur — la dernière commande le prouve. FreshRSS lui-même n'utilise pas ce bucket : ses fichiers se trouvent sur le partage NFS (lab 13) et ses données dans PostgreSQL. *Montages GCS Fuse et CMEK vérifiés sur `App_GKE` ; non réexécuté sur FreshRSS.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Sans les options `uid`/`gid`, le montage appartient à root, de sorte qu'un processus s'exécutant en tant que `www-data` ne pourrait pas y écrire — le pilote GKE Fuse ne définit pas par défaut un propriétaire inscriptible pour les utilisateurs non root. (`kubectl exec` s'exécute en tant que root, testez donc en tant qu'utilisateur web : `kubectl exec … -- su -s /bin/sh www-data -c 'touch /srv/gcs/x'`.)
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` n'est **pas** update-safe et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne changent rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan). Ne montez jamais un bucket par-dessus `/var/www/FreshRSS/data`.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1249,7 +1249,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** pointer l'application vers un serveur Redis et comprendre exactement quelles variables le module injecte, avec et sans mot de passe.
 
@@ -1261,7 +1261,7 @@ utilisation réelle. Les textes d'aide `enable_redis` et `redis_host` décrivent
 autre produit. Avec `enable_redis = true` et sans `redis_host`, l'hôte prend par défaut l'adresse du
 serveur NFS.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1270,7 +1270,7 @@ serveur NFS.
 | `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis est à l'écoute. Doit correspondre au port configuré sur l'instance Redis. FreshRSS l'utilise pour se connecter pour les opérations de cache d'objets (par ex., '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si l'instance Redis ne nécessite pas d'authentification. Pour les déploiements de production utilisant Memorystore avec AUTH activé, définissez cette valeur sur la chaîne d'authentification de l'instance. Masqué dans les plans et les journaux, mais une copie peut être stockée dans l'état Terraform, restreignez donc l'accès à l'état. La définition d'une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt qu'en tant que variable d'environnement simple et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe n'est jamais placé dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même avec le mot de passe intégré. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_redis = true                        # FreshRSS ignores it; this shows what is injected
@@ -1278,11 +1278,11 @@ redis_port   = "6380"                      # visible change in the pod env
 redis_auth   = "lab-redis-password"        # switches REDIS_URL -> REDIS_AUTH secret
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour**. Le Secret explicite est mis à jour et le pod subit un redémarrage progressif (roll). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{.valueFrom.secretKeyRef.name}{"\n"}{end}' | grep REDIS
@@ -1294,17 +1294,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 
 Avec `enable_redis = true` mais sans mot de passe, `REDIS_URL=redis://<nfs-ip>:6380` est injecté à la place de `REDIS_AUTH` ; la ligne de base (Redis désactivé) ne comporte aucune variable `REDIS_*`. *Injection de variables Redis vérifiée sur `App_GKE` ; non réexécuté sur FreshRSS.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définir `enable_redis = false` : toutes les variables `REDIS_*` disparaissent. C'est le bon paramètre pour FreshRSS.
 - Pointer `redis_host` vers l'IP privée d'une instance Memorystore (`gcloud redis instances list --region="$REGION"`) pour un Redis managé.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui lit `REDIS_URL` doit le construire elle-même une fois que `redis_auth` est défini, car le module cesse de composer une URL plutôt que d'y intégrer le mot de passe.
 - Pointer `redis_host` vers une adresse inexistante se déploie correctement et échoue uniquement à l'intérieur de l'application. Lorsque la segmentation réseau (lab 6) est activée, la NetworkPolicy autorise l'accès sortant (egress) vers l'hôte Redis configuré.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1314,14 +1314,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** voir quels paramètres de base de données sont actifs, où FreshRSS conserve ses identifiants de base de données et comprendre pourquoi la rotation des mots de passe demande de la prudence sur ce module.
 
 **Vous allez :** confirmer quelles variables nomment réellement la base de données · lire la connexion avec laquelle FreshRSS a été installé · lire (ou, sur un déploiement jetable, exécuter) la rotation automatique des mots de passe.
 **Temps :** 30–40 min · **Coût :** faible (un job de rotation et un déclencheur Eventarc) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1404,14 +1404,14 @@ differs`, signifie que FreshRSS utilise toujours l'ancien mot de passe. *Le méc
 `Odoo_GKE`, où l'application réécrit son mot de passe
 à partir de l'environnement à chaque démarrage ; ce n'est pas le cas de FreshRSS, c'est pourquoi le résultat attendu diffère.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Pour réparer un déploiement après une rotation, l'outil en ligne de commande propre à FreshRSS peut réécrire la
   connexion dans `config.php` ; FreshRSS documente un script `cli/reconfigure.php` pour cela. Exécutez-le
   dans le pod avec le nouveau `$DB_PASSWORD`. *Non testé ici — vérifiez d'abord les options de l'outil avec
   `php /var/www/FreshRSS/cli/reconfigure.php --help`.*
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Ne modifiez pas `database_password_length` sur un déploiement en cours d'exécution.** Cela écrit un nouveau mot de passe dans
   Secret Manager tandis que la base de données conserve l'ancien, et l'ancienne version du secret est détruite.
@@ -1420,21 +1420,21 @@ differs`, signifie que FreshRSS utilise toujours l'ancien mot de passe. *Le méc
 - **Ne modifiez pas `database_type`.** `config.php` nomme PostgreSQL et cette base de données.
 - `database_type = "NONE"` avec `enable_cloudsql_volume = true` entraîne l'échec du plan.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 `enable_auto_password_rotation = false` (le job et le déclencheur sont supprimés ; la base de données conserve le
 mot de passe le plus récent, qui après une rotation ne correspond plus à `config.php`).
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** Planifier l'export de la base de données, effectuer une sauvegarde à la demande et savoir en restaurer une.
 
 **Vous allez :** modifier la planification CronJob et la rétention des sauvegardes · exécuter un export immédiat et retrouver le fichier dans le bucket de sauvegarde · voir ce qu'implique une restauration.
 **Temps :** 25 min · **Coût :** faible (stockage du bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1445,18 +1445,18 @@ mot de passe le plus récent, qui après une rotation ne correspond plus à `con
 | `backup_file` | `"backup.sql"` | Oui | Un simple **nom de fichier** dans le bucket de sauvegarde — le module construit lui-même l'URI `gs://`. |
 | `backup_format` | `"sql"` | Oui | `sql`, `tar`, `gz`, `tgz`, `tar.gz`, `zip`, `auto`. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. La planification du CronJob et le paramètre de rétention du job de sauvegarde sont mis à jour. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get cronjob "$SERVICE-db-export" -n "$NS" -o jsonpath='{.spec.schedule}{"\n"}'          # 30 4 * * *
@@ -1470,7 +1470,7 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/"    # a new backup-<tim
 
 *Planification, rétention et export vérifiés sur `Odoo_GKE` et `App_GKE`, Groupe 17 ; non réexécuté sur FreshRSS.*
 
-#### Step 4 — A restore, if you need one {#step-4--a-restore-if-you-need-one}
+#### Étape 4 — Une restauration, si vous en avez besoin {#step-4--a-restore-if-you-need-one}
 
 Une sauvegarde effectuée par ce module contient la base de données (abonnements, articles, utilisateurs) **ainsi que** le disque partagé (`config.php`, favicons, fichiers utilisateurs). Une sauvegarde ne peut être restaurée que dans une base de données **vide** ; sur un site contenant déjà des données, l'import s'arrête et ne modifie rien. Par conséquent, effectuez la restauration dans un nouveau déploiement et conservez l'ancien jusqu'à ce que vous ayez vérifié le résultat.
 
@@ -1497,18 +1497,18 @@ Le mot de passe de la base de données ne figure pas dans la sauvegarde : dans `
 
 *Ces étapes sont lues à partir du code ; la restauration n'a pas été exécutée sur FreshRSS.*
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et listez son contenu (`tar tzf <file>`) : `database.sql`, ainsi que les fichiers du disque partagé sous `nfs_files/`.
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'interrompt avec le message *"already has … tables, so the backup was not restored"* (contient déjà … tables, la sauvegarde n'a donc pas été restaurée), et la mise à jour échoue. Définissez `enable_backup_import = false` et relancez la mise à jour.
 - `backup_file` est un nom de fichier, pas un URI `gs://`.
 - Supprimez votre job manuel par la suite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -1518,14 +1518,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** Exécuter vos propres scripts SQL, dans un ordre garanti, sur la base de données de l'application pendant le déploiement.
 
 **Vous allez :** préparer deux scripts dont l'ordre d'exécution importe · les exécuter en tant qu'utilisateur de l'application · lire les logs du job prouvant le respect de l'ordre.
 **Temps :** 20 min · **Coût :** négligeable · **Prérequis / configuration externe :** un bucket GCS que vous créez (étape 1). Le module accorde au compte de service de la charge de travail un accès en lecture à ce bucket.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1534,7 +1534,7 @@ enable_backup_import  = false
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe à l'intérieur du bucket ; une valeur vide est refusée car elle entraînerait l'exécution silencieuse d'aucun script. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécution en tant qu'utilisateur root de la base de données (pour `CREATE EXTENSION`, les rôles, etc.) au lieu de l'utilisateur de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Préparez deux scripts dans lesquels `02` échoue s'il s'exécute avant `01` :
 
@@ -1553,11 +1553,11 @@ custom_sql_scripts_path     = "sql"             # every .sql under sql/ runs, so
 custom_sql_scripts_use_root = false             # run as the app's own DB user
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour** (avertissement sur `enable_custom_sql_scripts`). Une attribution IAM sur le bucket et le job de scripts sont créés. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 gcloud storage buckets get-iam-policy "gs://$SQL_BUCKET" --format="table(bindings.role,bindings.members)" | grep objectViewer
@@ -1569,17 +1569,17 @@ kubectl get job "$SERVICE-custom-sql-scripts" -n "$NS"                 # COMPLET
 
 *Scripts SQL personnalisés vérifiés sur `App_GKE` ; non réexécutés sur FreshRSS.* Conservez vos propres tables séparées de celles de FreshRSS (qui comportent le nom d'utilisateur en préfixe, par exemple `admin_entry`) ; ne modifiez jamais les tables de FreshRSS à partir d'un script.
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - Ajoutez `03-select.sql` (`SELECT count(*) FROM lab_order_check;`) et modifiez un script quelconque de sorte que le job soit recréé ; le compteur augmente à chaque exécution car `02` n'est pas idempotent — concevez de vrais scripts pour qu'ils puissent être réexécutés sans risque.
 - `custom_sql_scripts_use_root = true` et un script `CREATE EXTENSION IF NOT EXISTS pg_trgm;` montrent à quel moment l'utilisateur root est nécessaire.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les scripts s'exécutent dans l'ordre des **noms de fichiers** ; préfixez-les par `01-`, `02-`, etc.
 - Les scripts doivent exister avant la mise à jour ; un préfixe manquant fera en sorte que le job ne trouve rien.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1591,14 +1591,14 @@ Supprimez ensuite le bucket préparé (la tâche 6 le mentionne également) : `g
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Comprendre la passerelle HTTPS (HTTPS Gateway) que le socle exécute déjà — son certificat `nip.io`, son IP statique et sa sonde de santé —, ainsi que ce qui change si vous utilisez votre propre domaine ou désactivez la passerelle.
 
 **Vous allez :** inspecter la passerelle, le certificat et la règle de sonde de santé · constater que le Service n'a pas de deuxième porte publique · apprendre l'impact d'un changement de domaine sur l'URL de base enregistrée de FreshRSS.
 **Temps :** 25 min (plus le délai d'obtention du certificat si vous ajoutez un domaine) · **Coût :** un équilibreur de charge applicatif externe mondial (global external Application Load Balancer) et une IP statique mondiale (déjà présents dans le socle) · **Prérequis / configuration externe :** un domaine et la possibilité de créer un enregistrement DNS `A`, uniquement si vous utilisez votre propre domaine.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1643,17 +1643,17 @@ utilisent des liens relatifs et devraient fonctionner sur le nouvel hôte ; l'UR
 que FreshRSS affiche pour les applications mobiles. Modifiez-la dans l'écran **Administration → System
 configuration** de FreshRSS si nécessaire. *Rien de tout cela n'a été testé.*
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - **Renommage de l'IP statique (non compatible avec la mise à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la passerelle — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat, et la même réserve concernant l'URL de base mentionnée ci-dessus.
 - **Désactivation de la passerelle** (`enable_custom_domain = false`, avec Cloud Armor, IAP et le CDN désactivés) ramène le Service à `LoadBalancer` sur du HTTP simple à une IP régionale — à nouveau une nouvelle adresse que `config.php` ne connaît pas.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Utilisez la forme en **tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points se résout également mais n'a pas de certificat.
 - `network_tags` (valeur par défaut `["nfsserver"]`) est transféré mais le socle ne l'applique à rien ; le NFS fonctionne sans.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 application_domains = []
@@ -1664,14 +1664,14 @@ Supprimez tout enregistrement DNS que vous avez créé.
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant qu'quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée aboutir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (`enable_custom_domain = true` du Lab 19 ou `enable_cloud_armor = true` du Lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les vérifications au moment du plan (plan-time guards) de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1682,13 +1682,13 @@ Supprimez tout enregistrement DNS que vous avez créé.
 | `iap_oauth_client_secret` | `""` | Oui | Stocké en tant que secret Kubernetes `<SERVICE>-iap-oauth`. Requis (vérification au moment du plan). |
 | `iap_support_email` | `""` | Oui | Contact de support pour l'écran de consentement. Requis (vérification au moment du plan). Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** : configurez-le (type *Internal* si votre projet est dans une organisation, sinon *External*), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -1703,7 +1703,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client / secret : le plan échoue avec l'erreur *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — ainsi que le contrôle associé pour une identité autorisée. Renseignez-les ensuite et cliquez sur **Update**. Environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1715,18 +1715,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `$URL/i/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous atteignez la page de connexion de FreshRSS, dont le mot de passe propre s'applique toujours. Un utilisateur ne figurant pas sur la liste voit une page d'accès refusé d'IAP. *IAP sur la passerelle vérifié sur `App_GKE` ; non réexécuté sur FreshRSS.*
 
-#### Explore further {#explore-further-18}
+#### Pour aller plus loin {#explore-further-18}
 
 - Les applications mobiles utilisant l'API Google Reader ou Fever de FreshRSS ne peuvent pas effectuer de connexion Google, IAP les bloque donc. N'utilisez IAP que si chaque lecteur utilise le navigateur.
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - IAP protège uniquement le chemin de la **passerelle**. Lorsque la passerelle est active, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de deuxième adresse (voir la section *Explore further* du Lab 19) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il ouvre donc également d'autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée au moment du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1738,14 +1738,14 @@ iap_support_email       = ""
 
 `curl` vers `https://$HOST/` renvoie à nouveau 200. Supprimez le client OAuth dans la Console si vous n'en avez plus besoin.
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément le rôle de `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor sur la Gateway du socle · trouver la règle (policy) associée au service de backend de la Gateway · observer le passage des sondes d'injection SQL et XSS de 200 à 403 · activer le CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une règle Cloud Armor (frais mensuels et par règle) et l'équilibreur de charge mondial · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1754,7 +1754,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et attache toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune règle n'est attachée. |
 | `enable_cdn` | `false` | Oui | Active uniquement le chemin de la Gateway. La `GCPBackendPolicy` ne dispose pas de champ CDN, le service de backend conserve donc `enableCDN: false` tant que vous n'activez pas le CDN vous-même. Exclusif avec l'IAP. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_cloud_armor = true
@@ -1762,11 +1762,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour** (attention : `enable_cloud_armor` n'est pas update-safe). La Gateway est déjà active dans le socle, seule la règle est donc créée et attachée. ~10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1796,12 +1796,12 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-19}
+#### Pour aller plus loin {#explore-further-19}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/i/"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles du WAF.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les règles prennent **5 à 10 minutes** à se propager ; un code 200 immédiat sur une sonde d'attaque ne signifie pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de règle — seule la règle propre au module est attachée.
@@ -1809,7 +1809,7 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 - La récupération de flux (feed fetching) est sortante et n'est pas affectée par Cloud Armor.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors d'une réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1821,14 +1821,14 @@ La règle est détachée et supprimée ; la Gateway est conservée, car `enable_
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit des accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur doit disposer du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et pour un projet imbriqué dans un dossier, `organization_id` est requis. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'activation des journaux d'audit ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1838,7 +1838,7 @@ La règle est détachée et supprimée ; la Gateway est conservée, car `enable_
 | `organization_id` | `""` | Oui | Nécessaire pour les projets imbriqués dans un dossier ; découvert automatiquement sinon. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. Capture les événements DATA_READ, DATA_WRITE et ADMIN_READ en plus de ADMIN_WRITE par défaut. Recommandé pour les environnements soumis à des exigences de conformité. Augmente le volume des journaux et les coûts de stockage Cloud Logging associés. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_audit_logging = true
@@ -1849,11 +1849,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1868,17 +1868,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et violations en mode simulation sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-20}
+#### Pour aller plus loin {#explore-further-20}
 
 - Dans **IAM & Admin → Journaux d'audit** (IAM & Admin → Audit Logs), consultez les cases à cocher par service configurées par le module.
 - Avec un périmètre en mode simulation, examinez une journée de journaux de violations avant de configurer `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-20}
+#### Points de vigilance {#watch-out-for-20}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux de simulation (dry-run) peut bloquer simultanément le téléchargement d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -1887,7 +1887,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspect the workload:**
 
@@ -1924,7 +1924,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs:**
 
@@ -1950,7 +1950,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 - **Gateway returns 503 while the pod is Ready with zero restarts:** la vérification d'intégrité (health check) échoue.
   `kubectl get healthcheckpolicy "$PREFIX-health-check-policy" -n "$NS" -o jsonpath='{.spec.default.config}'`
@@ -1982,7 +1982,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé pour l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — l'espace de noms et la charge de travail, la base de données et l'utilisateur, les secrets Secret Manager (y compris le mot de passe administrateur), les buckets, les Jobs Kubernetes, la Gateway, le certificat et l'IP statique, la règle Cloud Armor et les objets de surveillance. Les ressources appartenant à **Services_GCP** (le VPC, le cluster GKE, l'instance Cloud SQL partagée, le serveur NFS, le registre) ne sont pas supprimées ici.
 
@@ -2053,7 +2053,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | `""` | **Non** | Plan de contrôle `/28` du cluster intégré (inline). Intégré (inline) uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget temporel pour un Kubernetes Job, mesuré à partir de la CRÉATION DU JOB — et non à partir du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, le premier job après une période d'inactivité attend donc qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter la Foundation ; main.tf ne le transmet pas, la valeur par défaut propre à App_GKE s'applique donc — le même schéma inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

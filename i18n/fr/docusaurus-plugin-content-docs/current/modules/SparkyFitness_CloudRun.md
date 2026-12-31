@@ -103,7 +103,7 @@ SparkyFitness s'exécute sous la forme de **deux conteneurs dans un seul service
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définies. Les noms des services et des ressources sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the SparkyFitness service {#a-cloud-run--the-sparkyfitness-service}
+### A. Cloud Run — le service SparkyFitness {#a-cloud-run--the-sparkyfitness-service}
 
 Un seul service Cloud Run v2 exécute les deux conteneurs dans une seule révision. Le conteneur frontend est celui qui reçoit le trafic entrant et apparaît dans `status.url` ; le backend n'est visible que via la spécification des conteneurs de la révision.
 
@@ -118,7 +118,7 @@ Un seul service Cloud Run v2 exécute les deux conteneurs dans une seule révisi
 
 Consultez [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 SparkyFitness stocke toutes les données applicatives dans une instance gérée Cloud SQL pour PostgreSQL 15. Le sidecar backend reçoit les détails de connexion via les variables d'environnement `SPARKY_FITNESS_DB_HOST`/`_PORT`/`_NAME`/`_USER`/`_PASSWORD` (renommées à partir des noms standard `DB_*` du socle).
 
@@ -146,7 +146,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~sparkyfitness"
 gcloud secrets versions access latest --secret=<secret-name> --project "$PROJECT"
 ```
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Le conteneur frontend est accessible par défaut via l'URL `run.app` du service. Un équilibreur de charge HTTPS externe avec un domaine personnalisé, Cloud CDN et Cloud Armor peut être superposé.
 
@@ -154,7 +154,7 @@ Le conteneur frontend est accessible par défaut via l'URL `run.app` du service.
 gcloud run services describe <service-name> --region "$REGION" --format='value(status.url)'
 ```
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 ```bash
 gcloud run services logs read <service-name> --project "$PROJECT" --region "$REGION" --limit 50
@@ -164,7 +164,7 @@ Les logs du sidecar backend apparaissent dans le même flux Cloud Logging, étiq
 
 ---
 
-## 3. SparkyFitness Application Behaviour {#3-sparkyfitness-application-behaviour}
+## 3. Comportement de l'application SparkyFitness {#3-sparkyfitness-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un unique job d'initialisation `db-init` (utilisant `postgres:15-alpine`) crée le rôle **administrateur** (`db_user`) et la base de données (`db_name`). Il ne crée pas `app_db_user` — le backend s'en charge lui-même.
 - **Les migrations s'exécutent à chaque démarrage.** Le backend applique ses propres migrations de schéma au démarrage en utilisant les identifiants administrateur `db_user` — il n'y a pas de job de migration séparé à surveiller.
@@ -182,18 +182,18 @@ Les logs du sidecar backend apparaissent dans le même flux Cloud Logging, étiq
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour SparkyFitness sont listés ; toutes les autres entrées sont héritées de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `sparkyfitness` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Version (release) de SparkyFitness à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v1.14.1`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. Le même tag est utilisé pour l'image frontend et l'image backend ; les tags commencent par `v`. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -216,14 +216,14 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `log_level` | `ERROR` | Verbosité des logs du backend. |
 | `timezone` | `Etc/UTC` | Fuseau horaire (TZ) du backend. |
 
-### Group 7 — SMTP (optional) {#group-7--smtp-optional}
+### Groupe 7 — SMTP (facultatif) {#group-7--smtp-optional}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `smtp_enabled` | `false` | Activer les e-mails de réinitialisation de mot de passe/notification. |
 | `smtp_host` / `smtp_port` / `smtp_user` / `smtp_from` / `smtp_secure` | voir `variables.tf` | Définissez tous les champs ensemble lors de l'activation du SMTP ; fournissez le mot de passe via `secret_environment_variables` (`SPARKY_FITNESS_EMAIL_PASS`). |
 
-### Group 13 — Database {#group-13--database}
+### Groupe 13 — Base de données {#group-13--database}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -231,19 +231,19 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `db_name` | `sparkyfitness_db` | Nom de la base de données. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `db_user` | `sparky` | Rôle administrateur/migration — le backend exécute ses propres migrations avec ce rôle. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Là où l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 
-### Group 15 — Jobs & Scheduled Tasks {#group-15--jobs--scheduled-tasks}
+### Groupe 15 — Jobs et tâches planifiées {#group-15--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job intégré `db-init` (rôle administrateur + base de données uniquement). |
 
-### Group 16 — Observability & Health {#group-16--observability--health}
+### Groupe 16 — Observabilité et santé {#group-16--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` / `liveness_probe` | HTTP `/api/health`, port 3010 | Cible le **backend** ; le conteneur principal frontend obtient sa propre sonde TCP simple (codée en dur dans le fichier de câblage, non configurable par l'utilisateur). |
 
-### Group 17 — Redis (not used natively) {#group-17--redis-not-used-natively}
+### Groupe 17 — Redis (non utilisé nativement) {#group-17--redis-not-used-natively}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -253,7 +253,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sortie | Description |
 |---|---|
@@ -269,7 +269,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -291,7 +291,7 @@ Pour le comportement du socle mentionné tout au long de ce document — identit
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : SparkyFitness sur Cloud Run](../labs/SparkyFitness_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [SparkyFitness sur GKE Autopilot](SparkyFitness_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

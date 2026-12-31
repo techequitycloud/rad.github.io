@@ -57,7 +57,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attacher un WAF Cloud Armor (ce qui crée une Gateway, nécessitant donc la clé API ou IAP), et voir ce que `enable_cdn` fait et ne fait pas | 35 min | Oui (politique Armor, LB) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit du projet ; examiner un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de journaux) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -66,7 +66,7 @@ Ce lab a été assemblé à partir de tests du code de socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution et prouver que chaque modification a pris effet en consultant la charge de travail, le job, le bucket, le secret ou la politique déployés — ou identifier lorsqu'un paramètre n'a aucun effet sur Qdrant.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée** (**billing enabled**).
@@ -104,7 +104,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX"
 
 Exécutez à nouveau le bloc de noms dérivés après la Tâche 1, une fois que l'espace de noms existe. La Tâche 2 ajoute `URL`, une adresse de redirection de port locale ; le Lab 19 la remplace par une adresse publique.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres mentionnés par le lab, puis soumettez. La plateforme recalcule le plan (re-plans) et applique le module sur le même déploiement. Les snippets HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Modifiable sans risque ou non (Update-safe vs not).** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées du module. Un champ signalé comme modifiable sans risque peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce signal affiche un avertissement avant modification, car celle-ci peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est défini sur **Enforce Update Safe**, les champs non signalés sont en lecture seule — il s'agit d'une protection de la plateforme pour un déploiement de production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -115,7 +115,7 @@ Exécutez à nouveau le bloc de noms dérivés après la Tâche 1, une fois que 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La version de référence (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc traité ici plutôt que dans un lab dédié.
 
@@ -146,7 +146,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `project_id` | *(required)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez octroyer le rôle Owner au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe. (par ex., 'my-project-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant de tenant utilisé dans la nommant des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques en minuscules, sans tirets (par ex., prod, dev, t1) — la limite est imposée par la restriction de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Atteindre Qdrant de manière privée.** En l'absence d'adresse publique, utilisez un transfert de port (le Service écoute sur
    le port 80 et transfère vers le port 6333 de Qdrant). Laissez-le tourner dans un deuxième terminal :
@@ -222,23 +222,23 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs devant obtenir l'accès au projet Google Cloud, aux alertes de surveillance et aux notifications (par ex. ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés fusionnés avec les libellés de chaque ressource (en plus des libellés propres au module `application`, `deployment`, `tenant`, `managed-by`, `module`). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -248,11 +248,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update** (Mettre à jour). Attendez-vous à ce que les canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service et les buckets. Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -274,17 +274,17 @@ Attendu : les deux libellés présents sur les trois éléments ; un canal `$SER
 
 *Vérifié sur `App_GKE`, Groupe 2 ; non re-exécuté sur Qdrant.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une seconde adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic via votre transfert de port (`for i in $(seq 50); do curl -s "$URL/readyz" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de processeur.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -295,14 +295,14 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, activer la clé API de Qdrant et prouver qu'elle est appliquée, et identifier le champ d'identité qui ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description · activer `enable_api_key` et constater qu'un appel non authentifié est refusé · voir ce que fait `application_version` sur une image personnalisée.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** le paramètre `support_users` du Lab 2 permet d'afficher le tableau de bord, là où le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -320,7 +320,7 @@ synchronisation Secret Manager de GKE rejette ; le wrapper place donc la valeur 
 `$PREFIX-explicit-secrets` plutôt que dans un secret synchronisé. Qdrant exige alors la clé, dans un
 en-tête `api-key`, pour chaque appel REST. C'est également l'indicateur que les contrôles au moment du plan (plan-time guards) recherchent avant de pouvoir publier Qdrant (Lab 19).
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Lab Qdrant"              # shows up in the dashboard title
@@ -328,13 +328,13 @@ description              = "Qdrant lab deployment"    # the foundation's applica
 enable_api_key           = true                       # not update-safe: the pod is replaced
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update** (attention : `enable_api_key` n'est pas update-safe). Un secret est créé, le Secret
 Kubernetes explicite reçoit la clé, le tableau de bord est renommé et `$SERVICE-0` est remplacé. Environ 5 à 8
 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Lab Qdrant"
@@ -356,7 +356,7 @@ l'appel non authentifié `/readyz` correspondent au comportement documenté de Q
 `/readyz` devait exiger la clé, les sondes échoueraient et le pod ne passerait jamais à l'état Ready —
 vérifiez ce point en premier en cas de problème.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Montée de version :** définissez `application_version` sur une version spécifique de Qdrant (vérifiez d'abord qu'elle existe à
   l'adresse `qdrant/qdrant`). L'image est **buildée** par Cloud Build (`FROM qdrant/qdrant:<version>`),
@@ -365,7 +365,7 @@ vérifiez ce point en premier en cas de problème.*
   `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`.
 - **Description :** `description` ne modifie aucun nom de ressource ni aucun élément interne à Qdrant. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Conservez la clé hors de l'historique du shell et des tickets ; toute personne la détenant dispose d'un accès complet en lecture/écriture à
   toutes les collections. La clé en lecture seule de Qdrant n'est pas configurée par ce module.
@@ -376,7 +376,7 @@ vérifiez ce point en premier en cas de problème.*
 - Le paramètre par défaut `application_version = "latest"` suit l'amont (upstream) ; épinglez un tag pour un déploiement
   auquel vous tenez.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Qdrant Vector Database"
@@ -385,14 +385,14 @@ enable_api_key           = false     # keep it on if you will do Labs 19-21
 application_version      = "latest"  # only if you pinned a tag
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** comprendre pourquoi Qdrant s'exécute avec exactement un réplica, quels champs de dimensionnement de son formulaire sont actifs, et observer l'application d'une nouvelle taille sur le pod.
 
 **Vous allez :** lire les paramètres de réplicas et de ressources du pod en cours d'exécution · augmenter `memory_limit` et constater le remplacement du pod par la nouvelle taille · découvrir l'option VPA.
 **Durée :** 20 min · **Coût :** faible (un pod plus grand pendant la durée du lab) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -411,18 +411,18 @@ application_version      = "latest"  # only if you pinned a tag
 
 **Ce qui s'applique ici.** Qdrant conserve ses collections sur un disque propre à chaque pod et ce module ne configure pas le mode distribué (cluster) de Qdrant. Il doit donc s'exécuter avec **un seul** réplica : un second pod StatefulSet obtiendrait son propre disque vide, et les clients verraient des collections différentes selon le pod qui a répondu. Conservez `min_instance_count = max_instance_count = 1`. La taille du conteneur provient de **`cpu_limit`** et **`memory_limit`** : le wrapper les transmet dans la configuration de Qdrant, qui construit les ressources du conteneur à partir de celles-ci. Le champ masqué `container_resources` n'est pas transmis (sa description l'indique). Qdrant conserve ses index en mémoire. `memory_limit` est donc le paramètre à dimensionner par rapport à vos collections. Sa modification remplace le pod, ce qui rend Qdrant indisponible pendant la minute ou les deux minutes nécessaires au rechargement de ses collections. `timeout_seconds` définit le délai d'attente du backend de la passerelle, qui n'existe pas tant que vous n'avez pas publié Qdrant (Lab 19). `cloud_sql_proxy_version` et `enable_cloudsql_volume` concernent une base de données que Qdrant ne possède pas — laissez le proxy désactivé. L'image est toujours construite à partir du Dockerfile de la configuration de Qdrant ; `container_image_source` n'est pas relayé et n'a aucun effet.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 memory_limit = "2Gi"    # the pod is replaced with the new size
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le StatefulSet est modifié et son unique pod est remplacé ; Qdrant est brièvement indisponible.
 ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o custom-columns=\
@@ -434,7 +434,7 @@ kubectl get hpa -n "$NS"                     # min 1, max 1
 *Lecture à partir du code (`App_GKE/container_sizes.tf`, `Qdrant_GKE/main.tf`, `Qdrant_Common/main.tf`) ;
 non exécuté sur Qdrant.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la protection du plan :** définissez `enable_vertical_pod_autoscaling = true`. Avec
   `min_instance_count = 1`, cela s'applique : `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa` et le HPA
@@ -442,14 +442,14 @@ non exécuté sur Qdrant.*
   `memory_limit` pour vos véritables collections.
 - Surveillez la mémoire lors du chargement des données : `kubectl top pod "$SERVICE-0" -n "$NS"`.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **N'augmentez pas `max_instance_count` au-delà de 1.** Chaque pod supplémentaire obtient son propre disque et ses propres collections.
 - **Dimensionnez la mémoire avant le premier déploiement.** Un Qdrant tué par manque de mémoire (OOM-killed, `reason: OOMKilled`) redémarre et
   recharge ses collections ; augmentez `memory_limit` lors d'une mise à jour, ce qui remplace le pod.
 - Sur Autopilot, vous payez pour les **requêtes**. Si vous ne définissez pas les demandes, elles sont rendues égales aux limites.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 memory_limit                    = "1Gi"
@@ -458,14 +458,14 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre la configuration et les secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation GKE Secret Manager, et valeurs en clair ressemblant à des identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement en clair · observer une valeur nommée comme un jeton transformée en `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -475,7 +475,7 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de poursuivre les opérations dépendantes. (par ex., 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Calendrier de rotation des secrets. (par ex., '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Fixez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -499,11 +499,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (rolling update). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -527,12 +527,12 @@ En l'absence de passerelle (Gateway) et d'adresse externe, l'URL du service rés
 
 *Vérifié sur `App_GKE`, groupe 5 ; non réexécuté sur Qdrant.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue toutes les **120 s** environ, de sorte qu'en 1 à 2 minutes environ, `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom comportant un double tiret bas (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échouera.
 - **Qdrant est configuré via les variables `QDRANT__SECTION__KEY`.** Définissez-les ici comme des valeurs en clair (`QDRANT__LOG_LEVEL`, comme ci-dessus). Ne remplacez **pas** `QDRANT__STORAGE__STORAGE_PATH` ou `QDRANT__SERVICE__HTTP_PORT` : le module les configure pour correspondre au montage du disque et aux sondes. *Code uniquement.*
@@ -541,7 +541,7 @@ En l'absence de passerelle (Gateway) et d'adresse externe, l'URL du service rés
 - `secret_rotation_period` ne fait tourner aucun secret — il planifie uniquement des notifications.
 - Les valeurs mises en rotation rejoignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -551,7 +551,7 @@ secret_propagation_delay     = 30
 
 Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --project="$PROJECT" --quiet`.
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** comprendre pourquoi Qdrant reste sur un Service `ClusterIP`, l'exposer sur un équilibreur de charge **interne** pour les appelants situés en dehors du cluster (comme Cloud Run) et isoler l'espace de noms (namespace) avec une NetworkPolicy.
 
@@ -660,7 +660,7 @@ enable_network_segmentation = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** prouver que les collections de Qdrant survivent à la suppression d'un pod grâce au disque de blocs propre au pod, et comprendre pourquoi ce disque — et non un compartiment (bucket) ou NFS — est le seul stockage que Qdrant accepte sans réserve.
 
@@ -749,20 +749,20 @@ stateful_update_strategy       = null
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner le total du CPU, de la mémoire et du nombre d'objets que l'espace de noms peut utiliser, avec une dimension suffisante pour que les déploiements normaux passent toujours.
 
 **Vous allez :** créer une ResourceQuota avec de la marge · lire l'utilisation en direct par rapport à celle-ci · voir le plan rejeter une valeur de mémoire en entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `enable_resource_quota` | `false` | **Non** | Crée un ResourceQuota Kubernetes dans l'espace de noms de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -775,11 +775,11 @@ quota_max_services    = "10"
 quota_max_pvcs        = "5"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -790,17 +790,17 @@ Attendu : `Used` indique le pod Qdrant unique (il n'y a pas de sidecar proxy) bi
 
 *Vérifié sur `App_GKE`, Groupe 8 ; non réexécuté sur Qdrant.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue lors de la validation des variables avant que quoi que ce soit ne change.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par exemple `quota_cpu_requests` égal à la valeur utilisée) et effectuez une montée de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surtension (surge) est refusé (`kubectl get events -n "$NS" | grep -i quota` indique `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, pas pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les mises à jour progressives (rolling updates).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -808,14 +808,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** comprendre pourquoi un Qdrant à réplica unique n'a pas de PodDisruptionBudget, et ce que cela implique lors des mises à niveau de nœuds.
 
 **Vous allez :** confirmer qu'aucun PDB n'existe à un réplica, quels que soient les paramètres du PDB · planifier la courte interruption causée par le drainage d'un nœud.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -828,19 +828,19 @@ bloquerait chaque drainage de nœud et chaque mise à niveau GKE. Qdrant doit to
 de PDB, et le drainage d'un nœud ou une mise à niveau Autopilot le redémarre avec une courte interruption pendant qu'il recharge ses
 collections. C'est le bon compromis pour une base de données vectorielle à nœud unique ; les clients doivent effectuer de nouvelles tentatives.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 pdb_min_available = "2"      # more than max_instance_count = 1
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le plan l'accepte : la vérification du socle indiquant que `pdb_min_available` est inférieur à
 `max_instance_count` est ignorée lorsque `max_instance_count` vaut 1, car aucun PDB n'est créé du tout.
 Rien ne change.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                       # No resources found
@@ -849,13 +849,13 @@ kubectl get sts "$SERVICE" -n "$NS" -o jsonpath='{.spec.replicas}{"\n"}'   # 1
 
 *Code uniquement : lecture à partir de `App_GKE/pdb.tf` et `App_GKE/validation.tf` ; le PDB lui-même est vérifié sur `App_GKE` (Groupe 9) avec deux réplicas.*
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - N'augmentez pas le nombre de réplicas pour obtenir un PDB : deux pods Qdrant signifient deux ensembles de collections distincts.
 - Planifiez la maintenance perturbatrice (mises à niveau, montées de version) pendant une période calme ; l'interruption correspond au
   temps de redémarrage du pod plus le temps mis par Qdrant pour charger ses collections, qui augmente avec leur taille.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 pdb_min_available = "1"
@@ -863,14 +863,14 @@ pdb_min_available = "1"
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** lire les sondes de Qdrant sur le pod, les ajuster, ajouter une alerte personnalisée — et comprendre pourquoi un test de disponibilité (uptime check) nécessite d'abord un point de terminaison public.
 
 **Vous allez :** tester `/readyz` et `/livez` au niveau du pod · lire les sondes du StatefulSet · allonger le budget de démarrage · ajouter une politique d'alerte.
 **Durée :** 25 min · **Coût :** nul à faible · **Prérequis / configuration externe :** le composant `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -890,7 +890,7 @@ Une collection volumineuse prend plus de temps à charger, le budget de démarra
 point de terminaison est accessible publiquement — avec le service par défaut `ClusterIP`, il n'y a rien à vérifier
 depuis l'extérieur, il est donc ignoré.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 Mesurez d'abord les deux chemins de la manière dont kubelet et un équilibreur de charge les voient (aucune redirection suivie) :
 
@@ -920,12 +920,12 @@ alert_policies = [{
 L'objet n'a pas de champs optionnels, chacun doit donc être spécifié ; seul `failure_threshold` diffère
 de la valeur par défaut.
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Le modèle de pod change (`$SERVICE-0` est remplacé) et une politique d'alerte est créée.
 ~5–8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].startupProbe.failureThreshold}{" "}{.spec.template.spec.containers[0].startupProbe.httpGet.path}{" "}{.spec.template.spec.containers[0].livenessProbe.httpGet.path}{"\n"}'
@@ -938,21 +938,21 @@ gcloud monitoring uptime list-configs --project="$PROJECT" --filter="displayName
 *Le bon fonctionnement de `/readyz` et `/livez` sur Qdrant est attesté par le pod Ready du rapport de test (2026-09-10). Le câblage des sondes, la politique d'alerte et le filtrage du test de disponibilité sont vérifiés sur `App_GKE`
 (Groupe 10) ; non réexécuté sur Qdrant.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - La mémoire est la ressource que Qdrant épuise en premier ; l'alerte `lab-memory-limit` est celle qui s'avère
   utile dans ce cas. Chargez quelques milliers de points et observez `kubectl top pod`.
 - Une fois Qdrant publié (Lab 19), configurez `uptime_check_config = { enabled = true, path = "/readyz" }`
   et le test est créé par rapport à l'hôte `nip.io`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées
   sans erreur et la valeur par défaut est utilisée.
 - `/readyz` prouve que Qdrant a chargé, et non qu'une collection particulière est saine ; vérifiez
   `GET /collections/<name>` pour `status: green`.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 startup_probe = {
@@ -962,14 +962,14 @@ startup_probe = {
 alert_policies = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs d'initialisation ponctuels dans un ordre contrôlé, un CronJob planifié et un service connexe (sibling) que l'application rejoint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs init (Qdrant n'a pas de job init par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un service connexe `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -977,7 +977,7 @@ alert_policies = []
 | `cron_jobs` | `[]` | Oui | Liste de CronJobs à déployer aux côtés de Qdrant (par exemple, pour les instantanés de collections ou les tâches de maintenance). |
 | `additional_services` | `[]` | **Non** | Liste de services Kubernetes supplémentaires à déployer aux côtés de Qdrant (par exemple, sidecars, services d'assistance). La suppression d'une entrée dotée d'un persistent_volume supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -1014,11 +1014,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). Le apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -1039,13 +1039,13 @@ kubectl run nginx-test -n "$NS" --rm -it --image=curlimages/curl --restart=Never
 
 *Vérifié sur `App_GKE`, Groupe 11 ; non réexécuté sur Qdrant.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et réexécutez (modifiez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** du job ; seul `execute_on_apply = true` force Terraform à attendre la **fin (completion)**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → chaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Qdrant n'inclut aucun job init (il crée son stockage au démarrage), votre liste se résume donc à cela ; rien d'autre n'est à spécifier.
 - Un job ne peut pas partager le disque `/qdrant/storage` de Qdrant : un disque `ReadWriteOnce` déjà monté par le pod en cours d'exécution ne peut pas l'être également par un pod de job. Un job qui initialise des collections doit appeler l'API REST à `http://$SERVICE.$NS.svc.cluster.local` (avec l'en-tête `api-key` si la clé du Lab 3 est activée), avec une boucle de réessai — sur GKE, le job peut démarrer avant que Qdrant ne soit Ready.
@@ -1053,7 +1053,7 @@ kubectl run nginx-test -n "$NS" --rm -it --image=curlimages/curl --restart=Never
 - Les pods connexes (siblings) comptent dans un ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -1063,14 +1063,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, voir ce que cela fait et ne fait pas, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres CI/CD et Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (PAT) (`repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1083,17 +1083,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque le cluster les vérifie et que la politique du projet exige des attestations. Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour** (le formulaire avertit : non update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1108,7 +1108,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 *Vérifié sur `App_GKE`, Groupe 12 ; non réexécuté sur Qdrant.*
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un token, vous configureriez :
 
@@ -1121,17 +1121,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Une politique qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestateur de la politique, retours arrière (rollbacks) compris. `Services_GCP` possède son propre attestateur, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. Ne testez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus liés à `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1139,16 +1139,16 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** monter le partage NFS dans Qdrant aux côtés de son stockage, et comprendre pourquoi les propres données de Qdrant doivent rester sur le disque de blocs.
 
 **Vous allez :** activer le NFS au niveau par défaut de `/mnt/nfs` · écrire, redémarrer et lire à travers celui-ci · constater pourquoi Qdrant rejette le NFS pour `/qdrant/storage`.
 **Durée :** 20 min · **Coût :** nul si le serveur NFS partagé existe déjà ; sinon, la plateforme le provisionne · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_nfs` | `false` | **Non** | Provisionne un dossier réseau partagé (NFS) et le monte dans le pod GKE en tant que volume persistant partagé. |
 | `nfs_mount_path` | `"/mnt/nfs"` | **Non** | Chemin du système de fichiers à l'intérieur du conteneur où le volume NFS est monté. (par ex., '/mnt/nfs') |
@@ -1158,18 +1158,18 @@ enable_binary_authorization = false
 
 **Ce qui s'applique ici.** `enable_nfs` est désactivé par défaut et Qdrant n'en a pas besoin. La vérification du système de fichiers au démarrage de Qdrant mentionne explicitement le NFS — *"NFS may cause data corruption due to inconsistent file locking"*, observé en direct dans le compte rendu de test du 2026-09-10 —, le NFS n'est donc **pas** un emplacement de remplacement pour les collections. Un partage situé à `/mnt/nfs` est uniquement utile comme emplacement de dépôt pour des fichiers tels que des instantanés exportés. Qdrant n'utilise pas Redis, donc rien d'autre ne dépend du NFS ici. La description de `enable_nfs` mentionne "Cloud Filestore" ; le partage est en réalité la machine virtuelle (VM) serveur NFS de la plateforme.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs     = true
 nfs_mount_path = "/mnt/nfs"       # never /qdrant/storage: the PVC owns that path
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour**. Le modèle de pod reçoit le volume NFS et `$SERVICE-0` est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1185,18 +1185,18 @@ kubectl logs -n "$NS" "$SERVICE-0" -c "$APP" | grep -i "filesystem check" || ech
 (Groupe 13) ; non réexécutés sur Qdrant. Le message de rejet
 du NFS par Qdrant est extrait du compte rendu de test du 2026-09-10.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `nfs_mount_path = "/qdrant/storage"` : le plan échoue — le PVC et le partage NFS ne peuvent pas tous deux monter ce chemin.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne déplacez **pas** les données de Qdrant vers le NFS en désactivant le PVC et en pointant le NFS vers
   `/qdrant/storage` : Qdrant avertit d'un risque de corruption à chaque démarrage et commence avec un partage vide.
 - `nfs_instance_name` épingle une VM NFS spécifique au lieu de découvrir automatiquement celle de Services_GCP ;
   `nfs_volume_name` et `nfs_instance_base_name` ne font que renommer des éléments.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs = false
@@ -1206,16 +1206,16 @@ Le fichier marqueur reste sur le partage ; il est supprimé lors de la suppressi
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non root, et le chiffrer avec une clé gérée par le client.
 
 **Vous allez :** créer un bucket `assets` avec versionnement · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `create_cloud_storage` | `true` | **Non** | Détermine si le module provisionne les buckets GCS définis dans storage_buckets. |
 | `storage_buckets` | `[]` | **Non** | Buckets Cloud Storage à créer en plus du bucket de stockage Qdrant. |
@@ -1226,7 +1226,7 @@ Le fichier marqueur reste sur le partage ; il est supprimé lors de la suppressi
 | `delete_untagged_images` | `true` | Oui | Supprimer automatiquement les images de conteneur sans étiquette d'Artifact Registry. (par ex., true)  REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée (inline). Dans un déploiement de socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à 30 jours (valeur de Services_GCP). |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. Définissez sur 0 pour désactiver. (par ex., 30)  REMARQUE : cela s'applique UNIQUEMENT à un référentiel créé de manière intégrée (inline). Dans un déploiement de socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du référentiel à 30 jours (valeur de Services_GCP). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1245,11 +1245,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne peuvent pas être mis à jour en toute sécurité). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1265,7 +1265,7 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 
 *Vérifié sur `App_GKE`, Groupe 14 ; non réexécuté sur Qdrant.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Un bucket est un endroit tout à fait indiqué pour **copier** des instantanés Qdrant (Lab 17), et rien de plus.
 - **Ne montez jamais un bucket sur `/qdrant/storage`.** Qdrant lui-même rejette GCS FUSE pour ses données — le compte rendu de test a capturé l'erreur *"FUSE filesystems may cause data corruption due to caching issues"* à chaque démarrage lorsque c'était la valeur par défaut. Une vérification au moment de la planification refuse également un second volume sur un chemin possédé par le PVC.
@@ -1273,14 +1273,14 @@ L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le cont
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache de statistiques (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` ne peut **pas** être mis à jour en toute sécurité et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé gère sa propre politique.
 - Le chemin de montage GCS ne doit pas être identique au chemin de montage du PVC (vérification au moment de la planification).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1292,14 +1292,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** constater que le module n'injecte jamais de Redis pour Qdrant, ce qui rend sans effet l'unique champ Redis de son formulaire.
 
 **Vous allez :** confirmer l'absence de variables `REDIS_*` dans le pod · comprendre pourquoi `redis_auth` est inerte ici.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1309,15 +1309,15 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 socle de manière inconditionnelle, et les autres champs Redis sont masqués. Par conséquent, le seul champ présent sur le formulaire,
 `redis_auth`, n'a rien à authentifier : le configurer ne change absolument rien.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à modifier.
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\n"}{end}' | grep -c '^REDIS_'   # 0
@@ -1326,20 +1326,20 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 *Code uniquement : lecture depuis `Qdrant_GKE/main.tf`. L'injection de Redis en elle-même est vérifiée sur `App_GKE`
 (Groupe 15).*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une valeur saisie dans `redis_auth` est enregistrée dans les paramètres du déploiement, mais n'atteint jamais aucune ressource.
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Qdrant et identifier quels champs de ce groupe sont sans effet.
 
 **Vous allez :** confirmer l'absence de base de données, d'utilisateur ou de proxy Cloud SQL · comprendre pourquoi chaque champ de ce groupe est inerte avec Qdrant · constater que les protections du socle ne vous protègent pas ici.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1364,17 +1364,17 @@ la paire de plugins MySQL, la rotation et les alias `db_*_env_var_name` — n'a 
 wrapper transmet bien `db_name` et `db_user` au socle, mais uniquement en tant que noms pour une base de données
 qui n'est jamais créée.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Rien à modifier. N'activez **surtout pas** `enable_auto_password_rotation` (ou, dans le Groupe 4,
 `enable_cloudsql_volume`) dans le but de provoquer une erreur de plan : sur les autres modules « sans base de données », le socle
 les refuse au moment du plan, mais avec Qdrant ces vérifications ne se déclenchent pas.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[*]}{.name}{"\n"}{end}'   # qdrant only — no cloud-sql-proxy
@@ -1384,13 +1384,13 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep -i "$PREF
 
 *Le parcours « sans base de données » est vérifié sur Homepage_GKE (exécution représentative du 2026-11-18).* *Code uniquement : `Qdrant_GKE` ne transmet pas `database_type` au socle, si bien que les vérifications « différent de NONE » du socle au moment du plan comparent par rapport à sa propre valeur par défaut et ne se déclenchent pas ici.*
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Les paramètres sont acceptés et stockés, mais n'ont aucun effet. Ignorez ce groupe avec Qdrant.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** découvrir comment le socle sauvegarde le disque de Qdrant sans base de données, et protéger à la place les collections avec des snapshots Qdrant ainsi qu'un instantané de disque.
 
@@ -1398,7 +1398,7 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep -i "$PREF
 Qdrant · effectuer un instantané du disque. **Durée :** 15 min · **Coût :** un instantané de disque (quelques centimes par
 Go-mois) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1435,17 +1435,17 @@ et `backup_uri` est déclaré sur le formulaire de ce module mais n'est jamais t
 
 *Extrait du code du socle (le [guide App_GKE](../modules/App_GKE.md), Groupe 17, le décrit) ; non exécuté sur Qdrant.*
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps its archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour (Update)**. Seul le paramètre de rétention du job de sauvegarde change ; la charge de travail n'est pas touchée. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                                                        # $SERVICE-files-export (no …-db-export)
@@ -1479,20 +1479,20 @@ Pour obtenir une copie propre, arrêtez-le d'abord (`kubectl scale sts "$SERVICE
 puis redimensionnez à 1 réplica. *Code uniquement : l'API de snapshot et son chemin par défaut `/qdrant/snapshots` relèvent
 du comportement documenté de Qdrant ; le module ne définit aucun chemin de snapshot, et rien de tout cela n'a été exécuté.*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Le bucket de sauvegardes est supprimé avec le déploiement, et les archives planifiées avec lui : copiez d'abord
   celles que vous souhaitez conserver vers un autre emplacement.
 - Les instantanés de disque ne sont **pas** supprimés avec le déploiement — supprimez-les vous-même (Tâche 6).
 - Un `kubectl scale` manuel est annulé par la **Mise à jour (Update)** suivante, qui restaure un réplica.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 backup_retention_days = 7
 ```
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** comprendre pourquoi les scripts SQL personnalisés ne peuvent pas s'exécuter sur Qdrant.
 
@@ -1535,7 +1535,7 @@ kubectl get jobs -n "$NS" | grep -c custom-sql      # 0
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** voir le plan refuser de publier un Qdrant non authentifié, puis le publier via un équilibreur de charge mondial Gateway API avec un certificat `nip.io` et, éventuellement, votre propre domaine.
 
@@ -1641,7 +1641,7 @@ mondiale si elle reste réservée (`gcloud compute addresses list --global`).
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant qu'quiconque n'accède à l'application.
 
@@ -1719,14 +1719,14 @@ iap_support_email       = ""
 
 `curl` vers `https://$HOST/readyz` renvoie à nouveau le code 200 (si la Gateway reste active, conservez `enable_api_key = true`). Supprimez le client OAuth dans la Console si vous n'en avez plus besoin.
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la passerelle (Gateway) avec un certificat `nip.io` même sans le Lab 19) · trouver la règle (policy) attachée au service de backend de la passerelle · observer les sondes d'attaques SQLi/XSS passer de 200 à 403 · activer Cloud CDN hors bande (out-of-band).
 **Durée :** 35 min (propagation des règles ~5 à 10 min) · **Coût :** une règle Cloud Armor (frais mensuels + par règle) et l'équilibreur de charge mondial (global load balancer) · **Prérequis / configuration externe :** `enable_api_key = true` du Lab 3 (ou IAP) — Cloud Armor crée une passerelle, la protection Qdrant s'applique donc.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1735,7 +1735,7 @@ iap_support_email       = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Avec Armor activé, le module crée et attache toujours sa propre `<SERVICE>-waf-policy` ; avec Armor désactivé, aucune règle n'est attachée. |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN via GCPBackendPolicy. (ex. : false) |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1743,11 +1743,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Update** (attention : `enable_cloud_armor` n'est pas update-safe). Armor a besoin de la passerelle ; par conséquent, si la passerelle du Lab 19 n'est pas activée, une nouvelle est créée et la règle est attachée à son backend. ~10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1777,12 +1777,12 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 
 *Vérifié sur `App_GKE`, Groupe 21 ; non rejoué sur Qdrant.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/readyz"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles du WAF.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les règles mettent **5 à 10 minutes** à se propager ; un code 200 immédiat sur une sonde d'attaque ne signifie pas un échec.
 - Une application RAG qui charge en masse des vecteurs via l'adresse publique à partir d'une seule IP est comptabilisée par la règle de débit et peut être limitée ; effectuez plutôt le chargement au sein du cluster. Des corps d'upsert volumineux peuvent également déclencher l'inspection des requêtes du WAF. *Code uniquement.*
@@ -1790,7 +1790,7 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 - Armor protège uniquement la passerelle. Si vous désactivez la passerelle (section *Explore further* du Lab 19), l'IP du service L4 n'est pas protégée.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de passerelle de GKE, qui peut le réinitialiser lors d'une réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_cloud_armor = false
@@ -1802,14 +1802,14 @@ La règle est détachée et supprimée ; la passerelle est conservée, car `enab
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou choisit honnêtement de ne pas construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** augmentation du volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, l'utilisateur effectuant le déploiement doit disposer du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet niché dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'activation des journaux d'audit ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1819,7 +1819,7 @@ La règle est détachée et supprimée ; la passerelle est conservée, car `enab
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la règle Access Context Manager VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1830,11 +1830,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Update** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1849,17 +1849,17 @@ Si vous avez également demandé VPC-SC, le journal d'application contient un av
 
 *Vérifié sur `App_GKE`, Groupe 22 ; non rejoué sur Qdrant.*
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Dans **IAM & Admin → Audit Logs** (IAM et administration > Journaux d'audit), consultez les cases à cocher par service configurées par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de configurer `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-20}
+#### Points de vigilance {#watch-out-for-20}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux du mode simulation (dry-run) peut perturber simultanément le téléchargement d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_audit_logging = false
@@ -1868,7 +1868,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspect the workload** — contrôleur, pods, autoscaler, budget de perturbation et volumes :
 
@@ -1906,7 +1906,7 @@ enable_vpc_sc        = false
 
    Surveillez l'espace disque disponible ; une mise à jour avec une valeur `stateful_pvc_size` plus grande l'augmente. Il ne peut pas diminuer.
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — from `kubectl` or the Logs Explorer:
 
@@ -1930,7 +1930,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les modes de défaillance observés lors des tests de ce module groupe par groupe sur un projet en direct.
 
@@ -1962,7 +1962,7 @@ Consultez la section *Configuration Pitfalls* (Pièges de configuration) du guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de **corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cette action supprime tout ce que le module a créé : la charge de travail
 et l'espace de noms Kubernetes, le StatefulSet, tous les secrets Secret Manager, les buckets GCS, les Jobs Kubernetes,
@@ -2063,7 +2063,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré (inline). Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget de temps (wall-clock budget) pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non du démarrage du pod. Sur Autopilot, cette distinction a sonimportance : le cluster passe à zéro, donc le premier job après une période d'inactivité attend qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le module socle (Foundation) ; main.tf ne le transmet pas, donc la valeur par défaut propre à App_GKE s'applique - le même schéma inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

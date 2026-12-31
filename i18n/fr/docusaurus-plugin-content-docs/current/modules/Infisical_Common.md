@@ -26,7 +26,7 @@ Pour l'infrastructure qui provisionne et exécute réellement Infisical, consult
 
 ---
 
-## 2. Cryptographic secrets in Secret Manager {#2-cryptographic-secrets-in-secret-manager}
+## 2. Secrets cryptographiques dans Secret Manager {#2-cryptographic-secrets-in-secret-manager}
 
 Trois secrets sont générés automatiquement et stockés dans Secret Manager — ils ne sont jamais définis en texte clair :
 
@@ -50,7 +50,7 @@ Le mot de passe de la base de données est généré et géré séparément par 
 
 ---
 
-## 3. Database engine and bootstrap {#3-database-engine-and-bootstrap}
+## 3. Moteur de base de données et bootstrap {#3-database-engine-and-bootstrap}
 
 Infisical nécessite **PostgreSQL 15** ; le moteur est fixe et MySQL ou d'autres moteurs ne sont pas pris en charge. Deux jobs d'initialisation s'exécutent en séquence :
 
@@ -68,7 +68,7 @@ Les noms de l'instance, de la base de données et de l'utilisateur se trouvent d
 
 ---
 
-## 4. Container image and entrypoint {#4-container-image-and-entrypoint}
+## 4. Image de conteneur et point d'entrée {#4-container-image-and-entrypoint}
 
 L'image personnalisée (`Infisical_Common/scripts/Dockerfile`) enveloppe `infisical/infisical:${INFISICAL_VERSION}` avec un point d'entrée shell léger (`entrypoint.sh`) qui s'exécute avant que le serveur Infisical ne démarre :
 
@@ -79,7 +79,7 @@ L'image personnalisée (`Infisical_Common/scripts/Dockerfile`) enveloppe `infisi
 
 ---
 
-## 5. Core application settings {#5-core-application-settings}
+## 5. Paramètres principaux de l'application {#5-core-application-settings}
 
 `Infisical_Common` établit l'environnement Infisical de base afin que l'application démarre correctement au premier démarrage :
 
@@ -90,7 +90,7 @@ L'image personnalisée (`Infisical_Common/scripts/Dockerfile`) enveloppe `infisi
 
 ---
 
-## 6. Health probe behaviour {#6-health-probe-behaviour}
+## 6. Comportement des sondes de santé {#6-health-probe-behaviour}
 
 L'objet de sonde par défaut (défini dans `Infisical_Common/variables.tf`) cible `/api/status`, qui renvoie HTTP 200 avec un corps JSON une fois qu'Infisical, sa connexion à la base de données et (si activé) Redis sont tous opérationnels.
 
@@ -99,7 +99,7 @@ L'objet de sonde par défaut (défini dans `Infisical_Common/variables.tf`) cibl
 
 ---
 
-## 7. Object storage {#7-object-storage}
+## 7. Stockage objet {#7-object-storage}
 
 La propre sortie `storage_buckets` de `Infisical_Common` est toujours une liste vide — Infisical stocke tout l'état persistant dans PostgreSQL et n'a pas besoin de stockage objet propre. Le bucket GCS générique `data` vu dans les sorties des guides de plateforme provient de la propre valeur par défaut de la variable `storage_buckets` du Socle (partagée par chaque module d'application de ce catalogue), et non de ce que `Infisical_Common` déclare ou de ce que l'application utilise réellement.
 
@@ -109,7 +109,7 @@ Pour la configuration spécifique à Infisical et destinée à l'utilisateur (va
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Infisical on Google Cloud Run](Infisical_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Infisical on GKE Autopilot](Infisical_GKE.md) — cette configuration déployée sur GKE.

@@ -111,7 +111,7 @@ gcloud storage buckets list --project "$PROJECT"
 
 Pour la configuration spécifique d'AnythingLLM et orientée utilisateur (variables par groupe, sorties et exploration de chaque service depuis la console et la CLI), consultez les guides de plateforme : **[AnythingLLM_GKE](AnythingLLM_GKE.md)** et **[AnythingLLM_CloudRun](AnythingLLM_CloudRun.md)**.
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [AnythingLLM sur Google Cloud Run](AnythingLLM_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [AnythingLLM sur GKE Autopilot](AnythingLLM_GKE.md) — cette configuration déployée sur GKE.

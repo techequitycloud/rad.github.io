@@ -51,7 +51,7 @@ Ces prix sont les mêmes à africa-south1 (Johannesburg).
 
 L'équipe de changedetection.io vend un plan hébergé directement sur changedetection.io : **8,99 US$ par mois**, incluant 5 000 surveillances d'URL, annulable à tout moment. Ce plan unique est le moyen le plus simple de l'utiliser sans rien à exécuter ; le module de RAD exécute le même changedetection.io open source sur une infrastructure que vous pouvez voir, sans plafond de nombre de surveillances autre que ce que la taille de l'instance supporte, pour les frais de module plus l'utilisation de Google Cloud ci-dessus — environ 19 US$ par mois dans votre propre projet, un peu plus que le plan hébergé mais avec les données résidant dans votre propre projet.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si changedetection.io s'exécute dans **un projet géré par RAD pour vous**, la suppression de tout le projet — plutôt que la suppression de ce seul module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est engendré pendant cette attente. Contrairement à la suppression d'un module unique, cela ne détruit pas un à un Cloud SQL, une VM ou la ressource de calcul : tout le projet s'arrête simplement.
 
@@ -80,7 +80,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegarde ; [plan hébergé changedetection.io](https://changedetection.io/) ; les prix changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 changedetection.io s'exécute sous la forme d'un conteneur Python/Flask unique sur Cloud Run v2. Le
 déploiement assemble un ensemble délibérément restreint de services Google Cloud — il n'y a
@@ -227,7 +227,7 @@ des tests de disponibilité et des stratégies d'alerte facultatifs.
 
 ---
 
-## 3. changedetection.io Application Behaviour {#3-changedetectionio-application-behaviour}
+## 3. Comportement de l'application changedetection.io {#3-changedetectionio-application-behaviour}
 
 - **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de base de données ni de job d'initialisation. Au premier démarrage, changedetection.io crée ses fichiers de banque de données (`url-watches.json` et les répertoires d'historique par surveillance) sous `/datastore` s'ils n'existent pas déjà.
 - **Pas de migration de schéma.** Les mises à jour du format de la banque de données sont gérées en interne par l'application au démarrage ; il n'y a pas d'étape de migration distincte à exécuter.
@@ -274,7 +274,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -303,7 +303,7 @@ Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -324,7 +324,7 @@ Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -333,7 +333,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Tous les autres inputs suivent le comportement standard de App_CloudRun.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Inputs clés : `enable_cicd_trigger`,
@@ -407,7 +407,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

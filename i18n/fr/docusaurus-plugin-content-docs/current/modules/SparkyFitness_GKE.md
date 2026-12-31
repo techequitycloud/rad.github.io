@@ -65,7 +65,7 @@ La suppression ne permet de faire des économies que si SparkyFitness devait aut
 
 **Conservez d'abord vos données :** les sauvegardes nocturnes vont dans un compartiment situé à l'intérieur du déploiement et sont supprimées avec lui. Veillez donc à copier la dernière sauvegarde vers l'extérieur avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation) :** un formateur anime une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Soit le formateur finance l'ensemble des accès, soit chaque participant paie pour sa propre utilisation.
   Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
@@ -74,7 +74,7 @@ La suppression ne permet de faire des économies que si SparkyFitness devait aut
 
 **Sources (8 octobre 2026) :** prix publics de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les tarifs propres de RAD et les estimations de crédits journaliers ; https://cloud.google.com/resource-manager/docs/delete-restore-projects pour les mécanismes de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Contrairement à la variante Cloud Run (qui doit exécuter les deux conteneurs dans un seul service multi-conteneur en raison d'une contrainte de la plateforme Cloud Run — voir [SparkyFitness_CloudRun](SparkyFitness_CloudRun.md)), GKE n'impose aucune exigence HTTPS entre les Services au sein du cluster. SparkyFitness se déploie donc sous la forme de **deux Déploiements/Services distincts**, ce qui correspond exactement au modèle docker-compose propre à l'éditeur :
 
@@ -106,7 +106,7 @@ Contrairement à la variante Cloud Run (qui doit exécuter les deux conteneurs d
 
 Toutes les commandes supposent que `PROJECT`, `REGION` et `NAMESPACE` sont définis (le nom de l'espace de noms figure dans les [Sorties](#5-outputs) du déploiement).
 
-### A. GKE Autopilot — the SparkyFitness workloads {#a-gke-autopilot--the-sparkyfitness-workloads}
+### A. GKE Autopilot — les charges de travail SparkyFitness {#a-gke-autopilot--the-sparkyfitness-workloads}
 
 Deux Déploiements s'exécutent dans le même espace de noms : le backend (application principale) et le frontend (`additional_services`).
 
@@ -122,7 +122,7 @@ Deux Déploiements s'exécutent dans le même espace de noms : le backend (appli
 
 Consultez [App_GKE](App_GKE.md) pour la mise à l'échelle, les quotas de ressources et le comportement des déploiements progressifs (rollouts).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 SparkyFitness stocke toutes les données applicatives dans une instance gérée Cloud SQL pour PostgreSQL 15. Le backend (application principale) se connecte via le conteneur d'accompagnement (sidecar) **Cloud SQL Auth Proxy** sur `127.0.0.1` lorsque `enable_cloudsql_volume = true` (valeur par défaut).
 
@@ -153,7 +153,7 @@ kubectl get service <frontend-service> -n "$NAMESPACE" -o wide
 gcloud compute addresses list --project "$PROJECT" --filter="name~frontend-ip"
 ```
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 ```bash
 gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace_name="'"$NAMESPACE"'"' \
@@ -162,7 +162,7 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
 
 ---
 
-## 3. SparkyFitness Application Behaviour {#3-sparkyfitness-application-behaviour}
+## 3. Comportement de l'application SparkyFitness {#3-sparkyfitness-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un unique job d'initialisation `db-init` crée uniquement le rôle **administrateur** (`db_user`) et la base de données (`db_name`).
 - **Les migrations s'exécutent à chaque démarrage.** Le backend applique ses propres migrations de schéma au démarrage en utilisant les identifiants du rôle administrateur `db_user`.
@@ -179,18 +179,18 @@ gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour SparkyFitness sont listés ; toutes les autres entrées sont héritées d' [App_GKE](App_GKE.md) avec leur comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `sparkyfitness` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Version de SparkyFitness à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `v1.14.1`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. Le même tag est utilisé pour l'image du frontend et celle du backend ; les tags commencent par `v`. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -209,26 +209,26 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `admin_email` | `""` | Premier administrateur d'un nouveau site. Sur un site existant : le compte qui devient administrateur à chaque démarrage. |
 | `log_level` / `timezone` | `ERROR` / `Etc/UTC` | Verbosité des logs du backend / fuseau horaire (TZ). |
 
-### Group 7 — SMTP (optional) {#group-7--smtp-optional}
+### Groupe 7 — SMTP (facultatif) {#group-7--smtp-optional}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `smtp_enabled` | `false` | Activer les e-mails de réinitialisation de mot de passe/notification ; renseigner tous les champs `smtp_*` ensemble. |
 
-### Group 11 — Jobs & Services {#group-11--jobs--services}
+### Groupe 11 — Jobs et services {#group-11--jobs--services}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job intégré `db-init`. |
 | `additional_services` | `[]` | Le frontend est déjà inclus automatiquement ; utilisez ceci pour tout service EXTRA. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` / `liveness_probe` | HTTP `/api/health`, port 3010 | Cible le backend (application principale). |
 
-### Group 16 — Database {#group-16--database}
+### Groupe 16 — Base de données {#group-16--database}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -236,7 +236,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `db_user` | `sparky` | Rôle administrateur/migration. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_cloudsql_volume` | `true` | Conteneur d'accompagnement (sidecar) Cloud SQL Auth Proxy — résout vers la boucle locale `127.0.0.1` (aucun TLS requis). |
 
-### Group 21 — Redis (not used natively) {#group-21--redis-not-used-natively}
+### Groupe 21 — Redis (non utilisé nativement) {#group-21--redis-not-used-natively}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -246,7 +246,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 | Sortie | Description |
 |---|---|
@@ -262,7 +262,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -285,7 +285,7 @@ Pour le comportement du socle mentionné tout au long de ce document — modèle
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : SparkyFitness sur GKE Autopilot](../labs/SparkyFitness_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [SparkyFitness sur Google Cloud Run](SparkyFitness_CloudRun.md) — la même application sur Cloud Run, pour lorsque vous avez besoin de l'autre cible de déploiement.

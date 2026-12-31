@@ -107,7 +107,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL` et `JWT_SECRET_ID`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Budibase (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -141,7 +141,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Attendez que Budibase réponde. La révision est `Ready` avant que l'application ne soit prête, préférez donc le polling plutôt que
    de vous fier à une seule requête :
@@ -203,9 +203,9 @@ ci-dessus.
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > Budibase avec son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -213,7 +213,7 @@ ci-dessus.
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -223,7 +223,7 @@ ci-dessus.
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -233,11 +233,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -261,14 +261,14 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/builder"   # expect 200 (after the ~2 min start-up)
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$JWT_SECRET_ID" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte tous les jobs ainsi que le service ; faites-le
    pendant une période creuse. Le supprimer remet Budibase sur le compte partagé. Le changement d'
@@ -276,7 +276,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/builder"   # expect 200 (
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -291,14 +291,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre une montée de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -308,7 +308,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 | `application_version` | `"3.39.29"` | Yes | Version de Budibase à exécuter, sous forme de tag exact de son image. 'latest' désigne la version testée 'v4.6.0', afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez la configuration. |
 | `admin_email` | `"admin@example.com"` | **No** | Adresse e-mail de connexion du premier administrateur, créée avec un mot de passe généré (Secret Manager, sortie `admin_password_secret`). Utilisé uniquement tant que le site ne compte encore aucun utilisateur. (par ex., 'admin@example.com') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Budibase (lab)"                 # free text
@@ -325,13 +325,13 @@ application_version = "<an exact budibase/budibase tag>"   # default 3.39.29
   passé comme argument de build `BUDIBASE_VERSION` (et non `APP_VERSION`, que le socle définit
   lui-même), de sorte que le tag que vous choisissez est le tag que vous obtenez. Choisissez-en un qui existe sur la page `budibase/budibase` de Docker Hub.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update** en mode avancé. Un changement de version lance un build **Cloud Build** de l'image wrapper
 (quelques minutes) et crée une nouvelle révision ; la description met à jour le service sur place.
 **La nouvelle révision démarre avec un Budibase vide** — exportez d'abord toute application que vous auriez créée (Lab 7).
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -344,18 +344,18 @@ gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$R
 
 Puisqu'ouvrez `/builder` et connectez-vous avec le mot de passe provenant de Secret Manager (nouvelle révision, `/data` vide) ; la version est affichée dans les paramètres du builder. *Version bump, build et nouvelle révision vérifiés sur `App_CloudRun` ; non réexécuté sur Budibase.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Laissez `application_version` inchangé et définissez uniquement `container_build_config` pour constater que le wrapper est reconstruit à partir du même tag ; le digest de l'image ne change que si le tag de Docker Hub a bougé.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Les deux sont intégrés dans le nom de chaque ressource ; une modification crée un service, des buckets et des secrets flambant neufs, tout en rendant orphelins ou en détruisant les anciens — y compris les sept identifiants internes.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 - Un tag qui n'existe pas fait échouer l'étape Cloud Build ; le service conserve sa révision précédente.
 - `application_version = "latest"` compile la release testée `v4.6.0`, et non ce que Docker Hub appelle actuellement latest.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name        = "Budibase"
@@ -367,7 +367,7 @@ application_version = "3.39.29"
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** comprendre pourquoi Budibase s'exécute en tant qu'instance unique permanente de 4 vCPU / 8 GiB, et
 > l'impact de cette modification sur ses données.
@@ -377,7 +377,7 @@ pourquoi la mise à l'échelle à zéro (scale-to-zero), une seconde instance et
 **Durée :** 20 à 30 min · **Coût :** le socle héberge déjà une instance permanente de 4 vCPU ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -403,7 +403,7 @@ pourquoi la mise à l'échelle à zéro (scale-to-zero), une seconde instance et
 
 **Pourquoi les valeurs par défaut sont configurées ainsi.** Le conteneur unique exécute CouchDB, MinIO, Redis, LiteLLM ainsi que les applications Budibase, le worker et le proxy sous pm2. C'est pourquoi il requiert 4 vCPU / 8 GiB, et pourquoi `cpu_always_allocated = true` : les processus d'arrière-plan continuent de fonctionner entre les requêtes, et seraient bridés avec un CPU alloué à la demande. `min_instance_count = 1` maintient l'instance active — à `0`, Cloud Run supprime l'instance inactive au bout d'environ 15 minutes et, avec elle, chaque application et utilisateur dans `/data`. `max_instance_count = 1` empêche le démarrage d'une seconde instance dotée de sa propre base CouchDB séparée et vide.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 Modifiez uniquement les paramètres qui n'affectent pas le chemin des données :
 
@@ -413,11 +413,11 @@ service_labels      = { tier = "lowcode" }
 service_annotations = { "lab/owner" = "<your-name>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Une nouvelle révision est créée (les labels et annotations font partie du template), ce qui réinitialise les données Budibase (consultez la section Vue d'ensemble). Comptez environ 3 à 5 minutes, plus le temps de démarrage propre à Budibase.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -426,7 +426,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Résultat attendu : `cpu: 4000m` (ou `'4'`), `memory: 8Gi`, `minScale: '1'`, `maxScale: '1'`, `cpu-throttling: 'false'` (toujours alloué), `execution-environment: gen2`, `timeoutSeconds: 600`, ainsi que votre label et votre annotation. *Vérifié sur `App_CloudRun` ; non réexécuté sur Budibase.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Lisez les paramètres du chemin de données sans les modifier.** `traffic_split` enverrait une partie du trafic
   vers une révision plus ancienne — dont l'instance possède son propre `/data` différent — de sorte que les utilisateurs verraient deux
@@ -436,7 +436,7 @@ Résultat attendu : `cpu: 4000m` (ou `'4'`), `memory: 8Gi`, `minScale: '1'`, `ma
 - `container_image_source = "prebuilt"` avec `container_image = "budibase/budibase:<tag>"`
   ignorerait le build du wrapper et mettrait à la place l'image amont en miroir (*code uniquement*).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Mémoire.** Ne descendez pas en dessous de la valeur par défaut de 8 GiB sans effectuer de mesures : les cinq processus se la partagent,
   et un arrêt pour dépassement de mémoire (OOM kill) redémarre le conteneur avec un `/data` vide.
@@ -446,7 +446,7 @@ Résultat attendu : `cpu: 4000m` (ou `'4'`), `memory: 8Gi`, `minScale: '1'`, `ma
 - `cloudsql_volume_mount_path` et `container_protocol` n'ont rien à régir ici.
 - Une instance à 4 vCPU toujours active mobilise en permanence un quart d'un quota régional Cloud Run typique de 16 vCPU.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 timeout_seconds     = 300
@@ -456,7 +456,7 @@ service_annotations = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Budibase et exiger une
 > connexion Google avant qu'un utilisateur ne voie la page de connexion de Budibase.
@@ -464,7 +464,7 @@ service_annotations = {}
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -474,7 +474,7 @@ service_annotations = {}
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs autorisés à accéder via l'IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder via l'IAP. (ex. : ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -483,11 +483,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place (in-place), environ 2 minutes. Pas de nouvelle base de données ni de modifications de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -498,7 +498,7 @@ curl -s "$SERVICE_URL/builder" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/builder` renvoie 200. *Vérifié sur `App_CloudRun` ; non réexécuté sur Budibase.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -520,7 +520,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/bui
   REST et de base de données interrogées par vos applications, SMTP, fournisseurs d'IA) via Cloud NAT. Utilisez-le lorsqu'une source de données
   se trouve sur un réseau privé ou liste une adresse de sortie fixe dans une liste autorisée. Vérifiez que le service répond toujours par 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic d'entrée interne ;
   page `Error 404 (Not Found)!!1` de Google = autorisation d'invocation manquante ; page 404
@@ -529,7 +529,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/bui
 - IAP ajoute une authentification en amont de Budibase ; Budibase requiert toujours sa propre connexion en aval.
 - Chaque apply dans ce lab crée une révision, ce qui réinitialise les données de Budibase.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -543,7 +543,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre des configurations et des identifiants à Budibase en toute sécurité, et observer le module maintenir
 > les valeurs sensibles hors du texte en clair.
@@ -551,7 +551,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion automatique d'une variable au nom d'identifiant en secret.
 **Temps :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -562,7 +562,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Yes | Secondes à attendre après la création d'un secret avant de continuer. (ex. : 30) |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation des secrets dans Secret Manager. (ex. : '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qui est requis pour les projets gérés par RAD) :
 
@@ -582,12 +582,12 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à un nouveau secret (pour `SMTP_PASSWORD`), à des attributions IAM sur les secrets et à une nouvelle révision (qui
 réinitialise les données Budibase). Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -600,7 +600,7 @@ Attendu : `LOG_LEVEL` (maintenant `debug`) et `BUDIBASE_LAB_MARK` contiennent de
 `BUDIBASE_LAB_SECRET` et `SMTP_PASSWORD` contiennent des blocs `secretKeyRef` (sans texte en clair) ; un secret
 nommé `secret-$SERVICE-env-smtp-password-...` existe. *Vérifié sur `App_CloudRun` ; non réexécuté sur Budibase.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et relancez apply : `SMTP_PASSWORD` s'affiche
   désormais en texte clair pour toute personne ayant un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
@@ -609,7 +609,7 @@ nommé `secret-$SERVICE-env-smtp-password-...` existe. *Vérifié sur `App_Cloud
 - **Paramètres Budibase par variable d'environnement.** Budibase lit ses options d'auto-hébergement depuis
   l'environnement. C'est donc dans ce groupe que vous les configurerez (par exemple le serveur SMTP pour les e-mails d'invitation). Vérifiez les noms de variables par rapport à la documentation Budibase correspondant à votre balise.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - **Ne remplacez pas les sept identifiants internes** (`INTERNAL_API_KEY`, `JWT_SECRET`, les clés
   MinIO, `API_ENCRYPTION_KEY`, `REDIS_PASSWORD`, `COUCH_DB_PASSWORD`) et n'ajoutez pas de versions à
@@ -619,7 +619,7 @@ nommé `secret-$SERVICE-env-smtp-password-...` existe. *Vérifié sur `App_Cloud
   qu'lors de la révision suivante ou du redémarrage de l'instance.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec réplication automatique (globale) est refusé par la politique d'emplacement.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -632,7 +632,7 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete budiba
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** découvrir ce que la sauvegarde planifiée du socle copie sur un module dépourvu de base de données,
 > et ce qui protège réellement une application Budibase.
@@ -641,7 +641,7 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete budiba
 ici · comprendre le rôle d'une importation ici · exporter une application depuis Budibase même.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -665,17 +665,17 @@ dans `files/` n'est jamais élaguée. `enable_backup_import = true` n'est plus r
 fin de l'étape 3 indique son rôle ici. Les autres champs d'importation (`backup_source`, `backup_file`,
 `backup_format`) ne sont lus que lors d'une importation.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps archives (this site has none)
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; le service n'est pas touché. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
@@ -688,11 +688,11 @@ gs://OLD-BACKUPS/files gs://NEW-BACKUPS/files`), puis effectuez une mise à jour
 
 **Protéger une application Budibase.** Utilisez l'export natif de Budibase : dans le builder, ouvrez le menu d'une application et exportez-la vers un fichier sur votre poste de travail ; importez-la ensuite dans un nouveau Budibase. Étant donné que chaque nouvelle révision de cette variante démarre vide, effectuez un export avant toute **Update** *(comportement propre au produit Budibase, non testé ici).*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Le bucket de sauvegardes est supprimé avec le déploiement et, sur ce module, il ne contient que les copies des deux buckets, qui sont vides à moins que vous n'y placiez quelque chose.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -701,14 +701,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -721,7 +721,7 @@ enable_backup_import  = false
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -740,11 +740,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -768,31 +768,31 @@ Attendez-vous à un trigger dont le nom contient votre tenant et le nom de votre
 
 Budibase est déjà construit à partir d'un Dockerfile (le wrapper d'une ligne dans la configuration de Budibase). Un dépôt contenant ce Dockerfile suffit donc au déclencheur pour effectuer le build. Chaque build poussé crée une révision, et avec elle, un Budibase vide.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur spécifié dans la politique, y compris lors des retours arrière.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service et ses propres jobs — et, sur Budibase, son propre `/data` vide. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données et que le module les refuse au lieu de ne rien faire silencieusement.
 
 **Vous allez :** soumettre la fonctionnalité et lire le refus au moment de la génération du plan (plan-time).
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -803,7 +803,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 
 Des scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de l'application. Budibase n'en a pas : son instance CouchDB est intégrée au conteneur et ne prend pas en charge le SQL.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -811,15 +811,15 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Rien n'est modifié. `custom_sql_scripts_use_root` est lu uniquement par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement affiche l'échec du plan et le service continue de desservir sa révision actuelle (`curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/builder"` → 200). *La protection est assurée par la validation du socle ; la configuration « no database » est prouvée sur `App_CloudRun`.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -829,14 +829,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Budibase derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web (WAF), d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (ce qui crée l'équilibreur de charge et bascule le trafic entrant) · accéder à Budibase sur un nom d'hôte automatique `nip.io` · prouver que les probes de type XSS et injection SQL sont bloquées · activer le CDN.
 **Durée :** 30 à 45 min (l'approvisionnement du certificat prend la majeure partie du temps) · **Coût :** oui — une règle de transfert globale, une adresse IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un service DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -848,7 +848,7 @@ custom_sql_scripts_path   = ""
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. (ex. : 30)  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -857,13 +857,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -886,14 +886,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"                        
 
 Résultat attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` est `True`, les règles incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un blocage basé sur le taux (rate-based ban), et les deux URL de probe renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Budibase.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `apps.<your-domain>` pointant vers `LB_IP`, puis configurez `application_domains = ["apps.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - Le trafic HTTP sur le port 80 est redirigé vers HTTPS tout en préservant l'hôte : `curl -sI "http://$LB_HOST/builder" | grep -i location`.
 - Vérifiez les accès au CDN avec `curl -sI "https://$LB_HOST/builder" | grep -i -E "age|cache"` lors de requêtes répétées.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -903,7 +903,7 @@ Résultat attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableC
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -917,14 +917,14 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse, et comprendre pourquoi ni GCS Fuse ni NFS ne peuvent rendre le stockage `/data` de Budibase durable sur Cloud Run.
 
 **Vous allez :** ajouter un bucket et le monter · relire le point de montage depuis la révision · comprendre pourquoi `/data` reste dans le conteneur.
 **Durée :** 20 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -938,7 +938,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 | `manage_storage_kms_iam` | `false` | **Non** | Si défini sur true, crée un trousseau de clés CMEK KMS et active le chiffrement CMEK sur les buckets de stockage. |
 | `enable_artifact_registry_cmek` | `false` | **Non** | Si défini sur true, active le chiffrement CMEK sur le dépôt Artifact Registry. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -951,11 +951,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-lab-files` et une nouvelle révision avec le volume GCS Fuse (la nouvelle révision réinitialise les données de Budibase). Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --format="value(name)"
@@ -969,12 +969,12 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Les autres champs : `enable_nfs` (par défaut `false`) monterait le partage NFS partagé sur `nfs_mount_path` (`/opt/budibase/storage`), que Budibase n'utilise pas pour ses données ; `nfs_instance_name` / `nfs_instance_base_name` choisissent le serveur NFS lorsqu'il est actif. Le bucket `gcs-$SERVICE-storage` ajouté par la configuration de Budibase est créé mais non monté.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - `storage_buckets` remplace toute la liste : omettre `data` **supprime** `gcs-$SERVICE-data` (`force_destroy` est par défaut à true).
 - `image_retention_days`, `max_images_to_retain` et `delete_untagged_images` (Lab 10) ne peuvent pas élaguer le registre partagé détenu par Services_GCP.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data" }]   # DELETES gs://gcs-<SERVICE>-lab-files and its objects
@@ -983,14 +983,14 @@ gcs_volumes     = []
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Budibase et les protections qui garantissent sa cohérence.
 
 **Vous allez :** confirmer l'absence de base de données Cloud SQL ou de proxy · voir le plan refuser la rotation et le proxy · apprendre quels champs de ce groupe n'ont aucun effet sur Budibase.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1003,7 +1003,7 @@ gcs_volumes     = []
 
 **Ce qui s'applique ici.** `database_type = "NONE"` est la valeur par défaut pour Budibase et doit le rester : la base CouchDB de Budibase se trouve à l'intérieur du conteneur. De ce fait, le socle ne crée aucune base de données, aucun utilisateur, aucun secret de mot de passe pour l'application et aucun job de base de données. `db_name`, `db_user` et `database_password_length` ne changent donc rien (le texte de leur formulaire mentionne toujours PostgreSQL), et `rotation_propagation_delay_sec` n'est lu que par la rotation.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Soumettez, un par un, chacun de ces éléments et lisez l'erreur du plan :
 
@@ -1015,11 +1015,11 @@ enable_auto_password_rotation = true     # refused: needs a database engine
 enable_cloudsql_volume = true            # Group 4 field; refused: no instance for the proxy
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Chacun échoue lors du plan avec un message nommant `database_type = "NONE"` ; rien ne change.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1029,11 +1029,11 @@ gcloud secrets list --project="$PROJECT" --filter="name~cloudsql.*-$SERVICE$" --
 
 *`database_type = "NONE"` avec `enable_cloudsql_volume = false` est éprouvé sur `App_CloudRun` ; non réexécuté sur Budibase.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne modifiez pas `database_type`.** Un moteur Cloud SQL créerait une base de données que Budibase ne lit jamais, et le plan exigerait alors les paramètres de proxy qui l'accompagnent.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1042,14 +1042,14 @@ enable_cloudsql_volume        = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et récurrents à côté de Budibase.
 
 **Vous allez :** ajouter une paire enchaînée de jobs d'initialisation · ajouter un job planifié qui vérifie le point de terminaison d'état de Budibase · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1058,7 +1058,7 @@ enable_cloudsql_volume        = false
 
 Budibase n'a **pas de job d'initialisation par défaut** — il configure lui-même ses composants intégrés CouchDB et MinIO au premier démarrage —, il n'y a donc rien à redéfinir. Les jobs s'exécutent en tant que jobs Cloud Run distincts : ils ne peuvent pas atteindre la base CouchDB située à l'intérieur du conteneur du service, mais seulement ses points de terminaison publics.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1079,11 +1079,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-status-check` ainsi que le déclencheur du planificateur (scheduler), et exécute les deux jobs d'initialisation dans l'ordre. Le service lui-même n'est pas modifié. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1099,18 +1099,18 @@ gcloud run jobs executions list --job="$SERVICE-status-check" --project="$PROJEC
 
 Résultat attendu : les deux jobs d'initialisation ont réussi, `lab-second` après `lab-first` ; le planificateur est `ENABLED` ; l'exécution manuelle a réussi. *Vérifié sur `Odoo_CloudRun`, ordonnancement des jobs et planificateur du Lab 13 ; non réexécuté sur Budibase.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Pointez plutôt le job cron vers `/` : `curl -f` ne suit aucune redirection et traite le code 301 comme un succès, il prouve donc moins de choses que `/builder`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 - `script_path` est résolu par rapport au répertoire du socle ; Budibase ne livre aucun script de job.
 - Un job ne peut pas sauvegarder `/data` : il s'exécute dans son propre conteneur avec son propre système de fichiers.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1121,14 +1121,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre les sondes de Budibase — et pourquoi la révision est prête (Ready) avant l'application —, puis ajouter un test de disponibilité et votre propre alerte.
 
 **Vous allez :** lire les sondes en direct · ajouter un test de disponibilité sur `/builder` · ajouter une alerte de volume de requêtes · voir quels champs de sonde sont inactifs.
 **Temps :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1146,7 +1146,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 `startup_probe_config` et `health_check_config` sont déclarés et transmis, mais le socle utilise plutôt les sondes de la configuration de l'application, de sorte que leur modification n'a aucun effet sur la révision. La configuration de Budibase définit également un `readiness_probe`, qui n'est lu par personne.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/builder", check_interval = "60s", timeout = "10s" }
@@ -1162,11 +1162,11 @@ alert_policies = [{
 
 `min_instance_count` vaut déjà 1, le test de disponibilité est donc créé (le socle l'ignore sur un service avec mise à l'échelle à zéro).
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour (Update)**. Crée le test de disponibilité et la règle d'alerte ; la révision reste inchangée. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1179,18 +1179,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur Budibase.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Modifiez `health_check_config.path` en `/nope` et faites un apply : la sonde de vivacité de la révision appelle toujours `/`. C'est le champ inactif, démontré ainsi.
 - Redémarrez l'instance (toute nouvelle révision) et surveillez le test de disponibilité : il peut échouer pendant la première ou les deux premières minutes lorsque les services groupés démarrent.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin.
 - Ne raccourcissez pas `liveness_probe.initial_delay_seconds` bien en deçà de 240 s : un échec de vivacité redémarre le conteneur, et un conteneur redémarré a un `/data` vide.
 - `/builder` est desservi par le serveur principal de Budibase ; `/api/system/status` et `/health` le sont par le processus de travail (worker), de sorte qu'un contrôle sur ces derniers peut réussir alors que le serveur principal est arrêté (observé sur la variante GKE, le 2026-09-11).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1199,14 +1199,14 @@ alert_policies      = []
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module indique à l'application concernant Redis et l'impact de la configuration d'un mot de passe.
 
 **Vous allez :** lire les variables Redis injectées · changer le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Temps :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun (la VM NFS partagée héberge conjointement Redis). **Lisez la note concernant Budibase sous *Attention (Watch out for)* avant de faire l'apply.**
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1215,7 +1215,7 @@ alert_policies      = []
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis. (par ex., '6379') |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si non requis. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se trouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1223,11 +1223,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 Lisez les variables avant et après :
 
@@ -1243,11 +1243,11 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application qui ne peut pas se connecter tandis que le déploiement réussit.
@@ -1256,7 +1256,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 *Vérifié sur `App_CloudRun`, variables injectées ; non réexécuté sur Budibase.*
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1268,14 +1268,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1285,7 +1285,7 @@ redis_auth   = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1296,11 +1296,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1321,18 +1321,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Lisez les métadonnées d'un secret (`gcloud secrets describe "$JWT_SECRET_ID" --project="$PROJECT"`) et trouvez son entrée dans l'Explorateur de journaux (Logs Explorer) — les entrées d'accès aux données n'existent que si la journalisation d'audit est activée. N'imprimez pas les identifiants internes de Budibase.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
 *Vérifié sur `App_CloudRun`, journalisation d'audit et chemin d'exclusion VPC-SC ; non réexécuté sur Budibase.*
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1461,7 +1461,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Suppression (Tear-down).** La suppression du déploiement supprime les buckets (`force_destroy`) et les secrets.
   Il n'y a pas de base de données à exporter.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne s'affichent jamais dans le formulaire ; la plateforme les définit. Beaucoup ne sont déclarés que pour refléter le socle : `Budibase_CloudRun/main.tf` ne les transmet pas, donc leur modification n'a aucun effet — ces lignes le signalent.
 

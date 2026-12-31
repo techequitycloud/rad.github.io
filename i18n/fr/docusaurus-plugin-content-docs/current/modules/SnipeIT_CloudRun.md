@@ -156,7 +156,7 @@ un ensemble ciblé de services Google Cloud :
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms de services et de ressources sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Snipe-IT service {#a-cloud-run--the-snipe-it-service}
+### A. Cloud Run — le service Snipe-IT {#a-cloud-run--the-snipe-it-service}
 
 Snipe-IT s'exécute en tant que service Cloud Run v2 qui s'adapte automatiquement en fonction de la charge des requêtes
 entre le nombre minimal et maximal d'instances. Chaque déploiement crée une
@@ -270,7 +270,7 @@ par défaut).
 
 ---
 
-## 3. Snipe-IT Application Behaviour {#3-snipe-it-application-behaviour}
+## 3. Comportement de l'application Snipe-IT {#3-snipe-it-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job d'initialisation `db-init` s'exécute sur `mysql:8.0-debian`. Il vérifie d'abord la présence d'un socket Unix Cloud SQL monté (présent uniquement si `enable_cloudsql_volume = true`) et, lorsqu'il est absent, bascule sur TCP vers `DB_IP` (l'IP privée de l'instance) — le chemin par défaut du module. Il crée de manière idempotente la base de données et l'utilisateur de l'application, accorde les privilèges et vérifie que l'utilisateur de l'app peut réellement se connecter (ce qui préchauffe également le cache d'authentification côté serveur de MySQL 8 `caching_sha2_password`). Peut être relancé en toute sécurité.
 - **Job de migration explicite, et non auto-migration uniquement au démarrage.** Un
@@ -419,7 +419,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 **Clés après une restauration.** Une partie des données conservées par cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `APP_KEY` : champs personnalisés chiffrés, mot de passe de l'annuaire (LDAP) et secrets d'authentification à deux facteurs des comptes Snipe-IT. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde consigne son empreinte, et une restauration sur un site doté d'une autre clé s'interrompt avant de modifier quoi que ce soit en indiquant la marche à suivre. Conservez la valeur là où vous gardez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous restaurez lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est créée que lors de la génération du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, « Keys after a restore ».
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

@@ -106,7 +106,7 @@ Ces variables sont consommées par la plateforme de déploiement plutôt que par
 
 ---
 
-## Group 1 — Project & Identity {#group-1--project--identity}
+## Groupe 1 — Projet et identité {#group-1--project--identity}
 
 Ces variables établissent le contexte du projet GCP et les paramètres d'identité partagés qui s'appliquent à l'ensemble des ressources créées par le module. Elles doivent être configurées correctement avant qu'aucun déploiement ne puisse réussir.
 
@@ -141,7 +141,7 @@ gcloud beta monitoring channels list --project=PROJECT_ID \
 
 ---
 
-## Group 2 — Application Identity {#group-2--application-identity}
+## Groupe 2 — Identité de l'application {#group-2--application-identity}
 
 Ces variables définissent l'identité de l'application en cours de déploiement. Elles contrôlent la manière dont l'application est nommée dans les services GCP, la façon dont elle apparaît dans la console et les tableaux de bord de surveillance, ainsi que la manière dont les déploiements sont versionnés et suivis.
 
@@ -181,7 +181,7 @@ gcloud secrets list --project=PROJECT_ID \
 
 ---
 
-## Group 3 — Runtime & Scaling {#group-3--runtime--scaling}
+## Groupe 3 — Exécution et mise à l'échelle {#group-3--runtime--scaling}
 
 Ces variables contrôlent la manière dont le conteneur de l'application est sourcé, buildé, déployé et mis à l'échelle sur Cloud Run. Ce sont les paramètres clés qui déterminent le comportement d'exécution de votre application.
 
@@ -235,7 +235,7 @@ Un module Common définit par conséquent `stop_before_update = true` dans sa so
 - **Coût :** 0,08 CPU et 128 Mo de plus. Avec le processeur toujours actif, cela représente environ 4,40 $ par mois dans us-central1, calculé à partir de la page des tarifs de décembre 2026, et non lu sur une facture.
 - Avec Cloud Deploy (`enable_cloud_deploy = true`), il n'y a pas de verrou.
 
-### Exploring in GCP — Group 3 {#exploring-in-gcp--group-3}
+### Explorer dans GCP — Groupe 3 {#exploring-in-gcp--group-3}
 
 **Google Cloud Console :**
 - **Déploiement et mise à l'échelle du service :** Accédez à **Cloud Run → Services → *votre service*** pour confirmer que le service est déployé. L'onglet **Révisions** (Revisions) affiche toutes les révisions déployées, leur répartition du trafic et leur configuration de mise à l'échelle.
@@ -278,7 +278,7 @@ gcloud run revisions list \
 
 ---
 
-## Group 4 — Environment Variables & Secrets {#group-4--environment-variables--secrets}
+## Groupe 4 — Variables d'environnement et secrets {#group-4--environment-variables--secrets}
 
 Ces variables contrôlent la manière dont la configuration et les identifiants sensibles sont transmis au conteneur en cours d'exécution. Un principe clé ici est la séparation entre la **configuration en clair** (paramètres non sensibles injectés directement sous forme de variables d'environnement) et les **identifiants sensibles** (injectés de manière sécurisée via des références Secret Manager, jamais stockés en clair).
 
@@ -293,7 +293,7 @@ Ces variables contrôlent la manière dont la configuration et les identifiants 
 
 > **Quel est ce visiteur ?** Derrière les front-ends de Google, chaque requête parvient à l'application depuis une adresse Google ; l'adresse propre du visiteur se trouve dans `X-Forwarded-For`. Une application qui compte les mots de passe erronés par adresse doit le savoir, sans quoi une seule personne bloquerait la connexion pour tout le monde. Écrivez l'un de ces espaces réservés dans le paramètre prévu par l'application : `$(VISITOR_PROXIES)` (les adresses dont les en-têtes comptent, sous forme de liste avec des virgules), `$(VISITOR_HOPS)` (le nombre d'entrées à la fin de l'en-tête écrites par Google : 1, et 2 derrière l'équilibreur de charge), ou `$(VISITOR_HOPS_PLUS_ONE)` pour une image dotée de son propre serveur web en amont. Le module les complète et inclut l'adresse de l'équilibreur de charge. Ne laissez jamais une application faire confiance à tous les proxys (`*`, `true`) : un visiteur pourrait alors usurper une adresse.
 
-### Exploring in GCP — Group 4 {#exploring-in-gcp--group-4}
+### Explorer dans GCP — Groupe 4 {#exploring-in-gcp--group-4}
 
 **Google Cloud Console :**
 - **Variables d'environnement :** Accédez à **Cloud Run → Services → *votre service* → Révisions (Revisions)**, sélectionnez la dernière révision, puis cliquez sur **Conteneur(s)** (Container(s)). Les variables d'environnement en clair sont répertoriées sous **Variables d'environnement** (Environment variables). Les références de secrets sont répertoriées séparément sous **Secrets**.
@@ -330,7 +330,7 @@ gcloud secrets versions list SECRET_NAME \
 
 ---
 
-## Group 5 — Observability & Health {#group-5--observability--health}
+## Groupe 5 — Observabilité et santé {#group-5--observability--health}
 
 Ces variables configurent la manière dont Cloud Run surveille l'intégrité des instances individuelles de conteneurs et dont Cloud Monitoring observe l'application de l'extérieur. Des vérifications d'intégrité (health checks) correctement configurées empêchent les instances défectueuses de traiter du trafic ; les tests de disponibilité et les règles d'alerte signalent les pannes à votre équipe avant que les utilisateurs ne les remarquent.
 
@@ -341,7 +341,7 @@ Ces variables configurent la manière dont Cloud Run surveille l'intégrité des
 | `uptime_check_config` | `{ enabled = false, path = "/" }` | Objet | Configure un **test de disponibilité Google Cloud Monitoring** (uptime check) qui envoie des requêtes HTTP périodiques à l'application depuis plusieurs emplacements mondiaux (généralement 6 points de présence Google dans le monde). Si l'application devient injoignable depuis une majorité d'emplacements, une alerte est déclenchée et envoyée à `support_users`. Désactivé par défaut — définissez `enabled = true` pour provisionner le test ; il n'est créé que lorsque le point de terminaison est accessible publiquement. Sous-champs : **`enabled`** (`true`/`false`). **`path`** — le chemin HTTP à sonder depuis l'extérieur, par ex. `/healthz` ou `/`. **`check_interval`** — la fréquence des sondages, en secondes avec un suffixe `s` (par défaut : `"60s"` ; minimum `"60s"`). **`timeout`** — le temps de réponse maximal avant que le test ne soit marqué comme échoué (par défaut : `"10s"` ; doit être inférieur à `check_interval`). Contrairement aux sondes de démarrage et de vivacité — qui sont des vérifications internes au niveau du conteneur — le test de disponibilité valide l'accessibilité de bout en bout depuis l'internet public. Cela signifie qu'il valide également le DNS, les équilibreurs de charge (load balancers) et les règles Cloud Armor le cas échéant. |
 | `alert_policies` | `[]` | Liste d'objets | Une liste de règles d'alerte Cloud Monitoring qui déclenchent des notifications par e-mail à destination de `support_users` lorsque les métriques de l'application dépassent les seuils définis. Laissez vide pour ne déployer aucune règle d'alerte personnalisée. Chaque objet de règle requiert : **`name`** — un libellé descriptif pour la règle (par ex. `"high-latency"`, `"5xx-errors"`). **`metric_type`** — la métrique Cloud Monitoring à surveiller (voir les valeurs courantes ci-dessous). **`comparison`** — `COMPARISON_GT` (supérieur à) ou `COMPARISON_LT` (inférieur à). **`threshold_value`** — le seuil numérique qui déclenche l'alerte. **`duration_seconds`** — la durée pendant laquelle la condition doit être maintenue avant que l'alerte ne se déclenche (utilisez `0` pour alerter immédiatement). **`aggregation_period`** — la fenêtre temporelle pour l'agrégation des métriques (par défaut : `"60s"`). Valeurs `metric_type` courantes pour Cloud Run : `run.googleapis.com/request_latencies` (latence des requêtes en ms), `run.googleapis.com/request_count` (requêtes par seconde, filtrer par `response_code_class` pour les 5xx), `run.googleapis.com/container/cpu/utilizations` (utilisation du processeur, 0-1), `run.googleapis.com/container/memory/utilizations` (utilisation de la mémoire, 0-1). |
 
-### Exploring in GCP — Group 5 {#exploring-in-gcp--group-5}
+### Explorer dans GCP — Groupe 5 {#exploring-in-gcp--group-5}
 
 **Google Cloud Console :**
 - **Startup & liveness probes :** Accédez à **Cloud Run → Services → *votre service* → Revisions** (Révisions), sélectionnez la dernière révision, puis cliquez sur **Container(s)**. La configuration des sondes s'affiche sous **Health checks** (Vérifications d'intégrité).
@@ -375,7 +375,7 @@ gcloud monitoring uptime list-configs \
 
 ---
 
-## Group 6 — Jobs & Scheduled Tasks {#group-6--jobs--scheduled-tasks}
+## Groupe 6 — Jobs et tâches planifiées {#group-6--jobs--scheduled-tasks}
 
 Ces variables définissent des charges de travail qui s'exécutent parallèlement au service Cloud Run principal mais en dehors du cycle requête-réponse. Les jobs d'initialisation s'exécutent une seule fois au moment du déploiement pour amorcer l'application ; les jobs cron gèrent le travail de fond récurrent selon une planification ; les services supplémentaires déploient des services Cloud Run complémentaires dont dépend l'application principale.
 
@@ -386,7 +386,7 @@ Ces variables définissent des charges de travail qui s'exécutent parallèlemen
 | `additional_services` | `[]` | Liste d'objets | Services Cloud Run supplémentaires déployés parallèlement à l'application principale. Utilisez cette option pour des **motifs de type sidecar** où un service distinct gère une fonction spécifique — par exemple un processus de worker dédié, un proxy de cache compatible Redis, un consommateur de file d'attente en arrière-plan ou une interface d'administration interne. Chaque service supplémentaire est un service Cloud Run entièrement indépendant. Sous-champs clés : **`name`** — identifiant unique ajouté au nom de l'application (par ex. `worker` produit `APPLICATION_NAME-worker`). **`image`** — URI de l'image du conteneur (obligatoire). **`port`** — port sur lequel le service supplémentaire écoute. **`command`** / **`args`** — substitution du point d'entrée. **`env_vars`** — variables d'environnement en texte clair pour ce service. **`cpu_limit`** / **`memory_limit`** — limites de ressources (par défaut : `1000m` / `512Mi`). **`min_instance_count`** / **`max_instance_count`** — limites de mise à l'échelle (par défaut : `0` / `1`). **`ingress`** — restriction de la source du trafic pour ce service ; la valeur par défaut est `INGRESS_TRAFFIC_INTERNAL_ONLY`, ce qui signifie que seul le service principal et les autres services GCP internes peuvent l'appeler — il n'est pas accessible publiquement. **`output_env_var_name`** — s'il est défini, l'URL de ce service supplémentaire est automatiquement injectée dans le conteneur de l'application **principale** en tant que variable d'environnement portant ce nom, permettant à l'application principale de le découvrir et de l'appeler sans coder en dur les URL. **`volume_mounts`** — volumes NFS ou GCS à monter. **`startup_probe`** / **`liveness_probe`** — configuration de la vérification d'intégrité par service (même structure que les sondes du groupe 5). |
 | `additional_containers` | `[]` | Liste d'objets | Conteneurs **sidecar dans le pod** ajoutés au **même** service Cloud Run que l'application principale (révision multi-conteneur), partageant `localhost` et le cycle de vie du pod — distincts de `additional_services`, qui se déploient en tant que services séparés. Utilisez cette option lorsque l'application ou une dépendance doit être atteinte via un protocole non HTTP / de bouclage (loopback) que la mise en réseau de service à service de Cloud Run ne peut pas transporter, par ex. une base de données MongoDB à laquelle l'application se connecte à l'adresse `127.0.0.1:27017`. Le conteneur principal (entrée) ne démarre qu'après que chaque sidecar dont `startup_tcp_port` est défini a lui-même démarré. Sous-champs clés : **`name`** — nom du conteneur sidecar. **`image`** — URI de l'image du conteneur. **`command`** / **`args`** — substitution du point d'entrée. **`env_vars`** — variables d'environnement en texte clair pour le sidecar. **`cpu_limit`** / **`memory_limit`** — limites de ressources. **`mount_nfs`** — monte le volume Filestore partagé (nécessite `enable_nfs = true`) sur `nfs_mount_path`, par exemple pour le répertoire de données d'une base de données. **`startup_tcp_port`** — port TCP interrogé par Cloud Run pour déterminer que le sidecar est prêt avant de démarrer le conteneur principal. Exemple : `[{ name = "mongo", image = "mongo:7", args = ["--dbpath", "/data/db"], mount_nfs = true, nfs_mount_path = "/data/db", startup_tcp_port = 27017 }]`. |
 
-### Exploring in GCP — Group 6 {#exploring-in-gcp--group-6}
+### Explorer dans GCP — Groupe 6 {#exploring-in-gcp--group-6}
 
 **Google Cloud Console :**
 - **Initialisation et jobs cron :** Accédez à **Cloud Run → Jobs** pour afficher tous les jobs Cloud Run, leur dernier statut d'exécution et leur historique d'exécution.
@@ -428,7 +428,7 @@ gcloud run services list \
 
 ---
 
-## Group 7 — CI/CD & GitHub Integration {#group-7--cicd--github-integration}
+## Groupe 7 — CI/CD et intégration GitHub {#group-7--cicd--github-integration}
 
 Ces variables configurent les pipelines automatisés de build et de déploiement. Le module prend en charge deux modèles de pipeline : un modèle simple **Cloud Build** où chaque push de code éligible lance un build et un déploiement directs sur Cloud Run, et un modèle plus avancé **Cloud Deploy** qui introduit un pipeline basé sur la promotion avec des étapes définies et des approbations manuelles facultatives entre elles.
 
@@ -487,7 +487,7 @@ Ces variables configurent les pipelines automatisés de build et de déploiement
 
 **Un site interne ou doté d'un équilibreur de charge créé avant cette modification :** sa première étape était ouverte à Internet. La mise à jour du site la rend immédiatement interne, de sorte que son adresse `run.app` cesse de répondre depuis l'extérieur. Les autres étapes précédant la dernière changent lors de la version suivante.
 
-### Exploring in GCP — Group 7 {#exploring-in-gcp--group-7}
+### Explorer dans GCP — Groupe 7 {#exploring-in-gcp--group-7}
 
 **Google Cloud Console :**
 - **Cloud Build triggers :** Accédez à **Cloud Build → Triggers** pour afficher le déclencheur, son dépôt connecté, le modèle de branche et le statut du dernier build.
@@ -539,7 +539,7 @@ gcloud container binauthz policy export \
 
 ---
 
-## Group 8 — Storage & Filesystem — NFS {#group-8--storage--filesystem--nfs}
+## Groupe 8 — Stockage et système de fichiers — NFS {#group-8--storage--filesystem--nfs}
 
 > **Choosing a storage model (Groups 8 & 9).** Associez le type de stockage au modèle d'accès. Le **NFS (ce groupe)** fournit un système de fichiers POSIX partagé en lecture-écriture simultanée sur toutes les instances — c'est le bon choix lorsque l'application ou ses sidecars ont besoin d'un véritable système de fichiers partagé montable (fichiers médias importés, répertoire de données de base de données sur un sidecar). Le **stockage objet GCS (Groupe 9)** est destiné aux objets gérés par l'application et accessibles via l'API/SDK — moins cher, évolutif à l'infini, sans montage. **GCS Fuse (Groupe 9)** fait le lien entre les deux : un bucket exposé sous forme de chemin de système de fichiers, adapté aux assets principalement en lecture mais avec des contraintes sémantiques liées au système de fichiers (pas de verrouillage POSIX, latence plus élevée). NFS et GCS Fuse nécessitent tous deux `execution_environment = "gen2"`. Lorsqu'un socle `Services_GCP` est présent, `enable_nfs` découvre automatiquement le Filestore partagé et géré ; de manière autonome, il provisionne une unique VM NFS intégrée (un point de défaillance unique) — préférez le socle pour toute charge de production.
 
@@ -555,7 +555,7 @@ Ces variables configurent le stockage partagé **Network File System (NFS)** pou
 | `nfs_instance_name` | `""` *(auto-discover)* | String | Le nom d'un serveur NFS (VM GCE) existant spécifique auquel se connecter. Lorsqu'il est défini, le module cible directement cette instance et ignore la découverte automatique. Laissez vide pour permettre au module de découvrir automatiquement une instance NFS gérée par `Services GCP` dans le projet, ou de créer une nouvelle VM NFS intégrée lorsqu'aucun déploiement `Services GCP` n'existe du tout dans le projet. Utilisez cette option lorsque vous disposez de plusieurs serveurs NFS dans le projet et devez contrôler explicitement auquel ce déploiement se connecte, ou lorsque la découverte automatique sélectionnerait la mauvaise instance. |
 | `nfs_instance_base_name` | `"app-nfs"` | String | Le nom de base d'une nouvelle VM GCE NFS intégrée créée lorsqu'aucun serveur NFS existant n'est trouvé dans le projet. L'ID de déploiement est ajouté automatiquement pour garantir l'unicité (par ex. `app-nfs-prod`). Modifiez cette valeur uniquement si le nom par défaut entre en conflit avec une ressource existante ou si votre convention de nommage exige un préfixe différent. Uniquement pertinent lorsqu'aucune instance NFS existante n'est découverte et que le module doit en provisionner une. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-### Exploring in GCP — Group 8 {#exploring-in-gcp--group-8}
+### Explorer dans GCP — Groupe 8 {#exploring-in-gcp--group-8}
 
 **Google Cloud Console :**
 - **NFS instance (Filestore) :** Si vous utilisez Cloud Filestore, accédez à **Filestore → Instances** pour confirmer que l'instance existe, ainsi que son palier, sa capacité et son adresse IP.
@@ -596,7 +596,7 @@ gcloud logging read \
 
 ---
 
-## Group 9 — Storage, Filesystem & Image Registry {#group-9--storage-filesystem--image-registry}
+## Groupe 9 — Stockage, système de fichiers et registre d'images {#group-9--storage-filesystem--image-registry}
 
 Ces variables configurent **Google Cloud Storage (GCS)** et la gestion du cycle de vie des images **Artifact Registry** pour l'application. GCS propose deux modes d'intégration distincts : le **stockage d'objets** standard (des buckets que l'application lit et écrit via l'API GCS ou des bibliothèques clientes) et les points de montage **GCS Fuse** (des buckets présentés sous forme de chemin de système de fichiers POSIX directement à l'intérieur du conteneur). Une option de chiffrement KMS est disponible pour les buckets nécessitant des clés de chiffrement gérées par le client (CMEK). Les variables de politique de nettoyage Artifact Registry situées à la fin de ce groupe régissent la purge automatique des images pour le référentiel créé de manière intégrée (inline).
 
@@ -625,7 +625,7 @@ gcloud storage restore "gs://BUCKET/**"             # its files
 
 La destruction du déploiement supprime toujours ses buckets ; cette semaine constitue le seul moyen de les récupérer. Les fichiers d'un déploiement supprimé sont facturés pendant ces 7 jours supplémentaires. Un nouveau déploiement portant le même nom crée de nouveaux buckets vides ; restaurez les anciens au préalable ou copiez-en les fichiers au préalable.
 
-### Exploring in GCP — Group 9 {#exploring-in-gcp--group-9}
+### Explorer dans GCP — Groupe 9 {#exploring-in-gcp--group-9}
 
 **Google Cloud Console :**
 - **Buckets GCS :** Accédez à **Cloud Storage → Buckets** pour vérifier que les buckets sont créés avec les noms, emplacements et classes de stockage attendus. Cliquez sur un bucket pour afficher sa configuration, y compris le versioning, les règles de cycle de vie et les paramètres d'accès.
@@ -675,7 +675,7 @@ gcloud artifacts docker images list \
 
 ---
 
-## Group 10 — Redis Cache {#group-10--redis-cache}
+## Groupe 10 — Cache Redis {#group-10--redis-cache}
 
 Ces variables configurent la connectivité Redis pour l'application. Plutôt que de provisionner directement une instance Redis, le module injecte les détails de connexion Redis sous forme de variables d'environnement (`REDIS_HOST`, `REDIS_PORT` et éventuellement `REDIS_AUTH`) dans le conteneur Cloud Run. L'application est chargée de lire ces variables et d'établir la connexion. Cette conception permet au module de se connecter à n'importe quel service compatible Redis — Google Cloud Memorystore, une VM Redis auto-hébergée ou un fournisseur Redis tiers.
 
@@ -701,7 +701,7 @@ Le mot de passe ne figure pas dans l'état Terraform du déploiement, ni dans un
 
 Ce que le mot de passe **ne** fournit **pas** : les déploiements d'un même tenant le partagent, il ne constitue donc pas une barrière entre eux ; la connexion n'est pas chiffrée ; et le mot de passe n'est pas renouvelé. Si le secret du tenant est modifié manuellement, un apply ne renouvelle pas le secret d'adresse d'un déploiement : supprimez `secret-<service>-redis-url` (ou marquez `null_resource.redis_url_version` comme corrompu/taint) et relancez apply.
 
-### Exploring in GCP — Group 10 {#exploring-in-gcp--group-10}
+### Explorer dans GCP — Groupe 10 {#exploring-in-gcp--group-10}
 
 **Google Cloud Console :**
 - **Instance Memorystore Redis :** Accédez à **Memorystore → Redis** pour vérifier que l'instance existe, ainsi que son adresse IP, son port et son état d'authentification (AUTH).
@@ -734,7 +734,7 @@ gcloud run services describe SERVICE_NAME \
 
 ---
 
-## Group 11 — Database Backend {#group-11--database-backend}
+## Groupe 11 — Backend de base de données {#group-11--database-backend}
 
 > **Choisir le backend de base de données.** Décidez d'abord *si* vous en avez besoin : `database_type = "NONE"` ignore tout provisionnement de base de données (et désactive les fonctionnalités dépendantes — importation de sauvegarde, SQL personnalisé, rotation automatique, le volume Cloud SQL —, chacune étant rejetée au moment du plan si elle est laissée activée avec `NONE`). Si vous avez besoin d'une base de données, choisissez le moteur requis par votre application (`POSTGRES`/`MYSQL`, ou une variante avec version épinglée comme `POSTGRES_15`). **Épinglez la version pour la production** — `database_type` est effectivement immuable : la modifier après le premier déploiement *remplace l'instance Cloud SQL et détruit ses données*. L'emplacement de l'instance est automatique : avec un socle `Services_GCP`, le module crée uniquement une base de données et un utilisateur dans l'instance partagée (aucun coût d'instance par déploiement) ; en mode autonome, il provisionne une instance dédiée. Les options de famille de moteurs (`enable_postgres_extensions`, `enable_mysql_plugins`) doivent correspondre au moteur choisi ; toute inéquation est détectée au moment du plan.
 
@@ -761,7 +761,7 @@ Ces variables configurent le backend de base de données Cloud SQL pour l'applic
 | `db_port_env_var_name` | `""` *(désactivé)* | Nom de variable d'environnement (chaîne) | Un nom de variable d'environnement supplémentaire sous lequel le port de la base de données est également exposé aux côtés du standard `DB_PORT`. Laissez vide pour injecter le port uniquement sous la forme `DB_PORT`. |
 | `service_url_env_var_name` | `""` *(désactivé)* | Nom de variable d'environnement (chaîne) | Un nom de variable d'environnement supplémentaire sous lequel l'URL du service Cloud Run est également exposée aux côtés du standard `CLOUDRUN_SERVICE_URL`. Utile pour les applications qui construisent des URL absolues à partir d'une variable spécifique (par ex. `NC_PUBLIC_URL`, `URL` d'Outline). Laissez vide pour injecter l'URL uniquement sous la forme `CLOUDRUN_SERVICE_URL`. |
 
-### Exploring in GCP — Group 11 {#exploring-in-gcp--group-11}
+### Explorer dans GCP — Groupe 11 {#exploring-in-gcp--group-11}
 
 **Google Cloud Console :**
 - **Instance Cloud SQL :** Accédez à **SQL** pour confirmer l'existence de l'instance, son moteur de base de données, sa version, sa région et son nom de connexion.
@@ -809,7 +809,7 @@ gcloud eventarc triggers list \
 
 ---
 
-## Group 12 — Backup & Maintenance {#group-12--backup--maintenance}
+## Groupe 12 — Sauvegarde et maintenance {#group-12--backup--maintenance}
 
 Ces variables configurent la planification des sauvegardes automatiques de base de données et l'importation de sauvegarde ponctuelle. Le module provisionne un job Cloud Run pour effectuer des dumps de base de données, un déclencheur Cloud Scheduler pour l'exécuter selon un calendrier défini et un bucket GCS pour stocker les fichiers de sauvegarde résultants. Un mécanisme d'importation ponctuelle distinct permet de restaurer une sauvegarde existante dans la base de données lors du déploiement — ce qui est utile pour initialiser un nouvel environnement avec des données de production.
 
@@ -893,7 +893,7 @@ Si le site existe déjà, ajoutez l'ancienne clé en tant que nouvelle version d
 
 Une valeur choisie par un utilisateur (et non générée) est mentionnée dans ces messages sans être comparée : une empreinte courte d'un mot de passe choisi faciliterait sa devinette. Il en va de même pour une clé que l'application compare elle-même lors de son démarrage (Grafana), ainsi que pour un élément dont peu de choses dépendent, comme les jetons d'API (API tokens) qu'il convient de recréer : une restauration ne s'interrompt pas pour de tels éléments.
 
-### Exploring in GCP — Group 12 {#exploring-in-gcp--group-12}
+### Explorer dans GCP — Groupe 12 {#exploring-in-gcp--group-12}
 
 **Google Cloud Console :**
 - **Backup schedule (Cloud Scheduler) :** Accédez à **Cloud Scheduler** pour confirmer que le déclencheur du job de sauvegarde existe, ainsi que son planning, l'heure de sa dernière exécution et son statut (activé/en pause).
@@ -931,7 +931,7 @@ gcloud scheduler jobs run SCHEDULER_JOB_NAME \
 
 ---
 
-## Group 13 — Custom Initialisation & SQL {#group-13--custom-initialisation--sql}
+## Groupe 13 — Initialisation personnalisée et SQL {#group-13--custom-initialisation--sql}
 
 Ces variables permettent l'exécution de scripts SQL personnalisés sur la base de données de l'application lors du déploiement. Cela offre un mécanisme flexible pour appliquer des modifications de schéma, installer des procédures stockées, créer des rôles ou charger des données de initiales (seed data) qui ne peuvent pas être gérées par le framework de migration propre à l'application. Les scripts sont récupérés depuis un bucket GCS et exécutés dans l'ordre lexicographique (alphabétique), ce pour quoi il est simple de versionner et de séquencer les migrations.
 
@@ -946,7 +946,7 @@ Ces variables permettent l'exécution de scripts SQL personnalisés sur la base 
 | `custom_sql_scripts_path` | `""` | Chaîne de préfixe de chemin GCS | Le préfixe de chemin dans le bucket GCS à partir duquel les scripts SQL sont récupérés. Tous les fichiers `.sql` trouvés sous ce préfixe sont exécutés dans **l'ordre lexicographique (alphabétique)**. Utilisez une convention de nommage telle que `001_create_tables.sql`, `002_add_indexes.sql`, `003_seed_data.sql` pour contrôler précisément l'ordre d'exécution. Exemples : `"init/"` — exécute tous les fichiers `.sql` dans le dossier `init/` ; `"migrations/v2/"` — exécute tous les fichiers `.sql` dans un sous-dossier versionné. Requis lorsque `enable_custom_sql_scripts` est `true`. Assurez-vous qu'aucun fichier `.sql` indésirable n'existe sous le préfixe, car tous les fichiers correspondants seront exécutés. |
 | `custom_sql_scripts_use_root` | `false` | `true` / `false` | Contrôle quel utilisateur de base de données exécute les scripts SQL personnalisés. **`false` (par défaut) :** les scripts s'exécutent en tant qu'utilisateur de base de données de l'application (`application_database_user`), qui possède des autorisations limitées à la base de données de l'application uniquement. C'est le **paramètre recommandé** pour la plupart des scripts. **`true` :** les scripts s'exécutent en tant que compte de base de données root (superutilisateur). À activer uniquement lorsque les scripts nécessitent des privilèges élevés non disponibles pour l'utilisateur de l'application — par exemple, la création d'extensions PostgreSQL (`CREATE EXTENSION`), la création de rôles supplémentaires (`CREATE ROLE`) ou la modification de la configuration au niveau de la base de données. **À utiliser avec précaution :** l'exécution de code SQL arbitraire en tant que root comporte un risque plus élevé de modifications accidentelles ou destructrices de l'instance de base de données. |
 
-### Exploring in GCP — Group 13 {#exploring-in-gcp--group-13}
+### Explorer dans GCP — Groupe 13 {#exploring-in-gcp--group-13}
 
 **Google Cloud Console :**
 - **Script execution job :** Accédez à **Cloud Run → Jobs** et recherchez le job de scripts SQL (nommé d'après l'application). Sélectionnez le job et cliquez sur **Executions** (Exécutions) pour afficher l'historique des exécutions, le statut et les logs.
@@ -981,7 +981,7 @@ gcloud logging read \
 
 ---
 
-## Group 14 — Access & Networking {#group-14--access--networking}
+## Groupe 14 — Accès et réseau {#group-14--access--networking}
 
 > **Choisir l'accès et le réseau.** Deux axes indépendants. **L'ingress** contrôle qui peut atteindre le service : `"all"` pour une application publique ; `"internal"` pour les backends uniquement VPC ; `"internal-and-cloud-load-balancing"` chaque fois qu'un équilibreur de charge le place en façade — et c'est un appairage obligatoire avec `enable_cloud_armor` (Groupe 16), puisque `"all"` laisse l'URL `*.run.app` accessible publiquement et contourne entièrement le WAF. **L'egress** contrôle le trafic sortant : conservez `"PRIVATE_RANGES_ONLY"` si l'application communique uniquement avec des ressources VPC privées (Cloud SQL, Memorystore, NFS) ; passez à `"ALL_TRAFFIC"` si elle appelle des API externes, des services SaaS ou des webhooks, sous peine de voir ces appels expirer silencieusement. Laissez `network_name` vide pour découvrir automatiquement le réseau VPC `Services_GCP` unique ; ne le définissez que lorsque le projet en compte plusieurs.
 
@@ -994,7 +994,7 @@ Ces variables contrôlent la manière dont le trafic atteint le service Cloud Ru
 | `network_name` | `""` *(découvert automatiquement)* | Chaîne du nom du réseau VPC | Le nom du réseau VPC auquel attacher le service Cloud Run pour le routage de l'egress et l'egress VPC direct (Direct VPC Egress). Laissez vide pour permettre au module de découvrir automatiquement le réseau unique géré par Services GCP dans le projet. **Spécifiez une valeur** lorsqu'il existe plusieurs réseaux gérés par Services GCP dans le projet, ou lorsque vous souhaitez attacher le service à un réseau spécifique. Le réseau doit exister dans le même projet. La modification de cette valeur déclenchera une nouvelle révision Cloud Run. |
 | `prereq_subnet_cidr_override` | `""` | Chaîne CIDR | Remplacement pour le sous-réseau primaire VPC intégré créé lorsqu'aucun réseau `Services GCP` n'existe. Lorsqu'il est vide (par défaut), le socle dérive un unique `/24` par déploiement à partir de l'ID de déploiement aléatoire. Définissez sur la valeur précédemment appliquée (par exemple `"10.200.0.0/24"`) sur les déploiements autonomes existants pour éviter le remplacement de la ressource. N'a aucun effet lorsqu'un réseau géré par `Services GCP` est utilisé. |
 
-### Exploring in GCP — Group 14 {#exploring-in-gcp--group-14}
+### Explorer dans GCP — Groupe 14 {#exploring-in-gcp--group-14}
 
 **Google Cloud Console :**
 - **Ingress settings :** Accédez à l'onglet **Cloud Run → Services → *votre service* → Details** (Détails). Sous **Networking** (Mise en réseau), confirmez que le paramètre d'entrée (ingress) correspond à la valeur configurée.
@@ -1033,7 +1033,7 @@ Ces variables configurent Identity-Aware Proxy (IAP) en amont du service Cloud R
 >
 > **Les applications sur GKE** accordent toujours la permission pour l'ensemble du projet. Une personne autorisée à accéder à une application GKE avec IAP passe donc également la connexion Google des applications Cloud Run de ce projet. Si cette même personne figure sur la liste d'une application GKE, la mise à jour ou la suppression de cette application, ou la mise à niveau d'une application Cloud Run de la version 11 ou antérieure, peut modifier son accès ailleurs : mettez à jour l'application GKE par la suite pour le rétablir.
 
-### Exploring in GCP — Group 15 {#exploring-in-gcp--group-15}
+### Explorer dans GCP — Groupe 15 {#exploring-in-gcp--group-15}
 
 **Google Cloud Console :**
 - **IAP status :** Accédez à **Security (Sécurité) → Identity-Aware Proxy**. Le service Cloud Run doit apparaître dans la liste avec IAP activé. La colonne **Access** (Accès) indique le nombre de principaux autorisés.
@@ -1056,7 +1056,7 @@ gcloud compute backend-services list \
 
 ---
 
-## Group 16 — Cloud Armor & CDN {#group-16--cloud-armor--cdn}
+## Groupe 16 — Cloud Armor et CDN {#group-16--cloud-armor--cdn}
 
 Ces variables configurent un équilibreur de charge HTTPS global (Global HTTPS Load Balancer) en amont du service Cloud Run, avec une protection WAF Cloud Armor optionnelle, une terminaison SSL pour domaine personnalisé et une mise en cache en périphérie (edge caching) avec Cloud CDN. L'activation de ce groupe est requise dès lors que l'application a besoin d'un domaine personnalisé stable avec un certificat SSL géré par Google, d'une protection contre les DDoS, de contrôles d'accès par IP ou d'un contenu statique mis en cache à l'échelle mondiale. Ces quatre variables fonctionnent ensemble comme une unité — `enable_cloud_armor` est l'interrupteur principal, et les autres variables affinent son comportement.
 
@@ -1073,7 +1073,7 @@ Ces variables configurent un équilibreur de charge HTTPS global (Global HTTPS L
 | `application_domains` | `[]` | Liste de chaînes de noms de domaine (ex. `["app.example.com", "www.example.com"]`) | Noms de domaine personnalisés à associer à l'équilibreur de charge. Un certificat SSL géré par Google est provisionné automatiquement pour chaque domaine, gérant l'émission et le renouvellement des certificats sans intervention manuelle. Après le déploiement, l'adresse IP externe de l'équilibreur de charge est disponible dans les sorties de déploiement — **les enregistrements DNS A de chaque domaine doivent pointer vers cette IP** avant que le certificat ne puisse être émis et que le domaine ne serve du trafic. Le provisionnement du certificat prend généralement entre 10 et 60 minutes après la propagation DNS. Laissez vide si vous n'avez pas besoin de domaine personnalisé et que vous vous contentez de l'URL `*.run.app` par défaut. Utilisé uniquement lorsque `enable_cloud_armor` est à `true`. |
 | `enable_cdn` | `false` | `true` / `false` | Active Cloud CDN sur le backend de l'équilibreur de charge, mettant en cache les réponses HTTP sur le réseau mondial en périphérie de Google. Lorsque la valeur est `true`, les réponses pouvant être mises en cache (celles avec des en-têtes `Cache-Control` appropriés) sont servies depuis le PoP en périphérie le plus proche, ce qui réduit la latence pour les utilisateurs géographiquement dispersés et allège la charge sur l'origine Cloud Run. S'applique uniquement lorsque `enable_cloud_armor` est à `true`. **Recommandé pour** les applications servant des ressources statiques, des images ou des réponses d'API publiques qui changent rarement. **Non recommandé pour** les applications dotées de réponses basées sur des sessions ou fortement personnalisées où la mise en cache amènerait les utilisateurs à recevoir un contenu incorrect. Assurez-vous que votre application définit des en-têtes `Cache-Control` corrects pour contrôler ce qui est mis en cache ou non en périphérie. |
 
-### Exploring in GCP — Group 16 {#exploring-in-gcp--group-16}
+### Explorer dans GCP — Groupe 16 {#exploring-in-gcp--group-16}
 
 **Google Cloud Console :**
 - **Load balancer :** Accédez à **Network services → Load balancing** et vérifiez qu'un équilibreur de charge HTTPS portant le nom de l'application est répertorié. Cliquez dessus pour afficher les frontends, les backends et la stratégie Cloud Armor associée.
@@ -1111,7 +1111,7 @@ dig +short app.example.com
 
 ---
 
-## Group 17 — VPC Service Controls & Audit Logging {#group-17--vpc-service-controls--audit-logging}
+## Groupe 17 — VPC Service Controls et journalisation d'audit {#group-17--vpc-service-controls--audit-logging}
 
 Ces variables contrôlent l'application du périmètre des VPC Service Controls (VPC-SC) et la journalisation d'audit au niveau du projet. Définir `enable_vpc_sc = true` amène le module à **provisionner lui-même** un périmètre VPC-SC complet via `App_Common/modules/app_vpc_sc` — Services_GCP et une stratégie Access Context Manager préexistante ne sont **plus requis**. `enable_audit_logging` étend la capture des journaux d'audit par défaut limitée à `ADMIN_WRITE` pour inclure `ADMIN_READ`, `DATA_READ` et `DATA_WRITE` pour tous les services GCP, ainsi que des surcharges par service pour Secret Manager et Cloud KMS.
 
@@ -1129,7 +1129,7 @@ Ces variables contrôlent l'application du périmètre des VPC Service Controls 
 
 > **Remarque :** `admin_ip_ranges` (Groupe 16) a un **double objectif** : outre l'exemption des IP de confiance des règles WAF de Cloud Armor, ces mêmes CIDR sont utilisés comme CIDR de niveau d'accès administrateur dans le périmètre VPC-SC lorsque `enable_vpc_sc = true`. Un `admin_ip_ranges` vide amènera `enable_vpc_sc = true` à ignorer le provisionnement avec un avertissement, afin d'éviter un verrouillage administrateur.
 
-### Exploring in GCP — Group 17 {#exploring-in-gcp--group-17}
+### Explorer dans GCP — Groupe 17 {#exploring-in-gcp--group-17}
 
 **Google Cloud Console :**
 - **Périmètre VPC-SC :** Accédez à **Security → VPC Service Controls**. Confirmez qu'un périmètre nommé `perimeter_<project_id>_<deployment_id>` existe et que sa liste **Restricted services** inclut les API utilisées par ce module (Cloud Run, Cloud SQL, Cloud Storage, Secret Manager, Artifact Registry, Cloud Build, KMS, Pub/Sub, etc.).
@@ -1306,7 +1306,7 @@ Les éléments suivants étaient documentés comme des prérequis stricts dans l
 
 ---
 
-## Configuration Pitfalls & Sensible Defaults {#configuration-pitfalls--sensible-defaults}
+## Pièges de configuration et valeurs par défaut judicieuses {#configuration-pitfalls--sensible-defaults}
 
 > Niveaux de risque : **Critique** (perte de données, panne totale, faille de sécurité) — **Élevé** (service indisponible ou dégradation significative) — **Moyen** (fonctionnalité dégradée ou coût accru) — **Faible** (impact mineur).
 
@@ -1359,13 +1359,13 @@ Chaque nom (service, espace de noms, secrets, buckets, base de données) provien
 
 Les versions antérieures à décembre 2026 supprimaient les secrets et le bucket de sauvegardes du premier déploiement et indiquaient un succès. Avec une telle version, ne déployez jamais une application une deuxième fois pour le même tenant.
 
-## Outputs {#outputs}
+## Sorties {#outputs}
 
 Le module expose les sorties suivantes après un déploiement réussi.
 
 ### Service Information {#service-information}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run |
 | `service_url` | URL HTTPS du service Cloud Run (URL `.run.app`) |
@@ -1374,14 +1374,14 @@ Le module expose les sorties suivantes après un déploiement réussi.
 
 ### Load Balancer {#load-balancer}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `load_balancer_ip` | Adresse IP externe statique de l'équilibreur de charge HTTPS ; `null` lorsque `enable_cloud_armor` vaut `false` |
 | `load_balancer_url` | URL HTTPS via l'équilibreur de charge ; utilise un domaine de développement `nip.io` lorsqu'aucun domaine personnalisé n'est défini ; `null` lorsqu'aucun équilibreur de charge n'existe |
 
-### Database {#database}
+### Base de données {#database}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `database_instance_name` | Nom de l'instance Cloud SQL ; `null` lorsque `database_type = "NONE"` |
 | `database_name` | Nom de la base de données de l'application au sein de l'instance |
@@ -1390,16 +1390,16 @@ Le module expose les sorties suivantes après un déploiement réussi.
 | `database_host` | IP interne de l'instance Cloud SQL *(sensible)* |
 | `database_port` | Port sur lequel écoute la base de données |
 
-### Storage {#storage}
+### Stockage {#storage}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `storage_buckets` | Table de correspondance nom logique du bucket → nom du bucket pour tous les buckets GCS approvisionnés ; table vide lorsque `create_cloud_storage` vaut `false` |
 | `stage_storage_buckets` | Les buckets des stages Cloud Deploy : suffixe de nom → stage → nom du bucket ; aucun élément sous un suffixe sans stage |
 
-### Network {#network}
+### Réseau {#network}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `network_name` | Nom du réseau VPC utilisé par le déploiement |
 | `network_exists` | Indique si le réseau VPC a été trouvé (`true`/`false`) |
@@ -1408,7 +1408,7 @@ Le module expose les sorties suivantes après un déploiement réussi.
 
 ### NFS {#nfs}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `nfs_server_ip` | IP interne du serveur NFS *(sensible)* ; `null` lorsque NFS est désactivé ou qu'aucun serveur n'existe |
 | `nfs_instance_tags` | Balises de réseau de la VM GCE NFS séparées par des virgules ; vide pour les instances Filestore |
@@ -1417,14 +1417,14 @@ Le module expose les sorties suivantes après un déploiement réussi.
 
 ### Container & Registry {#container--registry}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `container_image` | URI d'image de conteneur complet utilisé par le service déployé |
 | `container_registry` | Nom du dépôt Artifact Registry ; `null` lorsqu'aucun build personnalisé n'est configuré |
 
-### Monitoring {#monitoring}
+### Surveillance {#monitoring}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `monitoring_enabled` | Indique si Cloud Monitoring est configuré (`true`/`false`) |
 | `monitoring_notification_channels` | Liste des noms de canaux de notification Cloud Monitoring |
@@ -1432,7 +1432,7 @@ Le module expose les sorties suivantes après un déploiement réussi.
 
 ### Deployment Metadata {#deployment-metadata}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `deployment_id` | Identifiant de déploiement unique (suffixe hexadécimal aléatoire généré automatiquement) |
 | `tenant_id` | Identifiant de tenant dérivé de `tenant_id` |
@@ -1442,14 +1442,14 @@ Le module expose les sorties suivantes après un déploiement réussi.
 
 ### Jobs {#jobs}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `initialization_jobs` | Table de correspondance clé de job → nom du job Cloud Run pour tous les jobs d'initialisation approvisionnés |
 | `nfs_setup_job` | Nom du job Cloud Run pour le job de configuration NFS ; `null` lorsqu'il n'est pas créé |
 
 ### CI/CD {#cicd}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `cicd_enabled` | Indique si le pipeline CI/CD est activé |
 | `github_repository_url` | URL du dépôt GitHub connecté à Cloud Build |
@@ -1462,22 +1462,22 @@ Le module expose les sorties suivantes après un déploiement réussi.
 
 ### VPC Service Controls {#vpc-service-controls}
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `vpc_sc_enabled` | Indique si le périmètre VPC-SC a été créé avec succès |
 | `vpc_sc_perimeter_name` | Nom de la ressource de périmètre de service VPC-SC ; `null` lorsqu'il n'est pas activé |
 | `vpc_sc_dry_run_mode` | Indique si VPC-SC est en mode simulation (dry-run) (`true`) ou en application active (`false`) |
 | `audit_logging_enabled` | Indique si les journaux d'audit Cloud au niveau du projet sont activés (reflète `enable_audit_logging`) |
 | `artifact_registry_cmek_enabled` | Indique si le chiffrement CMEK d'Artifact Registry est configuré (reflète `enable_artifact_registry_cmek`) |
-## Destroying Resources {#destroying-resources}
+## Supprimer les ressources {#destroying-resources}
 
-### Known Deletion Issue: Serverless IPv4 Address Release {#known-deletion-issue-serverless-ipv4-address-release}
+### Problème de suppression connu : libération de l'adresse IPv4 serverless {#known-deletion-issue-serverless-ipv4-address-release}
 
 Lors de la suppression d'un déploiement Cloud Run, GCP peut conserver des adresses IPv4 sans serveur sur le sous-réseau VPC pendant 20 à 30 minutes, parfois environ deux heures, après la suppression du service Cloud Run. Si cela se produit lors du nettoyage, patientez (20 à 30 minutes, parfois environ deux heures) et réessayez la suppression. La deuxième tentative réussira une fois que GCP aura libéré les adresses réservées.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : App CloudRun](../labs/App_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [Guide de configuration du module App GKE](App_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.

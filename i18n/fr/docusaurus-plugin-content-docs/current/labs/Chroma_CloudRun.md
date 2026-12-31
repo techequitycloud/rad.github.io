@@ -62,7 +62,7 @@ Ce lab a été conçu à partir de tests du code du socle partagé et de déploi
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution, et prouver que chaque modification a pris effet en consultant le service déployé, le job, le bucket, le secret ou la politique.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée** et suffisamment de quota CPU Cloud Run régional pour une instance 1 vCPU toujours active.
@@ -81,7 +81,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE` et `SERVICE_URL` ; la tâche 2 ajoute optionnellement `ZONE` et un utilitaire `vpccurl`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update avec le mode avancé.** Sur la page **Deployments**, ouvrez votre déploiement, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez les paramètres indiqués par le lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms des variables.
 - **Mise à jour sans risque vs avec risque.** Les champs marqués comme sûrs pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non marqué** génère un avertissement indiquant que le changement peut détruire ou remplacer des ressources — par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** du déploiement est activée, les champs non marqués sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -92,7 +92,7 @@ La tâche 1 ajoute `SERVICE` et `SERVICE_URL` ; la tâche 2 ajoute optionnelleme
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Chroma (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**assistant conversationnel** si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, complétez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -118,7 +118,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par ex., prod, dev, t1) — la limite supérieure est imposée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne parvient pas à déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que la révision est prête (Ready). Sa sonde de démarrage (startup probe) est une requête HTTP `GET /api/v2/heartbeat` sur le port 8000, ce qui signifie qu'une révision prête implique que Chroma a lui-même répondu :
 
@@ -190,16 +190,16 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Chroma sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière IAM optionnelle (IAM-deny) et pourquoi elle nécessite un accès au niveau de l'organisation.
 **Temps :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — le propriétaire d'un projet (Owner) ne peut pas l'activer seul.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -209,7 +209,7 @@ gcloud storage buckets list --project="$PROJECT" --filter="name~$SERVICE" --form
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une politique de refus IAM (deny policy) permet uniquement à son propre compte de service et à fence_administrators d'y accéder. Le compte partagé par le locataire perd ainsi son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur doit disposer de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes pouvant toujours accéder aux ressources isolées de cette application lorsque fence_enabled est actif : quiconque effectue le déploiement et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                       # alerts + project access
@@ -219,11 +219,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et à la création du compte dédié (lors de sa première utilisation), à des canaux de notification et des politiques d'alerte, à des modifications d'étiquettes sur les ressources existantes ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -250,18 +250,18 @@ ready
 
 Le nouveau compte doit être capable de lire et d'écrire dans le bucket de données ; une révision prête (Ready) dont la liste `gs://gcs-$SERVICE-data` (Tâche 2) continue de croître au fil de vos écritures en apporte la preuve.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dessert toutes les applications du locataire ; le compte dédié est limité à cette application.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles au niveau de l'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les autorisations de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message indiquant l'autorisation manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une politique de refus (deny policy) qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` a posteriori réassigne le service et tous les jobs ; effectuez cette opération au cours d'une période creuse. Le fait de vider ce champ ramène Chroma vers le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (sa portée est limitée à l'application) ; ce n'est pas le cas du compte partagé.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et non pas seulement à des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -274,14 +274,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant avec le compte par
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la description de Chroma, et suivre l'évolution d'une version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et la description du service · épingler `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · identifier le nom qui ne doit jamais changer.
 **Temps :** 15 à 20 min · **Coût :** aucun · **Prérequis / configuration externe :** choisissez un tag de version de Chroma dans la liste des tags de l'image `chromadb/chroma`.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -292,7 +292,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant avec le compte par
 
 **Ce qui s'applique ici.** `application_display_name` et `description` atteignent tous deux le service : la configuration de Chroma les transmet au socle, qui écrit `description` dans le champ de description du service Cloud Run. Le paramètre `application_description` (Groupe 0), au nom similaire, **n'est pas** transmis par ce module et n'a aucun effet. `application_version` est le tag de l'image amont à partir de laquelle le wrapper est buildé `FROM` ; la valeur par défaut `latest` signifie « ce qu'était `latest` lors de la dernière exécution de Cloud Build ».
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Chroma (lab)"                          # free text, safe to change any time
@@ -300,11 +300,11 @@ description              = "Vector store for the lab's RAG pipeline" # written t
 application_version      = "<a-chroma-release-tag>"                # was "latest" — forces a new build + revision
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** en mode avancé. Le changement de version lance Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Le bucket de données n'est pas touché.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -325,31 +325,31 @@ ready
 
 La nouvelle révision est prête (Ready) sur le `/data` existant, de sorte que les collections écrites par la version précédente sont toujours présentes (vérifiez avec l'exercice d'écriture-redémarrage-lecture du lab 11 si vous en avez créé).
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Avec `application_version = "latest"`, réappliquez après une nouvelle version amont : le tag est réutilisé, lisez donc le **condensé (digest)** de l'image à partir de la révision pour savoir ce qui s'exécute (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans le nom de chaque ressource, y compris le bucket de données ; une modification crée un tout nouveau service doté d'un `gs://gcs-<new-service>-data` **vide** et détruit l'ancien bucket avec ses collections.
 - Ne passez pas à une version de Chroma **plus ancienne** que celle qui a écrit `/data` : Chroma met à niveau son format sur disque de manière unilatérale (vers l'avant), et le module ne peut pas effectuer de retour arrière (rollback) sur les données. Copiez d'abord le bucket (Lab 7).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Chroma Vector Database"` et la valeur par défaut `description`.
 Conservez le `application_version` épinglé (revenir à `latest` déclenche un nouveau build), ou rétablissez-le si vous préférez.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Chroma, comprendre pourquoi il s'exécute avec exactement une instance, déployer en toute sécurité avec une répartition du trafic et activer le jeton d'authentification optionnel.
 
 **Vous allez :** augmenter le CPU/la mémoire · tester le CPU toujours alloué · taguer et répartir le trafic entre révisions · activer le jeton d'authentification et vérifier ce qu'il apporte · voir quels champs d'exécution sont dynamiques.
 **Durée :** 30–40 min · **Coût :** oui — la valeur par défaut maintient déjà une instance active ; avec `cpu_always_allocated = true`, cela facture un vCPU complet 24h/24 · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans recréer | Ce qu'elle fait |
 |---|---|---|---|
@@ -377,7 +377,7 @@ Conservez le `application_version` épinglé (revenir à `latest` déclenche un 
 - **`enable_auth_token`** (non modifiable sans recréer) génère un jeton de 32 caractères dans Secret Manager (`secret-<tenant><hash>-chroma-auth-token`), l'injecte en tant que `CHROMA_SERVER_AUTHN_CREDENTIALS` et définit `CHROMA_SERVER_AUTHN_PROVIDER` comme fournisseur de jetons de Chroma. C'est le seul moyen par lequel le module vous permet de définir `ingress_settings = "all"` (Lab 5). **Il n'a pas été mesuré sur une quelconque exécution si la version de Chroma que vous déployez respecte ces deux variables** — confirmez qu'un appel non authentifié est refusé avant de vous y fier.
 - **`max_revisions_to_retain`** (par défaut 7) nettoie les révisions plus anciennes après chaque apply **réussi**. Définissez sur 0 pour les conserver toutes.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit               = "2000m"   # 2 vCPU: faster index builds and queries
@@ -392,11 +392,11 @@ service_labels          = { tier = "vector-db" }
 service_annotations     = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous au secret du jeton et à sa version, à une mise à jour sur place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module. Le jeton d'authentification est *uniquement du code*.
 
@@ -427,7 +427,7 @@ vpccurl -H "'Authorization: Bearer $TOKEN'" "$SERVICE_URL/api/v2/heartbeat"     
 
 Si l'appel non authentifié n'est **pas** refusé, la version que vous avez déployée ignore ces variables : gardez l'accès (ingress) interne et considérez le jeton comme absent.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -443,14 +443,14 @@ Si l'appel non authentifié n'est **pas** refusé, la version que vous avez dép
 - **CPU basé sur les requêtes ou toujours alloué.** Le texte du formulaire pour `cpu_always_allocated` indique que `true` est la valeur par défaut ; la valeur par défaut réelle est `false`. Avec `false`, le CPU est limité entre les requêtes, de sorte que tout travail effectué par Chroma après l'envoi d'une réponse s'exécute lentement. Aucun des deux paramètre n'a été mesuré sur Chroma ; comparez la latence des requêtes pour chacun si cela vous importe.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` : le plan échoue sur la propre vérification du module (*le minimum ne doit pas dépasser le maximum*).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Conservez `max_instance_count = 1`.** Une deuxième instance est un deuxième processus Chroma écrivant le même catalogue SQLite sur GCS Fuse, qui ne dispose d'aucun verrouillage de fichier partagé. La référence (baseline) a prouvé que les données survivent à un *remplacement*, pas à des écritures concurrentes.
 - `container_port` doit rester à 8000 ; le port sur lequel Chroma écoute est fixe dans sa configuration.
 - `memory_limit` doit contenir l'index de chaque collection chargée ; un redémarrage pour cause de mémoire insuffisante (OOM) est sans danger pour les données (elles se trouvent sur le bucket) mais supprime les requêtes en cours.
 - Désactiver `enable_auth_token` supprime le secret ; les clients qui envoient toujours l'ancien jeton communiquent alors avec un serveur ouvert.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit               = "1000m"
@@ -470,7 +470,7 @@ Le retour arrière (revert) crée une révision de plus et supprime le secret du
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** comprendre pourquoi Chroma est livré en interne uniquement, voir le module refuser de le publier sans jeton et choisir la manière dont le trafic sortant quitte le VPC.
 
@@ -662,14 +662,14 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 ---
 
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** découvrir ce que la sauvegarde planifiée du socle copie sur un module sans base de données, et ce qui protège réellement les données de Chroma.
 
 **Vous allez :** trouver le job de sauvegarde des fichiers et sa planification · voir le rôle de `backup_retention_days` ici · comprendre l'effet d'un import ici · copier vous-même le bucket de données.
 **Durée :** 15 min · **Coût :** faible (copie de bucket) · **Prérequis / configuration externe :** un bucket qui vous appartient pour y effectuer la copie (ou création d'un bucket, illustrée).
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -682,17 +682,17 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 
 **Ce qui s'applique ici.** Avec `database_type = "NONE"`, le socle ne trouve aucune instance Cloud SQL et ne crée donc aucun job `db-export`. Étant donné que ce site dispose de son propre bucket, il crée à la place le job `$SERVICE-files-export`, et le planificateur `$SERVICE-backup-schedule` le lance à `backup_schedule`. Le job copie les fichiers de `gcs-$SERVICE-data` vers `files/data/` dans le bucket de sauvegardes `gcs-$SERVICE-backups` ; un site sans dossier sur le disque partagé n'obtient aucune archive `backups/backup-<time>.tar.gz`, seule cette copie est réalisée. Les fichiers sont copiés tels quels ; contrairement au disque partagé, les fichiers SQLite ne sont pas vérifiés. `backup_retention_days` n'a rien à supprimer sur ce site : le job de sauvegarde supprime les archives plus anciennes que ce nombre de jours, et un site ne comportant que des buckets n'en a aucune ; la copie active dans `files/` n'est jamais purgée. `enable_backup_import = true` n'est plus refusé au moment du plan ; la fin de l'étape 3 indique son rôle ici. Les autres champs d'import (`backup_source`, `backup_file`, `backup_format`) ne sont lus que lors d'un import, et `backup_uri` n'est pas du tout transmis par ce module — le texte de son formulaire concernant `chroma-backup.tar` ne décrit rien de ce que fait le module.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps archives (this site has none)
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; le service n'est pas touché. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
@@ -711,11 +711,11 @@ gcloud storage cp -r "gs://gcs-$SERVICE-data/*" "gs://<your-backup-bucket>/chrom
 
 Effectuez la copie lorsqu'aucune écriture n'est en cours sur Chroma : une copie réalisée pendant un upsert par lots peut capturer le catalogue SQLite et les fichiers d'index à des moments différents. Pour restaurer, recopiez les fichiers dans un bucket de données vide avant que le service n'y démarre. *Code uniquement — non exécuté sur un module.* Le lab 11 montre comment activer également le versionnage d'objets pour le bucket de données.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Le bucket de données — et non le bucket de sauvegardes — est celui qui contient vos collections, et il est supprimé lors du déploiement (`force_destroy`). Conservez votre copie dans un bucket qui n'appartient pas au module.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -724,14 +724,14 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer la signature binaire (Binary Authorization) pour le service, observer ce qu'elle fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses services apparentés · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur les push · *(externe)* promouvoir une version à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un jeton d'accès personnel (Personal Access Token, portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -747,7 +747,7 @@ enable_backup_import  = false
 | `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Oui | Mode d'application de Binary Authorization. Utilisé uniquement lorsque enable_binary_authorization est à true. |
 | `additional_cloudrun_sa_roles` | `[]` | Oui | Rôles IAM supplémentaires à accorder au compte de service Cloud Run en plus de l'ensemble standard. À utiliser lorsque Chroma requiert des permissions GCP supplémentaires (ex. : 'roles/aiplatform.user' pour les embeddings Vertex AI). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe) :
 
@@ -765,11 +765,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -793,31 +793,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent lors du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` ainsi que les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa base de données et ses jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont retirés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 **`additional_cloudrun_sa_roles` sur Chroma.** Rôles de projet supplémentaires pour le compte de service d'exécution, accordés en plus de l'ensemble standard (`App_CloudRun/prerequisites.tf` et `dedicated_sa.tf`). Le serveur de Chroma n'appelle pas lui-même les API Google — les embeddings sont calculés par le client avant d'être envoyés —, de sorte que l'exemple Vertex AI du formulaire ne s'applique que si vous exécutez dans le conteneur un processus qui en a besoin. Les attributions accordées au compte **partagé** `cloudrun-sa-…` (pas de compte dédié, Lab 2) s'appliquent à toutes les applications du tenant, et la suppression (destroy) ne les révoque pas.
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données et que le module les refuse au lieu de ne rien faire silencieusement.
 
 **Vous allez :** soumettre la fonctionnalité et lire le refus lors du plan · comprendre ce que sélectionnent les champs du serveur NFS dans ce groupe.
 **Temps :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -832,7 +832,7 @@ Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de
 
 `nfs_instance_name` et `nfs_instance_base_name` se trouvent dans ce groupe sur le formulaire mais appartiennent au partage NFS du Lab 11 : le premier cible une VM NFS existante au lieu de découvrir automatiquement celle de Services_GCP, le second nomme une VM intégrée dans un projet sans Services_GCP. Les deux ne sont lus que lorsque `enable_nfs = true` ; avec la valeur par défaut `false`, ils ne modifient rien.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -840,15 +840,15 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le plan échoue : *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Rien n'est modifié. `custom_sql_scripts_use_root` n'est lu que par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement indique l'échec du plan, et `ready` signale toujours la révision actuelle. *La protection se trouve dans la validation du socle ; « aucune base de données » est prouvé sur `App_CloudRun`.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -858,14 +858,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Chroma derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web (WAF) sur un nom d'hôte nip.io ou personnalisé — et comprendre que cela rend l'API accessible depuis Internet.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule l'ingress) · activer d'abord le jeton d'authentification · joindre Chroma sur un nom d'hôte automatique `nip.io` · prouver que les sondes d'injection XSS et SQL sont bloquées.
 **Temps :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert globale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -879,7 +879,7 @@ custom_sql_scripts_path   = ""
 
 **À lire en premier.** L'équilibreur de charge est public. La vérification propre au module (Lab 5) refuse uniquement `ingress_settings = "all"` sans jeton ; elle ne prend pas en compte `enable_cloud_armor`, ce lab publierait donc un Chroma non authentifié si vous omettiez le jeton. Cloud Armor filtre les modèles d'attaque et le débit, pas l'identité.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_auth_token   = true                  # Group 4 — do not skip (and confirm it is enforced, Lab 4)
@@ -889,11 +889,11 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = false                 # an API has nothing useful to cache
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert), au secret du jeton et à une modification de l'ingress sur le service. L'apply prend 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -918,19 +918,19 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v2/heartbeat"        
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, les règles incluent votre plage administrative, les règles préconfigurées SQLi/XSS/LFI/RCE et un bannissement basé sur le débit, et les deux URL de sonde renvoient **403**. Le battement de cœur (heartbeat) est public par conception dans Chroma ; vérifiez qu'un appel de données tel que `/api/v2/collections` via l'équilibreur de charge est refusé sans le jeton.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `chroma.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["chroma.<your-domain>"]`. Surveillez le certificat avec `gcloud certificate-manager certificates list --project="$PROJECT"` jusqu'à ce qu'il soit `ACTIVE`.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 - Les champs d'Artifact Registry de ce groupe (`max_images_to_retain`, `delete_untagged_images`, `image_retention_days`) ne peuvent pas élaguer le registre partagé que possède Services_GCP.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles du WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 d'ici là.
 - Les règles du WAF n'inspectent que partiellement les corps de requêtes. Les transferts massifs d'embeddings (upserts) sont des corps JSON que les règles préconfigurées peuvent mal interpréter ; si des écritures légitimes obtiennent 403, lisez les journaux de la politique avant d'assouplir une règle.
 - Le test de disponibilité (Lab 14) devient possible une fois que l'équilibreur de charge existe ; il cible le nom d'hôte de l'équilibreur de charge.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -944,14 +944,14 @@ Le retour arrière supprime l'équilibreur de charge, la règle, le certificat e
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et des montages GCS Fuse sans perdre le montage `/data` de Chroma, et prouver que les collections de Chroma survivent à un redémarrage.
 
 **Vous allez :** activer le versionnage pour le bucket de données · ajouter un second bucket et un montage · effectuer une opération écriture-redémarrage-lecture sur `/data`.
 **Temps :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** la VM de la tâche 2 pour les appels d'API (facultatif — la liste des buckets suffit à afficher les fichiers) ; les deux options CMEK créent un trousseau de clés KMS et des clés.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -965,7 +965,7 @@ Le retour arrière supprime l'équilibreur de charge, la règle, le certificat e
 
 **Ce qui s'applique ici.** La configuration de Chroma ajoute pour vous le bucket `data` et son montage `/data`. `storage_buckets` est fusionné avec ce bucket par `name_suffix`, ce qui vous permet d'ajouter des buckets ou de surcharger les paramètres de `data`. `gcs_volumes` est fusionné par `name` de la même manière : vos entrées sont ajoutées au montage `/data`, et seule une entrée nommée `data` le remplacerait, donc n'utilisez pas ce nom. `enable_nfs` monte le partage NFS partagé sur `nfs_mount_path` ; Chroma ne l'utilise pas.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -979,11 +979,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-imports`, active le versionnage pour `data` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code Foundation ; cette étape n'a pas été réexécutée sur ce module. Le test écriture-redémarrage-lecture de Chroma provient de l'enregistrement de test (10/10 embeddings ont survécu à une révision forcée le 2026-09-08) ; les commandes ci-dessous n'y ont pas été exécutées.
 
@@ -1009,17 +1009,17 @@ gcloud storage ls -r "gs://gcs-$SERVICE-data/" | head -20
 
 (Ajoutez `-H 'Authorization: Bearer …'` si le jeton est activé. Le **Update** suivant supprime à nouveau `LAB_RESTART` ; c'est sans conséquence.)
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets à l'aide d'une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Ne nommez pas une entrée de `gcs_volumes` par `data` : cela remplacerait le propre montage du module, et avec un autre chemin, Chroma démarrerait sur un disque de conteneur vide.
 - Supprimer `data` de `storage_buckets` après l'avoir surchargé le remet aux paramètres du module ; cela ne le supprime pas. La suppression de **toute autre** entrée supprime ce bucket et son contenu (`force_destroy` a pour valeur par défaut true).
 - Ne pointez pas `enable_nfs` vers `/data` : SQLite de Chroma requiert un verrouillage de fichier qu'aucun système de fichiers réseau ne garantit entre deux rédacteurs, et la base de référence n'a mesuré que le bucket.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1030,14 +1030,14 @@ Ceci supprime `gcs-$SERVICE-imports`, remet `data` aux paramètres du module (ve
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration "sans base de données" de Chroma et les sécurités qui garantissent sa cohérence.
 
 **Vous allez :** confirmer l'absence de base de données Cloud SQL ou de proxy · voir le plan refuser la rotation et le proxy · apprendre quels champs de ce groupe n'ont aucun effet sur Chroma.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1048,7 +1048,7 @@ Ceci supprime `gcs-$SERVICE-imports`, remet `data` aux paramètres du module (ve
 
 **Ce qui s'applique ici.** `database_type = "NONE"` est la valeur par défaut de Chroma et doit le rester : Chroma stocke tout dans `/data`. Avec cette configuration, la foundation ne crée aucune base de données, aucun utilisateur, aucun secret de mot de passe et aucun job de base de données. `database_password_length` et `rotation_propagation_delay_sec` ne modifient donc rien. La foundation écrit tout de même `DB_NAME`, `DB_USER`, `DB_PORT`, `DB_HOST` et `DB_IP` dans l'environnement de chaque service (les espaces réservés ici), et les alias `db_*_env_var_name` (Groupe 0) les copieraient sous d'autres noms ; Chroma n'en lit aucun.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Soumettez chacune de ces commandes, une par une, et lisez l'erreur du plan :
 
@@ -1060,11 +1060,11 @@ enable_auto_password_rotation = true     # refused: needs a database engine
 enable_cloudsql_volume = true            # Group 4 field; refused: no instance for the proxy
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Chacune échoue au stade du plan avec un message indiquant la base de données manquante ; rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1074,11 +1074,11 @@ gcloud secrets list --project="$PROJECT" --filter="name~cloudsql.*-$SERVICE$" --
 
 *`database_type = "NONE"` avec `enable_cloudsql_volume = false` est prouvé sur `App_CloudRun` ; non réexécuté sur Chroma.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne modifiez pas `database_type`.** Un moteur Cloud SQL créerait une base de données que Chroma ne lit jamais, et le plan exigerait alors les paramètres de proxy qui l'accompagnent.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1087,14 +1087,14 @@ enable_cloudsql_volume        = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs uniques et récurrents à côté de Chroma.
 
 **Vous allez :** ajouter une paire de jobs d'initialisation chaînés · ajouter un job planifié qui liste les fichiers de données de Chroma · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1103,7 +1103,7 @@ enable_cloudsql_volume        = false
 
 Chroma n'a **pas de job d'initialisation par défaut**, il n'y a donc rien à redire. Deux points diffèrent des valeurs par défaut du socle : dans ce module, le paramètre `execute_on_apply` d'un job a pour valeur par défaut `false` (définissez-le explicitement), et un job ne peut pas atteindre l'API de Chroma à moins que son trafic ne soit compté comme interne — les jobs utilisent le paramètre `vpc_egress_setting` du service, et seuls les appels `run.app` passent par le VPC (Lab 5) via `ALL_TRAFFIC`. Un job peut cependant monter le compartiment (bucket) de données de Chroma par nom de volume.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1124,11 +1124,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-data-report` ainsi que le déclencheur (trigger) du planificateur, et exécute les deux jobs d'initialisation dans l'ordre. Le service lui-même n'est pas modifié. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1145,18 +1145,18 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-data-report\"" --projec
 
 Résultat attendu : les deux jobs d'initialisation ont réussi, `lab-second` après `lab-first` ; le planificateur est `ENABLED` ; l'exécution manuelle journalise `chroma.sqlite3` ainsi que les répertoires de la collection. *Vérifié sur `Odoo_CloudRun` (ordonnancement des jobs du Lab 13 et planificateur) ; le montage `mount_gcs_volumes` sur un job relève uniquement du code et n'est pas réexécuté sur Chroma.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Définissez `vpc_egress_setting = "ALL_TRAFFIC"` (Lab 5) et ajoutez un job exécutant `curlimages/curl:8.10.1` avec `args = ["-fsS", "<your-service-url>/api/v2/heartbeat"]` (une URL littérale — Cloud Run ne développe pas `$(VAR)`) : il peut désormais atteindre le service interne.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 - N'écrivez jamais dans `/data` à partir d'un job : il s'agit d'un second rédacteur sur le catalogue SQLite en direct de Chroma.
 - `script_path` est résolu par rapport au répertoire du socle ; Chroma ne fournit aucun script de job.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1167,14 +1167,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** comprendre les sondes de Chroma, voir pourquoi le test de disponibilité nécessite un point de terminaison public, et ajouter votre propre alerte.
 
 **Vous allez :** lire et ajuster les sondes en direct · constater que le test de disponibilité est ignoré sur un service interne · ajouter une alerte sur le volume de requêtes.
 **Temps :** 20 min · **Coût :** faible · **Prérequis :** `support_users` (Lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1189,7 +1189,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 **Le test de disponibilité nécessite une cible publique.** Le socle ne le crée que lorsque le service maintient une instance active (`min_instance_count >= 1`, la valeur par défaut ici) **et** qu'il est accessible publiquement — `ingress_settings = "all"` ou l'équilibreur de charge Cloud Armor du Lab 10. Sur le service interne par défaut, `uptime_check_config.enabled = true` ne crée rien.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/api/v2/heartbeat", check_interval = "60s", timeout = "10s" }
@@ -1207,11 +1207,11 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée votre règle d'alerte et déploie une nouvelle révision pour la modification de la sonde. Avec l'entrée par défaut, aucun test de disponibilité n'est créé ; avec l'équilibreur de charge du Lab 10 en place, un test est créé par rapport au nom d'hôte de l'équilibreur de charge. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1225,18 +1225,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Résultat attendu : la sonde de vivacité indique `periodSeconds: 60` sur `/api/v2/heartbeat` ; aucun test de disponibilité sur le service interne (un sur `/api/v2/heartbeat` si le Lab 10 est appliqué) ; une règle `$SERVICE-chroma-request-volume`.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Définissez `liveness_probe.path = "/nope"` et appliquez : la révision sonde toujours `/api/v2/heartbeat` — le chemin forcé, comme démontré.
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin.
 - Abaisser `min_instance_count` à 0 supprime également tout test de disponibilité : un test effectué sur un service à mise à l'échelle à zéro (scale-to-zero) le signalera soit comme arrêté pendant qu'il dort, soit le maintentera actif.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/v2/heartbeat" }
@@ -1249,7 +1249,7 @@ liveness_probe = {
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** constater que les champs Redis de ce formulaire ne mènent à rien : le module désactive Redis
 > pour Chroma.
@@ -1257,9 +1257,9 @@ liveness_probe = {
 **Ce que vous allez faire :** renseigner les champs et confirmer qu'aucune variable ni aucun secret Redis n'apparaît.
 **Durée :** 5 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `redis_auth` | `""` | Yes | Mot de passe d'authentification Redis. Non applicable à Chroma. Transmis au module socle pour des raisons de compatibilité. Définir une valeur MODIFIE également ce que le socle injecte : tant que ce champ est vide, le socle injecte REDIS_URL (redis://hote:port) ; dès qu'il est défini, le socle injecte REDIS_AUTH en tant que SECRET plutôt que sous forme de variable d'environnement en clair et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
@@ -1268,18 +1268,18 @@ au socle de manière inconditionnelle, peu importe ce que dit ce formulaire. `re
 pas transmis du tout. `redis_auth` est transmis, mais le socle ne le stocke comme secret que lorsque
 Redis est activé. Les quatre champs sont donc inertes sur ce module.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
 redis_auth   = "lab-redis-secret"
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. Rien ne change sur le service ; aucun secret n'est créé.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1290,7 +1290,7 @@ gcloud secrets list --project="$PROJECT" --filter="name~$SERVICE AND name~redis"
 *Code uniquement : `Chroma_CloudRun/main.tf` transmet `enable_redis = false`. L'injection
 Redis du socle en elle-même est vérifiée sur `App_CloudRun`.*
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1299,16 +1299,16 @@ redis_auth   = ""
 
 ---
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer l'audit logging détaillé et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a bien été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. L'audit logging ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_vpc_sc` | `false` | Yes | Active l'application des périmètres VPC Service Controls pour ce déploiement. |
 | `vpc_cidr_ranges` | `[]` | Yes | Plages CIDR des sous-réseaux VPC pour le niveau d'accès réseau VPC-SC. |
@@ -1316,7 +1316,7 @@ redis_auth   = ""
 | `organization_id` | `""` | Yes | ID d'organisation GCP pour la stratégie Access Context Manager VPC-SC. |
 | `enable_audit_logging` | `false` | **No** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1327,11 +1327,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1354,16 +1354,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Lire un secret (`gcloud secrets versions access latest --secret=lab-api-key --project="$PROJECT"` (Lab 6)) et trouver l'entrée DATA_READ correspondante dans l'Explorateur de journaux — elle n'existe qu'avec l'audit logging activé.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `vpc_sc_dry_run = false` lors d'une première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une IP manque dans les niveaux d'accès.
 - Avec un `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer les administrateurs hors de la console.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1374,7 +1374,7 @@ admin_ip_ranges      = []
 ---
 
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la plus récente qui est saine) :
@@ -1404,7 +1404,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'Explorateur de journaux :
 
@@ -1427,7 +1427,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour les modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de diagnostics au niveau de la plateforme qui ne changent pas avec la charge de travail déployée dans le conteneur.
 
@@ -1451,7 +1451,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la **Corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD oublie simplement le déploiement). Cela supprime tout ce que le module a créé — le service Cloud Run, le bucket de données **avec toutes les collections qu'il contient**, le bucket de sauvegardes, les secrets Secret Manager, les jobs Cloud Run et les images Artifact Registry. Les ressources détenues par **Services_GCP** (le VPC, le registre partagé) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1472,7 +1472,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Chroma-specific notes for Tasks 3–6 {#chroma-specific-notes-for-tasks-36}
+### Notes propres à Chroma pour les tâches 3 à 6 {#chroma-specific-notes-for-tasks-36}
 
 - **Les données sont dans le bucket.** `gs://gcs-$SERVICE-data` contient le catalogue SQLite et les fichiers d'index ; une nouvelle révision ou une instance remplacée le remonte. Faites-en une copie avant tout changement de version ou de stockage (Lab 7) ; la suppression du déploiement le supprime.
 - **Un seul rédacteur (writer).** Conservez `max_instance_count = 1` et n'écrivez jamais dans `/data` depuis autre chose. La base de référence a montré des données survivant à un remplacement, pas à deux rédacteurs simultanés.
@@ -1480,7 +1480,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Mises à niveau.** Épinglez `application_version` et avancez uniquement ; avec `latest`, chaque nouveau build peut récupérer une nouvelle version.
 - **Suppression (Tear-down).** Il n'y a pas de base de données à exporter ; la copie du bucket réalisée au Lab 7 constitue la sauvegarde.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; elles sont définies par la plateforme.
 
@@ -1541,7 +1541,7 @@ transmis mais ne font que copier les valeurs de substitution `DB_*` du socle (La
 | `sql_instance_base_name` | `"app-sql"` | Oui | Nom de base pour une instance intégrée (autonome uniquement). |
 | `sql_instance_name` | `""` | **Non** | Cible une instance spécifique au lieu d'utiliser la découverte. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

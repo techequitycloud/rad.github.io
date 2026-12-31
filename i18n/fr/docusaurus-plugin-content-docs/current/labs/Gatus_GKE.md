@@ -135,7 +135,7 @@ kdebug() { kubectl run "dbg-$RANDOM" -n "$NS" --rm -i --restart=Never --quiet \
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 > **Un paramètre à modifier pour ce lab : `stateful_pvc_enabled = false`.** Par défaut, le module conserve l'historique des tests sur disque.
 > Le lab démarre sans, afin que le lab 7 puisse montrer la différence. Sur un site que vous utilisez, laissez-le activé.
@@ -192,7 +192,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **Non** | L'ID du projet GCP où les ressources sont déployées. (ex. 'mon-projet-123') |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé et tableau de bord.** `/health` est le chemin des sondes de démarrage, de vivacité et de disponibilité (readiness) :
 
@@ -247,23 +247,23 @@ Il n'y a pas de connexion au premier lancement : le tableau de bord est public e
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Yes | Libellés clé-valeur appliqués à toutes les ressources créées par ce module. (par ex., &#123; environment = "dev", team = "platform" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -273,11 +273,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -297,18 +297,18 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `Gatus - GKE Dashboard (…)` (nommé d'après `application_display_name`, lab 3). Google envoie un e-mail de vérification aux nouvelles adresses de notification. *Libellés, canaux de notification et alertes par défaut vérifiés sur `App_GKE` ; non réexécuté sur Gatus.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/" >/dev/null; done`) pour voir les panneaux de CPU bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement pour les alertes. L'accès au tableau de bord est contrôlé par IAP (lab 5), et non par cette liste.
 - Ces alertes surveillent le **pod** Gatus. Les alertes de Gatus concernant **vos points de terminaison** sont configurées dans `config.yaml` (Slack, e-mail, PagerDuty et autres), et non ici.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -319,14 +319,14 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, épingler une version de Gatus et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et découvrir où ils apparaissent · épingler `application_version` et observer le déploiement d'un nouveau build · comprendre pourquoi `application_name` est fixe.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** le composant `support_users` du lab 2 crée le tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -342,7 +342,7 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 - `application_version` est le tag `ghcr.io/twin/gatus` avec lequel le wrapper est construit `FROM`, passé en tant qu'argument de build `GATUS_VERSION` (et non `APP_VERSION`, que le socle définit lui-même). `latest` est traduit vers le `v5.36.0` épinglé ; toute autre valeur est utilisée telle quelle, et les tags Gatus comportent un préfixe `v`.
 - `application_name` (`gatus`) est la base de chaque nom de ressource — voir *Attention à*.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Gatus (lab)"
@@ -350,11 +350,11 @@ application_description  = "Gatus status page - lab"
 application_version      = "<an exact ghcr.io/twin/gatus tag, e.g. vX.Y.Z>"
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Le changement de version lance un build Cloud Build du wrapper et met à jour le Deployment ; le titre du tableau de bord se met à jour en place. L'historique des vérifications recommence dans le nouveau pod (sauf si le disque du lab 7 est activé). Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Gatus (lab)"
@@ -365,18 +365,18 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 Exécutez ensuite à nouveau l'étape 2 de la tâche 2 : le point de terminaison `example` est vérifié sous la nouvelle version. *Changement de version, build et déploiement progressif vérifiés sur `App_GKE` ; non réexécuté sur Gatus.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Ouvrez le dernier journal de build dans **Cloud Build → History** et trouvez `GATUS_VERSION` parmi les arguments du build. Les images personnalisées sont tirées avec `imagePullPolicy: Always`, si bien qu'une image reconstruite sous un tag réutilisé atteint toujours le pod.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement.** Tous deux sont intégrés dans chaque nom de ressource ; un changement crée un nouvel espace de noms, un nouveau Deployment et de nouveaux buckets, et supprime les anciens.
 - Un tag qui n'existe pas fait échouer l'étape Cloud Build ; le Deployment conserve l'image précédente.
 - Le schéma `config.yaml` intégré est rédigé pour le schéma de configuration 5.x ; lisez les notes de version en amont avant de passer à une version majeure. *Non testé ici.*
 - Avec la stratégie `RollingUpdate` déduite, un déploiement exécute brièvement le nouveau pod aux côtés de l'ancien, de sorte que pendant un moment, deux processus Gatus effectuent des vérifications.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Gatus"
@@ -386,14 +386,14 @@ application_version      = "latest"     # triggers another build
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Dimensionner le pod Gatus, comprendre pourquoi un moniteur reste à exactement un réplica, lire la façon dont l'image est construite et apprendre quels paramètres d'exécution ne prennent effet que lors de la création de la charge de travail.
 
 **Vous allez :** lire le HPA épinglé à un réplica · modifier la taille du pod et le voir remplacé · lire la configuration de build et le sélecteur de source d'image · voir le plan refuser VPA avec un minimum supérieur à 1.
 **Durée :** 25–30 min · **Coût :** le pod plus grand est facturé à sa taille jusqu'à ce que vous reveniez en arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -428,7 +428,7 @@ application_version      = "latest"     # triggers another build
 - `timeout_seconds` est le délai d'attente (timeout) backend de l'équilibreur de charge Gateway, il n'a donc d'effet qu'une fois que le lab 19 ou le lab 21 active la passerelle (Gateway).
 - `enable_cloudsql_volume = true` est refusé lors du plan si `database_type` est `NONE` ; `cloudsql_volume_mount_path` et `container_protocol` n'ont rien sur quoi agir ici.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 container_resources = {
@@ -440,11 +440,11 @@ container_resources = {
 service_labels      = { tier = "monitoring" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le pod est remplacé par la nouvelle taille : l'ancien pod s'arrête avant que le nouveau ne démarre, prévoyez donc une courte interruption. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 1  MAXPODS 1
@@ -456,20 +456,20 @@ kubectl get svc "$SERVICE" -n "$NS" --show-labels | grep -o "tier=monitoring"
 Attendu : les colonnes de ressources affichent les tailles que vous avez définies (limites de `1` CPU / `1Gi`, requêtes `500m` / `512Mi` ; Autopilot peut arrondir une taille à une valeur autorisée) : le pod est remplacé avec la nouvelle taille.
 *Lu depuis le code (`App_GKE/container_sizes.tf`).* `service_labels` ne s'applique qu'à la création sur le Service, le label peut donc être absent bien que l'apply soit validé.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Démontrer la protection du plan (plan guard) :** définissez `enable_vertical_pod_autoscaling = true` avec `min_instance_count
   = 2` — le plan échoue car VPA supprime le HPA. Avec `min_instance_count = 1`, VPA s'applique, `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa`, et le HPA a disparu ; Gatus exécute toujours un seul réplica.
 - `deploy_application = false` conserve tout sauf la charge de travail — et arrête ainsi toute surveillance.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - Do not raise `max_instance_count` (above).
 - Sur Autopilot, vous payez pour les **requêtes**. Laisser les requêtes non définies les rend égales aux limites.
 - `container_image_source`'s form text is accurate here; the Cloud Run variant's mentions a
   database mapping that does not exist.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 container_resources = { cpu_limit = "1000m", memory_limit = "512Mi" }
@@ -479,14 +479,14 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 
 ---
 
-### Lab 5 — Identity-Aware Proxy (Group 5) {#lab-5--identity-aware-proxy-group-5}
+### Lab 5 — Identity-Aware Proxy (Groupe 5) {#lab-5--identity-aware-proxy-group-5}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant qu'quiconque n'accède au tableau de bord Gatus — qui ne comporte par ailleurs aucune authentification.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (`enable_custom_domain = true` du lab 19, ou `enable_cloud_armor = true` du lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les gardes de la phase de plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -497,13 +497,13 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 | `iap_oauth_client_secret` | `""` | Yes | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Yes | E-mail de support affiché sur l'écran de consentement IAP. Recommandé lorsque enable_iap est défini sur true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Internal* (Interne) si votre projet se trouve dans une organisation, sinon *External* (Externe)), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -518,7 +518,7 @@ iap_support_email       = "<your-email>"
 
 Testez d'abord **sans** l'ID/le secret client : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* (Lorsque enable_iap est vrai, iap_oauth_client_id et iap_oauth_client_secret doivent tous deux être fournis. Sans identifiants, l'IAP est désactivée silencieusement et l'application est exposée sans authentification.) — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et cliquez sur **Update** (Mettre à jour). Comptez environ 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -530,19 +530,19 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Définissez d'abord `HOST` comme à l'étape 3 du Lab 19. Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion, vous voyez le tableau de bord Gatus. Un utilisateur ne figurant pas sur la liste voit une page d'accès refusé d'IAP. *IAP sur la Gateway vérifié sur `App_GKE` ; non réexécuté sur Gatus.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - IAP couvre également `/api/v1/endpoints/statuses`, de sorte qu'un script ou un widget d'état qui lit l'API a besoin d'une identité autorisée par IAP. Les sondes Kubernetes ne sont pas affectées : elles appellent directement le pod.
 - Si le tableau de bord doit être une page d'état **publique**, désactivez IAP ; utilisez le bloc `security` propre à Gatus dans `config.yaml` si une seule partie de celui-ci doit être privée.
 - Essayez `enable_cdn = true` avec l'IAP activée : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés ensemble.)
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - L'IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir le lab 19 *Pour aller plus loin*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière l'IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée lors du plan plutôt que de bloquer tout le monde.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 enable_iap              = false
@@ -563,7 +563,7 @@ iap_support_email       = ""
 **Vous allez :** ajouter une variable en clair et un secret Secret Manager puis les relire depuis la spécification du pod · observer une variable en clair dont le nom indique des identifiants se transformer en Secret Kubernetes · activer la segmentation réseau et voir quels types de vérification elle autorise encore · ajuster le délai de grâce et le délai d'expiration du déploiement (rollout).
 **Durée :** 25 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1). Multi-Cluster Services nécessite une flotte enregistrée et le service mesh nécessite Cloud Service Mesh — tous deux facultatifs et non utilisés ici.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -589,7 +589,7 @@ iap_support_email       = ""
 **Segmentation réseau et Gatus.** Avec `enable_network_segmentation = true`, la NetworkPolicy du module refuse tout trafic sortant sauf une liste restreinte : DNS (53), **TCP 443 vers n'importe quelle adresse**, le serveur de métadonnées sur le port 80, les pods du même espace de noms, ainsi que le serveur NFS et Redis lorsqu'ils sont configurés. Les vérifications de Gatus constituent du trafic sortant ; par conséquent, avec cette politique, une vérification HTTPS fonctionne, tandis qu'une vérification en HTTP simple (port 80), sur tout autre port TCP ou en ICMP est abandonnée et signalée comme indisponible (down).
 *Extrait de `App_GKE/network_policy.tf` ; non testé sur Gatus.*
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 ```bash
 printf 'lab-demo-value' | gcloud secrets create lab-webhook-token --project="$PROJECT" \
@@ -607,11 +607,11 @@ termination_grace_period_seconds = 60
 deployment_timeout               = 2400
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Crée une NetworkPolicy et la configuration secrète associée. Le modèle de pod change, le pod est donc remplacé (et l'historique redémarre, sauf si le disque du lab 7 est activé). 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Variables on the pod spec (the container has no shell, so read the spec)
@@ -628,7 +628,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "${URL}/health"                       #
 
 Exécutez ensuite la tâche 2, étape 2, après le prochain intervalle de 5 minutes : la vérification `example` (HTTPS) réussit toujours. *Variables en clair et basées sur des secrets, ainsi que la NetworkPolicy vérifiées sur `App_GKE` et `Odoo_GKE` ; non réexécuté sur Gatus.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Depuis un autre espace de noms, essayez d'atteindre Gatus directement : la requête doit expirer (timeout) :
   `kubectl run np-test -n default --rm -i --restart=Never --image=curlimages/curl:8.10.1 -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/health`.
@@ -636,7 +636,7 @@ Exécutez ensuite la tâche 2, étape 2, après le prochain intervalle de 5 minu
 - `service_type = "ClusterIP"` supprime l'adresse IP externe (une page de statut publique nécessite alors la
   Gateway, Lab 19) ; conservez `LoadBalancer` sinon.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - **La segmentation peut faire passer les tests de votre moniteur au rouge.** N'importe quel point de terminaison vérifié par Gatus en HTTP simple,
   sur un port TCP autre que 443 ou par ICMP commencera à échouer dès l'application de la politique — les cibles
@@ -651,7 +651,7 @@ Exécutez ensuite la tâche 2, étape 2, après le prochain intervalle de 5 minu
   pod sur place.
 - Les valeurs des secrets sont lues au **démarrage du pod** ; une nouvelle version de secret nécessite un redémarrage du pod.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables            = {}
@@ -674,7 +674,7 @@ nombre d'éléments de l'historique, supprimer le pod et relire le nombre · voi
 Gatus. **Durée :** 30 min · **Coût :** un disque persistant standard de 10 GiB · **Prérequis / configuration
 externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -705,7 +705,7 @@ temporaire et le job sont ensuite supprimés. Une fois qu'une nouvelle archive e
 archives plus anciennes que `backup_retention_days` et conserve les trois plus récentes. *Lu dans le
 code du socle (`App_GKE/files_backup.tf`) ; non exécuté sur Gatus.*
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 stateful_pvc_enabled      = true
@@ -717,14 +717,14 @@ stateful_pvc_storage_class = "rad-hdd-rwo"     # HDD pd-standard (does not draw 
 Avant de faire l'apply, notez le nombre d'éléments dans l'historique actuel (tâche 2, étape 2). Il sera perdu une fois — le
 pod du Deployment et son disque étant remplacés par ceux du StatefulSet.
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update** (avertissement : `workload_type` et `stateful_pvc_enabled` ne sont pas sécurisés pour les mises à jour). Le
 Deployment est supprimé et un StatefulSet `$SERVICE` doté d'un seul réplica (`$SERVICE-0`) et d'une PVC est
 créé. Environ 5 à 10 minutes. Si l'apply échoue avec l'erreur « Missing Resource
 Identity After Update » du fournisseur Kubernetes, relancez **Update**.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 export WL="statefulset/$SERVICE"
@@ -742,7 +742,7 @@ disque. *La conversion StatefulSet/PVC et l'écriture, le redémarrage et la lec
 n'a pas été testée dans les enregistrements de test.* Le `LB_IP` ne change pas : le Service survit au
 basculement.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Regardez le disque : `kubectl get pv -o custom-columns=NAME:.metadata.name,CLAIM:.spec.claimRef.name,CLASS:.spec.storageClassName,SIZE:.spec.capacity.storage`.
 - `stateful_fs_group` (par défaut `0`) définit le `fsGroup` du réplica, qui détermine l'appartenance au groupe du
@@ -750,14 +750,14 @@ basculement.
 - Le StatefulSet remplace son unique réplica en place à chaque mise à jour, de sorte qu'il n'y a jamais de deuxième
   processus Gatus — le chevauchement de déploiement décrit dans le lab 4 ne se produit pas ici.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **La PVC survit à la charge de travail.** Une réduction d'échelle ou un retour à un Deployment conserve le disque
   (ainsi que son quota) jusqu'à ce que vous supprimiez la PVC.
 - `standard-rwo` (SSD) sollicite le quota strict de SSD régionaux ; le `rad-hdd-rwo` par défaut du module est un disque HDD.
 - `stateful_pvc_size` peut être augmenté mais pas réduit.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 stateful_pvc_enabled = false
@@ -768,14 +768,14 @@ Définissez à nouveau `WL="deploy/$SERVICE"`, puis supprimez la réclamation re
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les requêtes de l'espace de noms Gatus et observer le quota bloquer un réplica qui le dépasserait.
 
 **Vous allez :** ajouter un ResourceQuota au niveau de l'espace de noms dimensionné pour Gatus et un déploiement · consulter son utilisation · tester un quota trop restrictif et observer le blocage du déploiement.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -785,7 +785,7 @@ Définissez à nouveau `WL="deploy/$SERVICE"`, puis supprimez la réclamation re
 | `quota_memory_requests` | `""` | Oui | Requêtes totales de mémoire autorisées pour l'ensemble des pods de l'espace de noms. Doit utiliser des suffixes d'unités binaires (par exemple, '4Gi', '8192Mi'). |
 | `quota_memory_limits` | `""` | Oui | Limites totales de mémoire autorisées pour l'ensemble des pods de l'espace de noms. Doit utiliser des suffixes d'unités binaires (par exemple, '8Gi', '16384Mi'). |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 enable_resource_quota  = true
@@ -797,12 +797,12 @@ quota_memory_limits    = "4Gi"
 
 Le réplica de base demande et limite à 1 vCPU / 512 Mo. Dimensionnez le quota pour **deux** réplicas : selon la stratégie inférée `RollingUpdate`, le nouveau réplica démarre avant que l'ancien ne s'arrête.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update** (avertissement : `enable_resource_quota` n'est pas sécurisé pour les mises à jour). Un ResourceQuota est créé ; le
 réplica n'est pas redémarré. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl get resourcequota -n "$NS"
@@ -811,7 +811,7 @@ kubectl describe resourcequota -n "$NS" | sed -n '/Resource/,$p'     # Used vs H
 
 *Création et application du ResourceQuota vérifiées sur `App_GKE` ; non retestées sur Gatus.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_limits = "600Mi"` et effectuez un rollout de la charge de travail (`kubectl rollout restart "$WL" -n "$NS"`) :
   le nouveau réplica ne peut pas être admis aux côtés de l'ancien et `kubectl get events -n "$NS"` affiche
@@ -819,12 +819,12 @@ kubectl describe resourcequota -n "$NS" | sed -n '/Resource/,$p'     # Used vs H
   réplica est supprimé en premier. Rétablissez la limite par la suite.
 - Un réplica de débogage (`kdebug`) est également comptabilisé dans le quota.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Les valeurs de mémoire des quotas nécessitent `Mi`/`Gi` ; la validation au moment du plan rejette un entier brut.
 - Les jobs et les services associés (lab 11) sont également comptabilisés.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -836,14 +836,14 @@ quota_memory_limits   = ""
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** Comprendre comment les paramètres de fiabilité s'appliquent à un moniteur à réplica unique, et pourquoi le module omet délibérément le PodDisruptionBudget dans ce cas.
 
 **Vous allez :** confirmer l'absence de PDB avec un seul réplica · ajouter des contraintes de répartition topologique et les observer dans la spécification du réplica · consulter le refus au moment du plan pour les scripts SQL personnalisés.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -865,18 +865,18 @@ se traduit par une brève interruption : le réplica est évacué, replanifié e
 depuis un bucket vers la base de données Cloud SQL de l'application. Gatus n'en a pas, donc `enable_custom_sql_scripts
 = true` est refusé au moment du plan.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_topology_spread = true
 topology_spread_strict = false   # ScheduleAnyway: never blocks scheduling
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Le modèle de réplica intègre des contraintes de répartition et le réplica est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                                  # No resources found (max_instance_count = 1)
@@ -888,17 +888,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 Avec un seul réplica, les contraintes n'ont rien à répartir ; elles ne sont utiles que pour les applications dotées de plusieurs
 réplicas. *PDB et répartition topologique vérifiés sur `App_GKE` ; non retestés sur Gatus.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `enable_custom_sql_scripts = true` avec n'importe quel bucket et chemin : le plan échoue avec
   `enable_custom_sql_scripts = true requires database_type to be set to a valid database engine
   (not "NONE")`. Rien n'est modifié.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - N'augmentez pas `max_instance_count` pour obtenir un PDB ; vous vous retrouveriez avec deux moniteurs.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_topology_spread    = false
@@ -907,14 +907,14 @@ enable_custom_sql_scripts = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajuster les propres sondes de Gatus (qui, sur ce module, pilotent également la vérification de santé de la Gateway) et ajouter un test de disponibilité (uptime check) afin qu'un composant externe à Gatus surveille le moniteur.
 
 **Vous allez :** modifier la sonde de vivacité et la relire sur le pod · activer un test de disponibilité (uptime check) et voir quand le module le crée réellement · ajouter une alerte sur les redémarrages de conteneur.
 **Durée :** 30 min · **Coût :** un test de disponibilité Cloud Monitoring (le niveau gratuit couvre ce coût) · **Prérequis / configuration externe :** une IP statique réservée ou la Gateway (Lab 19) avant que le test de disponibilité ne soit créé.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -937,7 +937,7 @@ le Gateway. Avec l'IP éphemère du socle de base, `enabled = true` est accepté
 créée** (`App_GKE/monitoring.tf`). Ne demandez pas à Gatus de vérifier sa propre URL à la place : il signalerait alors
 sa propre santé de l'intérieur, ce qui ne prouve rien lorsque le pod est arrêté.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 health_check_config = {
@@ -962,13 +962,13 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour** (attention : `uptime_check_config` ne tolère pas la mise à jour). Le pod est remplacé par la nouvelle
 sonde ; une IP statique régionale est réservée, donc **l'adresse IP du Service change** — relisez `LB_IP` et
 `URL` (tâche 1, étape 4). Le test de disponibilité et la règle d'alerte sont créés. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.containers[0].livenessProbe.httpGet.path}{" "}{.items[0].spec.containers[0].livenessProbe.periodSeconds}{"\n"}'
@@ -981,21 +981,21 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 *Réglage des sondes, règles de création des tests de disponibilité et alertes personnalisées vérifiés sur `App_GKE` ; le mappage des sondes ci-dessus est lu dans le code du
 wrapper Gatus, et n'a pas été testé sur Gatus.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `path = "/nonexistent"` dans `health_check_config` et mettez à jour : Gatus renvoie 404 à cet endroit, le
   pod est redémarré de manière répétée (`kubectl get pods -n "$NS" -w`) et, avec le Gateway activé, l'équilibreur de charge
   considère le backend comme non sain. Rétablissez la situation immédiatement.
 - Supprimez `reserve_static_ip` et confirmez que le test de disponibilité est supprimé lors de la mise à jour suivante.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Une sonde sur un chemin qui redirige passe avec succès le kubelet (2xx/3xx) mais échoue au test de santé du Gateway
   (200 littéral). `/health` renvoie 200.
 - Un paramètre `startup_probe_config` trop agressif redémarre le pod avant qu'il n'ait fini de démarrer ; Gatus
   démarre en quelques secondes, mais conservez les valeurs par défaut, sauf si vous avez une raison de les changer.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 health_check_config = { enabled = true, type = "HTTP", path = "/health", initial_delay_seconds = 30, timeout_seconds = 10, period_seconds = 30, failure_threshold = 3 }
@@ -1013,7 +1013,7 @@ reserve_static_ip   = false     # the Service gets a new ephemeral IP: re-read L
 **Vous allez :** ajouter une chaîne ordonnée de deux Jobs · ajouter un CronJob et l'exécuter à la demande · ajouter un équivalent `nginx` et y accéder via son URL injectée depuis un pod de débogage.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1025,7 +1025,7 @@ Gatus ne comporte **aucun** job d'initialisation (la liste par défaut est vide,
 se crée de lui-même au premier démarrage). Par conséquent, la liste ci-dessous ajoute des jobs au lieu d'en remplacer un. Les jobs et
 les CronJobs utilisent leurs propres images ; rien ici ne s'exécute à l'intérieur de l'image Gatus dépourvue de shell.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -1065,12 +1065,12 @@ additional_services = [{
 Remplacez `<SERVICE>` par la valeur de `$SERVICE` : le Service Gatus répond sur le port 80 à l'intérieur de
 l'espace de noms.
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment et un Service pour `nginx`, ainsi qu'un déploiement progressif de Gatus (qui
 acquiert `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -1092,19 +1092,19 @@ occupé, et non le monde extérieur ; les cibles réelles se trouvent à l'exté
 services colocalisés vérifiés sur `App_GKE` ; non
 réexécutés sur Gatus.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son paramètre `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` amène Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les jobs ne sont recréés que lorsque leur définition change ; un apply sans modification laisse les jobs terminés intacts.
 - Les pods compagnons comptent pour une ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-status-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -1114,14 +1114,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son fonctionnement et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir le déclencheur CI/CD, qui est également le moyen par lequel un `config.yaml` modifié atteint Gatus.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous possédez un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (`repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1134,7 +1134,7 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Étapes Cloud Deploy (Cloud Deploy Stages). Définit le pipeline de promotion. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la politique du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true    # the mode is the foundation default, ALWAYS_ALLOW
@@ -1143,11 +1143,11 @@ enable_binary_authorization = true    # the mode is the foundation default, ALWA
 Le mode d'évaluation ne peut pas être choisi sur ce module : `binauthz_evaluation_mode` est déclaré dans
 le Groupe 0 mais n'est pas transmis, de sorte que la valeur par défaut du socle `ALWAYS_ALLOW` (chaque image s'exécute) s'applique toujours.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1174,17 +1174,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, envoyez (push) un commit qui ajoute un point de terminaison à `config.yaml`, et observez **Cloud Build → History** builder et déployer une nouvelle image ; le nouveau point de terminaison apparaît alors dans `/api/v1/endpoints/statuses` (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de déploiement (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur spécifié dans la politique, y compris lors des retours arrière.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1192,14 +1192,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Comprendre l'impact des champs NFS sur Gatus, et pourquoi le module désactive NFS et recommande plutôt un disque en mode bloc.
 
 **Vous allez :** lire la mise en garde du module · voir où le partage serait monté · (éventuellement) le monter et confirmer que le fichier SQLite de Gatus y est déplacé.
 **Temps :** 10 min de lecture ; +15 min pour l'étape facultative · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** un serveur NFS Services_GCP, pour l'étape facultative.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1218,12 +1218,12 @@ enable_nfs     = true
 nfs_mount_path = "/data"     # Gatus's history directory
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Le modèle de pod intègre le volume NFS et le pod est recréé (stratégie `Recreate`).
 ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.strategy.type}{"\n"}{range .spec.template.spec.volumes[*]}{.name}{"\t"}{.nfs.server}{"\t"}{.nfs.path}{"\n"}{end}'
@@ -1232,12 +1232,12 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.strategy.type}{"\n"}{range .spec.
 
 Exécutez ensuite l'étape 2 de la tâche 2 : Gatus démarre et enregistre les résultats, mais sur un système de fichiers dont le verrouillage en mode WAL ne peut pas être garanti. *Montage NFS vérifié sur `App_GKE` ; Gatus sur NFS n'a pas été testé.*
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Un démarrage sans erreur ne prouve pas la sécurité : les problèmes de verrouillage SQLite se manifestent en cas de forte concurrence ou après un arrêt non propre, et non au premier démarrage.
 - Si vous activez également le disque du Lab 7 au même chemin `/data`, Kubernetes rejette la présence de deux volumes sur un même chemin de montage — utilisez l'un ou l'autre.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs = false
@@ -1247,14 +1247,14 @@ L'historique écrit lorsque NFS était activé reste sur le partage et n'est pas
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket supplémentaire, le monter dans le pod Gatus à l'aide du pilote CSI GCS Fuse, prouver que le montage est effectif, et chiffrer les buckets du module à l'aide d'une clé gérée par le client.
 
 **Vous allez :** créer un bucket `assets` avec le versionage activé · le monter sur `/srv/gcs` · prouver le montage à partir de la spécification du pod et du bucket · activer CMEK sur les buckets.
 **Temps :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1269,7 +1269,7 @@ L'historique écrit lorsque NFS était activé reste sur le partage et n'est pas
 
 Gatus ne lit ni n'écrit jamais directement dans un bucket : sa configuration est intégrée et son historique repose sur SQLite dans `/data`. Le montage d'un bucket n'est utile que si vous modifiez `config.yaml` pour l'utiliser. Le seul bucket que le module crée toujours est `gcs-<service>-backups`, destiné à la sauvegarde du socle, qui n'a rien à sauvegarder sur la configuration de base (Lab 17).
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 create_cloud_storage = true
@@ -1285,11 +1285,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas sécurisés pour les mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1303,19 +1303,19 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.contai
 
 Le conteneur Gatus ne dispose d'aucun shell, vous ne pouvez donc pas lister le point de montage de l'intérieur ; la spécification du pod et le bucket constituent la preuve. *Création de bucket, montages GCS Fuse et CMEK vérifiés sur `App_GKE` ; non réexécuté sur Gatus.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Notez que `gcs-$SERVICE-backups` existe sans aucun objet : `gcloud storage ls "gs://gcs-$SERVICE-backups/"`.
 - Un montage inscriptible pour un processus non root nécessite des options explicites `uid`/`gid`/mode, car le pilote GKE Fuse n'attribue pas par défaut la propriété à un utilisateur inscriptible.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` **ne** tolère **pas** la mise à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache si vous le configurez.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Ne montez jamais un bucket sur `/data` : SQLite sur GCS Fuse n'est pas sécurisé, et un chemin de montage GCS ne doit pas être égal au chemin de montage de la PVC (vérification au moment de la planification).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1327,14 +1327,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** Voir exactement quelles variables Redis le module injecte, sur une application qui n'utilise pas Redis — et pourquoi le bon réglage pour Gatus est désactivé.
 
 **Vous allez :** activer Redis et lire les variables injectées depuis la spécification du pod · modifier le port et voir le suivi · confirmer que le champ du mot de passe sur ce module n'a aucun effet.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** un hôte Redis — le serveur NFS partagé (Lab 13) ou une IP privée Memorystore.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1347,7 +1347,7 @@ utilise par défaut `false`. Lorsqu'il est activé et que `redis_host` est vide,
 (`redis_auth`) est déclaré par ce module mais **n'est pas transmis** au socle, donc sa modification
 ne change rien.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_redis = true
@@ -1355,11 +1355,11 @@ redis_host   = "10.0.0.10"     # any private address; Gatus never connects to it
 redis_port   = "6380"
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Le modèle de pod change et le pod est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\t"}{.value}{"\n"}{end}' | grep REDIS
@@ -1372,11 +1372,11 @@ curl -s -o /dev/null -w "%{http_code}\n" "${URL}/health"     # 200: Gatus ignore
 *Injection des variables Redis vérifiée sur `App_GKE` ;
 non réexécutée sur Gatus.*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Avec la segmentation réseau (Lab 6) activée, la NetworkPolicy ouvre également l'accès sortant (egress) vers l'hôte Redis.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1386,14 +1386,14 @@ redis_port   = "6379"
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** Voir que Gatus s'exécute sans base de données et comprendre pourquoi `database_type` est le seul champ de ce groupe qui provisionnerait encore quelque chose.
 
 **You will :** constater l'absence de configuration de base de données dans le socle de base · comprendre ce que chaque champ ferait ici · voir les refus lors du plan.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1427,16 +1427,16 @@ gcloud secrets list --project="$PROJECT" --filter="name~$SERVICE" --format="valu
 
 *Comportement sans base de données sur GKE : vérifié sur Homepage_GKE (exécution représentative du 18-11-2026).*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `enable_auto_password_rotation = true` ou `enable_postgres_extensions = true` et exécutez
   **Update** — rien ne change, car il n'y a pas de base de données sur laquelle agir.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Ne définissez pas `database_type = "POSTGRES"` « par sécurité » : cela facture une base de données que personne n'utilise.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 Rien à annuler si vous avez seulement lu ; sinon, restaurez `database_type = "NONE"`.
 
@@ -1449,7 +1449,7 @@ Rien à annuler si vous avez seulement lu ; sinon, restaurez `database_type = "N
 **Vous allez :** essayer d'activer l'importation et lire l'erreur · noter ce qui sauvegarde ou non Gatus.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1460,13 +1460,13 @@ Rien à annuler si vous avez seulement lu ; sinon, restaurez `database_type = "N
 
 L'importation restaure une sauvegarde : un dump SQL dans la base de données Cloud SQL de l'application ou, pour un site sans base de données, la sauvegarde des fichiers sur son disque. Sur le socle de base, Gatus n'a ni base de données, ni disque, ni bucket propre. Par conséquent, `enable_backup_import = true` est refusé au moment du plan, et les champs restants ne sont pas utilisés. L'état propre de Gatus est son historique SQLite sur `/data` ; avec le disque du Lab 7, le CronJob `files-export` l'archive (Lab 7), et une restauration s'effectue alors dans un **nouveau** site avec `backup_file = "backups/backup-<time>.tar.gz"`. La configuration ne nécessite aucune autre sauvegarde que votre copie de `config.yaml`.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_backup_import = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Sur le socle de base, le plan échoue avec le message `enable_backup_import = true,
 but this site has no database, no disk of its own, no shared disk and no bucket of its own:
@@ -1474,7 +1474,7 @@ there is nothing to restore into`. Rien n'est modifié.
 
 *Lu à partir du code du socle (`App_GKE/validation.tf`, règle 6) ; non exécuté sur Gatus.*
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 enable_backup_import = false
@@ -1482,14 +1482,14 @@ enable_backup_import = false
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Exposer l'application en HTTPS via l'équilibreur de charge global Gateway API — avec un certificat `nip.io` zéro configuration ou votre propre domaine — et contrôler son IP statique.
 
 **Vous allez :** activer la Gateway avec `enable_custom_domain = true` et sans domaine · observer le certificat géré devenir ACTIVE et consulter `https://<a-b-c-d>.nip.io` · voir la sonde de santé de la Gateway refléter votre sonde de vivacité · comprendre l'effet du renommage de l'IP statique.
 **Temps :** 40 min (l'émission du certificat représente l'essentiel) · **Coût :** un équilibreur de charge d'application externe global et une IP statique globale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1498,7 +1498,7 @@ enable_backup_import = false
 | `reserve_static_ip` | `false` | Yes | Provisionne une adresse IP externe statique globale pour l'équilibreur de charge. La configuration config.yaml de Gatus est statique et autonome (aucune URL auto-réféérentielle, aucun émetteur OIDC, ni aucune URL d'ressource absolue intégrée au démarrage). Par conséquent, cette option est désactivée par défaut (false) pour éviter de consommer le quota IN_USE_ADDRESSES du projet, souvent restreint ; activez-la (true) si vous avez besoin d'une IP stable pour l'inclusion dans une liste blanche DNS/pare-feu. |
 | `static_ip_name` | `""` | **Non** | Nom de l'adresse IP statique. Laissez vide pour une génération automatique. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate
@@ -1508,11 +1508,11 @@ reserve_static_ip    = true
 
 Pour utiliser votre propre domaine à la place, configurez `application_domains = ["app.example.com"]` et, après l'apply, créez un enregistrement `A` pointant vers l'IP de la Gateway.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update** (attention : `enable_custom_domain` n'est pas sécurisé pour les mises à jour). Attendez-vous à une IP globale `$SERVICE-gateway-ip`, une Gateway `$PREFIX-gateway`, un HTTPRoute `$PREFIX-route`, un `HealthCheckPolicy`, un `GCPBackendPolicy`, et des objets Certificate Manager `$SERVICE-cert-nipio` / `$SERVICE-cert-map`. L'adresse `$SERVICE-lb-ip` régionale est **libérée** (la Gateway possède désormais l'adresse stable). ~10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1533,20 +1533,20 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/api/v1/endpoints/statuse
 
 Une nouvelle passerelle (Gateway) peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à 15 minutes après avoir signalé `PROGRAMMED`, et le certificat prend généralement 10 à 60 minutes. Ne diagnostiquez pas le module pendant cette fenêtre. Gatus n'a pas besoin de connaître sa propre URL publique, donc rien ne change dans l'application lorsque l'adresse change. *Passerelle (Gateway), certificat `nip.io` et `HealthCheckPolicy` vérifiés le `App_GKE` ; non réexécuté sur Gatus.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - **Confirmer l'absence de seconde porte d'entrée.** `kubectl get svc "$SERVICE" -n "$NS"` affiche désormais `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé comme `ClusterIP`, de sorte que rien n'atteint les pods contournant IAP ou Cloud Armor. L'ancienne IP L4 est libérée lorsque vous activez la Gateway, et une nouvelle lui est attribuée si vous la désactivez à nouveau. `NodePort` n'est pas converti et ses ports de nœud ne sont pas derrière la Gateway — évitez-le avec IAP ou Cloud Armor.
 - Avec la Gateway active, ajoutez `uptime_check_config = { enabled = true, path = "/health" }` (Lab 10) : le test sonde désormais `https://<a-b-c-d>.nip.io/health`.
 - **Renommage d'IP statique (non sûr pour les mises à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat. Vérifiez avec `gcloud compute addresses list --filter="name=lab-gke-ip"`.
 - Définissez `network_tags = ["lab-tag"]` et confirmez que rien ne change : la variable est transmise, mais le socle ne l'applique à rien.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Activer ou désactiver la Gateway modifie l'adresse publique : activée, l'IP du LB régional est libérée ; désactivée, une nouvelle IP régionale est réservée. Mettez à jour les enregistrements DNS et les favoris en conséquence.
 - Utilisez la forme **avec tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points résout également l'adresse mais n'a pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_domain = false
@@ -1559,14 +1559,14 @@ La passerelle (Gateway), le certificat et l'adresse IP globale sont supprimés e
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la Gateway avec un certificat `nip.io` même sans le lab 19) · trouver la politique associée au service backend de la Gateway · observer le passage de 200 à 403 des sondes SQLi/XSS · activer le CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une politique Cloud Armor (frais mensuels + par règle) et le répartiteur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1575,7 +1575,7 @@ La passerelle (Gateway), le certificat et l'adresse IP globale sont supprimés e
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune politique n'est associée. |
 | `enable_cdn` | `false` | Yes (Oui) | Active Cloud CDN sur le backend de l'Ingress GKE. S'applique uniquement lorsque enable_custom_domain est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_cloud_armor = true
@@ -1583,11 +1583,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 5) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Update** (avertissement : `enable_cloud_armor` ne supporte pas les mises à jour). Si la Gateway n'était pas déjà active (Lab 19 annulé), elle est créée maintenant avec un certificat `nip.io`, et l'IP du LB régional est libérée. ~10 minutes, plus le temps d'obtention du certificat.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1617,19 +1617,19 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/health"; done | sort | uniq -c`) — dès que la règle basée sur le taux se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de politique — seule la politique propre du module est toujours associée.
 - Armor ne protège que la Gateway. Une IP L4 externe restante sur le Service (section *Pour aller plus loin* du Lab 19) n'est pas protégée.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_cloud_armor = false
@@ -1641,14 +1641,14 @@ La stratégie est détachée et supprimée ; si aucune autre fonctionnalité des
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume de Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1658,7 +1658,7 @@ La stratégie est détachée et supprimée ; si aucune autre fonctionnalité des
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la règle Access Context Manager de VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **No** | Active Cloud Audit Logs de manière détaillée pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_audit_logging = true
@@ -1669,11 +1669,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1688,17 +1688,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal de l'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme indiquent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement passé plutôt que ce que vous avez demandé. Les propres contrôles sortants de Gatus quittent le VPC via Cloud NAT et ne sont pas affectés par un périmètre, qui régit l'accès aux API Google. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et violations du mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Les configurations d'audit sont **à l'échelle du projet** : elles affectent la journalisation (et le coût) pour chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_audit_logging = false
@@ -1840,7 +1840,7 @@ de sorte que leur modification ne change rien : `requires_services`, `require_se
 `job_active_deadline_seconds`, `redis_auth` et `extra_service_ports`.
 
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

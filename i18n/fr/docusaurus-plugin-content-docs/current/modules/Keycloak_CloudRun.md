@@ -121,7 +121,7 @@ Keycloak s'exécute comme un service Cloud Run v2 qui s'adapte automatiquement �
 
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Keycloak stocke toutes les données applicatives (realms, clients, utilisateurs, sessions et configuration) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Le service se connecte via **TCP à l'adresse IP privée de l'instance** à travers le VPC (pas d'adresse IP publique) — le socket du Cloud SQL Auth Proxy n'est délibérément pas utilisé car JDBC ne peut pas se connecter via des sockets Unix. Lors du premier apply, un job `db-init` crée la base de données et le rôle de l'application.
 
@@ -221,7 +221,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -268,7 +268,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Comportement de sauvegarde standard d'App_CloudRun (`backup_schedule` `0 2 * * *`, `backup_retention_days` `7`, `enable_backup_import` facultatif). Tout l'état est dans PostgreSQL, donc les sauvegardes de base de données capturent l'intégralité de la configuration Keycloak.
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées principales : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
@@ -291,7 +291,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Keycloak n'a pas besoin de stockage d'objets ou de fichiers — `storage_buckets` et `gcs_volumes` sont par défaut `[]` et `enable_nfs` à `false`. Tout l'état est dans PostgreSQL. Toutes les entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -336,7 +336,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -366,7 +366,7 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

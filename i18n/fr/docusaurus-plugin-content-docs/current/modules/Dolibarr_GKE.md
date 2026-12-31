@@ -82,7 +82,7 @@ GKE conserve au moins un pod en cours d'exécution, de sorte qu'il ne descend ja
 - **Conservez vos données au préalable.** Les sauvegardes nocturnes de la base de données sont écrites dans un bucket situé à l'intérieur du déploiement, et ce bucket est supprimé avec lui. Avant de procéder à la suppression, copiez la dernière sauvegarde sur Google Drive ou dans un bucket que vous conservez.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé à votre place ; vous devez saisir à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (pour la formation).** Un formateur anime une session pour un groupe. Chaque participant obtient Dolibarr dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Soit le formateur finance chaque place, soit chaque participant paie pour son propre compte. Tout est supprimé à la fin de la session et les crédits inutilisés sont restitués au formateur.
 - **Environnements gérés (pour les cabinets de conseil).** Un partenaire exécute Dolibarr pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le solde du portefeuille faibli, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de frais imprévus. À la fin, le partenaire cède le projet et les déploiements deviennent ceux du client.
@@ -92,7 +92,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF
 **Sources (8 octobre 2026) :** Prix publics Google Cloud issus de l'API Cloud Billing Catalog ; frais propres de RAD et estimations des crédits journaliers issus de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes et la fenêtre de pause/restauration. [Tarification DoliCloud](https://www.dolicloud.com/en-faq-pricing.php) pour les chiffres des forfaits Basic et Premium.
 
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Dolibarr s'exécute en tant que charge de travail web unique PHP/Apache. Le déploiement connecte un ensemble ciblé de services Google Cloud :
 
@@ -122,7 +122,7 @@ Dolibarr s'exécute en tant que charge de travail web unique PHP/Apache. Le dép
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Dolibarr workload {#a-gke-autopilot--the-dolibarr-workload}
+### A. GKE Autopilot — la charge de travail Dolibarr {#a-gke-autopilot--the-dolibarr-workload}
 
 Les pods Dolibarr sont planifiés sur Autopilot, qui facture le CPU et la mémoire que les pods demandent effectivement. La charge de travail reposant sur NFS, le déploiement utilise la stratégie `Recreate` (une mise à jour propagée (rolling update) exécuterait deux pods sur le même volume NFS et la même base de données partagée, provoquant un interblocage (deadlock)).
 
@@ -136,7 +136,7 @@ Les pods Dolibarr sont planifiés sur Autopilot, qui facture le CPU et la mémoi
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 Dolibarr stocke toutes ses données applicatives (tiers, factures, produits, utilisateurs, comptabilité) dans une instance gérée Cloud SQL pour MySQL 8.0. Les pods y accèdent via le sidecar **Cloud SQL Auth Proxy** sur `127.0.0.1:3306` ; aucune IP publique n'est exposée. Lors du premier déploiement, le job `db-init` crée la base de données de l'application, l'utilisateur et les privilèges associés ; l'installateur Dolibarr crée ensuite le schéma.
 
@@ -151,7 +151,7 @@ Dolibarr stocke toutes ses données applicatives (tiers, factures, produits, uti
 
 Le nom de l'instance, la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe se trouvent tous dans les [Sorties](#5-outputs). Consultez [App_GKE](App_GKE.md) pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe.
 
-### C. Cloud Storage & file persistence {#c-cloud-storage--file-persistence}
+### C. Cloud Storage et persistance des fichiers {#c-cloud-storage--file-persistence}
 
 Un bucket **Cloud Storage** dédié (suffixe `dolibarr-documents`) est provisionné automatiquement et le compte de service de la charge de travail se voit accorder l'accès. Parallèlement, l'arborescence des documents de Dolibarr réside sur **NFS (Cloud Filestore)** à l'emplacement `/var/www/documents`, partagé entre les pods.
 
@@ -178,7 +178,7 @@ Deux secrets Dolibarr sont générés automatiquement et stockés dans Secret Ma
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation avec Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing (`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse persiste lors des redéploiements). Un domaine personnalisé avec un certificat géré par Google peut être activé.
 
@@ -191,7 +191,7 @@ Par défaut, la charge de travail est exposée via une IP externe Cloud Load Bal
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur les IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard et les erreurs (stdout/stderr) des pods sont acheminées vers Cloud Logging ; les métriques de GKE et Cloud SQL vont vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des règles d'alerte optionnels sont disponibles.
 
@@ -204,7 +204,7 @@ La sortie standard et les erreurs (stdout/stderr) des pods sont acheminées vers
 
 ---
 
-## 3. Dolibarr Application Behaviour {#3-dolibarr-application-behaviour}
+## 3. Comportement de l'application Dolibarr {#3-dolibarr-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` en utilisant `mysql:8.0-debian`. Il se connecte à Cloud SQL (socket Unix sous `/cloudsql` via le sidecar Auth Proxy), crée de manière idempotente la base de données de l'application, l'utilisateur et les privilèges, vérifie que l'utilisateur de l'application peut se connecter, puis arrête le sidecar du proxy. Ce job peut être relancé en toute sécurité (`execute_on_apply = true`, `max_retries = 3`).
 - **Job d'installation et de mise à niveau.** Le job `dolibarr-install` s'exécute après `db-init` à chaque apply, avant que le site ne soit remplacé. Il installe une base de données vide, ne fait rien lorsque la version est inchangée et met à niveau une base de données plus ancienne. Avant une mise à niveau, il sauvegarde une copie sous le nom `backup-before-upgrade.sql` avec les documents ; si une étape échoue, il restaure la base de données et l'ancien site continue de fonctionner. Il refuse de revenir à une version antérieure. Planifiez les mises à niveau pour un moment calme : les modifications apportées pendant l'exécution du job peuvent être perdues.
@@ -228,11 +228,11 @@ La sortie standard et les erreurs (stdout/stderr) des pods sont acheminées vers
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Dolibarr sont listés ; tous les autres paramètres sont hérités de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -241,7 +241,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `php_memory_limit` | `512M` | Limite de mémoire PHP ; à augmenter pour les modules lourds ou les grandes bibliothèques de documents. |
 | `upload_max_filesize` / `post_max_size` | `64M` | Taille maximale d'upload / de requête POST ; conservez `post_max_size ≥ upload_max_filesize`. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -252,7 +252,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `container_port` | `80` | Dolibarr s'exécute sur Apache, port 80. |
 | `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy (boucle locale) — requis sur GKE. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -260,14 +260,14 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `workload_type` | `null` → `Deployment` | Déploiement (basé sur NFS, stratégie `Recreate`). |
 | `session_affinity` | `ClientIP` | Routage avec affinité pour qu'un client atteigne le même pod. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | NFS est activé par défaut afin que les documents importés persistent et soient partagés. |
 | `nfs_mount_path` | `/var/www/documents` | Emplacement où Dolibarr stocke les documents/PDFs. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -275,7 +275,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `application_database_name` | `dolibarr` | Nom de la base de données. Immuable après le premier déploiement. |
 | `application_database_user` | `dolibarr` | Utilisateur de la base de données de l'application ; mot de passe généré automatiquement dans Secret Manager. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -288,7 +288,7 @@ Tous les autres paramètres suivent le comportement standard de [App_GKE](App_GK
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -321,7 +321,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -350,7 +350,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Dolibarr sur GKE Autopilot](../labs/Dolibarr_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Dolibarr sur Google Cloud Run](Dolibarr_CloudRun.md) — la même application sur Cloud Run, pour lorsque vous avez besoin de l'autre cible de déploiement.

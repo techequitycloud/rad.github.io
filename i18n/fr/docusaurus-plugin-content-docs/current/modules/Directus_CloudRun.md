@@ -56,7 +56,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le plan Team de Directus Cloud est tarifé par **projet**, et non par utilisateur, et commence à plusieurs fois le coût du projet propre à RAD pour le même Directus Core open source — le niveau Core gratuit de Directus est auto-hébergé, ce que RAD automatise pour vous.
 - Un serveur bon marché est bon marché jusqu'à ce que quelque chose tombe en panne : la base de données de RAD est Cloud SQL avec des sauvegardes quotidiennes et une récupération à un instant précis, et les secrets résident dans Secret Manager. Sur votre propre serveur, ou un VPS nu, chacune de ces tâches est un travail que vous faites vous-même.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Directus s'exécute dans **un projet géré pour vous par RAD**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'intégralité du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un Directus dont vous n'avez besoin qu'occasionnellement (études, démonstration, activité saisonnière) que de le laisser tourner en continu.
 
@@ -133,7 +133,7 @@ Directus s'exécute en tant que service Cloud Run unique. Chaque nouveau déploi
 
 Voir [App_CloudRun](App_CloudRun.md) pour l'autoscaling, la concurrence, les environnements d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Directus stocke toutes les données de l'application dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les instances se connectent par défaut via **TCP** (connecteur Cloud SQL, pas de socket Unix par défaut sur Cloud Run). Un job `db-init` s'exécute à chaque apply (de manière idempotente) et crée la base de données de l'application, l'utilisateur, attribue les privilèges et installe l'extension `uuid-ossp`.
 
@@ -148,7 +148,7 @@ Directus stocke toutes les données de l'application dans une instance Cloud SQL
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_CloudRun](App_CloudRun.md).
 
-### C. Filestore (NFS) and Cloud Storage {#c-filestore-nfs-and-cloud-storage}
+### C. Filestore (NFS) et Cloud Storage {#c-filestore-nfs-and-cloud-storage}
 
 Les fichiers téléversés sont écrits sur un partage **Filestore (NFS)** monté dans chaque instance afin que tous les réplicas voient les mêmes fichiers. Un bucket **Cloud Storage** dédié au téléversement est également provisionné ; Directus est configuré pour utiliser GCS comme pilote de stockage principal via `STORAGE_GCS_DRIVER = "gcs"`.
 
@@ -218,7 +218,7 @@ Les sorties stdout/stderr des conteneurs sont acheminées vers Cloud Logging. Le
 
 ---
 
-## 3. Directus Application Behaviour {#3-directus-application-behaviour}
+## 3. Comportement de l'application Directus {#3-directus-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job `db-init` s'exécute à chaque apply (`execute_on_apply = true`). Il crée l'utilisateur de base de données Directus avec le mot de passe généré, crée la base de données `directus`, installe l'extension `uuid-ossp` et octroie tous les privilèges. Le job est idempotent.
 - **Bootstrap au premier démarrage.** `BOOTSTRAP = "true"` initialise le premier utilisateur administrateur et les collections système Directus lors du premier démarrage. L'e-mail administrateur est défini par défaut sur `admin@example.com` — **remplacez cette valeur via `environment_variables = { ADMIN_EMAIL = "you@example.com" }` avant le premier déploiement.**
@@ -250,7 +250,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | E-mails autorisés à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/propriété. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -284,14 +284,14 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 > Les personnes que vous autorisez n'accèdent qu'à cette application. Lors d'une mise à niveau depuis la version 11 ou antérieure, mettez à jour simultanément toutes les applications Cloud Run utilisant l'IAP dans le projet, sous peine de bloquer temporairement l'accès aux autres. Plus d'informations dans [App_CloudRun](./App_CloudRun.md#group-15--identity-aware-proxy).
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets, par exemple `EMAIL_TRANSPORT`, `EMAIL_FROM` et `EMAIL_SMTP_HOST` pour les e-mails. **Remplacez `ADMIN_EMAIL` ici avant le premier déploiement.** |
 | `secret_environment_variables` | `{}` | Correspondance variable d'environnement → nom du secret Secret Manager. |
 
-### Group 7 — Backup & Maintenance {#group-7--backup--maintenance}
+### Groupe 7 — Sauvegarde et maintenance {#group-7--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -302,7 +302,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 **Clés après une restauration.** Une partie de ce que cette application conserve dépend d'une clé générée par ce module et stockée dans un secret du site (la sortie `data_key_secrets` l'indique) — `SECRET` : les clés des fournisseurs d'IA et les identifiants de déploiement. Elle ne figure pas dans les sauvegardes. Chaque sauvegarde l'indique dans ses journaux. Une restauration ne s'interrompt pas en son absence : le reste des données est présent, seule cette clé manque. Conservez la valeur là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site restauré lors de son premier déploiement : `restore_data_keys = { SECRET = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre n'a aucun effet. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
-### Group 8 — CI/CD & GitHub Integration {#group-8--cicd--github-integration}
+### Groupe 8 — CI/CD et intégration GitHub {#group-8--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`.
 
@@ -378,7 +378,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -412,7 +412,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

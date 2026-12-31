@@ -409,7 +409,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 Configuration standard de sauvegarde/restauration d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md).
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — consultez
 [App_CloudRun](App_CloudRun.md).

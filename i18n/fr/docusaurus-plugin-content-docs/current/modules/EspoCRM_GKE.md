@@ -103,7 +103,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration ; [Tarification EspoCRM Cloud](https://www.espocrm.com/pricing/). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 EspoCRM s'exécute en tant que charge de travail web PHP/Apache. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -157,7 +157,7 @@ jamais sur le même volume NFS pendant un déploiement.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de l'autoscaling et du type de
 charge de travail (Deployment vs StatefulSet).
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 EspoCRM stocke toutes les données de l'application (contacts, prospects, opportunités, activités, utilisateurs) dans une instance Cloud SQL pour MySQL 8.0 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** lié à `127.0.0.1:3306` ; aucune adresse IP publique n'est exposée. Lors du premier apply, un job d'initialisation crée la base de données et l'utilisateur de l'application.
 
@@ -172,7 +172,7 @@ EspoCRM stocke toutes les données de l'application (contacts, prospects, opport
 
 Le nom de l'instance, le nom de la base de données, l'utilisateur et le secret Secret Manager contenant le mot de passe sont tous affichés dans les [Sorties](#5-outputs). Pour le modèle de connexion, les sauvegardes automatisées et la rotation des mots de passe, consultez [App_GKE](App_GKE.md).
 
-### C. Cloud Storage & NFS {#c-cloud-storage--nfs}
+### C. Cloud Storage et NFS {#c-cloud-storage--nfs}
 
 Un compartiment (**bucket**) **Cloud Storage** dédié (`gcs-espocrm<tenant-prefix>-espocrm-data`) est provisionné automatiquement, et un volume **NFS (Filestore)** partagé est monté sur `/var/www/html/data` pour les pièces jointes importées et les données d'exécution d'EspoCRM. Le compte de service de la charge de travail se voit accorder l'accès au compartiment.
 
@@ -217,7 +217,7 @@ Le nom du secret du mot de passe de la base de données se trouve dans les
 [Sorties](#5-outputs). Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du
 Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP de Cloud Load Balancing externe (`service_type = LoadBalancer`). Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée afin que l'adresse persiste lors des redéploiements.
 
@@ -247,7 +247,7 @@ confirmer l'hôte de la base de données et l'URL du site.
 
 ---
 
-## 3. EspoCRM Application Behaviour {#3-espocrm-application-behaviour}
+## 3. Comportement de l'application EspoCRM {#3-espocrm-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Un job d'initialisation s'exécute `db-init.sh` à l'aide de
   `mysql:8.0-debian`. Il résout la connexion Cloud SQL (socket Auth Proxy le cas échéant,
@@ -294,7 +294,7 @@ déploiement. Seuls les paramètres spécifiques ou notables pour EspoCRM sont l
 toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec son comportement et
 ses valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -330,7 +330,7 @@ ses valeurs par défaut standard.
 | `enable_nfs` | `true` | Monte un volume Filestore partagé pour les téléchargements/données d'exécution d'EspoCRM. |
 | `nfs_mount_path` | `/var/www/html/data` | Chemin de montage du conteneur pour le volume NFS. |
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -350,7 +350,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

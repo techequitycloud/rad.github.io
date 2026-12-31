@@ -134,7 +134,7 @@ gcloud storage buckets list --project "$PROJECT" --filter="name~uploads"
 Pour la configuration spécifique à LibreChat et orientée utilisateur (variables par groupe, sorties et comment explorer chaque service depuis la Console et la CLI), consultez les guides de plateforme :
 **[LibreChat_GKE](LibreChat_GKE.md)** et **[LibreChat_CloudRun](LibreChat_CloudRun.md)**.
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [LibreChat sur Google Cloud Run](LibreChat_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [LibreChat sur GKE Autopilot](LibreChat_GKE.md) — cette configuration déployée sur GKE.

@@ -78,7 +78,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle ; [Chroma Cloud](https://www.trychroma.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Chroma s'exécute en tant que service de base de données vectorielle conteneurisé sur Cloud Run v2. Le déploiement
 associe un ensemble ciblé de services Google Cloud :
@@ -221,7 +221,7 @@ contre `/api/v2/heartbeat` et des politiques d'alerte.
 
 ---
 
-## 3. Chroma Application Behaviour {#3-chroma-application-behaviour}
+## 3. Comportement de l'application Chroma {#3-chroma-application-behaviour}
 
 > **La base de données active réside dans un bucket.** La base de données active, avec ses collections, réside dans un bucket Cloud Storage. Lors de notre test, 109 enregistrements ont été écrits un par un, et huit copies du bucket, prises pendant et après cette opération, n'en ont manqué aucun et ont réussi la vérification propre de la base de données. Une interruption soudaine du conteneur n'a pas été testée. La sauvegarde nocturne récupère toutes les parties de la base de données telles qu'elles étaient à un moment donné, puis ouvre et vérifie cette copie (jusqu'à 1 Go de bases de données). Pour des travaux que vous ne pouvez pas vous permettre de répéter, utilisez [Chroma_GKE](Chroma_GKE.md), qui conserve par défaut la base de données sur son propre disque.
 
@@ -315,7 +315,7 @@ comportement standard.
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Période de rappel de rotation des secrets (30 jours). |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -323,7 +323,7 @@ comportement standard.
 | `backup_retention_days` | `7` | Rétention en jours. Augmentez cette valeur pour la production ou la conformité. |
 | `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restauration lors du déploiement, uniquement sur un **nouveau** site : le job `SERVICE-files-import` recupère le bucket de données depuis `files/data/` du bucket de sauvegardes, et ce uniquement dans un bucket ne contenant aucun fichier (sur un site en cours d'exécution, il s'arrête avec une erreur et ne modifie rien). Il n'y a pas d'archive, le paramètre du fichier de sauvegarde peut donc conserver sa valeur par défaut ; copiez d'abord le dossier `files/` de l'ancien site dans le nouveau bucket de sauvegardes. Voir *A site that has only buckets* dans [App_CloudRun](App_CloudRun.md). *Lu depuis le code ; non exécuté en direct.* |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

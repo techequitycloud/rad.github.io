@@ -111,7 +111,7 @@ Pour la configuration spécifique à Gatus et destinée à l'utilisateur (variab
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Gatus sur Google Cloud Run](Gatus_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Gatus sur GKE Autopilot](Gatus_GKE.md) — cette configuration déployée sur GKE.

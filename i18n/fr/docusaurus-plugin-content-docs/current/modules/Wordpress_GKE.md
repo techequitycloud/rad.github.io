@@ -126,7 +126,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the WordPress workload {#a-gke-autopilot--the-wordpress-workload}
+### A. GKE Autopilot — la charge de travail WordPress {#a-gke-autopilot--the-wordpress-workload}
 
 Les pods WordPress sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement demandés par les pods. L'autoscaling horizontal (Horizontal Pod Autoscaling) dimensionne le déploiement entre le nombre minimal et maximal de réplicas.
 
@@ -263,7 +263,7 @@ Avant de supprimer l'ancien site :
 
 Ne remplacez pas l'adresse à l'aide de requêtes SQL brutes : WordPress conserve certains paramètres sous forme de listes incluant la longueur de chaque texte, et cette structure est corrompue lorsque la longueur change. Le plugin réécrit ces données correctement.
 
-### Setting up a new site: the setup password {#setting-up-a-new-site-the-setup-password}
+### Configurer un nouveau site : le mot de passe de configuration {#setting-up-a-new-site-the-setup-password}
 
 WordPress ne dispose d'aucun administrateur tant qu'un utilisateur n'a pas complété sa page de configuration, et la première personne à le faire devient propriétaire du site. Par conséquent, ce module demande d'abord un **mot de passe de configuration**. Vous en avez besoin une seule fois :
 

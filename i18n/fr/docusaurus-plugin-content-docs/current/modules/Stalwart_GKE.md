@@ -240,7 +240,7 @@ L'IMAP en clair (143) et le POP3 en clair (110) sont omis à dessein — les por
 
 ---
 
-## Group 7: Stateful Workloads {#group-7-stateful-workloads}
+## Groupe 7 : Charges de travail avec état {#group-7-stateful-workloads}
 
 | Variable | Valeur par défaut | Notes |
 |---|---|---|

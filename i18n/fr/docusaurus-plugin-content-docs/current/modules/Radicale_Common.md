@@ -134,7 +134,7 @@ Pour la configuration spécifique à Radicale et orientée utilisateur (variable
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Radicale sur Google Cloud Run](Radicale_CloudRun.md) — cette configuration déployée sur Cloud Run.
 - [Radicale sur GKE Autopilot](Radicale_GKE.md) — cette configuration déployée sur GKE.

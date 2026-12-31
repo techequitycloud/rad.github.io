@@ -63,7 +63,7 @@ Ce lab a été élaboré à partir de tests du code du module socle partagé et 
 
 ---
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -76,7 +76,7 @@ Ce lab a été élaboré à partir de tests du code du module socle partagé et 
 
 ---
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, le serveur NFS, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de déployer ceci vous-même au préalable — la plateforme détecte automatiquement si le projet cible existe déjà et le provisionne avant ce module le cas échéant (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -123,7 +123,7 @@ Certaines commandes du socle ci-dessous indiquent `LB_IP` ; la Tâche 1 la défi
 
 ---
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres nommés dans le lab, puis soumettez. La plateforme recalcule le plan (re-plans) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Modifiable sans risque ou non (Update-safe).** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées propres au module. Un champ signalé comme sécurisé pour la mise à jour peut être modifié sur un déploiement en cours d'exécution. Un champ **ne disposant pas** de ce fanion affiche un avertissement avant que vous ne le modifiiez, car le changement peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non signalés sont en lecture seule — il s'agit d'une protection de la plateforme pour un déploiement de production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis procédez.
@@ -134,7 +134,7 @@ Certaines commandes du socle ci-dessous indiquent `LB_IP` ; la Tâche 1 la défi
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle de référence (baseline) correspond aux valeurs par défaut du module. Le Groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer ; il est donc traité ici plutôt que dans son propre lab.
 
@@ -173,7 +173,7 @@ Ce que les valeurs par défaut vous apportent : un pod Technitium (limites de 0,
 | `project_id` | *(requis)* | **Non** | ID du projet GCP où les ressources sont déployées (par ex., 'my-project-123'). |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de locataire utilisé pour le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex. prod, dev, t1) — la limite supérieure est fixée par la limite de 30 caractères des ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé.** Technitium sert sa page de console sur `/` sans authentification ; c'est le chemin
    de chaque sonde et du test de santé (health check) du Gateway, qui a besoin d'un `200` littéral :
@@ -252,23 +252,23 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.volumes[*]}{.
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des étiquettes d'imputation des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Oui | Étiquettes clé-valeur appliquées à toutes les ressources créées par ce module. (par ex. &#123; environment = "dev", team = "platform" }) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -278,11 +278,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les étiquettes soient **mises à jour sur place** sur l'espace de noms, le Deployment, les objets de compte de service (service account) et les buckets. Rien n'est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -304,17 +304,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux étiquettes présentes sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un second canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/" >/dev/null; done`) pour voir les panneaux de requêtes et de processeur bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les étiquettes doivent avoir des clés et des valeurs en minuscules (règles des étiquettes GCP). Une étiquette non valide fait échouer l'apply sur la première ressource GCP qui la rejette.
 - `support_users` sert uniquement aux alertes. L'accès à la console est contrôlé par IAP (Lab 5) et par le compte `admin` propre à Technitium, et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -325,14 +325,14 @@ La réversion supprime les canaux, les alertes et le tableau de bord (sauf si un
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils apparaissent · comprendre pourquoi `application_name` est fixe · épingler `application_version` à une version exacte de Technitium.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** le `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où s'affiche le nom d'affichage.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -341,7 +341,7 @@ La réversion supprime les canaux, les alertes et le tableau de bord (sauf si un
 | `application_description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. (par ex. 'Console d'administration du serveur DNS Technitium sur GKE') |
 | `application_version` | `"latest"` | Oui | Tag de version appliqué à l'image conteneur. Utilisez un tag préfixé par postgresql (par ex. 'latest', 'postgresql-v2.11.3'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Lab TechnitiumDNS"               # shows up in the dashboard title
@@ -352,11 +352,11 @@ application_description  = "Lab DNS console"                  # documentation on
 secret de mot de passe ; le modifier sur un déploiement en cours d'exécution crée un Technitium nouveau et vide à côté de l'ancien
 (nouveau bucket, nouveau mot de passe).
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Seul le tableau de bord est mis à jour sur place ; aucune modification de charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -365,7 +365,7 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SERVICE — names did not move
 ```
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Épingler une version :** définissez `application_version` sur un tag exact de `technitium/dns-server` (vérifiez
   les tags du projet sur Docker Hub ; les versions de Technitium ressemblent à `13.6.0`, sans préfixe). L'
@@ -373,7 +373,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
   `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. *Code uniquement
   sur TechnitiumDNS.*
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - La description du champ suggère un *"tag préfixé par postgresql"* tel que `postgresql-v2.11.3`.
   Ce texte a été copié depuis un autre module : Technitium ne publie aucun tag de ce type, et un tag qui n'
@@ -381,7 +381,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 - `application_version = "latest"` n'épingle rien : une future remise en miroir peut apporter un Technitium plus récent
   sans que vous l'ayez choisi. Copiez d'abord `/etc/dns` (Lab 17) avant de modifier les versions.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "TechnitiumDNS"
@@ -389,14 +389,14 @@ application_description  = "Technitium DNS Server admin console on GKE"   # or t
 application_version      = "latest"     # only if you pinned it
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** Contrôler la taille du pod Technitium et le nombre d'instances en cours d'exécution, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et comprendre quels paramètres de runtime ne sont appliqués qu'à la création de la charge de travail.
 
 **Vous allez :** relire les paramètres de runtime · augmenter le délai d'attente (timeout) de l'équilibreur de charge · modifier `container_resources`, le champ de taille ici, et voir le pod remplacé · comprendre pourquoi Technitium reste à un seul réplica · lire le rôle de `workload_type`.
 **Durée :** 20 min · **Coût :** le plus grand pod est facturé selon sa taille jusqu'à ce que vous le rétablissiez · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -430,7 +430,7 @@ application_version      = "latest"     # only if you pinned it
 
 **`container_protocol`** reste `http1` : la console et l'API sont en HTTP/1.1 standard.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 timeout_seconds = 600            # LB backend timeout
@@ -440,11 +440,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le délai d'attente du backend est mis à jour sur la stratégie de passerelle (Gateway), et le pod est remplacé par la nouvelle taille (l'ancien et le nouveau pod se chevauchent brièvement, voir ci-dessus). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -456,19 +456,19 @@ kubectl get gcpbackendpolicy -n "$NS" -o jsonpath='{.items[0].spec.default.timeo
 
 Attendu : le Deployment affiche la taille que vous avez définie (CPU `500m` / `1Gi` ; Autopilot peut arrondir une taille à une valeur autorisée), et le pod est remplacé en conséquence. *Lu à partir du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - `enable_vertical_pod_autoscaling = true` (avec `min_instance_count = 1`) ajoute un VPA qui redimensionne le pod en le recréant — lisez sa recommandation avec `kubectl get vpa -n "$NS"` avant de lui faire confiance. *Code uniquement présent sur TechnitiumDNS.*
 - `container_image = "technitium/dns-server:<tag>"` remplace l'image choisie par la configuration ; laissez-le vide et utilisez plutôt `application_version` (Lab 3).
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **N'augmentez pas `max_instance_count` au-delà de 1.** Rien dans le module ne vous en empêche, et un second pod écrirait les mêmes fichiers dans le bucket.
 - `service_annotations` et `service_labels` ne sont pris en compte qu'**au moment de la création** sur un déploiement en cours : apply vert, aucun diff, aucun changement. Redimensionnez pendant une période creuse : le pod est remplacé (le bucket conserve les données).
 - Sur Autopilot, vous payez pour les **requêtes**. Si vous ne définissez pas de requêtes (requests), elles deviennent égales aux limites.
 - `enable_cloudsql_volume = true` est refusé au moment du plan tant que `database_type = "NONE"` ; `cloudsql_volume_mount_path` n'a aucun effet.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 timeout_seconds     = 300
@@ -477,14 +477,14 @@ container_resources = { cpu_limit = "500m", memory_limit = "512Mi" }
 
 ---
 
-### Lab 5 — Identity-Aware Proxy (Group 5) {#lab-5--identity-aware-proxy-group-5}
+### Lab 5 — Identity-Aware Proxy (Groupe 5) {#lab-5--identity-aware-proxy-group-5}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes désignés, avant quiconque n'accède à la console.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée aboutir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la Gateway active (elle l'est par défaut via `enable_custom_domain = true`) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les vérifications au moment du plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -495,13 +495,13 @@ container_resources = { cpu_limit = "500m", memory_limit = "512Mi" }
 | `iap_oauth_client_secret` | `""` | Oui | Secret client OAuth 2.0 pour IAP. Requis lorsque enable_iap est à true. |
 | `iap_support_email` | `""` | Oui | E-mail de support affiché sur l'écran de consentement IAP. Requis lorsque enable_iap est à true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services > Écran de consentement OAuth) : configurez-le (type *Interne* si votre projet se trouve au sein d'une organisation, sinon *Externe*), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services > Identifiants > Créer des identifiants > ID client OAuth), type **Application Web**. Créez-le, puis modifiez-le pour ajouter l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (the default)
@@ -516,7 +516,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client/secret : le plan échoue — le paramètre `validation.tf` de ce module refuse `enable_iap = true` sans ces deux identifiants, et le socle effectue la même vérification. Renseignez-les ensuite et effectuez un **Update**. ~5–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`* (Groupe 20), qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module. Sur ce module, les champs IAP constituent le Groupe 5.
 
@@ -530,17 +530,17 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous arrivez sur la page de connexion propre à Technitium (IAP se place en amont de la connexion `admin` de Technitium ; il ne la remplace pas). Un utilisateur ne figurant pas sur la liste voit s'afficher une page d'accès refusé par IAP.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Essayez `enable_cdn = true` avec IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés en même temps).
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un Service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière IAP — ne les combinez pas.
 - Les scripts qui appellent l'API REST de Technitium via `$URL` (comme dans la Tâche 2) reçoivent une redirection de connexion Google au lieu du JSON une fois IAP activé. Utilisez un transfert de port (port-forward) pour le travail sur l'API, ou envoyez un jeton d'identité émis par IAP. *Non testé.*
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 enable_iap              = false
@@ -554,14 +554,14 @@ iap_support_email       = ""
 
 ---
 
-### Lab 6 — GKE Backend & Cluster (Group 6) {#lab-6--gke-backend--cluster-group-6}
+### Lab 6 — Backend GKE et cluster (Groupe 6) {#lab-6--gke-backend--cluster-group-6}
 
 > **Objectif :** donner à Technitium des paramètres et des secrets supplémentaires, isoler l'espace de noms avec une NetworkPolicy, et ajuster le délai d'arrêt (grace period) et de déploiement, tout en maintenant le chemin du répartiteur de charge (load-balancer) opérationnel.
 
 **Vous allez :** transmettre une variable d'environnement en clair · injecter un secret Secret Manager · observer une valeur nommée sous forme de jeton (token) devenir un Secret Kubernetes · activer la segmentation réseau et prouver que la console répond toujours · ajuster le délai de grâce et le délai d'expiration du déploiement.
 **Durée :** 30 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1. Multi-Cluster Services nécessite une flotte enregistrée ; le service mesh nécessite Cloud Service Mesh — tous deux sont optionnels et ne sont pas utilisés ici.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -595,7 +595,7 @@ lab utilise donc des variables de lab neutres pour illustrer le mécanisme.
 description indique *"Non référencé"*. Laissé à `null`, le socle déduit `RollingUpdate` (aucun NFS
 n'est monté) ; `"Recreate"` arrête l'ancien pod avant que le nouveau ne démarre (Lab 4).
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica
 à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
@@ -621,12 +621,12 @@ deployment_timeout               = 2400
 deployment_strategy              = "Recreate"   # optional: no overlap on /etc/dns during updates
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Une NetworkPolicy est créée, les Secrets sont mis à jour, et le pod Technitium est
 remplacé. ~5–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_GKE`* pour la distribution des variables d'environnement et des secrets, et sur `Homepage_GKE` (exécution représentative du 18-11-2026) pour la NetworkPolicy, qui appellent le même code du socle ; ces étapes n'ont pas été réexécutées sur ce module.
 
@@ -644,14 +644,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/"                     # 200: the 
 La politique autorise le trafic à l'intérieur de l'espace de noms, les plages du répartiteur de charge et des sondes de santé, le DNS,
 le TCP sortant 443, le serveur NFS et le port Redis.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Démarrez un pod jetable dans un autre espace de noms et essayez de joindre Technitium directement — cela devrait
   expirer (timeout) : `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local:5380/`.
 - Ajoutez une nouvelle version au secret et observez le Secret Kubernetes suivre dans un délai d'environ 2 minutes ; le
   pod en cours d'exécution (**running**) conserve l'ancienne valeur jusqu'à son redémarrage.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - **Le trafic sortant est limité au port 443** (plus le DNS, le NFS et Redis). La résolution récursive
   et les relais de Technitium utilisent le port 53, et les URL de listes de blocage en HTTP pur utilisent le port 80 — la segmentation
@@ -664,7 +664,7 @@ le TCP sortant 443, le serveur NFS et le port Redis.
 - `secret_rotation_period` planifie uniquement des notifications ; il ne fait pivoter (rotate) rien du tout — et le
   mot de passe administrateur n'est de toute façon pas relu après le premier démarrage.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables            = {}
@@ -679,14 +679,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** Déplacer le `/etc/dns` de Technitium d'un bucket GCS vers un disque blocs par pod sur un déploiement jetable, prouver la persistance avec une séquence écriture–redémarrage–lecture et observer ce qu'il advient du bucket.
 
 **Vous allez :** découvrir comment le module bascule le montage · convertir en StatefulSet avec un PVC HDD de 10 Gio à l'adresse `/etc/dns` · vous connecter, créer une zone, supprimer le pod et relire la zone · lire les deux champs de sauvegarde de ce groupe.
 **Durée :** 35 min · **Coût :** un disque persistant standard de 10 Gio (conservé jusqu'à ce que vous le supprimiez) · **Prérequis / configuration externe :** un déploiement **jetable** — le changement démarre Technitium sur un disque vide et supprime le bucket de configuration.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -722,7 +722,7 @@ une fois qu'une nouvelle archive est terminée, il supprime ses propres archives
 jours et conserve les trois plus récentes. Il ne s'agit pas d'une règle de cycle de vie de bucket. *Lu à partir du code du socle
 (`App_GKE/files_backup.tf`) ; non exécuté sur Technitium.*
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Sur un déploiement jetable :
 
@@ -734,7 +734,7 @@ stateful_pvc_size          = "10Gi"
 stateful_pvc_storage_class = "rad-hdd-rwo"     # HDD: keeps SSD_TOTAL_GB quota free
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Le formulaire avertit : `workload_type` et `stateful_pvc_enabled` ne sont pas de type update-safe. Le Deployment
 `$SERVICE` est **détruit**, le bucket de configuration est supprimé et un StatefulSet `$SERVICE` est créé
@@ -744,7 +744,7 @@ sur un disque vide. Environ 10 minutes. Ensuite :
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_GKE`* (Groupe 7) pour le mécanisme du StatefulSet et du PVC ; la bascule du montage Technitium relève *uniquement du code*.
 
@@ -759,11 +759,11 @@ Répétez la tâche 2, étape 4 (créer `lab.test`, supprimer le pod avec
 `kubectl delete pod "$SERVICE-0" -n "$NS"`, relire l'enregistrement). Technitium s'exécute en tant que root, par conséquent
 `stateful_fs_group = 0` convient (un test précédent a confirmé l'utilisateur du processus).
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Définissez `stateful_pvc_enabled = true` avec `workload_type = "Deployment"` : le plan échoue au lieu de supprimer silencieusement le disque.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **Effectuez cette opération uniquement sur un déploiement jetable.** La bascule supprime le bucket de configuration et son
   contenu ; le retour arrière ne les restitue pas — il crée un nouveau bucket vide.
@@ -773,7 +773,7 @@ Répétez la tâche 2, étape 4 (créer `lab.test`, supprimer le pod avec
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un
   bogue du fournisseur). Le changement a généralement bien pris effet : exécutez à nouveau la commande **Update** sans modification.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 workload_type              = "Deployment"
@@ -787,14 +787,14 @@ StatefulSet** — supprimez-le pour cesser de payer : `kubectl delete pvc data-$
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les totaux de processeur, de mémoire et de nombres d'objets que l'espace de noms peut utiliser, avec un dimensionnement permettant d'accueillir un déploiement (rollout) ainsi que le sidecar GCS Fuse.
 
 **Vous allez :** créer un ResourceQuota avec de la marge de manœuvre · lire l'utilisation en direct par rapport à celui-ci · constater que le plan rejette une valeur de mémoire sous forme de nombre entier nu.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -810,7 +810,7 @@ formulaire de ce module, ce sont donc les valeurs par défaut du socle qui s'app
 injecté par le pilote CSI est également comptabilisé ; le socle lui attribue des limites explicites (250m de CPU,
 256 Mio) afin qu'un quota puisse l'admettre.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 enable_resource_quota = true
@@ -820,11 +820,11 @@ quota_memory_requests = "2Gi"     # binary suffix: "2Gi", never "2"
 quota_memory_limits   = "4Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -835,16 +835,16 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Résultat attendu : `Used` affiche le pod Technitium unique, bien en deçà de `Hard`.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue lors de la validation des variables avant qu'aucun changement ne soit effectué.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota comptabilise **chaque** pod de l'espace de noms — Technitium, les Jobs ainsi que tout autre élément `additional_services`
   (Lab 11). Avec **RollingUpdate** (la valeur par défaut inférée), une mise à jour exécute brièvement deux pods Technitium ; un quota dimensionné exactement pour un seul pod bloque le déploiement.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -854,14 +854,14 @@ quota_memory_requests = ""
 quota_memory_limits   = ""
 ```
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objective:** voir ce qui maintient un Technitium à réplica unique disponible lors de perturbations volontaires, ce qu'ajoutent les paramètres de répartition et pourquoi les champs SQL personnalisés de ce groupe n'ont rien sur quoi s'exécuter.
 
 **Vous allez :** confirmer l'absence de PodDisruptionBudget à un réplica · ajouter des contraintes de répartition topologique et les lire sur la spec du pod · comprendre pourquoi les scripts SQL personnalisés ne s'exécutent jamais ici.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -886,18 +886,18 @@ des contraintes au modèle de pod, mais avec un seul pod, il n'y a rien à répa
 database_type to be set to a valid database engine (not "NONE")."* (`App_GKE/validation.tf`).
 Laissez cette option désactivée.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_topology_spread = true
 topology_spread_strict = false    # never strict with one replica
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Le modèle de pod reçoit les contraintes, le pod est donc remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`* (Groupe 9), qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -912,12 +912,12 @@ kubectl get jobs -n "$NS"                                   # no …-custom-sql-
 L'omission du PDB à un réplica et la protection SQL sont lues directement dans le code (`App_GKE/pdb.tf`,
 `App_GKE/validation.tf`) — *code uniquement* sur TechnitiumDNS.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Augmenter le nombre de réplicas pour obtenir un PDB n'est pas possible ici (Lab 4).
 - Activer `enable_custom_sql_scripts` est refusé au moment du plan ; rien n'est modifié.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_topology_spread = false
@@ -925,14 +925,14 @@ enable_topology_spread = false
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objective:** Ajuster les sondes qui déterminent quand un pod est démarré, vivant et prêt — via les variables réellement actives sur ce module — et ajouter une surveillance synthétique et basée sur des métriques.
 
 **Vous allez :** modifier les minutages des sondes de vivacité et de disponibilité (readiness) via `health_check_config` et les observer sur le pod en cours d'exécution **ainsi que** dans la vérification de santé de la Gateway · allonger la sonde de démarrage (startup probe) · créer un test de disponibilité (uptime check) · ajouter une règle d'alerte personnalisée.
 **Temps :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :** `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -954,7 +954,7 @@ socle lit ses sondes à partir de cette configuration. Ainsi, sur ce module, con
 
 Le compte rendu de test du 2026-08-12 mentionne le même câblage (« `health_check_config` est le paramètre actif »).
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 health_check_config = {
@@ -991,12 +991,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Le modèle de pod change (le pod est remplacé), le champ `HealthCheckPolicy` est mis à jour,
 et un test de disponibilité ainsi qu'une règle d'alerte sont créés. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1012,12 +1012,12 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
   --format="table(displayName,enabled)"
 ```
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Exécutez la sonde de la même manière que le kubelet, depuis l'intérieur de l'espace de noms, sans suivre les redirections :
   `POD_IP=$(kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].status.podIP}'); incluster -s -o /dev/null -w '%{http_code}\n' "http://$POD_IP:5380/"` → attendez-vous à `200`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Modification de `health_check_config`.** Il n'y a pas de champ `liveness_probe` sur ce formulaire. Les conseils rédigés
   pour d'autres modules GKE (« `health_check_config` est inerte, modifiez `liveness_probe` ») sont inversés
@@ -1030,7 +1030,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées
   sans erreur et la valeur par défaut est utilisée.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 health_check_config  = { enabled = true, path = "/" }
@@ -1041,14 +1041,14 @@ alert_policies       = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs ponctuels de configuration dans un ordre contrôlé, un CronJob planifié et un service connexe que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs (Technitium n'en a aucun par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un service connexe `nginx` et lire son URL injectée.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1056,7 +1056,7 @@ alert_policies       = []
 | `cron_jobs` | `[]` | Oui | Tâches de cluster planifiées (par ex., '0 2 * * *'). |
 | `additional_services` | `[]` | **Non** | Services GKE sidecar ou d'assistance. La suppression d'une entrée dotée d'un persistent_volume entraîne la suppression de ce disque ainsi que de ses données. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -1089,11 +1089,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour (Update).** Nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de Technitium (qui intègre `NGINX_URL`). Le premier apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1111,19 +1111,19 @@ podenv | grep -E "^NGINX_URL="
 incluster -s -o /dev/null -w '%{http_code}\n' "http://$SERVICE-nginx:80"   # 200
 ```
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (changez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` fait en sorte que Terraform attende leur **achèvement**.
 - Un job peut appeler l'API de Technitium au sein du cluster sur `http://$SERVICE:5380/api/...` — par exemple pour créer des zones à partir d'un script. Il a besoin du mot de passe administrateur : faites référence au secret du module avec `secret_env_vars`. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La configuration de Technitium reconstruit chaque job à partir d'une liste fixe de champs (name, image, command, args, env, secret env, resources, retries, mounts, dependencies, `execute_on_apply`, `script_path`) ; toute autre clé est ignorée. Attribuez à chaque job son propre `image`.
 - Un job peut monter le compartiment de configuration par son nom (`mount_gcs_volumes = ["config"]`), mais ne doit pas y écrire pendant que Technitium s'exécute — cela constituerait un deuxième rédacteur sur les mêmes fichiers.
 - Les jobs d'initialisation s'exécutent en même temps que Technitium ; sur GKE, ils ne bloquent pas le Deployment.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -1133,14 +1133,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** Activer Binary Authorization pour cette application, observer ce que cela fait et ne fait pas, et comprendre la configuration du pipeline Cloud Build déclenché par GitHub et du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization en mode `ALWAYS_ALLOW` et consulter la politique du cluster et du projet · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1153,7 +1153,7 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Étapes de Cloud Deploy (Cloud Deploy Stages). Définit le pipeline de promotion. La suppression d'une étape de la liste entraîne la suppression de la base de données et des compartiments de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les vérifie et que la politique du projet exige des attestations. Ces deux éléments sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true   # the policy stays as it is; the default lets every image run
@@ -1161,11 +1161,11 @@ enable_binary_authorization = true   # the policy stays as it is; the default le
 
 `binauthz_evaluation_mode` est un champ masqué que ce module déclare mais ne transmet jamais au socle (Appendix), de sorte que le mode correspond toujours à la valeur par défaut du socle, à savoir `ALWAYS_ALLOW`.
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour (Update)** (le formulaire avertit : non update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1182,7 +1182,7 @@ kubectl get pods -n "$NS"                                      # Technitium stil
 
 Le déclencheur de CI/CD (CI/CD trigger) construit une image à partir du Dockerfile de **votre** dépôt. Technitium est déployé à partir d'une image amont pré-construite et ce module ne fournit aucun Dockerfile, de sorte que le pipeline n'a de sens que si vous maintenez votre propre image Technitium.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous définiriez :
 
@@ -1195,30 +1195,30 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit, et observez **Cloud Build → History** compiler et déployer (rollout) une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (delivery pipeline, `gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) ainsi qu'un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestor de la politique, y compris lors des retours arrière (rollbacks).
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur de CI/CD est refusé au moment du plan (plan time) — les versions (releases) proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, chaque étape constitue un espace de noms distinct doté de sa propre charge de travail ; chaque étape disposerait de sa propre configuration Technitium. *Code uniquement.*
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
 ```
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** voir ce que les paramètres NFS ajouteraient au pod et pourquoi l'état de Technitium ne se trouve pas sur NFS.
 
 **Vous allez :** confirmer que le socle de base ne monte aucun NFS · lire ce que `enable_nfs = true` modifierait · comprendre pourquoi `/etc/dns` reste sur le bucket.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'il fait |
 |---|---|---|---|
@@ -1230,15 +1230,15 @@ enable_binary_authorization = false
 
 **Ce qui s'applique ici.** `enable_nfs` a pour valeur par défaut `false` et Technitium n'utilise jamais de partage NFS : son état se trouve dans `/etc/dns` sur le bucket de configuration (ou sur le disque du lab 7). Activer NFS monte l'export NFS partagé de Services_GCP sur `nfs_mount_path` (`/mnt/nfs`), où rien n'écrit, et cela change la stratégie de mise à jour inférée de `RollingUpdate` à `Recreate`. C'est également ce qui rend l'adresse Redis hébergée sur NFS disponible (lab 15), que Technitium n'utilise pas non plus. Laissez-le désactivé.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Rien à modifier.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Homepage_GKE` (exécuté le 18/11/2026)*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1248,24 +1248,24 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.volumes[?(@.nfs)].n
 podenv | grep -E "^NFS_SERVER_IP=" || echo "no NFS variables"
 ```
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne définissez pas `nfs_mount_path = "/etc/dns"` avec NFS activé : le plan refuse deux volumes sur un même chemin et, si tel n'était pas le cas, les données de Technitium seraient déplacées vers un partage vide.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 Rien à annuler.
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** relire le bucket qui détient `/etc/dns`, ajouter un deuxième bucket et le monter sans perdre le premier, et chiffrer les buckets avec une clé gérée par le client.
 
 **Vous allez :** lire le montage `/etc/dns` depuis le pod · ajouter un bucket `assets` et le monter sur `/srv/gcs` à côté du montage `config` · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK.
 **Durée :** 30 min · **Coût :** faible (stockage de bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'il fait |
 |---|---|---|---|
@@ -1282,7 +1282,7 @@ Rien à annuler.
 
 **Vos entrées `gcs_volumes` sont ajoutées à ce montage.** Le socle fusionne votre liste et celle du module par `name` (`App_GKE/modules.tf`, `final_gcs_volumes_raw`). Seule une entrée nommée `config` remplace le montage `/etc/dns`, n'utilisez donc pas ce nom. Avec un autre chemin, Technitium écrit une nouvelle configuration de premier lancement sur le disque éphémère du pod, et vos zones disparaissent de la vue (elles sont toujours dans le bucket). *Lu à partir du code ; non testé dans un test.*
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 create_cloud_storage = true
@@ -1303,11 +1303,11 @@ gcs_volumes = [
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas update-safe). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec les deux montages. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module. Le fait que `/etc/dns` soit le montage GCS Fuse du bucket de configuration a été observé sur TechnitiumDNS lors d'un test précédent (09/09/2026).
 
@@ -1322,19 +1322,19 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 
 Connectez-vous ensuite (tâche 2, étape 3) : votre zone `lab.test` de la tâche 2 est toujours répertoriée, ce qui montre que le montage `config` a survécu.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (lab 17) est créé indépendamment de `storage_buckets`.
 - Technitium s'exécute en tant que root, les montages Fuse sont donc accessibles en écriture sans les options `uid=`/`gid=`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - **Ne nommez pas une entrée `gcs_volumes` par `config`.** Avec un autre chemin, cela déplace Technitium sur le disque éphémère du pod sans erreur. Relisez les montages après chaque mise à jour touchant ce champ.
 - Une écriture via GCS Fuse peut prendre un moment avant d'apparaître dans le bucket (un test précédent a montré qu'un fichier de zone apparaissait peu de temps après que l'API a répondu `ok`).
 - `storage_buckets` n'est **pas** update-safe et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **avec son contenu**. Le bucket `config` est ajouté par le module et n'est pas affecté — sauf par le basculement du lab 7.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne changent rien sur un socle Services_GCP, dont le registre partagé gère sa propre politique.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []        # the module's own /etc/dns mount stays
@@ -1344,14 +1344,14 @@ manage_storage_kms_iam = false
 
 Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GCP ; la clé reste (inutilisée) dans le projet.
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** voir ce que `enable_redis` injecte dans le pod et confirmer que Technitium ne l'utilise pas.
 
 **Vous allez :** activer Redis avec l'hôte par défaut · lire les variables injectées · le désactiver à nouveau.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** le serveur NFS de Services_GCP (qui héberge également Redis) ou votre propre hôte Redis.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1361,7 +1361,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 **Ce qui s'applique ici.** `enable_redis` prend par défaut la valeur `false`, ce qui est correct : Technitium n'a pas de client Redis. L'activer amène le socle à injecter `REDIS_HOST`, `REDIS_PORT` et `REDIS_URL` ; si `redis_host` est vide, l'hôte est le serveur NFS de Services_GCP, qui héberge conjointement Redis, et le plan vérifie qu'un hôte existe. Technitium ignore ces trois éléments. L'enregistrement du 12-08-2026 a exécuté ce groupe dans sa rotation avec `redis_host` vide et il a réussi — le socle a injecté l'adresse Redis hébergée sur NFS. `redis_auth` est déclaré mais n'est pas transmis par ce module (Annexe).
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_redis = true
@@ -1369,11 +1369,11 @@ redis_host   = ""        # empty = the NFS server's IP
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour**. Le pod est remplacé avec trois variables d'environnement supplémentaires. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; ce groupe a également réussi sur TechnitiumDNS dans l'enregistrement GKE du 12-08-2026.
 
@@ -1383,11 +1383,11 @@ podenv | grep -E "^REDIS_"
 curl -s -o /dev/null -w "%{http_code}\n" "$URL/"     # 200: nothing changed for Technitium
 ```
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Rien n'utilise ces variables. Activer Redis ici ne fait qu'ajouter du bruit de configuration.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1395,14 +1395,14 @@ enable_redis = false
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Technitium, pourquoi `database_type` doit rester `NONE`, et constater que les autres paramètres de base de données n'ont aucun effet.
 
 **Vous allez :** confirmer qu'il n'y a pas de base de données Cloud SQL, d'utilisateur ou de proxy · voir quels champs de ce groupe n'ont aucun effet · comprendre pourquoi modifier `database_type` provisionnerait une base de données que rien n'utilise.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1426,17 +1426,17 @@ enable_redis = false
 
 **Sur ce module, `database_type` est actif.** `technitiumdns.tf` fusionne la valeur `database_type` du formulaire dans la configuration de Technitium, et le socle lit le type de base de données à partir de cette configuration. Ainsi, contrairement à la variante Cloud Run où la valeur du formulaire est ignorée, configurer `POSTGRES_15` ici amènerait le socle à créer une base de données, un utilisateur, un secret de mot de passe et les variables d'environnement de base de données — dont aucun n'est lu par Technitium. Laissez-le à `NONE`. *Code uniquement.*
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_auto_password_rotation = true     # accepted; nothing to rotate
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour**. L'apply réussit et rien n'est créé. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `Homepage_GKE` (exécuté de référence du 18-11-2026)*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1447,25 +1447,25 @@ podenv | grep -E "^DB_" || echo "no DB_ variables"
 
 Le résultat de l'absence de rotation est lu à partir du code (`App_Common/modules/app_secrets/rotation.tf`, qui nécessite également une base de données) — *code uniquement*. L'enregistrement du 12-08-2026 a marqué ce groupe comme non applicable.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Un apply vert ici signifie que rien n'a été fait, et non que la rotation est active.
 - `enable_cloudsql_volume = true` (Groupe 4) est refusé au moment du plan tant que `database_type = "NONE"`.
 - Ne modifiez pas `database_password_length` en espérant un effet ; il n'y a pas de mot de passe. (Le mot de passe Technitium `admin` est un secret distinct à longueur fixe.)
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_auto_password_rotation = false
 ```
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** voir comment le socle sauvegarde un site sans base de données sur Technitium (une copie de son bucket de configuration), comment fonctionne une restauration et comment conserver vous-même une copie de `/etc/dns`.
 
 **Vous allez :** trouver le CronJob `files-export` · lire le rôle des champs d'import sur un site sans base de données · copier le bucket de configuration vers le bucket de sauvegardes. **Durée :** 15 min · **Coût :** faible (stockage du bucket de sauvegardes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1478,15 +1478,15 @@ Technitium ne dispose pas de base de données Cloud SQL, aucun CronJob `db-expor
 
 `enable_backup_import = true` correspond à la restauration de cette sauvegarde dans un **nouveau** site : déployez-le avec `deploy_application = false`, copiez le dossier (`gcloud storage rsync -r gs://OLD-BACKUPS/files gs://NEW-BACKUPS/files`), puis mettez à jour avec `deploy_application = true` et `enable_backup_import = true` (`backup_file` reste sur sa valeur par défaut ; un site muni d'un seul bucket n'a pas d'archive à nommer). Le pod comporte une première étape, `files-import`, qui recopie les fichiers dans le bucket de configuration uniquement si le bucket est vide, et une seule fois. Sur un site dont le bucket contient déjà des fichiers, l'étape s'arrête avec une erreur et le nouveau pod ne démarre pas. La restauration lit uniquement le bucket de sauvegardes (`backup_source = "gcs"`). *Extrait du code du socle (`App_GKE/files_backup.tf`, `import-files-backup.sh`) ; non exécuté sur Technitium.*
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Rien à modifier. Laissez `enable_backup_import = false` sur ce site : son bucket contient des fichiers.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Extrait du code du socle ; non exécuté sur ce module.*
 
@@ -1503,25 +1503,25 @@ gcloud storage cp -r "gs://gcs-$SERVICE-config/*" "gs://gcs-$SERVICE-backups/con
 
 Technitium propose également une exportation **Settings → Backup** dans sa console. *Code uniquement — aucune de ces méthodes n'a été utilisée pour ce guide.*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Le bucket de sauvegardes est supprimé avec le déploiement ; conservez les copies importantes ailleurs.
 - Le passage d'un disque au Lab 7 supprime le bucket de configuration : effectuez cette copie au préalable.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 Rien à annuler.
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** consulter l'équilibreur de charge mondial Gateway API par l'intermédiaire duquel la console est publiée par défaut — avec son certificat `nip.io` sans configuration — puis ajouter votre propre domaine et comprendre ce que contrôlent les paramètres d'IP statique.
 
 **Vous allez :** consulter la Gateway, le certificat et la sonde de santé déjà présents dans la configuration de base · voir la sonde de santé refléter `health_check_config` · apprendre l'impact d'un changement de domaine et de la désactivation de la Gateway · comprendre pourquoi rien de tout cela n'emporte de DNS.
 **Durée :** 40 min (l'émission du certificat représente l'essentiel du temps) · **Coût :** un équilibreur de charge d'application externe mondial et une IP mondiale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1534,7 +1534,7 @@ Rien à annuler.
 
 **Pas de port 53.** La Gateway est un équilibreur de charge HTTP(S) : elle transfère les requêtes HTTP sur les ports 80/443 vers le port 5380. Elle ne peut pas acheminer le DNS, et sa désactivation vous laisserait un service `LoadBalancer` uniquement sur le port 5380. La publication d'un récurseur nécessiterait des services `LoadBalancer` TCP et UDP distincts sur le port 53, que ce module ne crée pas.
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 La configuration de base s'exécute déjà avec ces valeurs — commencez par l'étape 3 pour les consulter :
 
@@ -1545,11 +1545,11 @@ application_domains  = []        # empty -> zero-config <a-b-c-d>.nip.io host
 
 Pour utiliser votre propre domaine à la place, définissez `application_domains = ["dns-admin.example.com"]` et, après l'apply, créez un enregistrement `A` pointant vers l'IP de la Gateway.
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 Rien à appliquer pour la consultation. Avec votre propre domaine : **Update** ; un certificat pour le domaine est ajouté et reste `PROVISIONING` jusqu'à ce que le DNS pointe vers l'IP de la Gateway. Comptez environ 10 minutes, puis jusqu'à une heure pour le certificat. Les objets de la configuration de base sont une IP mondiale `$SERVICE-gateway-ip`, une Gateway `$PREFIX-gateway`, un HTTPRoute `$PREFIX-route`, un `HealthCheckPolicy`, un `GCPBackendPolicy`, et des objets Certificate Manager `$SERVICE-cert-nipio` / `$SERVICE-cert-map`.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1570,19 +1570,19 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/"    # 200 once the cert
 
 Une nouvelle Gateway peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à 15 minutes après avoir signalé `PROGRAMMED`, et l'émission du certificat prend généralement 10 à 60 minutes. Ne diagnostiquez pas le module pendant cette période.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - **Désactiver la Gateway** (`enable_custom_domain = false`) : le service devient un `LoadBalancer` doté d'une IP externe régionale sur le port 5380 en HTTP simple, et la Gateway, le certificat ainsi que `gateway-ip` sont supprimés. La console est alors accessible à l'adresse `http://<ip>:5380` — le mot de passe administrateur transite en clair sur Internet, et IAP ainsi que Cloud Armor ne s'appliquent plus. Préférez la Gateway. *Code uniquement.*
 - Lorsque la Gateway est active, `uptime_check_config = { enabled = true, path = "/" }` (Lab 10) sonde `https://<a-b-c-d>.nip.io/`.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - L'activation ou la désactivation de la Gateway modifie l'adresse publique. Mettez à jour vos favoris ainsi que tous les enregistrements DNS.
 - Utilisez la forme en **tiret** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points résout également l'adresse mais n'a pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 - La description de `reserve_static_ip` indique que la console ne requiert pas d'adresse fixe. Cela concerne le service ; la Gateway réserve sa propre IP mondiale indépendamment, et la suppression du déploiement la libère.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_domain = true
@@ -1594,14 +1594,14 @@ Supprimez tout enregistrement DNS que vous auriez créé. (Si vous aviez désact
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** placer un WAF Cloud Armor devant la console pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément le rôle de `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor sur la Gateway déjà présente dans le socle · trouver la règle associée au service de backend de la Gateway · voir les sondes d'attaque SQLi/XSS passer de 200 à 403 · comprendre pourquoi le CDN n'est pas adapté à une console d'administration.
 **Durée :** 35 min (propagation des règles : ~5–10 min) · **Coût :** une règle Cloud Armor (frais mensuels et par règle) et l'équilibreur de charge mondial · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1610,18 +1610,18 @@ Supprimez tout enregistrement DNS que vous auriez créé. (Si vous aviez désact
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsqu'il est désactivé, aucune règle n'est associée. |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur le backend de l'Ingress GKE. S'applique uniquement lorsque enable_custom_domain est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_cloud_armor = true
 admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your office CIDR in real life
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Update** (attention : `enable_cloud_armor` n'est pas compatible avec une mise à jour directe). La règle est créée et associée au backend de la Gateway. Compter environ 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1640,19 +1640,19 @@ curl -s -o /dev/null -w "sqli:   %{http_code}\n" "https://$HOST/?id=1%27%20OR%20
 # normal 200; xss 403; sqli 403  (allow ~5-10 minutes after the apply for the rules to take effect)
 ```
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors le code 200, car la priorité 100 vous autorise avant les règles du WAF.
 - `enable_cdn = true` force uniquement le chemin de la Gateway ; le module ne peut pas activer le CDN (la règle de backend de GKE ne comporte pas de champ CDN). Vous pourriez l'activer hors bande avec `gcloud compute backend-services update "$BS" --global --enable-cdn`, mais mettre en cache une console d'administration connectée et son API est rarement souhaitable. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Les règles mettent **5 à 10 minutes** à se propager ; un code 200 immédiat sur une sonde d'attaque ne signifie pas un échec.
 - `cloud_armor_policy_name` ne permet pas de sélectionner une règle — seule la règle propre au module est systématiquement associée.
 - Le WAF inspecte également les appels d'API. La valeur d'un enregistrement ou l'URL d'une liste de blocage qui ressemble à du SQL ou à un script peut être rejetée avec un code 403. *Non testé.*
 - Armor et le CDN ne protègent que le chemin de la Gateway, qui est l'unique chemin tant que la Gateway est active.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_cloud_armor = false
@@ -1664,14 +1664,14 @@ La règle est dissociée et supprimée ; la Gateway reste en place, car `enable_
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur doit disposer du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier requiert `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'activation de la journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1681,7 +1681,7 @@ La règle est dissociée et supprimée ; la Gateway reste en place, car `enable_
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la règle Access Context Manager VPC-SC. Découvert automatiquement à partir du projet si vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 ```hcl
 enable_audit_logging = true
@@ -1692,11 +1692,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Update** (avertissement sur `enable_audit_logging`). Compter environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été relancée sur ce module.
 
@@ -1711,17 +1711,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et les violations en mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Dans **IAM et administration → Journaux d'audit**, observez les cases à cocher par service configurées par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violation avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut perturber simultanément le téléchargement d'images, le montage GCS Fuse de `/etc/dns` et les lectures Secret Manager.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_audit_logging = false
@@ -1730,7 +1730,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez la charge de travail :**
 
@@ -1761,7 +1761,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — Technitium écrit ses propres logs de requêtes et de serveur dans `/etc/dns/logs` (donc dans le bucket) et la sortie de son processus dans le log du conteneur :
 
@@ -1786,7 +1786,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, plus les modes de défaillance enregistrés pour ce module.
 
@@ -1818,7 +1818,7 @@ Consultez la section *Configuration Pitfalls* du Guide de configuration pour les
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la corbeille (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cela supprime tout ce que le module a créé — la charge de travail Technitium
 et l'espace de noms, le secret du mot de passe administrateur, les buckets de configuration et de sauvegarde **avec leur contenu**
@@ -1854,7 +1854,7 @@ Une IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour être lib�
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais sur le formulaire ; elles sont configurées par la plateforme.
 
@@ -1889,7 +1889,7 @@ Celles-ci ne s'affichent jamais sur le formulaire ; elles sont configurées par 
 | `prereq_gke_master_cidr_override` | `""` | **Non** | **Non transmis par ce wrapper — la valeur par défaut du socle s'applique.** `/28` du plan de contrôle du cluster intégré. Intégré uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | **Non transmis par ce wrapper — la valeur par défaut du socle s'applique.** Budget de temps réel (wall-clock budget) pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB et non du démarrage du réplica. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, le premier job après une période d'inactivité attend donc qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives de backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, la valeur par défaut propre à App_GKE s'applique donc — le même modèle inactif que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

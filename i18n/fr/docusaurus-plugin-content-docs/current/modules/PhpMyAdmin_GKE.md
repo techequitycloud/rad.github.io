@@ -103,7 +103,7 @@ phpMyAdmin s'exécute en tant que charge de travail Web **PHP + Apache sans éta
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the phpMyAdmin workload {#a-gke-autopilot--the-phpmyadmin-workload}
+### A. GKE Autopilot — la charge de travail phpMyAdmin {#a-gke-autopilot--the-phpmyadmin-workload}
 
 Les pods phpMyAdmin sont planifiés sur Autopilot, qui facture le CPU et la mémoire demandés par les pods. Le composant Horizontal Pod Autoscaling dimensionne le déploiement entre le nombre minimal et maximal de réplicas. Le conteneur écoute sur le **port 80**.
 
@@ -158,7 +158,7 @@ Redis est **désactivé par défaut** (`enable_redis = false`). Il n'intervient 
 
 Consultez [App_GKE](App_GKE.md) pour en savoir plus sur l'intégration Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée par le biais d'une adresse IP externe Cloud Load Balancing (`service_type = "LoadBalancer"`). Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée afin que l'adresse persiste après les redéployements. IAP (via Ingress) peut restreindre l'accès avec une connexion Google — ce qui est fortement recommandé pour un outil d'administration de bases de données.
 
@@ -171,7 +171,7 @@ Par défaut, la charge de travail est exposée par le biais d'une adresse IP ext
 
 Consultez [App_GKE](App_GKE.md) pour les détails concernant les domaines personnalisés, Cloud CDN et l'adresse IP statique.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels sont disponibles.
 
@@ -184,7 +184,7 @@ La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; 
 
 ---
 
-## 3. PhpMyAdmin Application Behaviour {#3-phpmyadmin-application-behaviour}
+## 3. Comportement de l'application PhpMyAdmin {#3-phpmyadmin-application-behaviour}
 
 - **Pas de configuration de base de données au premier déploiement.** Il n'y a pas de job `db-init` ni de schéma à créer — phpMyAdmin n'a pas sa propre base de données. Le pod est prêt dès qu'Apache/PHP démarre.
 - **Pas de migrations, pas de clés immuables.** phpMyAdmin ne stocke rien entre les redémarrages, il n'y a donc aucun schéma à migrer et aucune clé cryptographique susceptible d'être corrompue lors d'un redéployement. Les mises à jour progressives (rolling updates) et les montées de version présentent peu de risques.
@@ -200,11 +200,11 @@ La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour phpMyAdmin sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -213,7 +213,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -235,7 +235,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 4 — Container Image & Runtime {#group-4--container-image--runtime}
+### Groupe 4 — Image de conteneur et exécution {#group-4--container-image--runtime}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -249,7 +249,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -258,7 +258,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -268,7 +268,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -276,7 +276,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -284,7 +284,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -295,7 +295,7 @@ Toutes les autres entrées suivent le comportement standard d'App_GKE.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -323,7 +323,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

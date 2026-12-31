@@ -147,7 +147,7 @@ Les pods accèdent à la base de données de manière privée via le sidecar **c
   kubectl get svc -n "$NAMESPACE" -o wide
   ```
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 - **CLI :**
   ```bash
@@ -253,7 +253,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 
 Pour le comportement du socle mentionné tout au long de ce document — Workload Identity, ingress, autoscaling, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir des images —, consultez **[App_GKE](App_GKE.md)**. La configuration applicative spécifique à Homebox partagée avec la variante Cloud Run est décrite dans **[Homebox_Common](Homebox_Common.md)**.
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Homebox sur GKE Autopilot](../labs/Homebox_GKE.md) — déployez l'application étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Homebox sur Google Cloud Run](Homebox_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

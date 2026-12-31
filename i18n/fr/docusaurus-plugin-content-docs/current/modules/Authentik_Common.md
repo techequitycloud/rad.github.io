@@ -38,7 +38,7 @@ et les guides du socle ([App_GKE](App_GKE.md), [App_CloudRun](App_CloudRun.md),
 
 ---
 
-## 2. Secrets in Secret Manager {#2-secrets-in-secret-manager}
+## 2. Secrets dans Secret Manager {#2-secrets-in-secret-manager}
 
 Deux secrets sont générés automatiquement et stockés dans Secret Manager sous
 `secret-<tenant-prefix>-<application-name>-*` :

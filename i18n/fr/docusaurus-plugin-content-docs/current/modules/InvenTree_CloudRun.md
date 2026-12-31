@@ -84,7 +84,7 @@ catalogue Google) :
   système de nomenclature dont dépend une équipe de fabrication, où une base de
   données perdue est un catalogue de pièces perdu.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si InvenTree s'exécute dans un projet géré par RAD pour vous et que vous prévoyez d'y revenir — une pause entre deux cours, un creux saisonnier ou tout simplement l'incertitude quant à votre besoin le mois prochain —, c'est la meilleure option, et cela ne coûte presque rien.
 
@@ -144,7 +144,7 @@ source avant de vous fier à un chiffre.
 
 ---
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 InvenTree s'exécute en tant qu'application Python/Django servie par gunicorn sur Cloud Run
 v2. Chaque révision exécute **deux conteneurs construits à partir de la même image** : le conteneur web et un sidecar de worker d'arrière-plan django-q `qcluster`. Le déploiement
@@ -211,7 +211,7 @@ sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 InvenTree stocke l'ensemble de ses enregistrements — pièces, stock, commandes, utilisateurs — dans une instance Cloud SQL for MySQL 8.0 managée. Le service se connecte via l'**adresse IP privée de l'instance par TCP** (`enable_cloudsql_volume = false`) : le point d'entrée du wrapper définit `INVENTREE_DB_HOST` à partir de l'élément `DB_IP` du module socle. Lors du premier déploiement, le job `db-init` crée la base de données et l'utilisateur, puis le job `migrate` crée le schéma.
 
@@ -303,7 +303,7 @@ disponibilité est **désactivé** par défaut (`uptime_check_config.enabled = f
 
 ---
 
-## 3. InvenTree Application Behaviour {#3-inventree-application-behaviour}
+## 3. Comportement de l'application InvenTree {#3-inventree-application-behaviour}
 
 - **La sauvegarde native d'InvenTree** (Settings > Automatic Backup) est désactivée par défaut. Si elle est activée, elle enregistre la base de données et les fichiers importés dans `/home/inventree/data/backup` sur le disque partagé. Elle s'ajoute à la sauvegarde nocturne du module, et le disque est supprimé en même temps que le déploiement. Dans les versions du module antérieures à celle-ci, cette opération échouait systématiquement.
 - **Chaîne d'initialisation en deux étapes.** `db-init` (`mysql:8.0-debian`, 3 tentatives, 600 s) crée l'utilisateur et la base de données MySQL et vérifie que l'utilisateur peut se connecter. `migrate` (l'image de l'application, 2 vCPU / 2 GiB, 1800 s, dépend de `db-init`) exécute `python3 manage.py migrate --noinput` puis compte les tables ; le job échoue s'il y en a moins de 10, car `migrate` peut se terminer avec le code 0 sans avoir appliqué de modifications.
@@ -350,7 +350,7 @@ InvenTree sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | Adresses e-mail ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -399,7 +399,7 @@ InvenTree sont listés ; toutes les autres entrées sont héritées de
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -407,7 +407,7 @@ InvenTree sont listés ; toutes les autres entrées sont héritées de
 | `backup_retention_days` | `7` | Rétention ; augmentez cette valeur pour la production. |
 | `enable_backup_import` / `backup_source` / `backup_file` / `backup_format` | options de restore | Restauration à partir d'une sauvegarde lors du déploiement. **Ne restaure que dans une base de données vide**, veillez donc à restaurer sur un nouveau site. Sur un site contenant déjà des données, l'import s'arrête, rien n'est modifié et la mise à jour échoue ; l'erreur dans les logs du job indique l'autorisation unique requise pour remplacer intentionnellement les données. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration Cloud Build / Cloud Deploy standard d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -456,14 +456,14 @@ utiliser le serveur Services_GCP. Voir [App_CloudRun](App_CloudRun.md).
 | `enable_auto_password_rotation` | `false` | Rotation automatisée du mot de passe. |
 | `db_host_env_var_name` | `DB_IP` | Nom supplémentaire pour l'IP privée de la base de données ; redondant, car `DB_IP` est toujours injecté. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laissez vide pour utiliser la chaîne intégrée `db-init` → `migrate`. Les jobs que vous ajoutez s'exécutent en parallèle des jobs intégrés ; un job portant le même nom remplace le job intégré correspondant. |
 | `cron_jobs` | `[]` | Aucune tâche récurrente planifiée par la plateforme par défaut — la propre planification d'InvenTree s'exécute dans le sidecar `qcluster`. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -488,7 +488,7 @@ utiliser le serveur Services_GCP. Voir [App_CloudRun](App_CloudRun.md).
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 

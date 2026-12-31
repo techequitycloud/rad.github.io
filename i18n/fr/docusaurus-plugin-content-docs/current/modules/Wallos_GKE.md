@@ -169,7 +169,7 @@ Par défaut, le Service est `LoadBalancer`, avec `enable_custom_domain = true` e
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriques GKE sont acheminées vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels sont disponibles. Le daemon cron de Wallos s'exécute au sein du processus, de sorte que son activité de tâches planifiées (ou ses échecs) n'est visible que dans les journaux du pod lui-même — il n'y a pas de CronJob séparé à inspecter.
 
@@ -381,7 +381,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Wallos sur GKE Autopilot](../labs/Wallos_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Wallos sur Google Cloud Run](Wallos_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

@@ -52,7 +52,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Si vous l'exécutez vous-même, un petit VPS exécutant le propre processus serveur de Chroma coûte moins cher en espèces : un Hetzner CPX22 ou un DigitalOcean 2 vCPU/4 Go coûte environ 24 $ par mois, ou un GCP `e2-standard-2` environ 49 $ par mois — plus votre propre temps pour les sauvegardes, les correctifs de sécurité et les mises à niveau, que Cloud SQL, Secret Manager et la surveillance gérés par RAD couvrent pour vous.
 - RAD ne prétend jamais être moins cher que l'infrastructure nue en termes monétaires — ce n'est généralement pas le cas. La différence est ce que RAD gère pour vous : les correctifs, les sauvegardes, les secrets et la surveillance, ainsi que la possibilité de mettre Chroma en pause gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Chroma s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer l'entiereté du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un usage occasionnel de Chroma qu'une exécution en continu.
 
@@ -81,7 +81,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle dit sur les objets Cloud Storage sans suppression logicielle ; [Chroma Cloud](https://www.trychroma.com/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Chroma s'exécute en tant que charge de travail de base de données vectorielles conteneurisée. Le déploiement relie
 un ensemble ciblé de services Google Cloud :
@@ -133,7 +133,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Chroma workload {#a-gke-autopilot--the-chroma-workload}
+### A. GKE Autopilot — la charge de travail Chroma {#a-gke-autopilot--the-chroma-workload}
 
 Les pods Chroma sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement demandés par les pods. Le déploiement s'exécute sous la forme d'un StatefulSet (avec un stockage PVC) ou d'un Deployment (avec un stockage GCS FUSE), le nombre de réplicas étant géré par l'autoscaling (Horizontal Pod Autoscaling).
 
@@ -192,7 +192,7 @@ stocké en tant que secret Secret Manager. Il est injecté dans les pods à l'ex
 
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation du Secret Store CSI.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, le service Chroma est exposé sous la forme d'un `ClusterIP`, accessible uniquement au sein du cluster. Lorsque `service_type = "LoadBalancer"` est défini, une IP externe Cloud Load Balancing est provisionnée. Un domaine personnalisé, une IP statique et Cloud Armor peuvent y être ajoutés.
 
@@ -249,7 +249,7 @@ Les sorties stdout/stderr des pods sont acheminées vers Cloud Logging ; les mé
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Chroma sont listés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standard.
 
-### Group 0 — Module Metadata {#group-0--module-metadata}
+### Groupe 0 — Métadonnées du module {#group-0--module-metadata}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -304,7 +304,7 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -342,7 +342,7 @@ Tous les autres inputs de ce groupe suivent le comportement standard d'App_GKE.
 
 Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -431,7 +431,7 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 ### Group 12 — CI/CD, Binary Authorization & Cloud Deploy {#group-12--cicd-binary-authorization--cloud-deploy}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_cicd_trigger` | `false` | Active le déclencheur Cloud Build automatisé pour la CI/CD (ex. : false). |
 | `github_repository_url` | `` | URL du dépôt GitHub pour la CI/CD automatisée (ex. : 'https://github.com/username/repo'). |
@@ -445,9 +445,9 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Tous les autres paramètres de ce groupe suivent le comportement standard d'App_GKE.
 
-### Group 13 — NFS {#group-13--nfs}
+### Groupe 13 — NFS {#group-13--nfs}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Provisionne une instance Cloud Filestore (NFS) et la monte dans le pod GKE en tant que volume persistant partagé. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin du système de fichiers à l'intérieur du conteneur où le volume NFS est monté (ex. : '/mnt/nfs'). |
@@ -485,7 +485,7 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 ### Group 16 — Database Configuration (forwarded, not applicable to Chroma) {#group-16--database-configuration-forwarded-not-applicable-to-chroma}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `database_type` | `NONE` | Moteur de base de données Cloud SQL. Non référencé — Chroma n'a pas de base de données SQL ; database_type est défini sur NONE par Chroma_Common. |
 | `sql_instance_name` | `` | Nom d'une instance Cloud SQL existante. Non référencé — Chroma n'a pas de base de données SQL. |
@@ -509,9 +509,9 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Tous les autres paramètres de ce groupe suivent le comportement standard d'App_GKE.
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Planification cron pour les sauvegardes automatiques (par ex., '0 2 * * *' pour tous les jours à 2 h). Laissez vide pour désactiver. |
 | `backup_retention_days` | `7` | Nombre de jours de conservation des fichiers de sauvegarde dans le bucket de sauvegarde GCS. (par ex., 7) |
@@ -534,9 +534,9 @@ Tous les autres paramètres de ce groupe suivent le comportement standard d'App_
 
 Toutes les autres entrées de ce groupe suivent le comportement standard d'App_GKE.
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_domain` | `false` | Activer la configuration d'un domaine personnalisé via l'API Kubernetes Gateway avec des certificats SSL (par ex. false). |
 | `application_domains` | _(set)_ | Liste des domaines personnalisés pour l'application (par ex. ['chroma.example.com']). |
@@ -548,9 +548,9 @@ Toutes les autres entrées de ce groupe suivent le comportement standard d'App_G
 
 Tous les autres inputs de ce groupe suivent le comportement standard de App_GKE.
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Activer Identity-Aware Proxy (IAP) pour l'authentification via Kubernetes Gateway. Recommandé lorsque service_type est défini sur 'LoadBalancer' pour empêcher tout accès externe non authentifié à l'API Chroma. Nécessite que enable_custom_domain ou enable_cdn soit défini sur true (par ex. false). |
 | `iap_authorized_users` | _(set)_ | Liste des e-mails d'utilisateurs autorisés à accéder via IAP (par ex. ['user:alice@example.com']). |

@@ -86,7 +86,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud issus de l'API Cloud Billing Catalog ; frais de RAD et estimation des crédits quotidiens sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la période de suspension/restauration et la mise en garde concernant le bucket de sauvegarde ; les prix étant susceptibles d'évoluer, vérifiez chaque source avant de vous fier à un montant.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Beszel s'exécute sous la forme d'un **StatefulSet** Kubernetes à réplica unique sur Autopilot, exposant son interface web et son API REST sur le port 8090 et persistant l'ensemble de son état sur un volume persistant de type bloc monté à l'emplacement `/beszel_data`. Le déploiement associe un ensemble volontairement restreint de services Google Cloud :
 
@@ -116,7 +116,7 @@ Beszel s'exécute sous la forme d'un **StatefulSet** Kubernetes à réplica uniq
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Beszel workload {#a-gke-autopilot--the-beszel-workload}
+### A. GKE Autopilot — la charge de travail Beszel {#a-gke-autopilot--the-beszel-workload}
 
 Beszel est planifié en tant que StatefulSet à réplica unique sur Autopilot, qui facture le processeur et la mémoire réellement demandés par le pod. L'application étant à écriture unique, elle ne fait pas l'objet d'un dimensionnement horizontal.
 
@@ -156,7 +156,7 @@ Le mot de passe généré du premier administrateur est stocké en tant que `sec
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration de Secret Store CSI si vous ajoutez des secrets via `secret_environment_variables`.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, une passerelle publique avec HTTPS sur `<reserved-ip>.nip.io` mène au site (`enable_custom_domain = true`) ; le service sous-jacent est `ClusterIP`. Définissez `application_domains` pour utiliser votre propre domaine. Pour conserver le site en interne, définissez `enable_custom_domain = false` et `service_type = "ClusterIP"`. Les agents distants doivent pouvoir joindre le hub.
 
@@ -169,7 +169,7 @@ Par défaut, une passerelle publique avec HTTPS sur `<reserved-ip>.nip.io` mène
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails relatifs aux adresses IP statiques.
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 La sortie standard et l'erreur standard (stdout/stderr) des pods sont acheminées vers Cloud Logging ; les métriques GKE sont transmises à Cloud Monitoring, avec des tests de disponibilité (uptime checks) et des politiques d'alerte facultatifs. (Notez que Beszel est lui-même un produit de surveillance — la surveillance GCP observe ici le *hub*, et non les machines surveillées par Beszel.)
 
@@ -182,7 +182,7 @@ La sortie standard et l'erreur standard (stdout/stderr) des pods sont acheminée
 
 ---
 
-## 3. Beszel Application Behaviour {#3-beszel-application-behaviour}
+## 3. Comportement de l'application Beszel {#3-beszel-application-behaviour}
 
 - **Pas de job d'initialisation ; le schéma est autogéré.** Beszel crée et migre automatiquement sa base de données PocketBase/SQLite intégrée lors du premier démarrage (et lors de chaque mise à niveau de version). Il n'y a aucun job `db-init` car il n'y a pas de base de données externe.
 - **L'état réside sur le PVC de type bloc.** Tout ce qui se trouve sous `/beszel_data` — la base de données SQLite, la configuration et les métriques historiques — est conservé sur le volume persistant. Les redémarrages de pods et les mises à niveau de version rattachent le même PVC, préservant ainsi l'historique.
@@ -195,11 +195,11 @@ La sortie standard et l'erreur standard (stdout/stderr) des pods sont acheminée
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Beszel sont répertoriés ; tous les autres paramètres sont hérités d'[App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group — Application Identity {#group--application-identity}
+### Groupe — Identité de l'application {#group--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -207,7 +207,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | Tag de l'image Beszel. `latest` résout l'image de base vers le tag épinglé `0.21.2` ; définissez un tag explicite pour contrôler les mises à niveau. |
 | `admin_email` | `admin@example.com` | E-mail de connexion du premier administrateur. Utilisé uniquement tant que le site ne comporte aucun utilisateur. |
 
-### Group — Runtime & Scaling {#group--runtime--scaling}
+### Groupe — Exécution et mise à l'échelle {#group--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -219,7 +219,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_cloudsql_volume` | `false` | Aucun sidecar Cloud SQL Auth Proxy ; Beszel utilise une base SQLite intégrée. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image Beszel dans Artifact Registry. |
 
-### Group — GKE Backend & Cluster {#group--gke-backend--cluster}
+### Groupe — Backend GKE et cluster {#group--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -227,7 +227,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `workload_type` | `null` → `StatefulSet` | Se résout automatiquement en `StatefulSet` car `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | Pod unique, le routage persistant (sticky) n'est donc pas nécessaire. |
 
-### Group — StatefulSet {#group--statefulset}
+### Groupe — StatefulSet {#group--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -235,7 +235,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `stateful_pvc_size` | `20Gi` | Taille du PVC par pod pour `/beszel_data`. |
 | `stateful_pvc_mount_path` | `/beszel_data` | Chemin de montage pour la base de données SQLite et l'historique des métriques. |
 
-### Group — Storage & Filesystem {#group--storage--filesystem}
+### Groupe — Stockage et système de fichiers {#group--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -243,13 +243,13 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `gcs_volumes` | `[]` | Montages GCS Fuse supplémentaires (le volume GCS `/beszel_data` est désactivé lorsque le PVC est utilisé). |
 | `create_cloud_storage` | `true` | Provisionne les bucket(s) de stockage déclarés. |
 
-### Group — Redis Cache & Queue {#group--redis-cache--queue}
+### Groupe — Cache et file d'attente Redis {#group--redis-cache--queue}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` (effectif) | La variable elle-même a pour valeur par défaut `true`, mais le paramètre `main.tf` du wrapper force la valeur `enable_redis = false` lors de l'appel au socle et ne transmet jamais `var.enable_redis` — Beszel n'utilise pas Redis. |
 
-### Group — Observability & Health {#group--observability--health}
+### Groupe — Observabilité et santé {#group--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -261,7 +261,7 @@ Tous les autres paramètres suivent le comportement standard d'[App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -291,7 +291,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -317,7 +317,7 @@ Pour en savoir plus sur le comportement du socle mentionné tout au long de ce d
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Beszel on GKE Autopilot](../labs/Beszel_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Beszel on Google Cloud Run](Beszel_CloudRun.md) — la même application sur Cloud Run, pour les cas où vous avez besoin de l'autre cible de déploiement.

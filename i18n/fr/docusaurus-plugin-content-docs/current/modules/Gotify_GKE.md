@@ -56,7 +56,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce que ce prix n'inclut pas : les sauvegardes, les correctifs de sécurité, le renouvellement TLS et les alertes de disque plein à 2h du matin, tout ce que Cloud SQL, Secret Manager et la surveillance gérés par RAD absorbent pour vous.
 - Gotify n'a pas de version SaaS hébergée officielle — il n'est livré qu'en tant que logiciel auto-hébergé, donc le choix est vraiment "gérer un VPS vous-même" ou "laisser RAD gérer la même pile", et non RAD contre un abonnement.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage principal d'un projet géré par RAD, et cela ne coûte rien tant qu'il est en pause.
 Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
@@ -88,7 +88,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; [radmodules.dev/pricing](https://radmodules.dev/pricing) pour les propres frais de RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les affirmations de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Gotify s'exécute en tant que charge de travail web Go sous forme de binaire unique. Le déploiement associe un ensemble ciblé de services Google Cloud :
 
@@ -121,7 +121,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont signalés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Gotify workload {#a-gke-autopilot--the-gotify-workload}
+### A. GKE Autopilot — la charge de travail Gotify {#a-gke-autopilot--the-gotify-workload}
 
 Les pods Gotify sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement demandés par les pods. Le module conserve un unique réplica afin que le bus de messages en mémoire distribue les messages à tous les clients connectés.
 
@@ -134,7 +134,7 @@ Les pods Gotify sont planifiés sur Autopilot, qui facture le CPU et la mémoire
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment l'Autopilot, la mise à l'échelle et le type de charge de travail sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Gotify stocke toutes les données de l'application (messages, applications, clients, utilisateurs) dans une instance gérée Cloud SQL for PostgreSQL 15. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** (boucle locale [loopback] `127.0.0.1`) ; aucune adresse IP publique n'est exposée. Lors du premier apply, un job d'initialisation crée la base de données de l'application et le rôle associé ; Gotify applique ensuite son propre schéma via la migration automatique de GORM au premier démarrage.
 
@@ -177,7 +177,7 @@ met en miroir la base amont dans Artifact Registry pour éviter les limites de d
   gcloud artifacts repositories list --project "$PROJECT"
   ```
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une IP externe Cloud Load Balancing. Un domaine personnalisé avec un certificat géré par Google peut être activé, et une adresse IP statique peut être réservée pour que l'adresse persiste lors des redéploiements.
 
@@ -263,7 +263,7 @@ spécifiques ou notables pour Gotify sont listés ; toutes les autres entrées s
 | `application_version` | `latest` | Tag d'image ; `latest` se résout en la base épinglée `2.9.1`. Épinglez une version en production. |
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -289,7 +289,7 @@ spécifiques ou notables pour Gotify sont listés ; toutes les autres entrées s
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -332,7 +332,7 @@ spécifiques ou notables pour Gotify sont listés ; toutes les autres entrées s
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés. |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires aux côtés de Gotify. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md).
 Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`,
@@ -382,7 +382,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable entre les redéploiements. |
 
-### Group 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
+### Groupe 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
 
 > **Avertissement :** L'activation d'IAP requiert une authentification d'identité Google pour **toutes** les requêtes entrantes, y compris les appels d'API d'envoi/réception basés uniquement sur des jetons. N'activez IAP que si ces appelants peuvent également porter une identité Google.
 
@@ -412,7 +412,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -434,7 +434,7 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

@@ -80,7 +80,7 @@ catalogue Google) :
   surveillance, ainsi que la possibilité de mettre CodeServer en pause
   gratuitement plutôt que de payer pour une capacité inactive (voir ci-dessous).
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si CodeServer s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une seconde option qui va bien au-delà de la mise à l'échelle à zéro : **supprimer le projet entier et le restaurer dans les 30 jours pour un coût quasi nul.** Cette méthode convient bien mieux à un CodeServer dont vous n'avez besoin que occasionnellement qu'à un fonctionnement en continu.
 
@@ -144,7 +144,7 @@ Cloud Storage sans suppression logicielle ; [GitHub
 Codespaces](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-codespaces/about-billing-for-github-codespaces).
 Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 code-server s'exécute sous la forme d'un conteneur unique et autonome sur Cloud Run v2. Contrairement
 aux applications s'appuyant sur une base de données, il interconnecte un ensemble de services Google Cloud
@@ -336,7 +336,7 @@ code-server sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

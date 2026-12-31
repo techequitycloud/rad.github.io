@@ -62,7 +62,7 @@ Si ClassicPress s'exécute dans **un projet géré par RAD pour vous**, vous dis
 - **Ce que cela nécessite.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez le restaurer vous-même dans les 30 jours — passé ce délai, Google le supprime définitivement. La restauration est admise comme la création d'un nouveau projet : votre solde de crédits achetés doit toujours dépasser le plancher du palier (100 crédits pour le palier sandbox utilisé par la plupart des sessions d'étude et de démo). Google indique que la plupart des services fonctionnent à nouveau pleinement dans les 36 heures suivant une restauration.
 - **Une lacune réelle : le compartiment de sauvegarde ne survit pas.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du projet, et ce bucket ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même est récupérable pendant 30 jours. Si vous avez personnalisé ClassicPress et que vous souhaitez conserver ce travail, copiez une sauvegarde en dehors (vers Google Drive ou un bucket hors du projet). Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 GKE Autopilot keeps at least one pod running, so it never scales to zero on its own. The option above only applies to a projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la solution pour ne plus payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -71,7 +71,7 @@ GKE Autopilot keeps at least one pod running, so it never scales to zero on its 
 - **Conservez vos données en premier.** Les sauvegardes nocturnes sont écrites dans un bucket au sein du déploiement et sont supprimées avec lui. Veillez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas pour vous un déploiement supprimé ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab (lab sessions), pour la formation.** Un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans le cadre d'un forfait défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits inutilisés reviennent au formateur.
 - **Environnements gérés (Managed Environments), pour les sociétés de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné (wallet) qu'il alimente, et règle directement avec le client. Si le portefeuille s'épuise, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de débit inattendu. À la fin, le partenaire remet le projet et les déploiements deviennent ceux du client.
@@ -80,7 +80,7 @@ Les crédits peuvent être achetés dans plus de 20 monnaies, notamment le XAF, 
 
 **Sources (8 octobre 2026) :** Prix catalogués de Google Cloud issus de l'API Cloud Billing Catalog ; frais propres à RAD et estimations de crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle indique concernant les objets Cloud Storage sans suppression douce (soft delete). Les prix changent ; vérifiez chaque source avant de vous fier à un montant.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 ClassicPress s'exécute sous la forme d'une unique charge de travail Web PHP/Apache construite à partir d'une image personnalisée légère
 `FROM classicpress/classicpress`. Le déploiement relie un ensemble ciblé de
@@ -129,14 +129,14 @@ services Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté
 `gcloud container clusters get-credentials <cluster> --region "$REGION" --project "$PROJECT"`
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont indiqués dans les [Sorties (Outputs) du déploiement](#5-outputs).
 
-### A. GKE Autopilot — the ClassicPress workload {#a-gke-autopilot--the-classicpress-workload}
+### A. GKE Autopilot — la charge de travail ClassicPress {#a-gke-autopilot--the-classicpress-workload}
 
 ClassicPress s'exécute sous la forme d'un **StatefulSet** (sélectionné automatiquement car `stateful_pvc_enabled`
 vaut par défaut `true`), planifié sur Autopilot, qui facture le processeur et la mémoire que le pod
@@ -155,7 +155,7 @@ demande effectivement. Le réplica unique possède un PVC `standard-rwo` (SSD) d
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de
 charge de travail (Deployment ou StatefulSet) sont gérés, ainsi que le Groupe 7 pour la mécanique des StatefulSet et PVC.
 
-### B. Cloud SQL for MySQL 8.0 {#b-cloud-sql-for-mysql-80}
+### B. Cloud SQL pour MySQL 8.0 {#b-cloud-sql-for-mysql-80}
 
 ClassicPress stocke toutes les données applicatives (articles, pages, utilisateurs, options, paramètres de plugins/thèmes)
 dans une instance gérée Cloud SQL for MySQL 8.0. Les pods l'atteignent par l'intermédiaire du sidecar
@@ -236,7 +236,7 @@ socle. Sur GKE, les secrets sont projetés dans les pods via le pilote CSI Secre
 
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation avec Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing
 (`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse persiste
@@ -252,7 +252,7 @@ pour un certificat géré par Google dès que `application_domains` est renseign
 
 Voir [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard et la sortie d'erreur standard (stdout/stderr) des pods sont acheminées vers Cloud Logging ; les métriques de GKE et de Cloud SQL vont vers Cloud
 Monitoring. Des tests de disponibilité et des règles d'alerte optionnels sont disponibles.
@@ -266,7 +266,7 @@ Monitoring. Des tests de disponibilité et des règles d'alerte optionnels sont 
 
 ---
 
-## 3. ClassicPress Application Behaviour {#3-classicpress-application-behaviour}
+## 3. Comportement de l'application ClassicPress {#3-classicpress-application-behaviour}
 
 - **Configuration de la base de données lors du premier déploiement.** Le job `db-init` exécute `db-init.sh` en utilisant
   `mysql:8.0-debian`. Il attend la connectivité TCP (ou un socket Cloud SQL),
@@ -341,7 +341,7 @@ Avant de supprimer l'ancien site :
 Ne remplacez pas l'adresse par du SQL brut : ClassicPress conserve certains paramètres sous forme de listes qui contiennent la longueur de
 chaque texte, et une telle liste est altérée lorsque la longueur change. Le plugin les réécrit correctement.
 
-### Setting up a new site: the setup password {#setting-up-a-new-site-the-setup-password}
+### Configurer un nouveau site : le mot de passe de configuration {#setting-up-a-new-site-the-setup-password}
 
 ClassicPress n'a pas d'administrateur tant que quelqu'un n'a pas terminé sa page d'installation, et la première personne à le faire devient propriétaire du site. Ce module demande donc d'abord un **mot de passe d'installation** (**setup password**). Vous n'en avez besoin qu'une seule fois :
 
@@ -352,18 +352,18 @@ Les sites déjà installés n'ont besoin de rien et ne remarquent rien. La page 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement (par leur balise `{{UIMeta group=N}}`, et non par les commentaires de section du fichier `.tf`, qui sont parfois désynchronisés avec les balises). Seuls les paramètres spécifiques ou notables pour ClassicPress sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `application_name` | `classicpress` | Nom de base pour les ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Correspond à la balise d'image `classicpress/classicpress`. Les balises sont qualifiées par PHP (`php8.3-apache`, `php8.4-apache`) et non par version ; `latest` résout une balise qualifiée PHP épinglée au moment du build via l'argument de build `CLASSICPRESS_VERSION` spécifique à l'application (l'argument de build générique `APP_VERSION` injecté par le socle l'écraserait sinon silencieusement avec la balise littérale inexistante `"latest"`). |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -376,7 +376,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `upload_max_filesize` / `post_max_size` | `64M` | Fichier unique le plus volumineux et requête de téléchargement la plus volumineuse ; le premier ne doit pas dépasser la seconde. |
 | `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy (boucle locale / loopback) — requis sur GKE. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -393,28 +393,28 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `stateful_pvc_mount_path` | `/var/www/html` | Emplacement de l'installation ClassicPress (code + `wp-content`/uploads). |
 | `stateful_pvc_storage_class` | `standard-rwo` | Disque persistant équilibré (Balanced PD) sur SSD ; consomme le quota régional `SSD_TOTAL_GB`. Remplacez par `rad-hdd-rwo` (HDD) en cas de contrainte de quota. Pas `standard` : un disque de cette catégorie ne peut pas prendre de snapshot et ne fait donc l'objet d'aucune sauvegarde. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` | `{ type: TCP, path: "/", failure_threshold: 20, period_seconds: 15 }` | Seuil généreux — le premier démarrage remplit le PVC vide avec l'application complète. |
 | `liveness_probe` | `{ type: HTTP, path: "/", initial_delay_seconds: 300 }` | Un code 200 ou une redirection 302 vers l'installateur comptent tous deux comme un état sain. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | Provisionne un stockage partagé basé sur Filestore monté à `nfs_mount_path` — le mécanisme de persistance confirmé pour les uploads, plugins et thèmes ; voir la [Section 3](#3-classicpress-application-behaviour). |
 | `nfs_mount_path` | `/var/www/html/wp-content` | Chemin de montage du conteneur pour le partage NFS, un sous-dossier du PVC du StatefulSet. La logique de copie du point d'entrée amont ignore un répertoire `wp-content` existant, le montage à cet endroit est donc sans risque. |
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Active le backend de cache d'objets de style WordPress de ClassicPress. |
 | `redis_host` | `""` | Laissez vide pour utiliser par défaut le propre `REDIS_HOST` du socle (l'adresse IP Redis de la machine virtuelle NFS lorsque `enable_nfs = true`) ; définissez explicitement pour utiliser une instance Redis/Memorystore externe. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -422,7 +422,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_database_name` | `classicpress` | Nom de la base de données. Immuable après le premier déploiement. |
 | `application_database_user` | `classicpress` | Utilisateur de la base de données de l'application ; mot de passe généré automatiquement dans Secret Manager. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -434,7 +434,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -467,7 +467,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -497,7 +497,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : ClassicPress sur GKE Autopilot](../labs/ClassicPress_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [ClassicPress sur Google Cloud Run](ClassicPress_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

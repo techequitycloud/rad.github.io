@@ -94,7 +94,7 @@ Le service porte le nom du déploiement : `service_name = application_name + ten
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Stirling-PDF (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** si vous possédez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Configurez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Vérifiez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, comme la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -120,7 +120,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond sur le chemin utilisé par ses sondes :
 
@@ -160,16 +160,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Stirling-PDF sous sa propre identité de compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -179,7 +179,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                       # alerts + project access
@@ -191,11 +191,11 @@ fence_administrators         = ["<your-email>"] # used only when fence_enabled =
 
 Un compte dédié convient bien à Stirling-PDF : il traite les fichiers importés par quiconque y accède et ne nécessite aucun accès à l'échelle du projet — pas de base de données, pas de secrets, pas de buckets propres.
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouveaux attributions IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et des règles d'alerte, à des modifications d'étiquettes sur les ressources existantes ainsi qu'à une **nouvelle révision** (le compte de service fait partie du template de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -221,18 +221,18 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v1/info/status"   # e
 
 *Vérifié sur `Odoo_CloudRun`, Groupe 2 ; non rejoué sur Stirling-PDF.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet pour tous les secrets des applications du tenant ; le compte dédié est limité aux ressources propres de cette application. Stirling-PDF n'a pas de secrets, le gain est donc qu'un processus Stirling-PDF compromis ne peut pas lire ceux des autres.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réoriente le service et tous les jobs ; effectuez cette opération pendant une période creuse. La vider ramène Stirling-PDF sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -245,14 +245,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** épingler la version de Stirling-PDF, suivre un changement de version jusqu'à une image mise en miroir et une nouvelle révision, et modifier les deux paramètres de Stirling-PDF exposés par le module.
 
 **Vous allez :** épingler `application_version` et observer la copie de l'image ainsi que le déploiement de la révision · changer la langue par défaut de l'interface · activer la connexion intégrée de Stirling-PDF et comprendre ce qu'elle ne persiste pas · confirmer quel nom ne doit jamais changer.
 **Temps :** 15–20 min · **Coût :** aucun · **Prérequis / configuration externe :** un tag de version de Stirling-PDF provenant du dépôt `stirlingtools/stirling-pdf` sur Docker Hub.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -263,7 +263,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 `application_name` nomme le service, l'image et chaque ressource propre à l'application. `application_version` est le tag d'image que le socle copie depuis Docker Hub et qui devient également `APP_VERSION` dans le conteneur. `enable_login` devient `SECURITY_ENABLELOGIN` et `default_locale` devient `SYSTEM_DEFAULTLOCALE` (`stirlingpdf.tf`) ; toutes deux sont de simples variables d'environnement que Stirling-PDF lit au démarrage. Il n'y a pas de champs de nom d'affichage ou de description sur ce formulaire : les variables masquées `display_name`, `description`, `application_display_name` et `application_description` ne sont pas transmises au socle, de sorte que le service ne porte aucune description.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "<a-release-tag>"   # e.g. a tag listed for stirlingtools/stirling-pdf; replaces "latest"
@@ -271,11 +271,11 @@ default_locale      = "de-DE"             # the module's own example
 enable_login        = true                # Stirling-PDF's built-in sign-in
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update** avec le mode avancé. Le changement de version copie le nouveau tag dans Artifact Registry et crée une nouvelle révision ; les deux variables d'environnement font partie de la même révision. Rien n'est détruit. Environ 3 à 6 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag and APP_VERSION follow application_version
@@ -293,18 +293,18 @@ gcloud run revisions list --service="$SERVICE" --project="$PROJECT" --region="$R
 
 Ouvrez `$SERVICE_URL` dans une fenêtre de navigation privée : au lieu de la liste des outils, vous devriez maintenant obtenir la page de connexion de Stirling-PDF, en allemand. Le module ne définit aucun nom d'utilisateur ni mot de passe initial — la première connexion utilise le compte initial propre à Stirling-PDF, que sa documentation décrit (et qu'il vous demande de changer). *La copie d'image et le déploiement de la révision lors d'un changement de version ont été vérifiés sur Homepage_CloudRun (exécution représentative du 18-11-2026) ; `enable_login = true` et `default_locale` n'ont pas été exécutés sur Stirling-PDF — ce que la page de connexion affiche relève du comportement de Stirling-PDF, et non d'une observation de ce guide.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez à nouveau `application_version = "latest"` et effectuez un nouvel apply : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute à partir du tag. Lisez plutôt le **digest** de l'image à partir de la révision (`gcloud run revisions describe <rev> --region="$REGION" --format="value(status.imageDigest)"`).
 - Effectuez un nouvel apply avec la *même* version : aucune nouvelle copie ni révision n'est créée.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **La connexion intégrée ne survit pas au conteneur.** Le module ne fournit aucun stockage persistant à Stirling-PDF (pas de bucket, pas de NFS, pas de base de données), et le service monte à zéro. Par conséquent, tout ce que Stirling-PDF écrit à l'intérieur du conteneur — y compris, selon sa documentation, les comptes utilisateurs et les paramètres associés à sa connexion — disparaît lorsque l'instance est remplacée. Attendez-vous à ce que les modifications de mot de passe et les utilisateurs ajoutés disparaissent après une période d'inactivité ou un **Update**. *Non mesuré sur ce module.* Pour un déploiement privé qui ne dépend pas de l'état interne du conteneur, utilisez IAP (Lab 5).
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'émet aucun avertissement. Ces deux éléments sont intégrés dans chaque nom de ressource ; une modification crée un tout nouveau service à côté de l'ancien.
 - `latest` peut passer à une nouvelle version majeure lors de n'importe quelle copie d'image ; épinglez un tag que vous avez testé.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_version = "latest"   # or keep your pinned tag
@@ -314,14 +314,14 @@ enable_login        = false
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Stirling-PDF pour des conversions lourdes et des fichiers volumineux, comprendre pourquoi ses démarrages à froid ne peuvent pas être supprimés sur ce module, et effectuer un déploiement en toute sécurité avec répartition du trafic.
 
 **Vous allez :** augmenter le processeur/la mémoire ainsi que le délai d'expiration des requêtes · augmenter le plafond d'instances · étiqueter et répartir le trafic entre les révisions · voir quels champs d'exécution sont dynamiques et lesquels sont figés.
 **Temps :** 25–35 min · **Coût :** faible — les instances plus grandes ne sont facturées que lorsqu'elles servent des requêtes (processeur basé sur les requêtes), car le module ne conserve aucune instance chaude · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -343,7 +343,7 @@ enable_login        = false
 
 `min_instance_count` ne fait pas partie de ce groupe : le wrapper le fixe à `0` (`stirlingpdf.tf`), et la variable cachée portant ce nom n'est jamais lue. `container_image` est actif — une valeur non vide remplace `stirlingtools/stirling-pdf` (le socle ajoute toujours `application_version` en tant que tag si vous n'en fournissez aucun). Conservez `container_image_source = "prebuilt"` : il n'y a pas de Dockerfile dans la configuration partagée de Stirling-PDF, `custom` n'a donc rien à builder et la vérification du socle fait échouer le plan. `cloudsql_volume_mount_path` est transmis mais inutilisé, puisqu'il n'y a pas de base de données.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit          = "2000m"   # 2 vCPU: OCR and conversions are CPU-bound
@@ -356,11 +356,11 @@ service_annotations = { "lab/owner" = "<your-email>" }
 
 Laissez `cpu_always_allocated = false`. Stirling-PDF effectue son travail au sein d'une requête et ne possède aucune boucle d'arrière-plan (la description de ce champ par le module lui-même le qualifie de « proxy de recherche » — cette formulation est copiée d'un autre module, mais la conclusion reste valable).
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -377,7 +377,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v1/info/status"
 
 Le temps de démarrage à froid de Stirling-PDF sur Cloud Run n'a pas été mesuré.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec une balise stable pour chacune :
 
@@ -395,14 +395,14 @@ Le temps de démarrage à froid de Stirling-PDF sur Cloud Run n'a pas été mesu
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ; chaque tag obtient sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée REVISION sans `revision`, font échouer le plan. C'est un moyen sûr de tester un nouveau `application_version` (Lab 3) : une version (release) qui rend un outil défectueux n'affecte que 10 % des requêtes.
 - **La montée en charge (scale-out) est sûre ici.** Stirling-PDF ne conserve rien entre les requêtes (pas de sessions sur disque significatives avec la connexion désactivée, pas de cache), de sorte que n'importe quelle instance peut servir n'importe quelle requête.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` inférieur à 2 Gio : les conversions basées sur LibreOffice peuvent être tuées en cours de requête. Le cycle du 10-09-2026 a prouvé que la conversion fonctionne à 2 Gio, mais pas en dessous.
 - `container_port` (Groupe 0) n'est pas lu : le port est fixé à 8080 par la configuration partagée.
 - `timeout_seconds` est une limite par requête ; un job d'OCR de plusieurs centaines de pages peut tout de même la dépasser.
 - Augmenter `max_instance_count` élève le plafond de coût qu'un visiteur anonyme peut engendrer pendant que le service est ouvert (Lab 5).
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -418,7 +418,7 @@ Le retour arrière (revert) crée une révision supplémentaire.
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Stirling-PDF et exiger une
 > connexion Google avant quiconque ne puisse télécharger un document.
@@ -428,7 +428,7 @@ Le retour arrière (revert) crée une révision supplémentaire.
 
 De tous les labs, celui-ci est le plus important pour Stirling-PDF : avec `enable_login = false` et `ingress_settings = "all"`, le déploiement par défaut est un processeur de documents public et non authentifié.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -438,7 +438,7 @@ De tous les labs, celui-ci est le plus important pour Stirling-PDF : avec `enabl
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -447,11 +447,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -463,7 +463,7 @@ curl -s "$SERVICE_URL/api/v1/info/status" | grep -o "<title>[^<]*</title>"
 Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/api/v1/info/status` renvoie 200.
 *Vérifié sur `Odoo_CloudRun`, Groupe 5 ; non réexécuté sur Stirling-PDF.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) — la méthode recommandée pour rendre cette instance privée :
 
@@ -477,13 +477,13 @@ Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/api
 - **Garde-fous, sans marque :** définissez `enable_iap = true` sans aucun utilisateur, ou dans un projet sans écran de consentement. Le plan échoue avant qu'aucune modification ne soit apportée. C'est voulu : activer IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Stirling-PDF accessible par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine tout le trafic sortant de Stirling-PDF à travers le VPC. Avec sa configuration par défaut, Stirling-PDF n'a aucune dépendance sortante connue de ce lab, le service doit donc continuer à répondre 200 ; consultez les journaux (logs) si un outil qui récupère une URL (par exemple HTML-to-PDF depuis une adresse web) cesse de fonctionner.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = entrée interne (ingress) ; page `Error 404 (Not Found)!!1` de Google = autorisation d'invocation manquante ; propre page d'erreur de Stirling-PDF = chemin incorrect.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 - L'IAP contrôle **qui** accède au service ; il ne limite pas le volume de travail que les utilisateurs peuvent soumettre. `max_instance_count` (Lab 4) constitue le plafond de coûts.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -497,14 +497,14 @@ Désactiver l'IAP rétablit la liaison d'invocation publique — et l'instance o
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter un paramètre Stirling-PDF simple · référencer un secret Secret Manager existant · observer la conversion d'une variable simple nommée d'après un secret en secret · ajouter une annotation de service personnalisée et des étiquettes (labels) de service · comprendre pourquoi les champs de rotation n'ont aucun effet ici.
 **Durée :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -518,7 +518,7 @@ Désactiver l'IAP rétablit la liaison d'invocation publique — et l'instance o
 
 `enable_auto_password_rotation` et `rotation_propagation_delay_sec` renouvellent le mot de passe de la **base de données** ; Stirling-PDF n'en a pas. Le socle (foundation) crée le job de rotation uniquement lorsqu'il trouve l'instance Cloud SQL de l'application, et avec `database_type = "NONE"` il n'en trouve aucune, donc activer la rotation ne crée rien. Normalement, le socle refuserait `enable_auto_password_rotation = true` au moment du plan (plan-time) en l'absence de base de données, mais ce wrapper ne transmet pas `database_type` au socle, de sorte que la vérification lit la valeur par défaut du socle (`POSTGRES`) et laisse passer l'opération : l'apply réussit et rien ne change (Lab 12). *Code uniquement.*
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -542,11 +542,11 @@ secret_propagation_delay     = 45
 
 Ne définissez pas `SECURITY_ENABLELOGIN` ou `SYSTEM_DEFAULTLOCALE` ici — elles proviennent de `enable_login` et `default_locale` (Lab 3).
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -567,25 +567,25 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`. Stirling-PDF ignore `LAB_PASSWORD` et `API_KEY` ; elles démontrent uniquement la distribution. La prise en charge de `SYSTEM_MAXFILESIZE` par cette version de Stirling-PDF relève de son propre comportement et n'a pas été vérifiée. *Vérifié sur `App_CloudRun`, Groupe 5 ; non réexécuté sur Stirling-PDF.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Remplacez `secret_rotation_period` par `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "${SERVICE}-env-lab-password" --project="$PROJECT" --format="yaml(rotation,topics)"` (utilisez le nom affiché par la commande list). Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'affecte pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas (sur ce service avec mise à l'échelle à zéro (scale-to-zero), il s'agit généralement du prochain démarrage à froid).
 - `secret_rotation_period` programme uniquement une notification. En l'absence de base de données, aucune rotation n'est effectuée.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre pourquoi la sauvegarde de base de données du socle n'a rien à sauvegarder sur ce module,
 > et constater qu'une demande d'importation est ignorée silencieusement plutôt que refusée.
@@ -594,7 +594,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 rien à traiter · demander une importation et observer qu'aucune action n'est effectuée. **Durée :** 10 min · **Coût :**
 aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -607,17 +607,17 @@ aucun · **Prérequis / configuration externe :** aucun.
 
 **Ce qui s'applique ici.** Le job d'exportation du socle, son planning et l'importation fonctionnent tous sur une base de données Cloud SQL. Avec `database_type = "NONE"`, le socle ne trouve aucune instance, il ne crée donc aucun job `db-export` ni aucun planificateur (scheduler), et `backup_schedule` ne change rien — même si le formulaire affiche une valeur par défaut de `0 2 * * *` nocturne. Le bucket de sauvegardes `gcs-$SERVICE-backups` est tout de même créé, et `backup_retention_days` n'a rien à traiter : il ne s'agit pas d'une règle de cycle de vie du bucket, mais de la période après laquelle un job de sauvegarde supprime ses propres archives, et ce site ne comporte aucun job de sauvegarde. Aucun exemple `backup.sql` n'est importé : la configuration Stirling-PDF partagée n'en fournit aucun. Stirling-PDF n'a aucune donnée à protéger — les documents traités sont renvoyés à l'appelant et ne sont pas conservés.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # no effect here: this site has no backup job
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Ce site ne comporte aucun job de sauvegarde, la valeur n'a donc rien à traiter ; le service n'est pas modifié. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-db-export"   # none
@@ -627,12 +627,12 @@ gcloud storage buckets describe "gs://gcs-$SERVICE-backups" --format=yaml | grep
 
 Soumettez à présent `enable_backup_import = true` (avec `backup_file = "backup.sql"`). Sur les modules qui transmettent `database_type = "NONE"` au socle et ne disposent ni d'un dossier sur le disque partagé ni de leur propre bucket, le plan refuse l'opération avec le message suivant : *"enable_backup_import = true needs something to restore into: this site has no database (database_type = "NONE"), no folder on the shared disk (enable_nfs) and no bucket of its own."* **Sur Stirling-PDF, cela ne se produit pas** : ce wrapper ne transmet pas `database_type`, de sorte que la vérification lit la valeur par défaut du socle (`POSTGRES`) et valide l'opération. Les jobs d'importation dépendent de la découverte d'une base de données, ou d'un dossier sur le disque partagé ou d'un bucket vers lequel restaurer les données, et ce site n'en possède aucun ; l'apply réussit donc sans rien créer. *Code uniquement — la configuration « sans base de données » est validée sur `App_CloudRun`, mais la transmission silencieuse est spécifique à ce wrapper et n'a pas été exécutée.*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un job `backup_schedule` nocturne présent dans le formulaire ne constitue pas une sauvegarde. Rien ici n'est sauvegardé, et rien
   ne doit l'être.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -641,7 +641,7 @@ enable_backup_import  = false
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
@@ -650,7 +650,7 @@ enable_backup_import  = false
 
 Stirling-PDF est déployé à partir d'une image amont pré-construite ; il n'y a donc pas de code source dans ce module pour alimenter un pipeline de build. La CI/CD n'est utile ici que si vous maintenez votre propre image Stirling-PDF dans un dépôt GitHub ; pour l'image standard, un changement de version via **Update** (Lab 3) constitue l'ensemble du processus de release.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -666,7 +666,7 @@ Stirling-PDF est déployé à partir d'une image amont pré-construite ; il n'y 
 Le mode d'évaluation de Binary Authorization ne figure pas sur ce formulaire : la variable cachée
 `binauthz_evaluation_mode` n'est pas transmise au socle, de sorte que la valeur par défaut du socle s'applique.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -683,11 +683,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas sécurisé pour les mises à jour : le service est mis à jour avec une référence de politique Binary Authorization (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service
@@ -713,31 +713,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Barrière de sécurité.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur spécifié dans la politique, y compris lors des retours arrière.
 - Cloud Deploy est un **second chemin de code** : chaque étape possède son propre service et ses propres jobs (il n'y a pas de base de données ici). Un déploiement pré-construit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** constater que les scripts SQL personnalisés nécessitent une base de données, et que sur ce module, la requête est ignorée silencieusement plutôt que refusée.
 
 **Vous allez :** soumettre la fonction et lire le plan · comprendre ce que sélectionnent les champs du serveur NFS dans ce groupe.
 **Durée :** 5 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -752,7 +752,7 @@ Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de
 
 `nfs_instance_name` et `nfs_instance_base_name` se trouvent dans ce groupe sur le formulaire mais appartiennent au partage NFS du Lab 11 : le premier cible une VM NFS existante au lieu de découvrir automatiquement celle de Services_GCP, le second nomme une VM intégrée dans un projet sans Services_GCP. Les deux ne sont lus que lorsque `enable_nfs = true` ; avec la valeur par défaut `false`, ils ne modifient rien.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -760,11 +760,11 @@ custom_sql_scripts_bucket = "gcs-<service>-backups"   # any existing bucket
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Sur un module qui transmet `database_type`, le plan échoue avec le message *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not "NONE")."* Ce wrapper ne le transmet pas, le contrôle est donc validé ; le job `custom-sql` n'est créé que lorsqu'une base de données est découverte, l'apply réussit donc et rien ne s'exécute. `custom_sql_scripts_use_root` n'est lu que par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-custom-sql"   # none
@@ -773,7 +773,7 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.
 *Code uniquement — non exécuté sur aucun module. La condition de garde et son contournement sont lus depuis `App_CloudRun/validation.tf`
 et `StirlingPDF_CloudRun/main.tf`.*
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -792,7 +792,7 @@ custom_sql_scripts_path   = ""
 
 Pour une instance Stirling-PDF ouverte, le blocage basé sur le taux (rate-limiting) du WAF est l'élément qui compte : il limite le débit d'un client unique qui inonde le service de requêtes de conversion. Les descriptions du module concernant `enable_redis` mentionnent la limitation de débit ; cela a été copié à partir d'un autre module — Stirling-PDF n'effectue aucune limitation de débit propre ici (Lab 21).
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -801,7 +801,7 @@ Pour une instance Stirling-PDF ouverte, le blocage basé sur le taux (rate-limit
 | `application_domains` | `[]` | Yes | Noms de domaine personnalisés pour l'équilibreur de charge Cloud Armor. Utilisé uniquement lorsque enable_cloud_armor est défini sur true. (par ex. ['search.example.com']) |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur l'équilibreur de charge HTTPS mondial. Utilisé uniquement lorsque enable_cloud_armor a la valeur true. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 1. *(Vérification de garde.)* Soumettez `enable_cdn = true` seul : le plan échoue, car aucun équilibreur de charge n'est présent pour y associer le CDN.
 2. Définissez :
@@ -813,11 +813,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]   # a SPECIFIC trusted range (documentat
 # application_domains = ["pdf.<your-domain>"]   # optional: then add a DNS A record to the LB IP
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Crée environ 17 ressources (~5-8 min). L'accès au service change, l'URL `run.app` est donc fermée.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 export LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -850,19 +850,19 @@ curl -s -o /dev/null -w "OK:   %{http_code}\n" "https://$LB_HOST/"              
 
 Une véritable opération PDF via l'équilibreur de charge (répéter l'étape 2 de la Tâche 2 sur `https://$LB_HOST`) prouve toute la chaîne — LB → Cloud Armor → NEG sans serveur → Cloud Run. Les tests de santé du backend ne sont pas pris en charge pour les NEG sans serveur, la réponse HTTP constitue donc le seul signal. *Vérifié sur `Odoo_CloudRun`, Groupe 10 — XSS/SQLi 403 ; non réexécuté sur Stirling-PDF.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - `curl -sI "http://$LB_HOST/"` renvoie une redirection vers `https://$LB_HOST/` avec conservation de l'hôte. Appeler l'application par son IP brute génère une erreur de non-correspondance de certificat ; utilisez toujours l'hôte nip.io.
 - Télécharger un fichier PDF volumineux via l'équilibreur de charge : les règles préconfigurées du WAF inspectent le corps des requêtes, et un téléchargement binaire peut occasionnellement en déclencher une. Le fait qu'une opération Stirling-PDF quelconque soit bloquée n'a pas été testé — si un outil renvoie 403 uniquement via l'équilibreur de charge, consultez les journaux (logs) de la politique.
 - Le CDN ne met en cache que les réponses explicitement déclarées comme pouvant l'être ; les documents traités par Stirling-PDF sont des réponses POST et ne sont pas mis en cache.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Ne conservez pas de requête vers l'URL directe `run.app` comme signal de santé : elle est fermée par conception dès que l'équilibreur de charge est activé.
 - Le certificat d'un domaine personnalisé reste `PROVISIONING` tant que son enregistrement DNS A ne pointe pas vers `$LB_IP`.
 - N'insérez jamais `0.0.0.0/0` dans `admin_ip_ranges` ; cela exempte tout le monde du WAF.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cdn         = false
@@ -874,14 +874,14 @@ L'équilibreur de charge, le certificat, l'adresse IP et la règle sont détruit
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS FUSE à un service qui ne dispose d'aucun stockage propre, et comprendre pourquoi Stirling-PDF n'en a pas besoin.
 
 **Vous allez :** activer la création de bucket et ajouter un bucket · le monter dans la révision · relire le montage · voir ce qu'ajouterait le système NFS.
 **Durée :** 20 à 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK créent un trousseau de clés KMS et des clés ; elles n'ont pas été exercées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -899,7 +899,7 @@ ne demande donc aucun bucket, aucun volume GCS Fuse et aucun partage NFS, et le 
 qu'aucun élément important n'est écrit dans un chemin éphémère. Un bucket n'est utile que si *vous* souhaitez
 conserver des entrées ou des sorties à côté du service — par exemple pour un job qui vous appartient (lab 13).
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -912,12 +912,12 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-files` et déploie un nouveau réplica avec le volume GCS Fuse. Environ 3 à 5 minutes.
 `create_cloud_storage` n'est pas sécurisé pour les mises à jour, le formulaire émet donc un avertissement ; rien d'existant n'est remplacé.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="table(name,versioning_enabled)" | grep "$SERVICE"
@@ -930,7 +930,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v1/info/status"   # s
 Stirling-PDF ne lit ni n'écrit `/mnt/files` de manière autonome ; le point de montage est présent pour votre propre usage.
 *Création de bucket et montages GCS Fuse sur Cloud Run vérifiés sur `Odoo_CloudRun`, groupe 11 ; non réexécutés sur Stirling-PDF.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `enable_nfs = true` monte le partage NFS de Services_GCP sur `nfs_mount_path` (`/mnt/nfs`). Cela
   ne fournit à Stirling-PDF aucun élément qu'il utilise, et c'est ce qui rend l'hôte Redis par défaut disponible
@@ -938,14 +938,14 @@ Stirling-PDF ne lit ni n'écrit `/mnt/files` de manière autonome ; le point de 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-files" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket et son contenu (`force_destroy`
   vaut true par défaut).
 - Ne montez pas de bucket sur un chemin utilisé par Stirling-PDF pour ses propres fichiers : un montage masque tout ce
   que l'image conserve à cet emplacement.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 gcs_volumes          = []
@@ -957,7 +957,7 @@ Ceci supprime `gcs-$SERVICE-files` et retire le montage de la révision suivante
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Stirling-PDF et identifier les champs
 > de base de données sans effet ici.
@@ -966,7 +966,7 @@ Ceci supprime `gcs-$SERVICE-files` et retire le montage de la révision suivante
 de ce groupe (et de ses voisins masqués) sont inertes sur Stirling-PDF.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -983,15 +983,15 @@ Le module socle écrit tout de même `DB_NAME`, `DB_USER`, `DB_PORT`, `DB_HOST` 
 l'environnement (placeholders ici), et les alias `db_*_env_var_name` (groupe 0) les copieraient
 sous d'autres noms ; Stirling-PDF n'en lit aucun.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Rien à modifier. Lisez plutôt l'état déployé.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1003,18 +1003,18 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.
 *`database_type = "NONE"` avec `enable_cloudsql_volume = false` est validé sur `App_CloudRun` ; l'absence de
 base de données, de bucket et de volume sur Stirling-PDF a été confirmée lors du cycle du 10-09-2026.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Il n'y a pas de base de données à ajouter.** Ni `database_type` ni `enable_cloudsql_volume` ne parviennent
   au module socle depuis ce wrapper ; par conséquent, les modifier sur un déploiement n'a aucun effet.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Rien à annuler.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et périodiques autour de Stirling-PDF.
 
@@ -1022,7 +1022,7 @@ Rien à annuler.
 l'endpoint de statut de Stirling-PDF · exécuter le job planifié à la demande.
 **Durée :** 20 à 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1032,7 +1032,7 @@ l'endpoint de statut de Stirling-PDF · exécuter le job planifié à la demande
 Stirling-PDF n'a aucun job par défaut — il n'y a pas de base de données à créer ni de fichiers à préparer — de sorte que
 seuls les jobs que vous listez s'exécutent.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [{
@@ -1053,12 +1053,12 @@ cron_jobs = [{
 Le job planifié lit `CLOUDRUN_SERVICE_URL`, l'URL prédite du service, que le module socle
 injecte dans le service et dans chaque job cron en même temps que les autres variables de la plateforme.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-status-ping` ainsi que le déclencheur de planification (scheduler), et exécute le job
 d'initialisation. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-lab-marker" --project="$PROJECT" --region="$REGION" \
@@ -1077,20 +1077,20 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-status-ping\"" --projec
 Attendu : le job d'initialisation a réussi, le planificateur est `ENABLED` avec votre cron, et l'exécution manuelle
 renvoie les logs `status ok`. *Jobs d'initialisation et cron vérifiés sur `Odoo_CloudRun`, groupe 13 ; non réexécutés sur Stirling-PDF.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Chaque exécution du job ping réveille une instance à l'échelle zéro ; il s'agit d'un test et non d'un mécanisme
   de maintien à chaud.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 - Si vous avez fermé l'ingress public (lab 5) ou activé IAP, la requête du job ping est refusée : un job
   appelant l'URL `run.app` nécessite une sortie (egress) `ALL_TRAFFIC` pour un ingress interne, ou un jeton
   d'identité pour IAP.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1101,7 +1101,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de Stirling-PDF en fonction de son temps de démarrage, ajouter votre propre alerte
 > de métrique et comprendre pourquoi ce module ne bénéficie jamais de test de disponibilité.
@@ -1111,7 +1111,7 @@ de disponibilité et confirmer qu'aucun n'est créé.
 **Durée :** 20 min · **Coût :** faible (la règle d'alerte) · **Prérequis :** `support_users`
 (lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1132,7 +1132,7 @@ le signale soit comme arrêté pendant qu'il est en veille, soit le maintient ac
 wrapper corrige `min_instance_count = 0` (Lab 4), de sorte que `uptime_check_config` ne peut jamais prendre effet
 ici.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/api/v1/info/status", check_interval = "60s", timeout = "10s" }
@@ -1153,12 +1153,12 @@ startup_probe = {
 La fenêtre de démarrage plus longue (20 + 9 × 10 = 110 s) est utile si vous avez augmenté `memory_limit` et que la
 JVM met plus de temps à démarrer, ou sur une région fortement sollicitée.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée votre règle d'alerte (ainsi que les règles processeur/mémoire, maintenant que la surveillance est configurée) et déploie
 une nouvelle révision pour la modification de la sonde. **Aucun test de disponibilité n'est créé.** Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1174,14 +1174,14 @@ Attendu : la sonde de démarrage affiche `initialDelaySeconds: 20` et `failureTh
 depuis `App_CloudRun/monitoring.tf` et le plancher fixe depuis `stirlingpdf.tf` — code uniquement. Non réexécuté
 sur Stirling-PDF.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Pour surveiller la disponibilité sans test de disponibilité, créez une alerte sur les symptômes d'échec : une règle sur
   `run.googleapis.com/request_count` filtrée sur les réponses 5xx, ou une alerte basée sur les logs en cas d'échec des sondes de démarrage.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), configurez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte — les conversions importantes rendent la latence naturellement irrégulière (spiky).
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne pointez aucun moniteur externe sur `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin,
   de sorte que le test échouerait indéfiniment alors que le service est sain.
@@ -1189,7 +1189,7 @@ sur Stirling-PDF.*
   et qu'une sonde commence à échouer, vérifiez si cette version sert toujours le chemin sans session ;
   ce point n'a pas été testé.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/api/v1/info/status" }
@@ -1202,7 +1202,7 @@ startup_probe = {
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module indique à l'application concernant Redis et l'impact de la configuration d'un mot de passe.
 
@@ -1217,7 +1217,7 @@ copiée d'un autre module et ne correspond à aucune fonctionnalité de Stirling
 le socle injecte. Si `redis_host` est vide, `enable_redis = true` nécessite également `enable_nfs = true`
 ou un serveur NFS accessible, sinon le plan échoue.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1226,7 +1226,7 @@ ou un serveur NFS accessible, sinon le plan échoue.
 | `redis_port` | `"6379"` | Oui | Port TCP sur lequel le serveur Redis est à l'écoute (par ex. '6379'). |
 | `redis_auth` | `""` | Yes | Mot de passe d'authentification pour le serveur Redis. Laisse vide si Redis ne requiert pas d'authentification. Traité comme sensible. Définir une valeur MODIFIE également ce que le module socle injecte : tant qu'il est vide, le module socle injecte REDIS_URL (redis://host:port) ; une fois défini, le module socle injecte REDIS_AUTH en tant que SECRET plutôt que comme simple variable d'environnement et ARRÊTE d'injecter REDIS_URL, de sorte que le mot de passe ne soit jamais placé dans une URL composée par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même avec le mot de passe intégré. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1234,11 +1234,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 Lisez les variables avant et après :
 
@@ -1254,17 +1254,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide — vérifiez les deux dans la même sortie. *Vérifié sur `App_CloudRun`, Groupe 11 ; non réexécuté sur Stirling-PDF.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a pas d'hôte sur lequel se replier.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas. Les configurer de manière erronée génère une application qui ne peut pas se connecter tandis que le déploiement réussit.
 - Définissez `enable_redis = false` pour les applications qui n'utilisent pas Redis — Stirling-PDF en fait partie.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1276,14 +1276,14 @@ Les variables `REDIS_*` et le secret d'authentification sont supprimés.
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1293,7 +1293,7 @@ Les variables `REDIS_*` et le secret d'authentification sont supprimés.
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. Découverte automatique si vide. |
 | `enable_audit_logging` | `false` | **No** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge. Augmente le volume des logs et les coûts de stockage. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1304,11 +1304,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1329,16 +1329,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Lisez un secret (par exemple `lab-api-key` du Lab 6 : `gcloud secrets versions access latest --secret=lab-api-key --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de logs (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée. Stirling-PDF ne contient aucun secret.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1455,7 +1455,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Toujours à froid après une période d'inactivité.** Le module fixe le plancher d'instances à zéro ; il n'y a pas d'instance chaude ni de test de disponibilité.
 - **Mises à niveau.** Éinglez (pin) `application_version` ; `latest` peut sauter vers une nouvelle version majeure lors de n'importe quelle copie d'image.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

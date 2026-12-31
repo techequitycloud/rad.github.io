@@ -115,7 +115,7 @@ Exécutez à nouveau le bloc de nom dérivé après la tâche 1, une fois que l'
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -168,7 +168,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **No** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID d'un projet GCP externe. Vous devez accorder le rôle de Propriétaire au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe (par ex. 'my-project-123'). |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé.** `/Login` est le chemin des sondes de vivacité et de démarrage, et par conséquent de la
    sonde de santé de la Gateway, qui nécessite un littéral `200`. Il s'agit de la page de connexion publique de LubeLogger ; la
@@ -228,23 +228,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet Google Cloud, aux alertes de surveillance et aux notifications (par ex., ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés fusionnés avec les libellés de chaque ressource (aux côtés des propres libellés `application`, `deployment`, `tenant`, `managed-by`, `module` du module). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -254,11 +254,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -278,17 +278,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux étiquettes présentes sur les trois ressources ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification. *Vérifié sur `App_GKE`, Groupe 2 ; non réexécuté sur LubeLogger.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/Login" >/dev/null; done`) pour observer l'évolution des graphiques de requête et de processeur.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` est réservé aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -299,14 +299,14 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et découvrir où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** Le `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage s'affiche.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -315,18 +315,18 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif du déploiement de LubeLogger. Renseigne la description de la charge de travail GKE et la documentation de la plateforme. (ex. « Backend LubeLogger pour votre application ») |
 | `application_display_name` | `"LubeLogger"` | Oui | Nom d'application explicite à des fins d'affichage. (ex. « LubeLogger ») |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "LubeLogger (lab)"            # shows up in the dashboard title
 description              = "LubeLogger lab deployment"   # documentation only (see below)
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "LubeLogger (lab)"
@@ -341,17 +341,17 @@ la configuration de LubeLogger pour finir dans la description d'application du m
 avant de l'ignorer totalement — aucun objet Kubernetes, étiquette ou tableau de bord ne l'affiche, malgré le texte du formulaire
 indiquant qu'il « renseigne la description de la charge de travail GKE ». Considérez-le comme une note destinée aux opérateurs. *Code uniquement.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Version pin (épinglage de version) :** définissez `application_version` sur un tag exact de la page des packages `ghcr.io/hargata/lubelogger`. Il est transmis au build du wrapper sous le nom `LUBELOGGER_VERSION` (et non `APP_VERSION`, que le socle définit lui-même), de sorte que le tag choisi est le tag obtenu. Surveillez le build dans **Cloud Build → History**, puis confirmez la nouvelle image : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. Le pod est remplacé et la nouvelle version ouvre le fichier LiteDB existant sur `/App/data` ; effectuez d'abord une capture instantanée du disque (Lab 17), car il n'existe aucun moyen pris en charge de revenir à une version plus ancienne une fois qu'une version plus récente y a écrit.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Un changement de version reconstruit l'image — cela teste Cloud Build autant que le module. Un tag qui n'existe pas fait échouer le build et la charge de travail conserve l'image précédente.
 - La valeur par défaut `latest` correspond à la version testée `v1.7.5`, de sorte qu'un nouveau build ne change pas la version. Pour effectuer une mise à niveau, définissez le tag exact de la version plus récente.
 - LubeLogger s'exécute en tant que StatefulSet à réplica unique, de sorte qu'un déploiement de version entraîne une brève interruption pendant que l'ancien pod s'arrête et libère le disque avant que le nouveau ne démarre.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "LubeLogger"
@@ -361,14 +361,14 @@ application_version      = "latest"     # only if you changed it; triggers anoth
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le pod LubeLogger, comprendre pourquoi il doit rester à un seul réplica et apprendre quels paramètres d'exécution sont appliqués uniquement lors de la création de la charge de travail.
 
 **Vous allez :** relire les paramètres d'exécution · allonger le délai d'expiration (timeout) de l'équilibreur de charge · modifier la taille du pod et observer son remplacement · comprendre pourquoi un deuxième réplica diviserait les données de LubeLogger.
 **Durée :** 20 min · **Coût :** le pod plus grand est facturé en fonction de sa taille jusqu'à ce que vous reveniez en arrière · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -391,7 +391,7 @@ LubeLogger vide doté de ses propres comptes, et la Gateway (passerelle) enverra
 `min_instance_count = max_instance_count = 1`. Rien dans le module ne l'impose : la seule
 vérification au moment du plan est `min_instance_count <= max_instance_count`.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 timeout_seconds = 600           # LB backend timeout — large document and receipt uploads
@@ -399,12 +399,12 @@ cpu_limit       = "2000m"       # the pod is replaced with this size (see Verify
 memory_limit    = "2Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le délai d'expiration (timeout) du backend est mis à jour sur la règle de la Gateway, et le pod est remplacé par la
 nouvelle taille : l'ancien pod s'arrête avant que le nouveau ne démarre, prévoyez donc une courte interruption. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa -n "$NS"                                              # MINPODS 1  MAXPODS 1
@@ -423,7 +423,7 @@ wrapper les transmet à la configuration de LubeLogger, qui les convertit en lim
 `container_resources` de l'annexe ressemble à une substitution, mais le wrapper ne le transmet jamais, il est donc sans effet.
 Une nouvelle valeur `cpu_limit` ou `memory_limit` remplace le pod. *Code uniquement sur LubeLogger.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - `deploy_application = false` (non sécurisé pour les mises à jour) supprime la charge de travail mais conserve les buckets et,
   le PVC d'un StatefulSet lui survivant, normalement le disque également. *Code uniquement.*
@@ -434,7 +434,7 @@ Une nouvelle valeur `cpu_limit` ou `memory_limit` remplace le pod. *Code uniquem
   configuration de LubeLogger fixe la source de l'image au build du wrapper personnalisé, car sans
   le répertoire `/root/.aspnet` pré-créé, le montage de la clé de protection des données (Data Protection) n'a nulle où aller.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` sont applicables **uniquement à la création** sur un déploiement en cours d'exécution : apply vert, pas de diff, aucun changement.
 - Sur Autopilot, vous payez pour les **requêtes**. Laisser les requêtes non définies les rend égales aux limites.
@@ -445,7 +445,7 @@ Une nouvelle valeur `cpu_limit` ou `memory_limit` remplace le pod. *Code uniquem
 - `enable_image_mirroring` décrit les limites de taux de Docker Hub, mais l'image de LubeLogger est un
   build personnalisé issu de GHCR ; elle n'est pas sécurisée pour les mises à jour, laissez-la donc sur sa valeur par défaut.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 timeout_seconds = 300
@@ -455,14 +455,14 @@ memory_limit    = "1Gi"
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** Transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ayant l'apparence d'identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter en tant que variable d'environnement · ajouter des variables d'environnement simples · observer une valeur nommée comme un token devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Temps :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -472,7 +472,7 @@ memory_limit    = "1Gi"
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de poursuivre les opérations dépendantes. (par ex., 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Planning de rotation des secrets. (par ex., '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -495,11 +495,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (roll). Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -521,18 +521,18 @@ gcloud secrets get-iam-policy lab-gke-api-key --project="$PROJECT" \
 
 Un pod qui est `Running` constitue en soi une preuve ici : une `secretKeyRef` non résoluble empêche un pod de démarrer. LubeLogger ignore les variables `LAB_*` ; elles démontrent uniquement la distribution. Le module crée un secret pour LubeLogger, le premier mot de passe administrateur ; changez ce mot de passe dans LubeLogger, et non en effectuant une rotation du secret. **Ne définissez pas `EnableAuth = "false"`** dans `environment_variables` : votre valeur l'emporte lors de la fusion et désactive la connexion, laissant l'instance accessible à quiconque accède à l'URL. *Vérifié sur `App_GKE`, Groupe 5 ; non réexécuté sur LubeLogger.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes s'effectue environ toutes les **120 s**, donc en ~1–2 minutes `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double soulignement (`LAB__KEY`) et observez le rejet de la synchronisation.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - `secret_rotation_period` ne fait aucune rotation — il planifie uniquement des notifications.
 - Les valeurs mises à jour atteignent le Secret Kubernetes en ~2 minutes, mais n'atteignent le **pod** qu'en cas de redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -544,14 +544,14 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 
 ---
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** isoler l'espace de noms de LubeLogger avec une NetworkPolicy et ajuster les délais d'arrêt et de déploiement (rollout), tout en maintenant le fonctionnement du chemin de l'équilibreur de charge.
 
 **Vous allez :** activer la segmentation réseau ; prouver que LubeLogger dessert toujours le trafic via la Gateway ; ajuster le délai de grâce et le délai d'attente du déploiement.
 **Durée :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** le service mesh nécessite Cloud Service Mesh — optionnel, non disponible dans les projets gérés par RAD, et non requis pour ce lab ; les substitutions de CIDR `prereq_*` s'appliquent uniquement à un cluster intégré (inline).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -570,7 +570,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 | `prereq_gke_service_cidr_override` | `""` | **Non** | Remplacement pour le CIDR de la plage secondaire des services GKE intégrés. |
 | `deployment_strategy` | `null` | **Non** | Stratégie de mise à jour du Deployment Kubernetes : 'RollingUpdate' (zéro interruption, deux Pods se chevauchent brièvement) ou 'Recreate' (arrête complètement l'ancien Pod avant de lancer le nouveau). Laissez à null pour déduire : Recreate pour les applications basées sur NFS, RollingUpdate sinon. Non référencé — définir cette variable n'a aucun effet sur le déploiement dans ce module d'application. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 enable_network_segmentation      = true    # default-deny with explicit allow rules
@@ -580,11 +580,11 @@ session_affinity                 = "ClientIP"
 service_type                     = "LoadBalancer"
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Crée une NetworkPolicy ; le modèle de pod change (délai de grâce), le pod LubeLogger est donc remplacé (ses données restent sur le PVC). 5–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"
@@ -598,13 +598,13 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationG
 
 La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les plages de l'équilibreur de charge et des sondes de santé de Google, le DNS, HTTPS vers les API Google (utilisées par le montage GCS Fuse du bucket `dpkeys`), l'IP privée de l'instance Cloud SQL, le serveur NFS et Redis. LubeLogger n'utilise aucun des trois derniers. Tout ce que LubeLogger appelle de lui-même — par exemple un serveur de messagerie que vous configurez dans ses paramètres pour les e-mails de rappel — nécessite une règle de trafic sortant (egress) que la politique ne possède peut-être pas ; testez-le après avoir activé la segmentation. *Code uniquement pour ce cas.* *Verified on `Odoo_GKE`, Group 6 ; non réexécuté sur LubeLogger.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Démarrez un pod jetable dans un autre espace de noms et essayez d'atteindre LubeLogger directement — la connexion doit expirer (timeout) :
   `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/Login`.
 - Lisez les règles de trafic sortant (egress) ; la règle Cloud SQL est présente alors même que LubeLogger n'a pas de base de données.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne tolèrent pas les modifications sans redéploiement : les changer délocalise
   l'application (et recrée la Gateway ainsi que son IP réservée). Si vous deviez les fixer, fixez-les aux
@@ -613,7 +613,7 @@ La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les 
 - Activer `configure_service_mesh` sans Cloud Service Mesh sur le cluster entraîne l'échec de l'apply (dans un projet géré par RAD avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`). Le paramètre `enable_multi_cluster_service` de l'annexe n'est pas transmis et n'a aucun effet.
 - Le texte du formulaire de `deployment_strategy` indique "Not referenced" (Non référencé) ; le wrapper le transmet bien, mais il ne façonne qu'un Deployment, il n'a donc aucun effet non plus sur le StatefulSet par défaut.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 enable_network_segmentation      = false
@@ -624,14 +624,14 @@ session_affinity                 = "None"
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** lire le StatefulSet et le disque `/App/data` que la base possède déjà, et prouver que les données de LubeLogger surviennent (ou survivent) au remplacement d'un pod.
 
 **Vous allez :** lire le StatefulSet, le PVC et remonter le stockage · écrire un marqueur et ajouter un véhicule, supprimer le pod, et retrouver les deux · déplacer les futurs disques vers le HDD.
 **Durée :** 25 min · **Coût :** la base paie déjà pour un disque de 20 GiB (conservé jusqu'à ce que vous le supprimiez) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -653,7 +653,7 @@ d'état — les clés de signature des cookies de connexion — réside dans le 
 LiteDB verrouille son fichier, c'est pourquoi la description du module vous déconseille GCS Fuse pour
 `/App/data`.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Commencez par l'étape 3 pour relire la configuration de base. Ensuite, vous pouvez éventuellement ajouter un Service sans tête (headless) et fixer la classe de stockage pour tout disque futur :
 
@@ -664,11 +664,11 @@ stateful_pvc_storage_class = "rad-hdd-rwo"    # HDD for NEW disks only; the exis
 
 Laissez `stateful_pvc_enabled`, `stateful_pvc_mount_path` et `stateful_pvc_size` tels quels.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Un Service sans tête (headless) est ajouté ; le PVC existant reste inchangé (pas de diff de plan pour sa classe). Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                     # sts/$SERVICE 1/1; pvc data-$SERVICE-0 Bound 20Gi standard-rwo
@@ -688,14 +688,14 @@ Reconnectez-vous ensuite : le mot de passe que vous avez défini dans LubeLogger
 est toujours présent. Le fait de rester connecté malgré le remplacement (au lieu d'être renvoyé vers
 `/Login`) est dû au compartiment `dpkeys` en action. *La persistance StatefulSet + PVC a été vérifiée sur `Odoo_GKE`, et le changement de Service sans tête (headless) et de classe de stockage sur `App_GKE` (Groupe 7). La configuration de base de LubeLogger du 2026-08-12 s'est exécutée en tant que StatefulSet mais n'a pas enregistré d'écriture-redémarrage-lecture.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Essayez `enable_nfs = true` avec `nfs_mount_path = "/App/data"` : le plan échoue — *"A container
   cannot mount two volumes at one path."* (Champs du Groupe 13.)
 - Définissez `workload_type = "Deployment"` alors que le PVC est toujours actif : le plan échoue au lieu de
   supprimer silencieusement le disque.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **Ne modifiez jamais `stateful_pvc_mount_path`** sur un LubeLogger en cours d'exécution : le disque s'éloigne de
   `/App/data`, LubeLogger démarre avec un répertoire de données vide (une instance neuve et non réclamée) et
@@ -717,7 +717,7 @@ est toujours présent. Le fait de rester connecté malgré le remplacement (au l
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un
   bug du fournisseur). Le changement a généralement bien eu lieu : exécutez de nouveau **Update** sans modification. Cela s'est produit lors des deux apply de la configuration de base de LubeLogger du 2026-08-12, et une nouvelle tentative a convergé à chaque fois.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 stateful_headless_service  = null
@@ -728,20 +728,20 @@ Supprimez le marqueur si vous le souhaitez : `kubectl exec -n "$NS" "$SERVICE-0"
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les totaux de processeurs, de mémoire et d'objets que l'espace de noms peut consommer, avec un dimensionnement suffisant pour permettre les déploiements progressifs (rollouts) normaux.
 
 **Vous allez :** créer un objet ResourceQuota avec une marge de sécurité · lire l'utilisation en direct associée · constater que le plan refuse une valeur de mémoire sous forme de nombre entier brut.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `enable_resource_quota` | `false` | **Non** | Crée une ResourceQuota Kubernetes dans l'espace de noms de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -754,11 +754,11 @@ référencés" : `LubeLogger_GKE/main.tf` ne les transmet pas, le quota est donc
 les valeurs par défaut du socle — `requests.cpu 4`, `limits.cpu 4`, `requests.memory 4Gi`,
 `limits.memory 8Gi`, `pods 20`, `services 10`, `persistentvolumeclaims 5` — quelle que soit votre saisie.
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -769,16 +769,16 @@ Attendu : `Used` affiche le pod LubeLogger en cours d'exécution (il n'y a pas d
 les valeurs de socle `Hard` ci-dessus. Avec les valeurs par défaut `1000m` / `1Gi`, cela laisse de la marge pour bien plus
 de deux pods LubeLogger, de sorte qu'un pod de remplacement est toujours accepté. *Vérifié sur `App_GKE`, Groupe 8 ; non réexécuté sur LubeLogger.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8Gi"` et appliquez : `kubectl describe resourcequota app-quota -n "$NS"` affiche toujours `4Gi`. C'est le champ non transmis, ainsi démontré.
 - Si vous avez besoin de limites différentes, ce module ne peut pas les définir ; un quota que vous modifiez avec `kubectl` est réinitialisé lors du prochain apply.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris les jobs d'initialisation (init Jobs), les CronJobs et les services supplémentaires que vous ajoutez (Lab 11), et plafonne les PVC à 5 — ce qui n'est pertinent que si vous augmentez le nombre de réplicas, ce que vous ne devriez pas faire (Lab 4).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -786,14 +786,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** comprendre ce que les paramètres de fiabilité peuvent et ne peuvent pas faire pour un LubeLogger à réplica unique.
 
 **Vous allez :** constater qu'aucun PodDisruptionBudget n'existe pour un seul réplica · lire la règle de code qui en décide ainsi · comprendre pourquoi un second réplica n'est pas une option de disponibilité ici.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -805,15 +805,15 @@ uniquement lorsque `max_instance_count > 1`) ; en effet, un budget appliqué à 
 Les champs de répartition topologique (`enable_topology_spread`, `topology_spread_strict`) sont déclarés dans
 l'annexe, mais ce wrapper ne les transmet pas, il n'y a donc rien à répartir dans les deux cas.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Rien à changer pour un réplica unique. Lisez plutôt l'état actuel (étape 3).
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                                    # No resources found (one replica)
@@ -824,27 +824,27 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.replicas}{"\n"}'   # 1
 du PDB avec plusieurs réplicas a été vérifiée sur `App_GKE`,
 Groupe 9.*
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - `pdb_min_available` n'est lu que lorsqu'un PDB est créé, ce qui nécessite plus d'un réplica.
 - Un disque persistant zonal épingle le pod à la zone du disque ; si cette zone ne peut pas planifier le pod,
   LubeLogger reste indisponible jusqu'à ce qu'elle le puisse.
 - Le paramètre `enable_topology_spread = true` s'applique sans modification (green) et ne change rien sur ce module.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Rien à annuler.
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** Ajuster les sondes qui déterminent quand un pod est démarré, vivant et prêt, et ajouter une surveillance synthétique et basée sur des métriques.
 
 **Vous allez :** configurer les délais des sondes et les observer sur le pod en direct · créer un test de disponibilité (uptime check) ciblant l'hôte par défaut `nip.io` · ajouter une règle d'alerte personnalisée.
 **Durée :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** `support_users` du lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -855,7 +855,7 @@ Rien à annuler.
 | `startup_probe` | voir `variables.tf` | Oui | Configuration de la sonde de démarrage. Utilise /Login — la page publique et non authentifiée de LubeLogger — une fois l'application totalement prête à traiter des requêtes (la racine de l'application / est protégée par [Authorize] et ferait échouer une sonde non authentifiée). Exemple : &#123; enabled = true, type = "HTTP", path = "/Login", initial_delay_seconds = 15, timeout_seconds = 5, period_seconds = 10, failure_threshold = 10 }. |
 | `liveness_probe` | voir `variables.tf` | Oui | Configuration de la sonde de vivacité. Utilise /Login (la page publique et non authentifiée de LubeLogger). Ne remplacez pas par / — elle est protégée par [Authorize] et ferait échouer la sonde même sur un conteneur sain. Exemple : &#123; enabled = true, type = "HTTP", path = "/Login", initial_delay_seconds = 30, timeout_seconds = 5, period_seconds = 30, failure_threshold = 3 }. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 **Quels champs de sonde sont actifs sur ce module.** Les sondes de LubeLogger proviennent de `startup_probe` et
 `liveness_probe`, que la configuration de l'application LubeLogger transmet au socle.
@@ -888,11 +888,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Le modèle de pod est modifié (déploiement d'un nouveau rollout), un test de disponibilité et une règle d'alerte sont créés. ~5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}{.spec.template.spec.containers[0].startupProbe}{"\n"}'
@@ -909,19 +909,19 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 Après quelques minutes, **Monitoring → Uptime checks** (Tests de disponibilité) indique que le test réussit depuis plusieurs régions. *Les valeurs des sondes sont lues depuis la configuration de LubeLogger (code uniquement sur GKE) ; la règle HealthCheckPolicy mettant en miroir la sonde de vivacité, le test de disponibilité et la règle d'alerte ont été vérifiés sur `App_GKE` (Groupe 10).*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Remplacez `health_check_config.path` par `/nope` et lancez un apply : les sondes du pod ne changent pas — relisez-les comme décrit ci-dessus. Il s'agit du champ inerte, ainsi démontré.
 - Provoquez intentionnellement une panne de la sonde de vivacité (`liveness_probe.path = "/nope"`) : LubeLogger renvoie 404, le kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds`, et `kubectl get pods` montre la hausse des redémarrages. Rétablissez la situation sans tarder.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un test de disponibilité n'est créé que lorsque le point de terminaison possède un hôte public stable : un service LoadBalancer avec `reserve_static_ip = true` (testé en tant que `<ip>.nip.io` via HTTP), un domaine personnalisé ou la Gateway avec `enable_custom_domain = true`. Sur une IP éphémère ou un service ClusterIP, le test est ignoré silencieusement.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur et la valeur par défaut est utilisée. Vérifiez l'orthographe.
 - Un chemin de sonde qui renvoie 3xx ou 204 maintient le kubelet satisfait, mais fait échouer la vérification de santé du Gateway (laquelle requiert un code 200 littéral). Le chemin `/` de LubeLogger renvoie 302, ne configurez donc jamais `liveness_probe.path = "/"` — le pod resterait à l'état Ready alors que le Gateway renverrait des erreurs 503.
 - Un test de disponibilité prend tout son sens ici, car le pod ne se réduit jamais à zéro (`min_instance_count = 1`).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/Login" }
@@ -930,14 +930,14 @@ alert_policies      = []
 
 ---
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** Exécuter des jobs de configuration ponctuelle dans un ordre contrôlé, un CronJob planifié, et un service compagnon que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'initialisation (LubeLogger n'en a aucun en propre) · ajouter un CronJob et l'exécuter à la demande · ajouter un composant `nginx` associé et l'appeler depuis l'intérieur du conteneur applicatif.
 **Temps :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -945,7 +945,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Yes | Liste des CronJobs à déployer aux côtés de LubeLogger (par exemple, pour des instantanés de collecte ou des tâches de maintenance). |
 | `additional_services` | `[]` | **No** | Liste de services Kubernetes supplémentaires à déployer aux côtés de LubeLogger (par exemple, des sidecars, des services d'assistance). La suppression d'une entrée dotée d'un persistent_volume supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -982,11 +982,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. De nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -1010,13 +1010,13 @@ L'image LubeLogger est une image de runtime .NET et n'est pas connue pour embarq
 
 *Vérifié sur `App_GKE`, Groupe 11 ; non réexécuté sur LubeLogger.* L'ajout de `additional_services` modifie le modèle de pod, ce qui entraîne le remplacement du pod LubeLogger ; ses données restent sur le PVC.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son paramètre `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` amène Terraform à attendre leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - LubeLogger ne comporte **aucun job d'initialisation par défaut**, il n'y a donc rien à reformuler. Les jobs s'exécutent dans leurs propres pods et **ne peuvent pas** voir `/App/data` : le disque est un volume `ReadWriteOnce` possédé par le pod LubeLogger ; par conséquent, un job destiné à charger ou exporter des données LubeLogger doit obligatoirement passer par l'interface web de LubeLogger.
 - LubeLogger ignore `NGINX_URL` ; le sibling sert uniquement à illustrer l'URL injectée.
@@ -1024,7 +1024,7 @@ L'image LubeLogger est une image de runtime .NET et n'est pas connue pour embarq
 - Les pods compagnons comptent pour une ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -1034,14 +1034,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer son fonctionnement et comprendre la configuration du pipeline Cloud Build déclenché par GitHub ainsi que du pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et consulter les paramètres du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1054,7 +1054,7 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets associés à cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque le cluster les examine et que la politique du projet exige des attestation (attestations). Ces deux éléments sont configurés dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
@@ -1062,11 +1062,11 @@ enable_binary_authorization = true
 
 `binauthz_evaluation_mode` est déclaré sur ce module mais **non transféré** par `LubeLogger_GKE/main.tf`, si bien que la valeur par défaut du socle (`ALWAYS_ALLOW` : chaque image s'exécute) s'applique indépendamment de vos réglages.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1094,17 +1094,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez à l'aide de `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, envoyez un commit (push) et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) ainsi qu'un espace de noms par étape ; les promotions vers `prod` nécessitent une approbation.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Une politique plus stricte (`REQUIRE_ATTESTATION`) est définie dans `Services_GCP`, et non ici. Elle s'applique à l'ensemble du projet et refuse toute image qui n'a pas été signée par chaque attestateur spécifié dans la politique, y compris lors des retours arrière.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1112,14 +1112,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS partagé, prouver que les fichiers écrits dessus persistent après le remplacement d'un pod, et comprendre pourquoi LubeLogger n'y écrit jamais lui-même.
 
 **Vous allez :** activer NFS sur un nouveau chemin · écrire, redémarrer, lire · confirmer que les données propres de LubeLogger restent sur `/App/data` · désactiver à nouveau NFS.
 **Temps :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1129,7 +1129,7 @@ enable_binary_authorization = false
 | `nfs_instance_name` | `""` | **Non** | Nom d'une VM GCE NFS existante à utiliser. Laissez vide pour une découverte automatique. |
 | `nfs_instance_base_name` | `"app-nfs"` | Oui | Nom de base pour la VM GCE NFS intégrée (inline). (ex. : 'app-nfs') Non affiché dans le formulaire : ce paramètre n'a aucun effet ; le serveur de fichiers est trouvé ou créé par la plateforme. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs                  = true
@@ -1139,11 +1139,11 @@ nfs_volume_name             = "lab-nfs-vol"
 
 (`job_active_deadline_seconds` est déclaré sur ce module mais non transféré par `LubeLogger_GKE/main.tf`, si bien que la limite de temps (deadline) du Job par défaut du socle s'applique indépendamment de vos réglages.)
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour**. Le modèle de pod change et le StatefulSet remplace son pod (le PVC est conservé). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1164,17 +1164,17 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format=
 
 *Vérifié sur `App_GKE`, Groupe 13 — montage déplacé et écriture–redémarrage–lecture prouvés. Le test LubeLogger du 2026-08-12 indique que le Groupe 13 a validé ce module sans lister les éléments vérifiés.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Sur les modules qui utilisent Redis, des valeurs `NFS_SERVER_IP` et `REDIS_HOST` égales signifient que le NFS joue un rôle critique (load-bearing), même si le partage est vide. LubeLogger n'en fait pas partie, un partage vide ici est donc réellement inutilisé.
 - `nfs_instance_name` épingle une machine virtuelle NFS spécifique ; laissez ce champ vide pour utiliser celle fournie par Services_GCP.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Montez le partage là où l'application **écrit réellement**. Pour LubeLogger, il s'agit de `/App/data`, qui doit se trouver sur le disque de bloc (Lab 7) : LiteDB verrouille son fichier de base de données, et les stockages basés sur le verrouillage (SQLite, LevelDB, bbolt, LMDB, LiteDB) se comportent mal sur NFS. Le montage de NFS sur `/App/data` est de toute façon refusé au moment du plan tant que le PVC est actif.
 - Un montage au mauvais chemin vous donne un partage sain et vide tandis que les données restent ailleurs — seule une séquence écriture–redémarrage–lecture prouve où atterrissent les données.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs      = false
@@ -1186,14 +1186,14 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket d'application, le monter dans le pod à l'aide du pilote CSI GCS Fuse, y écrire depuis le conteneur de l'application et le chiffrer avec une clé gérée par le client.
 
 **Vous allez :** créer un bucket `assets` avec versionnage · le monter sur `/srv/gcs` avec des options de montage de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1206,7 +1206,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneurs sans tag d'Artifact Registry. (ex. : true) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez sur 0 pour désactiver. (ex. : 30) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1226,13 +1226,13 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Avant d'appliquer, vérifiez l'utilisateur sous l'identité duquel le test d'écriture s'exécutera : `kubectl exec -n "$NS" "$WL" -c "$APP" -- id` doit afficher `uid=0(root)` — l'image LubeLogger ne déclare aucun `USER`, conformément au fichier README de LubeLogger_GKE. Si le résultat affiché est différent, utilisez ces valeurs numériques à la place.
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne résistent pas aux mises à jour). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le sidecar Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1248,21 +1248,21 @@ L'écriture doit atteindre le **bucket** et ne pas se limiter à un succès dans
 
 `storage_buckets` prend la valeur `[]` par défaut sur ce module, de sorte que la liste ci-dessus ajoute uniquement `assets` ; les propres buckets `storage` et `dpkeys` de la configuration LubeLogger sont ajoutés séparément et sont conservés. LubeLogger ne lit jamais `/srv/gcs` : **ne montez pas de bucket sur `/App/data`** — LiteDB a besoin du disque de bloc et GCS Fuse ne fournit aucun verrouillage de fichier. **Ne supprimez pas et ne renommez pas le bucket `dpkeys`** : il est monté sur `/root/.aspnet/DataProtection-Keys` sur chaque pod sans `mount_options`, ce qui ne fonctionne que parce que LubeLogger s'exécute en tant que root, et la perte de son contenu déconnecte tous les utilisateurs (ce n'est pas fatal — ils se reconnectent). |
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Lisez le `dpkeys` monté par le module pour vous : `kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.volumes[*]}{.name}{"\t"}{.csi.volumeAttributes.bucketName}{"\n"}{end}'` montre un volume `dpkeys` adossé à `gcs-$SERVICE-dpkeys`, et aucun volume pour `gcs-$SERVICE-storage` pendant que le PVC est actif.
 - Sur une image non root, la suppression des options `uid`/`gid` laisse le point de montage propriété de root et l'application obtient `Permission denied` — le pilote GKE Fuse ne définit pas par défaut un propriétaire inscriptible pour les utilisateurs non root. LubeLogger, s'exécutant en tant que root, ne montrerait pas cela.
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` **ne** tolère **pas** la mise à jour et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **ainsi que son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé possède sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1274,14 +1274,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** constater que LubeLogger n'a aucune connexion Redis à configurer et que le seul champ Redis de son formulaire n'a aucun effet.
 
 **Vous allez :** lire l'environnement du pod pour y trouver les variables `REDIS_*` · comprendre pourquoi `redis_auth` et les champs Redis de l'annexe sont inactifs sur ce module.
 **Temps :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1289,15 +1289,15 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 **Ce qui s'applique ici.** LubeLogger conserve tout dans son fichier LiteDB intégré et n'utilise aucun serveur de cache. `LubeLogger_GKE/main.tf` transmet `enable_redis = false` au socle en tant que valeur fixe, de sorte que le socle n'injecte aucun `REDIS_HOST`, `REDIS_PORT`, `REDIS_URL` ou `REDIS_AUTH`, et le NetworkPolicy (Lab 6) n'ajoute aucune règle de trafic sortant (egress) pour Redis. `redis_auth` est transmis, mais le socle ne le lit que lorsque `enable_redis` est à true, il ne change donc rien ; les champs `enable_redis`, `redis_host` et `redis_port` de l'annexe ne sont pas du tout transmis.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à configurer. Lisez plutôt l'état actuel (Étape 3).
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'printenv | grep -c "^REDIS_"'   # 0
@@ -1305,24 +1305,24 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'printenv | grep -c "^REDI
 
 *Code uniquement sur LubeLogger. Le test du 2026-08-12 enregistre le Groupe 15 comme réussi sur ce module sans préciser ce qu'il a vérifié ; l'injection Redis du socle elle-même a été vérifiée sur `App_GKE`, Groupe 15.*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Définir `enable_redis = true` dans l'annexe s'applique en vert et n'injecte rien, car le wrapper le surcharge. C'es voulu : LubeLogger ne lirait de toute façon pas les variables.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 Rien à annuler.
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration « sans base de données » de LubeLogger et voir que les champs de base de données de son formulaire s'appliquent en vert et ne changent rien.
 
 **Vous allez :** confirmer qu'il n'y a pas de base de données Cloud SQL, d'utilisateur, de proxy ou de job · comprendre pourquoi les gardes « sans base de données » du socle ne se déclenchent pas sur ce module · apprendre quels champs de ce groupe n'ont aucun effet sur LubeLogger.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1350,7 +1350,7 @@ chacune requiert également une instance Cloud SQL découverte et qu'une recherc
 Il en résulte un apply vert qui ne modifie rien, et non une erreur de plan. `enable_backup_import` ne figure pas
 parmi elles : pour un site sans base de données, elle restaure la sauvegarde des fichiers (Lab 17). *Code uniquement.*
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Facultatif — pour constater par vous-même le no-op vert :
 
@@ -1358,11 +1358,11 @@ Facultatif — pour constater par vous-même le no-op vert :
 enable_auto_password_rotation = true     # applies, creates nothing: no instance is discovered
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour**. L'apply réussit ; aucun job de rotation, sujet Pub/Sub ou déclencheur Eventarc n'apparaît.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[*]}{.name}{"\n"}{end}'   # no cloud-sql-proxy
@@ -1373,7 +1373,7 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --format="value(nam
 *La configuration « sans base de données » sur GKE a été vérifiée sur Homepage_GKE (exécution représentative du 18/11/2026) : aucun proxy, job ni base de données. Le comportement des protections décrit ci-dessus est lu dans
 `App_GKE/validation.tf` et le paramètre `main.tf` du wrapper — code uniquement.*
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **N'essayez pas de fournir une base de données à LubeLogger via ce formulaire.** LubeLogger peut utiliser un serveur
   PostgreSQL externe au lieu de LiteDB (via son propre paramètre `POSTGRES_CONNECTION`), mais ce module
@@ -1381,7 +1381,7 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --format="value(nam
   champ `database_type` du formulaire n'est pas transmis.
 - `db_name`/`db_user` ont l'air pertinents mais sont inertes ici.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1389,7 +1389,7 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** voir comment le socle sauvegarde le disque de LubeLogger sans base de données, et comment protéger `/App/data` avec un snapshot personnel.
 
@@ -1397,7 +1397,7 @@ enable_auto_password_rotation = false
 disque `/App/data`. **Durée :** 15 min · **Coût :** un snapshot de disque (quelques centimes par Go et par mois) ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1431,17 +1431,17 @@ lu par celle-ci, et `backup_uri` est déclaré sur le formulaire de ce module ma
 
 *Lu dans le code du socle (le [guide App_GKE](../modules/App_GKE.md), Groupe 17, le décrit) ; non exécuté sur LubeLogger.*
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps its archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; la charge de travail n'est pas modifiée. ~2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                                                        # $SERVICE-files-export (no …-db-export)
@@ -1463,12 +1463,12 @@ gcloud compute snapshots create "lubelogger-lab-$(date +%Y%m%d)" --source-disk="
 
 Un instantané d'un fichier LiteDB en cours d'exécution est cohérent en cas de crash, mais pas cohérent au niveau de l'application ; pour une copie propre, redimensionnez d'abord le StatefulSet à 0 (`kubectl scale "$WL" -n "$NS" --replicas=0`), puis remettez-le à 1 ensuite. LubeLogger dispose également de sa propre fonction de téléchargement de sauvegarde dans sa page de paramètres, ce qui génère un fichier à conserver sur votre poste de travail. *Ces deux méthodes relèvent uniquement du code / du comportement du produit, non testé ici.* Le compartiment `dpkeys` n'est pas sur le disque ; sa perte déconnecte seulement les utilisateurs.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Le bucket de sauvegardes est supprimé avec le déploiement, et les archives planifiées avec lui : copiez d'abord celles que vous souhaitez conserver vers un autre emplacement.
 - Les instantanés ne sont **pas** supprimés avec le déploiement — supprimez-les vous-même (Tâche 6).
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 ```hcl
 backup_retention_days = 7
@@ -1476,14 +1476,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données SQL, ce que LubeLogger ne possède pas.
 
 **Vous allez :** comprendre pourquoi cette fonctionnalité ne peut pas s'exécuter ici, et éventuellement observer son application en vert sans effet.
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1495,7 +1495,7 @@ backup_retention_days = 7
 Les scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de l'application. LubeLogger n'en a pas : sa base de données LiteDB
 est un fichier stocké sur son propre disque et n'est pas accessible par SQL depuis un job.
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 Facultatif :
 
@@ -1505,20 +1505,20 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour**. Le plan n'est **pas** refusé sur ce module (le Lab 16 en explique la raison), mais le job de scripts
 requiert une instance Cloud SQL découverte et n'est jamais créé. L'autorisation de lecture sur le bucket peut tout de même
 être ajoutée au bucket que vous avez nommé. *Code uniquement.*
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 ```bash
 kubectl get jobs -n "$NS" | grep -c custom-sql                     # 0
 curl -s -o /dev/null -w "%{http_code}\n" "$URL/Login"             # 200 — LubeLogger unaffected
 ```
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -1528,14 +1528,14 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** Comprendre l'équilibreur de charge mondial Gateway API à travers lequel LubeLogger est publié par défaut — son certificat `nip.io`, sa sonde de santé et son IP statique — et le déplacer vers votre propre domaine.
 
 **Vous allez :** relire la passerelle (Gateway) déjà créée par le socle · voir sa sonde de santé refléter la sonde de vivacité (readiness) de LubeLogger · ajouter votre propre domaine · apprendre ce que fait le renommage de l'IP statique.
 **Temps :** 40 min (l'émission du certificat représente la majeure partie) · **· Coût :** un équilibreur de charge d'application externe mondial et une IP statique mondiale · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1546,7 +1546,7 @@ custom_sql_scripts_path   = ""
 | `static_ip_name` | `""` | **Non** | Nom de l'IP statique réservée. Laissez vide pour une génération automatique. |
 | `gateway_backend_stage` | `"dev"` | Oui | Étape Cloud Deploy dont le Service est ciblé par le HTTPRoute de la Gateway. Uniquement pertinent lorsque enable_cloud_deploy est à true. (ex. : 'dev') |
 
-#### Step 1 — Configure {#step-1--configure-17}
+#### Étape 1 — Configurer {#step-1--configure-17}
 
 La configuration de base a déjà activé la Gateway (`enable_custom_domain = true`, `application_domains = []`, `reserve_static_ip = true`), commencez donc directement par l'étape 3 pour la relire. Pour ajouter votre propre domaine :
 
@@ -1556,11 +1556,11 @@ application_domains  = ["apps.example.com"]   # your domain
 reserve_static_ip    = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Mise à jour (Update).** Un certificat Certificate Manager pour votre domaine est ajouté à la mappe de certificats de la passerelle ; l'IP de la passerelle ne change pas. Après l'apply, créez un enregistrement `A` pour le domaine pointant vers l'IP de la passerelle (`$GW_IP`) et naviguez vers le nouvel hôte une fois que le DNS a propagé sa résolution. LubeLogger ne se voit attribuer aucun paramètre d'URL publique par ce module, il dessert donc l'hôte que vous utilisez ; connectez-vous sur l'hôte que vous prévoyez de conserver.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -1580,21 +1580,21 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/Login"   # 200
 
 Une nouvelle passerelle (Gateway) peut renvoyer `404`/`502` ou refuser le TLS pendant 5 à 15 minutes après avoir signalé `PROGRAMMED`, et le certificat prend généralement 10 à 60 minutes. Ne diagnostiquez pas le module pendant cette fenêtre. *La passerelle, le certificat `nip.io`, les domaines personnalisés et le renommage de l'IP statique sont vérifiés sur `App_GKE` (Groupe 19) ; le chemin de requête `/Login` est lu depuis la configuration de LubeLogger (code sur GKE uniquement). Le baseline LubeLogger du 12/08/2026 a enregistré un 302 final sur la racine de l'application sans indiquer s'il est passé par la passerelle.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - **Confirmer l'absence de seconde porte d'entrée.** `kubectl get svc "$SERVICE" -n "$NS"` affiche désormais `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé comme `ClusterIP`, de sorte que rien n'atteint les pods contournant IAP ou Cloud Armor. L'ancienne IP L4 est libérée lorsque vous activez la Gateway, et une nouvelle lui est attribuée si vous la désactivez à nouveau. `NodePort` n'est pas converti et ses ports de nœud ne sont pas derrière la Gateway — évitez-le avec IAP ou Cloud Armor.
 - **Désactiver la passerelle** (`enable_custom_domain = false`) : la passerelle, le certificat et l'IP mondiale sont supprimés, une IP régionale `$SERVICE-lb-ip` est réservée, et le Service devient un `LoadBalancer` L4 sur HTTP en clair. Lisez la nouvelle adresse avec `kubectl get svc "$SERVICE" -n "$NS"`. Réactivez-la ensuite. *Code sur LubeLogger uniquement.*
 - **Renommage d'IP statique (non sûr pour les mises à jour) :** `static_ip_name = "lab-gke-ip"` réadresse la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat. Vérifiez avec `gcloud compute addresses list --filter="name=lab-gke-ip"`.
 - Définissez `network_tags = ["lab-tag", "nfsserver"]` et confirmez que rien ne change : le socle fusionne `network_tags` en une valeur qu'aucun élément ne lit, de sorte qu'aucun nœud ni pod ne reçoit de nouveau tag.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Activer ou désactiver la Gateway modifie l'adresse publique : activée, l'IP du LB régional est libérée ; désactivée, une nouvelle IP régionale est réservée. Mettez à jour les enregistrements DNS et les favoris en conséquence.
 - LubeLogger construit ses liens à partir de la requête, et ce module ne définit aucune variable d'URL publique pour lui, donc un changement d'hôte ne nécessite rien du côté de LubeLogger. Les sessions sont délimitées par un cookie lié à l'hôte, vous devez donc vous reconnecter sur un nouvel hôte.
 - Utilisez la forme **avec tirets** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec points résout également l'adresse mais n'a pas de certificat.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_custom_domain = true
@@ -1607,14 +1607,14 @@ Si vous avez renommé l'IP statique, le retour arrière (rollback) réadresse à
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer IAP sur le backend de la passerelle · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Temps :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[Configuration externe requise]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la passerelle active (la valeur par défaut du socle, `enable_custom_domain = true`) ; `enable_cdn = false`. Vous pouvez lire ce lab sans la configuration externe — les gardes au moment du plan (plan-time guards) s'activent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1624,13 +1624,13 @@ Si vous avez renommé l'IP statique, le retour arrière (rollback) réadresse à
 | `iap_oauth_client_id` | `""` | Oui | ID client OAuth pour IAP. Requis lorsque enable_iap est à true. |
 | `iap_oauth_client_secret` | `""` | Oui | Secret du client OAuth pour IAP. Requis lorsque enable_iap est à true. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** (APIs et services → Écran de consentement OAuth) : configurez-le (type *Internal* (Interne) si votre projet se trouve dans une organisation, sinon *External* (Externe)), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID** (APIs et services → Identifiants → Créer des identifiants → ID client OAuth), type **Web application** (Application Web). Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisé `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en remplaçant par le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (the default)
@@ -1644,7 +1644,7 @@ iap_oauth_client_secret = "<client-secret>"
 
 `iap_support_email` est déclaré sur ce module (annexe) mais n'est pas transmis, il est donc omis ici. Essayez d'abord **sans** l'identifiant/secret client : le plan échoue avec l'erreur *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — et une vérification associée refuse une liste d'autorisations vide. Renseignez-les ensuite et faites une **Mise à jour (Update)**. ~5–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 ```bash
 kubectl get gcpbackendpolicy "$PREFIX-backend-policy" -n "$NS" -o jsonpath='{.spec.default.iap}{"\n"}'   # enabled: true, clientID ...
@@ -1656,18 +1656,18 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/Login` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous arrivez sur la propre page de connexion de LubeLogger — IAP est une deuxième barrière, et non un remplacement des comptes LubeLogger. Un utilisateur ne figurant pas sur la liste voit une page d'accès refusé d'IAP. *Les gardes au moment du plan ont été vérifiés sur `App_GKE` (Groupe 20) et la redirection 302 vers la connexion Google sur `Odoo_GKE` (Groupe 20) ; non réexécuté sur LubeLogger.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Essayez `enable_cdn = true` avec l'IAP activée : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."* (Cloud CDN et IAP ne peuvent pas être activés ensemble.)
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - L'IAP protège uniquement le chemin de la **Gateway**. Lorsque la Gateway est activée, un service `LoadBalancer` est créé en tant que `ClusterIP`, il n'y a donc pas de seconde adresse (voir le lab 19 *Pour aller plus loin*) ; `service_type = "NodePort"` n'est pas converti et ne se trouve pas derrière l'IAP — ne les combinez pas.
 - Le rôle d'accès IAP est accordé au niveau du **projet**, il donne donc également accès aux autres applications protégées par IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée lors du plan plutôt que de bloquer tout le monde.
 - La propre API de LubeLogger et tous les liens partagés se trouvent également derrière IAP ; les appelants sans identité Google figurant sur la liste se voient refuser l'accès.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_iap              = false
@@ -1680,14 +1680,14 @@ iap_oauth_client_secret = ""
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément ce que fait `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor sur la Gateway déjà présente dans le socle · trouver la politique associée au service backend de la Gateway · voir les sondes d'attaque SQLi/XSS passer de 200 à 403 · activer le CDN hors bande.
 **Temps :** 35 min (propagation des règles ~5–10 min) · **Coût :** une politique Cloud Armor (frais mensuels + par règle) et l'équilibreur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1696,7 +1696,7 @@ iap_oauth_client_secret = ""
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre `<SERVICE>-waf-policy` ; lorsque Armor est désactivé, aucune politique n'est associée. |
 | `enable_cdn` | `false` | Oui | Activer Cloud CDN via GCPBackendPolicy (ex. : false). |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1704,11 +1704,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Mise à jour** (avertissement : `enable_cloud_armor` ne peut pas être modifié sans redéployer). La politique est créée et associée au backend de la Gateway existant ; l'adresse ne change pas. ~10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1741,12 +1741,12 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/Login"; done | sort | uniq -c`) — une fois que la règle basée sur le taux se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de politique — seule la politique propre du module est toujours associée.
@@ -1754,7 +1754,7 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 - La mise en cache CDN en amont de LubeLogger peut servir la réponse d'un utilisateur à un autre si une réponse peut être mise en cache ; laissez le CDN désactivé à moins d'avoir vérifié les en-têtes de cache.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de Gateway de GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-19}
+#### Rétablir {#revert-19}
 
 ```hcl
 enable_cloud_armor = false
@@ -1766,14 +1766,14 @@ La politique est dissociée et supprimée. La Gateway reste, car `enable_custom_
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Temps :** 15 min · **Coût :** volume de Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, le déployeur a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1783,7 +1783,7 @@ La politique est dissociée et supprimée. La Gateway reste, car `enable_custom_
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Activer les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1794,11 +1794,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1813,17 +1813,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme signalent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et les violations en mode simulation (dry-run) sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Dans **IAM et administration → Journaux d'audit**, consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violations avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les configurations d'audit sont **à l'échelle du projet** : elles affectent la journalisation (et le coût) pour chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-20}
+#### Rétablir {#revert-20}
 
 ```hcl
 enable_audit_logging = false
@@ -1970,7 +1970,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 - **Suppression (Tear-down).** La suppression du déploiement supprime l'espace de noms — et le disque `/App/data` avec
   lui — ainsi que les compartiments (`force_destroy`). Faites d'abord un snapshot du disque si vous souhaitez conserver quelque chose.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

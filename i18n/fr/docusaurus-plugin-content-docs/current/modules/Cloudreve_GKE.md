@@ -71,7 +71,7 @@ GKE Autopilot maintient au moins un pod en cours d'exécution, de sorte qu'il ne
 - **Conservez vos données au préalable.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement et sont supprimées avec lui ; copiez donc la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pour une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour sa propre utilisation. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -80,7 +80,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics Google Cloud issus de l'API Cloud Billing Catalog ; frais propres de RAD et estimations des crédits journaliers issus de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle indique concernant les objets Cloud Storage sans suppression douce. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Cloudreve s'exécute sous la forme d'un unique binaire Go servant à la fois l'interface utilisateur web et l'API de stockage de fichiers. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -113,7 +113,7 @@ Cloudreve s'exécute sous la forme d'un unique binaire Go servant à la fois l'i
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region $REGION --project $PROJECT` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms (namespace) et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Cloudreve workload {#a-gke-autopilot--the-cloudreve-workload}
+### A. GKE Autopilot — la charge de travail Cloudreve {#a-gke-autopilot--the-cloudreve-workload}
 
 Les pods Cloudreve sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par le pod. `stateful_pvc_enabled = true` étant configuré par défaut, la charge de travail est un `StatefulSet` doté d'une identité de pod unique et stable ainsi que d'un PVC bloc par pod, et non un `Deployment`.
 
@@ -167,7 +167,7 @@ Reportez-vous à [App_GKE](App_GKE.md) pour connaître les options CMEK et le pi
 
 Reportez-vous à [App_GKE](App_GKE.md) pour l'intégration de Secret Store CSI et les mécanismes de rotation (la rotation n'a aucun effet ici puisqu'aucun secret de service n'existe).
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail utilise `enable_custom_domain = true` avec `reserve_static_ip = true` (Kubernetes Gateway API avec un certificat géré par Google). Pendant que la Gateway est active, le Service sous-jacent est `ClusterIP` : la Gateway constitue le point d'entrée externe.
 
@@ -180,7 +180,7 @@ Par défaut, la charge de travail utilise `enable_custom_domain = true` avec `re
 
 Reportez-vous à [App_GKE](App_GKE.md) pour les détails concernant les domaines personnalisés, Cloud CDN et l'adresse IP statique.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; les métriques GKE sont acheminées vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des règles d'alerte facultatifs sont disponibles (`uptime_check_config.enabled` définit `false`).
 
@@ -193,7 +193,7 @@ La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; 
 
 ---
 
-## 3. Cloudreve Application Behaviour {#3-cloudreve-application-behaviour}
+## 3. Comportement de l'application Cloudreve {#3-cloudreve-application-behaviour}
 
 - **Aucun job d'initialisation de base de données.** `Cloudreve_Common` n'injecte pas de job `db-init`/`db-create` par défaut — Cloudreve ne possède aucune base de données SQL à provisionner. `initialization_jobs` exécute uniquement les jobs que vous fournissez explicitement.
 - **Auto-configuration au premier démarrage, mot de passe administrateur dans les logs.** Au premier démarrage, Cloudreve crée son schéma SQLite sur le volume monté et génère le compte administrateur initial, en écrivant le mot de passe généré dans les logs du conteneur. Il n'y a pas d'étape de migration séparée ni de secret Secret Manager à récupérer — capturez-le avec `kubectl logs` avant que le tampon de log ne pivote, puis modifiez-le via l'interface web.
@@ -213,11 +213,11 @@ La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; 
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement de la même manière qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Cloudreve sont répertoriés ; chaque autre entrée est héritée de [App_GKE](App_GKE.md) avec son comportement et ses valeurs par défaut standards.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -225,7 +225,7 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 | `application_version` | `latest` | Tag d'image `cloudreve/cloudreve` ; `latest` est épinglé à `3.8.3` au moment du build via l'ARG de build `CLOUDREVE_VERSION`. |
 | `description` | `Cloudreve — self-hosted cloud storage / file-sharing system` | Remplit la description de la charge de travail GKE. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -236,7 +236,7 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 | `enable_cloudsql_volume` | `false` | Cloudreve ne possède pas de base de données Cloud SQL. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image construite dans Artifact Registry. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -244,7 +244,7 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 | `workload_type` | `null` → `StatefulSet` | Se résout automatiquement car `stateful_pvc_enabled = true`. |
 | `session_affinity` | `None` | Aucun routage persistant (sticky routing) configuré par défaut. |
 
-### Group 7 — StatefulSet Configuration {#group-7--statefulset-configuration}
+### Groupe 7 — Configuration du StatefulSet {#group-7--statefulset-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -254,39 +254,39 @@ Les variables sont regroupées exactement de la même manière qu'elles apparais
 | `stateful_pvc_storage_class` | `standard-rwo` | Balanced PD basé sur SSD ; passez à `rad-hdd-rwo` (HDD) si le quota strict `SSD_TOTAL_GB` constitue une contrainte (voir [App_GKE](App_GKE.md)). |
 | `stateful_fs_group` | `3000` | Correspond à la convention `fsGroup` du chart Helm de Cloudreve (le conteneur s'exécute en tant qu'UID 1000/GID 2000) afin que le PVC dispose des droits d'écriture pour le groupe. |
 
-### Group 9 — Reliability {#group-9--reliability}
+### Groupe 9 — Fiabilité {#group-9--reliability}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_pod_disruption_budget` | `true` | Activé par défaut (chose inhabituelle parmi les modules d'application) pour protéger l'unique pod stateful. |
 | `pdb_min_available` | `"1"` | Exige que l'unique pod reste disponible lors de perturbations volontaires. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `GET /`, `initial_delay=15s`, `failure_threshold=10` | Aucun point de terminaison de santé dédié — Cloudreve sert `/` une fois prêt. |
 | `liveness_probe` | HTTP `GET /`, `initial_delay=30s`, `period=30s` | Même point de terminaison que la sonde de démarrage. |
 
-### Group 14 — Cloud Storage {#group-14--cloud-storage}
+### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `gcs_volumes` | `[]` | Le bucket auto-créé `storage` n'est monté sur `/cloudreve` que lorsque `stateful_pvc_enabled = false` ; sinon, il existe et reste inutilisé à moins d'être monté sur un chemin différent ici. |
 
-### Group 15 — Redis {#group-15--redis}
+### Groupe 15 — Redis {#group-15--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_redis` | `true` (valeur par défaut d'App_GKE) mais **remplacé par `false`** dans `main.tf` | Cloudreve n'utilise pas Redis ; la variable n'a aucun effet quel que soit son paramètre. |
 
-### Group 16 — Database Configuration {#group-16--database-configuration}
+### Groupe 16 — Configuration de la base de données {#group-16--database-configuration}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `NONE` | Fixé par `Cloudreve_Common` — Cloudreve ne possède pas de base de données SQL ; toutes les autres variables `database_*`/`db_*`/`sql_*` sont transmises uniquement pour des raisons de compatibilité d'interface du socle et n'ont aucun effet. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -298,7 +298,7 @@ Tous les autres entrées suivent le comportement standard d'[App_GKE](App_GKE.md
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -327,7 +327,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 **L'adresse dans les liens de partage.** Cloudreve démarre avec `http://localhost` comme adresse propre. À chaque démarrage, le module remplace cette première valeur par l'adresse réelle du site (`GKE_SERVICE_URL`), de sorte que les liens de partage s'ouvrent correctement pour les personnes qui les reçoivent. Une adresse que vous enregistrez vous-même sous **Site URL** sur la page d'administration n'est jamais modifiée. Si vous utilisez votre propre domaine, configurez-le directement là-bas. Pour utiliser une autre adresse dès le départ, définissez `CLOUDREVE_SITE_URL` dans `environment_variables`.
 
@@ -352,7 +352,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 Pour le comportement du socle mentionné tout au long de ce document — IAM et Workload Identity, autoscaling, ingress et certificats, CI/CD, Cloud Armor, IAP, Binary Authorization, VPC-SC, sauvegardes et mise en miroir d'images —, reportez-vous à **[App_GKE](App_GKE.md)**. La configuration de l'application spécifique à Cloudreve partagée avec la variante Cloud Run est décrite dans le module `Cloudreve_Common` (`modules/Cloudreve_Common`) ; un guide `Cloudreve_Common.md` dédié n'existe pas encore dans cet ensemble de documentation.
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Cloudreve sur GKE Autopilot](../labs/Cloudreve_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Cloudreve sur Google Cloud Run](Cloudreve_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

@@ -80,7 +80,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET` et `SQL_INSTANCE`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update with advanced mode.** Sur la page **Deployments** (déploiements), ouvrez votre déploiement, cliquez sur **Update** (mettre à jour), cochez **Enable advanced mode** (activer le mode avancé) pour afficher tous les groupes, modifiez les entrées selon les noms du lab, puis validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des logs en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms des champs correspondent aux noms des variables.
 - **Update-safe vs not.** Les champs signalés comme sécurisés pour la mise à jour (colonne **Update-safe** dans le tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** génère un avertissement indiquant que le changement risque de détruire ou de remplacer des ressources (par exemple un compartiment, le mot de passe de la base de données ou l'équilibreur de charge). Lisez l'*Étape 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** (imposer la sécurité des mises à jour) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant qu'elle n'est pas désactivée.
@@ -91,7 +91,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET` et `SQL_INSTANCE`.
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Fider (Cloud Run)** dans la liste des **Platform Modules** (modules de plateforme), et choisissez **Configuration Form** (formulaire de configuration) sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Conversational Assistant** (assistant conversationnel) si vous disposez de crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module** (déployer le module). Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** (confirmation du déploiement) et cliquez sur **Submit** (soumettre) (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec des logs en temps réel.
 
@@ -135,7 +135,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **Non** | Identifiant de locataire (tenant) utilisé pour le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la contrainte de GCP sur la longueur des ID de comptes de service (30 caractères). |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Fider est actif :
 
@@ -214,16 +214,16 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter Fider avec son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs destinataires et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle basée sur IAM Deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -233,7 +233,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une règle IAM Deny permet uniquement à son propre compte de service et aux administrateurs de la barrière (fence_administrators) d'y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet à ces éléments. Nécessite dedicated_service_account_id. Le déployeur a besoin des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes pouvant toujours accéder aux ressources protégées de cette application lorsque fence_enabled est activé : la personne qui le déploie et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -243,11 +243,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois règles d'alerte, à des modifications d'étiquettes sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -273,20 +273,20 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/_health"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets des applications du tenant ; le compte dédié est limité aux secrets de cette application, de sorte qu'il ne peut pas lire les identifiants d'une autre application.
 - Lisez la règle IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan sonde d'abord les permissions de l'identité qui effectue le déploiement ; si `iam.denyAdmin` ou `tagAdmin` est manquant, **l'exécution du plan échoue** avec un message indiquant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` liée aux ressources de l'application et une règle de refus (deny policy) qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte tous les jobs ainsi que le service ; effectuez cette opération lors d'une période calme. Le vider remet Fider sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors d'un destroy** (le compte est propre à l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` constituent de véritables attributions IAM sur le projet, et pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -302,14 +302,14 @@ Le retour arrière du compte crée une nouvelle révision s'exécutant avec le c
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre la montée en version d'une image jusqu'à une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -319,7 +319,7 @@ Le retour arrière du compte crée une nouvelle révision s'exécutant avec le c
 | `application_version` | `"latest"` | Oui | Version de Fider à exécuter, sous forme de tag exact de son image. 'latest' désigne la version testée 'v0.42.0', afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que 'stable' suit chaque nouvelle version sans test préalable et n'est pas recommandé. |
 | `admin_email` | `"admin@example.com"` | **Non** | Adresse e-mail de l'administrateur du site. Fider n'utilise pas de mots de passe : les utilisateurs se connectent via un lien envoyé par e-mail. Sur un site qui ne compte aucun utilisateur, le module crée cet administrateur ainsi qu'un premier lien de connexion (Secret Manager, sortie admin_sign_in_link_secret : ajoutez sa valeur à l'adresse du site ; il fonctionne une seule fois, dans un délai de sept jours). Toute connexion ultérieure nécessite un serveur de messagerie. (ex. : 'vous@example.com') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Fider (lab)"                       # free text, safe to change any time
@@ -329,11 +329,11 @@ application_version = "<fider-tag>"                       # an exact tag publish
 
 **Ce que font ces paramètres dans ce module.** `application_version` est transmis au build de l'image en tant qu'argument `FIDER_VERSION`, il sélectionne donc la version de Fider ; `latest` est associé à la version testée `v0.42.0`. Choisissez un tag de version exact existant sur Docker Hub (le tag mobile `stable` existe également mais n'est pas recommandé) ; un tag manquant entraîne l'échec de l'étape Cloud Build. `description` devient la description du service Cloud Run. `display_name` est uniquement transmis au titre du tableau de bord Cloud Monitoring (`<display_name> - Cloud Run Dashboard (…)`), et ce tableau de bord n'existe qu'une fois la surveillance configurée (destinataires d'alertes, règles d'alerte ou test de disponibilité — Labs 2 et 14). Les paramètres `application_display_name` et `application_description` du socle correspondent ici au groupe 0 et ne sont pas transmis.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version exécute Cloud Build (~3 à 5 min) et crée une nouvelle révision ; son démarrage exécute `./fider migrate` avant d'accepter le trafic. Rien n'est détruit. **Ne revenez pas à une version plus ancienne** que celle déjà en cours d'exécution : les migrations de Fider ne vont que de l'avant.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -358,17 +358,17 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 
 Connectez-vous à nouveau : votre site, vos publications et vos votes sont toujours présents, car ils résident dans Cloud SQL et non dans la révision.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et relancez un apply : le build utilise la version testée `v0.42.0`, et l'image dans Artifact Registry est étiquetée `v0.42.0`, de sorte que le tag vous indique ce qui s'exécute. Le **digest** de l'image de la révision le confirme (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Relancez un apply avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction (rebuild) nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire ne prévient pas. Tous deux sont intégrés dans chaque nom de ressource ; une modification crée un service, une base de données, des buckets et des secrets flambant neufs, tout en rendant les anciens orphelins ou en les détruisant.
 - `application_name` plus `tenant_id` doivent respecter la limite de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `display_name = "Fider"` et `description = "Fider - Open-source feedback & feature-voting board"`. Laissez `application_version` sur la version que vous avez choisie ; revenir à `latest` (c'est-à-dire `v0.42.0`) n'est sûr que si `v0.42.0` n'est pas plus ancien que cette dernière.
 
@@ -377,14 +377,14 @@ Restaurez `display_name = "Fider"` et `description = "Fider - Open-source feedba
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement Fider, éliminer les démarrages à froid (cold starts) et déployer en toute sécurité avec un découpage du trafic.
 
 **Vous allez :** ajuster la taille du CPU et de la mémoire · maintenir une instance active · plafonner le nombre d'instances · étiqueter et répartir le trafic entre les révisions · voir quels champs de runtime sont modifiables à chaud.
 **Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` maintient une instance active 24h/24 ; avec un CPU basé sur les requêtes, vous payez un tarif d'inactivité réduit pour celle-ci, et le tarif complet avec un CPU toujours alloué · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable à chaud | Ce qu'elle fait |
 |---|---|---|---|
@@ -408,7 +408,7 @@ Restaurez `display_name = "Fider"` et `description = "Fider - Open-source feedba
 | `container_protocol` | `"http1"` | Oui | Version du protocole HTTP utilisée par le service Cloud Run. (par ex. 'http1' ou 'h2c') |
 | `cloudsql_volume_mount_path` | `"/cloudsql"` | Oui | Chemin du système de fichiers pour la socket Unix du proxy d'authentification Cloud SQL. (par ex. '/cloudsql') |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "1000m"   # 1 vCPU: Fider is a single Go binary
@@ -421,11 +421,11 @@ service_labels       = { tier = "feedback" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place (in-place) du service et à **une nouvelle révision**. Comptez environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -440,7 +440,7 @@ Résultat attendu : `cpu: 1000m` (ou `'1'`), `memory: 2Gi`, `minScale: '1'`, `ma
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/_health"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Répartition du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente, avec un tag stable pour chacune :
 
@@ -459,14 +459,14 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/_health"
 - **Quand activer le CPU toujours alloué.** Fider envoie ses e-mails et webhooks depuis une file d'attente interne au conteneur et exécute de petites tâches de nettoyage planifiées. Avec un CPU basé sur les requêtes, ceux-ci s'interrompent entre les appels, ce qui peut retarder un e-mail de notification ou le perdre si le conteneur s'arrête avant. Pour que le travail soit fait à l'heure, configurez `cpu_always_allocated = true` avec `min_instance_count = 1` ; cela facture le conteneur 24h/24.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation lors de la phase de plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` doit rester supérieur ou égal à 512Mi (la limite minimale de Cloud Run en gen2). La description du module indique que Fider a besoin de 2 Gio et utilise 4 Gio par défaut ; aucune de ces valeurs n'ayant été mesurée précisément, surveillez l'utilisation de la mémoire (Tâche 4) après le redimensionnement.
 - `container_port` doit rester fixé à 3000. Cloud Run y injecte `PORT=3000` et le point d'entrée transmet cette information à Fider ; n'ajoutez pas de variable d'environnement `PORT` (Cloud Run la rejeterait).
 - `min_instance_count = 1` est ce qui rend possible le test de disponibilité du Lab 14.
 - L'utilisation de plusieurs instances ne pose aucun problème pour Fider : elles ne partagent rien d'autre que PostgreSQL, et `JWT_SECRET` est identique sur chaque instance. Par conséquent, une session signée par l'une est valide sur une autre. Fider n'utilise pas Redis.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -487,14 +487,14 @@ La rétrogradation (revert) crée une révision supplémentaire et stoppe la fac
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Fider et exiger une connexion Google avant d'afficher l'application.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 spécifique · choisir un mode d'egress · lire (ou appliquer) IAP et observer les garde-fous lors du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé depuis la console Cloud (APIs & Services → Écran de consentement OAuth) — gcloud ne peut plus en créer un sur les nouveaux projets. Une marque ne peut plus être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Modifiable à chaud | Ce qu'elle fait |
 |---|---|---|---|
@@ -504,7 +504,7 @@ La rétrogradation (revert) crée une révision supplémentaire et stoppe la fac
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs autorisés à accéder via IAP. (par ex. ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés à accéder via IAP. (par ex. ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -513,11 +513,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement sur la base de données ou le stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -530,7 +530,7 @@ curl -s "$SERVICE_URL/_health" | grep -o "<title>[^<]*</title>"
 
 Rédéfinissez ensuite `ingress_settings = "all"` et confirmez que `/_health` renvoie un code 200.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -544,13 +544,13 @@ Rédéfinissez ensuite `ingress_settings = "all"` et confirmez que `/_health` re
 - **Garde-fous, sans marque OAuth :** définissez `enable_iap = true` sans aucun utilisateur, ou dans un projet dépourvu d'écran de consentement. Le plan échoue avant toute modification. C'est un comportement voulu : activer IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur ne laisserait Fider accessible par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Fider (SMTP une fois configuré, fournisseurs de connexion OAuth) via Cloud NAT. Vérifiez que le service renvoie toujours un code 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; page `Error 404 (Not Found)!!1` de Google = autorisation d'invoker manquante ; propre page 404 de Fider = chemin incorrect.
 - IAP et Cloud CDN s'excluent mutuellement — ne combinez pas IAP avec `enable_cdn` du Lab 10.
 - IAP ajoute une authentification Google en amont de Fider ; la propre page de connexion de Fider continue de s'appliquer en aval.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -567,14 +567,14 @@ Désactiver IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre des configurations et des identifiants à Fider en toute sécurité, et voir le module empêcher que des valeurs ressemblant à des identifiants n'apparaissent en clair.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · voir une variable portant un nom d'identifiant être convertie automatiquement en secret.
 **Temps :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -585,7 +585,7 @@ Désactiver IAP rétablit la liaison d'invoker public.
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer (par ex. 30). |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation des secrets dans Secret Manager (par ex. '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qu'exigent les projets gérés par RAD) :
 
@@ -605,12 +605,12 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à un nouveau secret (pour `SMTP_PASSWORD`), à des attributions IAM sur les secrets et à une nouvelle révision.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -622,19 +622,19 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE
 
 Attendu : `TZ` et `FIDER_LAB_MARKER` contiennent des lignes `value:` en clair ; `FIDER_LAB_SECRET` et `SMTP_PASSWORD` contiennent des blocs `secretKeyRef` (pas de texte en clair) ; un secret nommé `secret-$SERVICE-env-smtp-password-...` existe.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et réexécutez apply : `SMTP_PASSWORD` s'affiche désormais en clair pour toute personne ayant un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
 - Référencez un secret qui n'existe pas : le plan affiche un avertissement le mentionnant (il ne s'arrête pas en échec), et la révision échoue ensuite au démarrage car le secret ne peut pas être résolu.
 - **Courrier sortant.** Fider lit ses paramètres de messagerie dans l'environnement. Remplacez les espaces réservés par votre serveur dans `environment_variables` (`EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_NOREPLY`, ainsi que le nom d'utilisateur et les paramètres TLS documentés par votre version de Fider) et placez le mot de passe dans `secret_environment_variables`. Définissez également explicitement `EMAIL_NOEMAIL = "false"` : le point d'entrée lui attribue par défaut `true`. Vos valeurs l'emportent sur celles du module car `environment_variables` est fusionné en dernier. Aucun envoi réel de courrier n'a été testé dans les tests enregistrés.
   Fider en a besoin : chaque connexion après la première connexion de l'administrateur utilise un lien envoyé par e-mail.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus au démarrage d'une instance. L'ajout d'une nouvelle version d'un secret référencé n'est pris en compte par Fider qu'à la révision suivante ou au redémarrage de l'instance.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec une réplication automatique (globale) est refusé par la politique de localisation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -650,14 +650,14 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete fider-
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** programmer des sauvegardes de base de données, en effectuer une à la demande et restaurer un dump dans la base de données.
 
 **Vous allez :** modifier le calendrier et la durée de rétention des sauvegardes · exécuter une sauvegarde à la demande et trouver le fichier · apprendre quel fichier lit une restauration.
 **Temps :** 20 à 30 min · **Coût :** faible (stockage dans un bucket) · **Prérequis / configuration externe :** aucun. Une restauration nécessite un dump vous appartenant et placé dans `gs://gcs-$SERVICE-backups/` ; Fider ne fournit aucun exemple de dump.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -668,7 +668,7 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete fider-
 | `backup_file` | `"backup.sql"` | **Non** | Nom du fichier de sauvegarde à importer. Pour la source GCS, indiquez le nom du fichier dans le bucket de sauvegardes (par ex. 'backup.sql'). Pour la source Google Drive, indiquez l'ID du fichier. Utilisé uniquement lorsque enable_backup_import est à true. |
 | `backup_format` | `"sql"` | Oui | Format du fichier de sauvegarde (par ex. 'sql', 'gz'). |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
@@ -677,11 +677,11 @@ backup_retention_days = 21
 
 **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant des données, l'importation s'arrête et ne modifie rien. Effectuez donc un second déploiement avec un autre `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom du fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`. Les images importées de Fider se trouvent également dans la base de données.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min). Une mise à jour de restauration ultérieure exécute le job d'importation ; l'apply échoue de manière explicite si l'importation se termine par un code de retour non nul.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -697,18 +697,18 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous au nouveau calendrier, à une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : lors de sa prochaine exécution, il supprime les archives dans `backups/` plus anciennes que cette durée et conserve les trois plus récentes) ainsi qu'à un nouveau fichier de dump dans le bucket de sauvegardes. Comme Fider stocke les images importées sous forme de blobs dans PostgreSQL, le dump contient tout : paramètres du site, utilisateurs, publications, votes et pièces jointes.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclenchez le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - Restaurez l'un de vos propres exports : transférez-le dans le bucket de sauvegardes, définissez `backup_file` sur son nom et activez l'importation comme décrit ci-dessus.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez à nouveau la mise à jour.
 - `backup_file` est un nom de fichier, pas un URI. Un nom incorrect fait échouer le job d'importation, et l'apply avec lui.
 - Une importation qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données et le secret ont divergé (voir le Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -723,14 +723,14 @@ Si vous avez effectué une restauration, définissez `enable_backup_import = fal
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ses effets, et comprendre (ou exécuter) le pipeline de build et de promotion Cloud Deploy piloté par GitHub.
 
 **Vous allez :** activer Binary Authorization et récupérer le paramètre depuis le service et ses équivalents · observer une règle de contrôle au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release de dev vers staging, puis prod.
 **Temps :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -743,7 +743,7 @@ Si vous avez effectué une restauration, définissez `enable_backup_import = fal
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des environnements de promotion pour le pipeline Cloud Deploy. Supprimer un environnement de la liste supprime la base de données et les buckets de cet environnement. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique s'applique à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -762,11 +762,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas update-safe : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le trigger (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -790,31 +790,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un trigger dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Règle de contrôle (Guard rail).** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : l'opération échoue lors du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : avec le trigger opérationnel, définissez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'environnement `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, toutes les images s'exécutent. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque environnement possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à l'instar du chemin direct.
 - Le token GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le trigger et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** placer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le propre bucket `gcs-$SERVICE-data` du module, que Fider n'utilise pas.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -823,7 +823,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin au sein du bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL personnalisés en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Placez deux scripts dont le second dépend du premier, de sorte qu'un mauvais ordre entraîne un échec explicite :
 
@@ -840,11 +840,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -857,21 +857,21 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à voir `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour observer quelles instructions requièrent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait silencieusement rien du tout).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` situé sous le préfixe s'exécute lors de chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec des privilèges étendus à l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; appliquez. Supprimez les fichiers placés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données ; Fider l'ignore.
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Fider derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'applications web (WAF),
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -883,7 +883,7 @@ le CDN.
 de transfert mondiale, une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis /
 configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous gérez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -895,7 +895,7 @@ configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécess
 | `delete_untagged_images` | `true` | Yes | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry. REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé en mode intégré (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à 30 selon Services_GCP. |
 | `image_retention_days` | `30` | Yes | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. (ex. : 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé en mode intégré (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet ici — vérifié en direct : définir 7 jours a laissé la politique du dépôt à 30 selon Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -904,13 +904,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Prévoyez environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale,
 certificat, proxy HTTPS, règles de transfert) et une modification du trafic entrant sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite passer à l'état `ACTIVE`, ce qui peut prendre 15 à 60 minutes de plus.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -937,7 +937,7 @@ Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` vaut `
 incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur le débit, et les deux
 URL de test renvoient **403**.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `feedback.<your-domain>` pointant vers `LB_IP`, puis configurez
   `application_domains = ["feedback.<your-domain>"]`. Surveillez le certificat à l'aide de
@@ -948,7 +948,7 @@ URL de test renvoient **403**.
   de la page pour un chemin d'accès) avec `curl -sI "https://$LB_HOST/<static-path>" | grep -i -E "age|cache"`.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles du WAF mettent environ 5 à 10 minutes à se propager** après l'apply ; les tests peuvent renvoyer 200
   jusqu'à ce que ce soit le cas. Patientez avant de conclure que la politique ne fonctionne pas.
@@ -961,7 +961,7 @@ URL de test renvoient **403**.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -977,7 +977,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un point de montage GCS Fuse et prouver que les messages et les images téléchargées de Fider sont
 > durables sans aucun stockage de fichiers.
@@ -987,7 +987,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1010,7 +1010,7 @@ confirmé : les propres migrations de démarrage de Fider ont créé et aliment�
 (`gcs-$SERVICE-data` et `gcs-$SERVICE-storage`) sont créés mais ne sont pas utilisés par Fider ; ci-dessous, l'un d'eux est
 monté pour illustrer le mécanisme.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1023,11 +1023,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Génère une nouvelle révision avec le volume supplémentaire ; aucun bucket n'est créé ou détruit. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1053,14 +1053,14 @@ des fichiers dans le conteneur, ils survivent donc aux révisions et à la mise 
 test réutilisé, c'est donc l'étape qui le prouve sur votre déploiement. (La **Mise à jour** suivante
 retire à nouveau la variable `LAB_RESTART` ; c'est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Copiez un fichier dans le bucket de stockage (`gcloud storage cp <file> "gs://gcs-$SERVICE-storage/"`) ; une
   nouvelle révision le verra sous `/mnt/gcs-storage` (Fider lui-même ne le verra pas).
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Omettre `storage` de `storage_buckets` ne le supprime pas — la configuration de Fider en a la charge.
 - Supprimer une entrée de `storage_buckets` (y compris la valeur par défaut `data`) supprime ce bucket et
@@ -1070,7 +1070,7 @@ retire à nouveau la variable `LAB_RESTART` ; c'est sans conséquence.)
   Déplacer les blobs de Fider vers le partage nécessiterait `BLOB_STORAGE = "fs"` et `BLOB_STORAGE_FS_PATH`, et
   sur un déploiement existant, cela compromettrait toutes les images déjà présentes dans la base de données — non tenté ici.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data" }]
@@ -1083,14 +1083,14 @@ Cette opération supprime le montage supplémentaire ; les deux buckets sont con
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** voir quels paramètres de base de données sont actifs, comment Fider s'y connecte et faire pivoter automatiquement le mot de passe de la base de données sans interrompre l'application.
 
 **Vous allez :** confirmer quelles variables nomment réellement la base de données · lire la connexion construite par le point d'entrée · activer la rotation automatique du mot de passe et l'exécuter de bout en bout.
 **Temps :** 30 à 40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1111,18 +1111,18 @@ Cette opération supprime le montage supplémentaire ; les deux buckets sont con
 - Fider lit un paramètre `DATABASE_URL` unique, que le point d'entrée compose au démarrage à partir de `DB_HOST` (le répertoire des sockets), `DB_USER`, `DB_NAME` et `DB_PASSWORD`. Les alias `db_*_env_var_name` ne se trouvent pas
   dans ce formulaire et Fider ne les lirait pas.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute le job de rotation, le service de répartition (dispatcher), le déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1156,18 +1156,18 @@ la base de données avant de traiter les requêtes. Ainsi, le fait que `/_health
 
 La rotation s'exécute également selon son propre calendrier : `gcloud eventarc triggers list --project="$PROJECT" --location="$REGION" --filter="name~$SERVICE"`.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `db_name = "labdb"` et appliquez : aucune base de données `labdb` n'apparaît (`gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT"`) et `DB_NAME` reste inchangé.
 - `database_type = "NONE"` avec `enable_cloudsql_volume` toujours défini sur `true` fait échouer le plan — lisez le message et n'allez pas plus loin : Fider ne peut pas fonctionner sans PostgreSQL.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt les connexions s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données contient toujours l'ancien mot de passe. Pour récupérer, réexécutez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - **Ne modifiez pas `database_type`.** Fider ne prend en charge que PostgreSQL, et tout ce qu'il stocke, y compris les images importées, se trouve dans cette base de données.
 - Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à la nouvelle tentative sans SSL de psql, et non à un défaut TLS — corrigez les identifiants.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Définissez `enable_auto_password_rotation = false` et `db_name = "fider"`, puis appliquez. Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
@@ -1176,7 +1176,7 @@ Définissez `enable_auto_password_rotation = false` et `db_name = "fider"`, puis
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs uniques et récurrents autour de Fider sans perdre le job `db-init` essentiel du module.
 
@@ -1184,14 +1184,14 @@ Définissez `enable_auto_password_rotation = false` et `db_name = "fider"`, puis
 vérifie l'URL de santé (health) de Fider · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `initialization_jobs` | `[]` | Oui | Liste des jobs Cloud Run exécutés pendant le déploiement pour initialiser Fider. |
 | `cron_jobs` | `[]` | Oui | Liste des tâches planifiées récurrentes pour la maintenance de Fider. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1214,12 +1214,12 @@ cron_jobs = [{
 socle et la configuration de Fider fournissent tous deux les identifiants de la base de données (`DB_PASSWORD`,
 `ROOT_PASSWORD`, `DB_HOST` et le reste) à chaque job.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-health-ping` ainsi que le déclencheur du planificateur (scheduler), et exécute la
 chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `Odoo_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1242,12 +1242,12 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-health-ping\"" --projec
 Attendu : chaque job d'initialisation a réussi dans l'ordre de la chaîne (`lab-marker` se termine après `db-init`), le
 planificateur est `ENABLED` avec votre expression cron, et l'exécution manuelle journalise la réponse de santé de Fider.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et réappliquez : le job du planificateur devient `PAUSED`.
 - Ajoutez `secret_env_vars` à un job pour lui transmettre un secret, comme le fait `db-init`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs que vous répertoriez dans `initialization_jobs` s'exécutent **en même temps** que les éléments intégrés `db-init` et `fider-first-admin`. Un job portant le même nom **remplace** le job intégré, il doit donc effectuer le même travail.
 - Le schéma n'est pas créé par un job : le point d'entrée du service exécute `./fider migrate` à chaque
@@ -1255,7 +1255,7 @@ planificateur est `ENABLED` avec votre expression cron, et l'exécution manuelle
 - Les jobs d'initialisation contournent le point d'entrée du conteneur Fider ; ce sont des conteneurs standard exécutant votre commande.
 - Les jobs Cloud Run nécessitent au moins 1 vCPU / 512 Mio ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1269,14 +1269,14 @@ Le paramètre par défaut `db-init` du module est rétabli ; vos jobs et le déc
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de Fider en fonction de son temps de démarrage, configurer un test de disponibilité (uptime check) qui vous envoie des alertes et ajouter votre propre alerte sur métrique.
 
 **Ce que vous allez faire :** inspecter et ajuster les sondes en direct · créer un test de disponibilité sur `/_health` · ajouter une alerte sur le volume de requêtes.
 **Temps :** 20 min · **Coût :** faible (test de disponibilité ; une instance toujours active est requise — voir ci-dessous) · **Prérequis :** `min_instance_count >= 1` (Lab 4) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez recevoir des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1287,7 +1287,7 @@ Le paramètre par défaut `db-init` du module est rétabli ; vos jobs et le déc
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité Google Cloud Monitoring. |
 | `alert_policies` | `[]` | Oui | Règles d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 min_instance_count  = 1      # Group 4: a scale-to-zero service deliberately gets no uptime check
@@ -1308,11 +1308,11 @@ liveness_probe = {
 
 **Quels paramètres de sonde sont actifs ici.** `startup_probe` et `liveness_probe` sont transmis à la configuration de Fider et deviennent les sondes de la révision ; toutes deux utilisent par défaut HTTP `/_health` sur le port 3000. Le test de disponibilité utilise également `/_health`, le chemin qui répond à `200` sans authentification.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte, et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `Odoo_CloudRun`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1326,18 +1326,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Attendu : la sonde de vivacité affiche `periodSeconds: 60` ; un test de disponibilité `$SERVICE-uptime-check` sur `/_health` ciblant l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 10 est appliqué) ; une règle `$SERVICE-fider-request-volume`. Dans la console, **Monitoring → Uptime checks** indique que le test est réussi depuis plusieurs régions en quelques minutes.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réexécutez l'apply : le test de disponibilité est supprimé. C'est intentionnel — un test ciblant un service à mise à l'échelle à zéro (scale-to-zero) indique soit qu'il est arrêté pendant sa mise en veille, soit qu'il le maintient actif tout en le facturant silencieusement comme toujours actif.
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision — ce qui confirme quels champs sont actifs.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte qu'un test externe échouerait indéfiniment alors que le service est sain.
 - Allouez une marge généreuse au budget de la sonde de démarrage : chaque démarrage exécute `./fider migrate` avant que le serveur n'écoute, et une mise à niveau de version peut ajouter des migrations. La valeur par défaut autorise environ 7 minutes et demie.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1354,14 +1354,14 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module transmet à l'application concernant Redis, et l'impact de la définition d'un mot de passe.
 
 **Ce que vous allez faire :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun. Fider n'utilise pas Redis ; ce lab se contente de lire ce que le module socle injecterait.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1370,7 +1370,7 @@ min_instance_count  = 0      # only if you are not keeping Lab 4's warm instance
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis. (par ex. '6379') |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si aucun n'est requis. La définition d'une valeur MODIFIE également ce que le module socle injecte : tant que ce champ est vide, le module socle injecte REDIS_URL (redis://hôte:port) ; une fois défini, il injecte REDIS_AUTH sous forme de SECRET plutôt que de simple variable d'environnement et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL construite par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true                       # redis_host empty: the shared NFS server's IP is used
@@ -1378,11 +1378,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1400,17 +1400,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Sur la configuration de référence (`enable_redis = false`), il n'y a aucune variable `REDIS_*`. Fider n'en lit aucune dans les deux cas.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a aucun hôte vers lequel basculer.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui lit uniquement `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire l'URL elle-même à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur mais ne le modifient pas. Des valeurs erronées donnent une application incapable de se connecter alors que le déploiement réussit.
 - Fider n'utilise pas Redis, le bon paramètre est donc la valeur par défaut, `enable_redis = false`.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1423,14 +1423,14 @@ Les variables `REDIS_*` disparaissent et le secret d'authentification est suppri
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il en a bien été créé un.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Temps :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1440,7 +1440,7 @@ Les variables `REDIS_*` disparaissent et le secret d'authentification est suppri
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie VPC-SC Access Context Manager. |
 | `enable_audit_logging` | `false` | **Non** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1451,11 +1451,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Update** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1478,16 +1478,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Avec un paramètre `admin_ip_ranges` vide, VPC-SC est ignoré afin d'éviter d'isoler les administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1497,7 +1497,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la révision saine la plus récente) :
@@ -1531,7 +1531,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux :
 
@@ -1554,7 +1554,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour faire face aux modes de défaillance que vous risquez le plus de rencontrer. Il s'agit de
 diagnostics au niveau de la plateforme qui ne changent pas selon la charge de travail déployée à l'intérieur
@@ -1590,7 +1590,7 @@ les spécificités de chaque paramètre.
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône de corbeille (**Delete** (Supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles qui entrent en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (Supprimer)) : cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (RAD « oublie » ainsi le déploiement). Cela supprime tout ce que le module a créé : le service Cloud Run, la base de données et l'utilisateur de l'application, les secrets Secret Manager, les buckets GCS, les jobs Cloud Run et les images Artifact Registry. Les ressources appartenant à **Services_GCP** (le VPC, le cluster Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1609,7 +1609,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### Fider-specific notes for Tasks 3–6 {#fider-specific-notes-for-tasks-36}
+### Notes propres à Fider pour les tâches 3 à 6 {#fider-specific-notes-for-tasks-36}
 
 - **Mises à niveau.** Définissez `application_version` sur une balise `getfider/fider` plus récente (Lab 3) ; la nouvelle révision s'exécute `./fider migrate` avant d'accepter du trafic. Il n'y a pas de job de migration séparé. Exportez d'abord la base de données (Lab 7) — les migrations ne s'effectuent que vers l'avant.
 - **La révision ne devient jamais prête et le journal se termine après `Running database migrations`.** La migration n'a pas pu joindre la base de données ou a échoué. Vérifiez que l'instance est `RUNNABLE`, que la ligne `DATABASE_URL: Cloud SQL Unix socket` indique `/cloudsql/…` et que le job `db-init` a réussi (il accorde au rôle la propriété du schéma `public`, dont les migrations ont besoin).
@@ -1621,7 +1621,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Démantèlement.** La suppression du déploiement supprime la base de données Fider — les publications, votes, utilisateurs et images importées s'y trouvent — ainsi que `JWT_SECRET`. Effectuez d'abord un export (Lab 7) si vous avez besoin du contenu.
 
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 
@@ -1671,7 +1671,7 @@ Ceux-ci ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `mysql_plugins` | voir `[]` | Oui | Liste des plugins MySQL à installer dans la base de données de l'application après l'approvisionnement. Nécessite enable_mysql_plugins = true et un database_type de type MySQL. Plugins courants : 'audit_log', 'validate_password'. |
 | `job_execution_wait_timeout` | voir `900` | Oui | Nombre maximal de secondes pendant lesquelles un déploiement attend qu'un job d'initialisation ou de configuration de base de données se termine avant de s'interrompre. Limite les provisionneurs qui exécutent des jobs via `gcloud run jobs execute --wait`. Définissez cette valeur au moins sur le temps d'attente (timeout) du job multiplié par (max_retries + 1), plus une marge. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

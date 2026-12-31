@@ -77,7 +77,7 @@ export REGION="us-central1"          # the region you deploy into
 
 La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ADMIN_SECRET`, `MASTERKEY_SECRET` et `SQL_INSTANCE`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Update with advanced mode.** Sur la page **Deployments** (Déploiements), ouvrez votre déploiement, cliquez sur **Update** (Mettre à jour), cochez **Enable advanced mode** (Activer le mode avancé) pour afficher tous les groupes, modifiez les champs indiqués par le nom du lab et validez. La mise à jour exécute le même pipeline plan/apply que le premier déploiement, avec des journaux en temps réel. Les extraits HCL de chaque lab indiquent les *valeurs* à saisir dans le formulaire ; les noms de champs correspondent aux noms de variables.
 - **Update-safe vs not.** Les champs signalés comme update-safe (colonne **Update-safe** du tableau des paramètres de chaque lab) peuvent être modifiés sur un déploiement en cours d'exécution. La modification d'un champ **non signalé** génère un avertissement indiquant que le changement peut détruire ou remplacer des ressources, par exemple un bucket, le mot de passe de la base de données ou l'équilibreur de charge. Lisez l'étape *Step 2 — Apply* du lab avant de confirmer. Lorsque l'option **Enforce Update Safe** (Appliquer les règles de mise à jour sécurisée) du déploiement est activée, les champs non signalés sont en lecture seule et le lab ne peut pas être exécuté tant que cette option n'est pas désactivée.
@@ -88,7 +88,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `DB_SECRET`, `ADMIN_SECRET`, `MASTE
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Zitadel (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous fournissez, terminez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -123,7 +123,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant de locataire (tenant) utilisé pour la dénomination des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques en minuscules, sans tirets (par ex. prod, dev, t1) — la limite est fixée par la contrainte de GCP sur la longueur des ID de compte de service (30 caractères max). |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex. 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que ZITADEL est opérationnel et répond sur son propre domaine :
 
@@ -165,16 +165,16 @@ Attendez-vous à trouver le job `db-init` (ainsi que les jobs de base de donnée
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter ZITADEL avec son propre compte de service à moindre privilège dans un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des étiquettes · basculer l'identité d'exécution vers un compte de service dédié · découvrir le fonctionnement de l'option de barrière IAM (IAM-deny fence) et les raisons pour lesquelles elle requiert un accès au niveau de l'**organisation**.
 **Durée :** 20–25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) ; le seul propriétaire (Owner) d'un projet ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -184,7 +184,7 @@ Attendez-vous à trouver le job `db-init` (ainsi que les jobs de base de donnée
 | `fence_enabled` | `false` | **Non** | Isole cette application au sein d'un projet partagé : ses secrets, ses buckets, son service et ses jobs sont étiquetés, et une règle de refus IAM (IAM deny policy) n'autorise que son propre compte de service et les fence_administrators à y accéder, de sorte que le compte partagé du tenant perd son accès à l'échelle du projet. Requiert dedicated_service_account_id. L'acteur du déploiement a besoin des rôles roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **Non** | Adresses e-mail des personnes autorisées à accéder aux ressources isolées de cette application lorsque fence_enabled est actif : quiconque déploie l'application, ainsi que les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -194,11 +194,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles associations IAM et à la création du compte dédié (lors de sa première utilisation), à des canaux de notification ainsi qu'à trois règles d'alerte, à des modifications d'étiquettes sur les ressources existantes, et à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Comptez environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -224,20 +224,20 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/debug/healthz"   # expect
 
 *Vérifié le `Odoo_CloudRun` ; non réexécuté sur Zitadel.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé du tenant : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet pour les secrets de chaque application du tenant ; le compte dédié est limité aux secrets de cette application spécifique, ce qui l'empêche de lire les identifiants d'une autre application.
 - Lisez la règle IAM du secret pour examiner l'attribution par secret :
   `gcloud secrets get-iam-policy "$MASTERKEY_SECRET" --project="$PROJECT"`.
 - **Barrière (visite guidée en lecture seule si vous ne disposez pas des rôles d'organisation).** Avec `fence_enabled = true`, le plan commence par sonder les autorisations de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` fait défaut, **l'exécution échoue au moment de la planification** avec un message indiquant l'autorisation manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé d'étiquette `fence-$SERVICE` associée aux ressources de l'application ainsi qu'une règle de refus bloquant toutes les principales, à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne l'ensemble des jobs et le service ; procédez durant une période creuse. Le fait de vider ce champ ramène ZITADEL vers le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (sa portée est limitée à l'application) ; ce n'est pas le cas du compte partagé du tenant.
 - `support_users` correspond à de véritables attributions IAM sur le projet, et non à de simples destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -250,14 +250,14 @@ Rétablir le compte génère une nouvelle révision s'exécutant sous le compte 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre la répercussion d'une mise à niveau de version jusqu'à l'obtention d'une nouvelle image et d'une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · identifier le nom qui ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -266,7 +266,7 @@ Rétablir le compte génère une nouvelle révision s'exécutant sous le compte 
 | `description` | voir `variables.tf` | Oui | Brève description de la finalité de l'application. (ex. : 'Zitadel IAM sur Cloud Run') |
 | `application_version` | `"latest"` | Oui | Tag de version de Zitadel. À incrémenter pour déclencher la construction d'une nouvelle image et d'une nouvelle révision. (ex. : 'v4.23.2') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Zitadel (lab)"        # monitoring dashboard name
@@ -276,11 +276,11 @@ application_version = "<an exact v4 tag>"    # a ghcr.io/zitadel/zitadel tag; la
 
 **Rôle des champs spécifiques à Zitadel dans ce groupe :** `display_name` atteint la fondation via la configuration de Zitadel et nomme le tableau de bord de surveillance ; `description` est fusionné par le wrapper pour devenir la description du service Cloud Run. Aucun des deux ne modifie les éléments internes de ZITADEL. `application_version` devient le tag de l'image de base du build personnalisé.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** en mode avancé. Une modification de version exécute Cloud Build et crée une nouvelle révision ; les noms sont mis à jour en place. Aucune ressource n'est détruite. Lors du premier démarrage de la nouvelle révision, `start-from-init` exécute les propres étapes de configuration de ZITADEL (migrations de schéma) avant de traiter les requêtes. Pensez à effectuer une sauvegarde au préalable (Lab 7) — le retour arrière (rollback) d'une révision n'annule pas une migration.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -293,21 +293,21 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/debug/healthz"
 
 Vos utilisateurs et projets sont toujours présents : les données se trouvent dans Cloud SQL. *Mise à niveau de version, build personnalisé et nouvelle révision vérifiés sur `App_CloudRun` et `Odoo_CloudRun` ; non réexécutés sur Zitadel.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Conservez `application_version = "latest"` : le build épingle `v4.23.2`, de sorte que `latest` ne dévie pas par rapport aux versions amont. Lisez le condensé (digest) avec `gcloud run revisions describe <rev> --project="$PROJECT" --region="$REGION" --format="value(status.imageDigest)"`.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, bien que le formulaire n'affiche aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; une modification crée un tout nouveau service, une nouvelle base de données, ainsi que de nouveaux buckets et secrets (incluant une **nouvelle clé principale**), tout en abandonnant ou en détruisant les anciens.
 - `application_name` additionné de `tenant_id` doit respecter la limite de 63 caractères pour le nommage — une vérification au moment de la planification rejette les noms trop longs.
 - Consultez les notes de version de ZITADEL avant un saut de version majeure (v2 vers v3 et versions ultérieures modifiant la connexion et les commandes de démarrage) ; le retour à une version antérieure (downgrade) n'est pas pris en charge en amont.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Rétablissez `display_name = "Zitadel"` et la valeur par défaut `description`. Laissez `application_version` sur le tag vers lequel vous avez migré.
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner correctement ZITADEL, comprendre pourquoi il conserve une instance
 > active et toujours allouée, et déployer en toute sécurité avec un découpage du trafic.
@@ -317,7 +317,7 @@ deuxième instance · étiqueter et répartir le trafic entre les révisions · 
 **Durée :** 30 à 40 min · **Coût :** oui — `min_instance_count = 1` avec un CPU toujours alloué facture
 une instance 24h/24 (environ 40 $ de plus par mois pour 1 vCPU) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Modifiable sans ré-apply | Ce qu'elle fait |
 |---|---|---|---|
@@ -341,7 +341,7 @@ une instance 24h/24 (environ 40 $ de plus par mois pour 1 vCPU) · **Prérequis 
 | `container_protocol` | `"http1"` | Oui | Version du protocole HTTP utilisée par le service Cloud Run. (par ex., 'http1' ou 'h2c') |
 | `cloudsql_volume_mount_path` | `"/cloudsql"` | Oui | Chemin du système de fichiers pour le socket Unix Cloud SQL Auth Proxy. (par ex., '/cloudsql') |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -358,11 +358,11 @@ ZITADEL intègre déjà une instance active et toujours allouée : ses projectio
 nettoyages s'exécutent en arrière-plan, et une page de connexion qui nécessite un démarrage à froid pour s'afficher offre une mauvaise
 expérience à toute application qui y redirige. Ce lab modifie le dimensionnement et le plafond.
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et à **une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -378,7 +378,7 @@ elle devrait répondre en moins d'une seconde au lieu de subir un démarrage à 
 time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/debug/healthz"
 ```
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Découpage du trafic / canary.** Listez les révisions, puis envoyez 10 % sur la plus récente et conservez 90 % sur
   la précédente, avec un tag stable pour chacune :
@@ -403,7 +403,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/debug/healthz"
   apparaître dans la console. *Code uniquement* — non mesuré.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `container_port` doit rester à 8080 — ZITADEL y écoute.
 - `container_protocol = "h2c"` transporterait gRPC de bout en bout ; l'option par défaut `http1` dessert la
@@ -413,7 +413,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/debug/healthz"
 - Plusieurs instances ne posent pas de problème : ZITADEL conserve tout son état dans PostgreSQL et chaque instance récupère la
   même clé maîtresse (masterkey) depuis Secret Manager.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -431,7 +431,7 @@ La réversion crée une révision supplémentaire ; l'instance active est mainte
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de ZITADEL, et voir ce qu'une connexion
 > Google en amont d'un fournisseur d'identité vient perturber.
@@ -443,7 +443,7 @@ externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** 
 Console Cloud (APIs et services → Écran de consentement OAuth) — gcloud ne peut plus en créer un sur les nouveaux
 projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Modifiable sans ré-apply | Ce qu'elle fait |
 |---|---|---|---|
@@ -453,7 +453,7 @@ projets. Une marque ne peut pas être supprimée une fois créée.
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs ayant obtenu l'accès via l'IAP. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google ayant obtenu l'accès via l'IAP. (par ex., ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (sans configuration externe) :
 
@@ -462,11 +462,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -478,7 +478,7 @@ curl -s "$SERVICE_URL/debug/healthz" | grep -o "<title>[^<]*</title>"
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/debug/healthz` renvoie 200. *Vérifié sur
 `App_CloudRun` ; non réexécuté sur Zitadel.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -499,7 +499,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/deb
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de ZITADEL (SMTP, fournisseurs
   d'identité externes, actions) via Cloud NAT. Vérifiez que le service répond toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ;
   la page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; une erreur 404 de ZITADEL = chemin
@@ -510,7 +510,7 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/deb
   se fiant au service (relying parties). Utilisez-le uniquement sur une instance de lab, et préférez Cloud Armor (Lab 10) pour restreindre la
   console.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -522,14 +522,14 @@ iap_authorized_groups = []
 
 Désactiver l'IAP restaure la liaison d'invocation publique.
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre de manière sécurisée la configuration et les identifiants à ZITADEL, et voir le module écarter les valeurs ayant l'apparence d'identifiants du texte brut.
 
 **Vous allez :** ajouter des variables d'environnement en texte brut · référencer un secret existant dans Secret Manager · voir une variable au nom d'identifiant convertie automatiquement en secret.
 **Durée :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -540,7 +540,7 @@ Désactiver l'IAP restaure la liaison d'invocation publique.
 | `secret_propagation_delay` | `30` | Yes | Nombre de secondes à attendre après la création d'un secret avant de continuer (par ex. 30). |
 | `secret_rotation_period` | `"2592000s"` | Yes | Période de rotation des secrets dans Secret Manager (par ex. « 2592000s » pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qu'exigent les projets gérés par RAD) :
 
@@ -560,12 +560,12 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à un nouveau secret (pour `SMTP_PASSWORD`), à des attributions IAM sur les secrets et à une nouvelle révision.
 Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -577,18 +577,18 @@ Attendu : `TZ` et `ZITADEL_LAB_MARKER` comportent des lignes en texte brut `valu
 
 ZITADEL lit les variables `ZITADEL_*` en tant que configuration, et les vôtres sont fusionnées après celles du module, de sorte que `ZITADEL_EXTERNALDOMAIN` redéfinit ici le domaine dérivé (Lab 10). Les valeurs `ZITADEL_FIRSTINSTANCE_*` ne comptent que lors du tout premier démarrage.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et relancez un apply : `SMTP_PASSWORD` apparaît désormais en texte clair pour toute personne disposant d'un accès en lecture au service — c'est pourquoi la valeur par défaut est `true`.
 - Référencez un secret qui n'existe pas : le plan affiche un avertissement le mentionnant (il ne s'arrête pas en erreur), et la révision échoue ensuite au démarrage car le secret ne peut pas être résolu.
 - **Courrier sortant.** Le fournisseur SMTP de ZITADEL est configuré dans la console (paramètres par défaut → fournisseurs de notification) et stocké chiffré avec la clé principale (masterkey), et non dans des variables d'environnement.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus lorsqu'une instance démarre. L'ajout d'une nouvelle version d'un secret référencé ne parvient à ZITADEL que lors de la révision suivante ou du redémarrage de l'instance — c'est précisément pourquoi une nouvelle version de la clé principale (masterkey) romprait le fonctionnement.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec réplication automatique (globale) est refusé par la règle de localisation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -601,14 +601,14 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete zitade
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de base de données, en effectuer une à la demande et savoir en restaurer une.
 
 **Vous allez :** modifier le planning et la rétention des sauvegardes · exécuter une sauvegarde à la demande et examiner le contenu de l'archive · comprendre le fonctionnement d'une restauration et la clé requise.
 **Durée :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -619,7 +619,7 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete zitade
 | `backup_file` | `"backup.sql"` | **No** | Nom du fichier de sauvegarde à importer. Pour une source GCS, indiquez le nom du fichier dans le bucket de sauvegardes (par ex. 'backup.sql'). Pour une source Google Drive, indiquez l'ID du fichier. Utilisé uniquement lorsque enable_backup_import est défini sur true. |
 | `backup_format` | `"sql"` | Yes | Format du fichier de sauvegarde (par ex. 'sql', 'gz'). |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Modifiez d'abord uniquement le planning et la rétention, puis effectuez une sauvegarde :
 
@@ -628,11 +628,11 @@ backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Modifie sur place le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (environ 1 minute) ; le service n'est pas touché.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" \
@@ -646,7 +646,7 @@ Attendez-vous au nouveau planning, à une règle de cycle de vie unique qui supp
 
 **Le dump est inutile sans la clé principale (masterkey).** Tout ce que ZITADEL chiffre se trouve dans le dump sous forme chiffrée ; la clé réside dans `$MASTERKEY_SECRET`, qui ne figure pas dans la sauvegarde et est supprimée avec le déploiement. Conservez-en une copie dans un endroit aussi sûr que le dump.
 
-#### Step 4 — A restore, if you need one {#step-4--a-restore-if-you-need-one}
+#### Étape 4 — Une restauration, si vous en avez besoin {#step-4--a-restore-if-you-need-one}
 
 Une sauvegarde effectuée par ce module contient la base de données. Une sauvegarde ne peut être restaurée que dans une base de données **vide** ; sur un site qui contient déjà des données, l'importation s'arrête et ne modifie rien. Restaurez donc dans un nouveau déploiement et conservez l'ancien jusqu'à ce que vous ayez vérifié le résultat.
 
@@ -679,19 +679,19 @@ ZITADEL est lié à son **domaine externe**. Attribuez au nouveau site le même 
 
 *Ces étapes sont lues à partir du code ; la restauration n'a pas été exécutée sur ZITADEL.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et listez son contenu (`tar tzf <file>`) : `database.sql`.
 - Déclenchez le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une importation ne remplace jamais les données d'un site en cours d'exécution : elle s'arrête avec le message *« already has … tables, so the backup was not restored »* (contient déjà ... tables, la sauvegarde n'a donc pas été restaurée) et la mise à jour échoue. Définissez `enable_backup_import = false` et mettez à jour à nouveau.
 - `backup_file` est un chemin à l'intérieur du bucket de sauvegardes, et non un URI. Un nom incorrect fait échouer le job d'importation, et l'apply avec lui.
 - Le bucket de sauvegardes et la clé principale sont supprimés avec le déploiement. Copiez les deux avant la tâche 6.
 - Une importation qui échoue avec `password authentication failed` signifie généralement que le mot de passe de la base de données et le secret ont divergé (voir Lab 12, `database_password_length`) ; réexécutez `$SERVICE-db-create`.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -701,14 +701,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ses effets, et comprendre (ou exécuter) le pipeline de build et de promotion Cloud Deploy orchestré par GitHub.
 
 **Vous allez :** activer Binary Authorization et lire le paramètre sur le service et ses équivalents · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur un push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portée `repo`, `admin:repo_hook`), soit un identifiant d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Modifiable sans recréer | Ce qu'elle fait |
 |---|---|---|---|
@@ -721,7 +721,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des environnements de promotion pour le pipeline Cloud Deploy. Supprimer un environnement de la liste supprime la base de données et les buckets correspondants. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien par défaut : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images ne sont refusées que lorsque la politique exige des attestations. La politique s'applique à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (sans configuration externe) :
 
@@ -738,11 +738,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Update**. `enable_binary_authorization` n'est pas modifiable sans recréer : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). La CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -764,31 +764,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à trouver un déclencheur dont le nom contient votre locataire (tenant) et le nom de votre application, ainsi qu'un nouveau build (et une nouvelle révision) pour chaque push sur la branche. *Binary Authorization vérifié sur `App_CloudRun` ; le pipeline GitHub est uniquement orienté *code* ici (il a besoin de votre dépôt) ; il n'est pas réexécuté sur Zitadel.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent lors du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : lorsque le déclencheur fonctionne, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des environnements `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion dans `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien par défaut.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque environnement possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image comme le chemin direct.
 - Le jeton GitHub n'est nécessaire que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de l'application dans le cadre d'un déploiement.
 
 **Vous allez :** stocker deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont bien été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20 à 30 min · **Coût :** nul · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le bucket de sauvegardes du déploiement (`gcs-$SERVICE-backups`).
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Modifiable sans recréer | Ce qu'elle fait |
 |---|---|---|---|
@@ -797,7 +797,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin au sein du bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL personnalisés en tant qu'utilisateur administrateur (root) de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Stockez deux scripts dont le second dépend du premier, afin qu'un mauvais ordre échoue de manière visible :
 
@@ -814,11 +814,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -829,17 +829,17 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à voir `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Zitadel.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-grant.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour observer quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` situé sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges de l'instance entière sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; appliquez. Supprimez les fichiers mis en scène : `gcloud storage rm "gs://gcs-$SERVICE-backups/sqlscripts/**"`. La table `lab_order` reste dans la base de données.
 
@@ -847,7 +847,7 @@ Ne modifiez jamais les schémas propres de ZITADEL à partir du SQL : la solutio
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer ZITADEL derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'applications web, d'un CDN facultatif et d'un nom d'hôte avec un certificat géré.
 
@@ -931,7 +931,7 @@ Le retour arrière supprime l'équilibreur de charge, la politique, le certifica
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter des buckets et un point de montage GCS Fuse, et prouver que les données de ZITADEL sont durables sans aucun système de fichiers partagé.
 
@@ -1011,14 +1011,14 @@ gcs_volumes     = []
 
 Ceci supprime `gcs-$SERVICE-media` et retire le point de montage.
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver l'identité de la base de données créée par le socle et faire pivoter son mot de passe automatiquement sans perturber l'application.
 
 **Vous allez :** confirmer quelles variables nomment réellement la base de données · activer la rotation automatique des mots de passe et l'exécuter de bout en bout.
 **Durée :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de répartition) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1029,7 +1029,7 @@ Ceci supprime `gcs-$SERVICE-media` et retire le point de montage.
 | `enable_auto_password_rotation` | `false` | Oui | Déploie un job automatisé de rotation du mot de passe de la base de données. |
 | `rotation_propagation_delay_sec` | `90` | Oui | Secondes à attendre après la rotation du mot de passe avant de redémarrer le service Cloud Run. (ex. : 90) |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
@@ -1038,11 +1038,11 @@ rotation_propagation_delay_sec = 120
 
 **Ce que font `db_name` et `db_user` :** rien. Ils sont transmis à la configuration de Zitadel, qui les transmet au socle, et le socle nomme toujours la base de données et le rôle d'après le service. Le script de démarrage copie `DB_NAME`, `DB_USER` et `DB_PASSWORD` dans les paramètres `ZITADEL_DATABASE_POSTGRES_*` de ZITADEL, en utilisant le même rôle à la fois comme utilisateur et comme administrateur. Les champs d'alias (`db_host_env_var_name` et associés) appartiennent au groupe 0 (Annexe) et ne figurent pas sur le formulaire.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update**. Ajoute le job de rotation, le service de répartition, le déclencheur Eventarc et un compte de service dédié au rotateur (environ 4 minutes).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud sql databases list --instance="$SQL_INSTANCE" --project="$PROJECT" --format="value(name)"
@@ -1060,37 +1060,37 @@ ZITADEL lit le mot de passe au démarrage du conteneur, de sorte que seule une n
 
 **Seul le mot de passe de la base de données pivote.** La clé principale (masterkey) et le mot de passe administrateur sont des secrets distincts que la rotation ne touche jamais. Modifiez le mot de passe administrateur dans la console ; ne modifiez jamais la clé principale.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Comparez `DB_HOST` (le répertoire de sockets) avec `DB_IP` (l'IP privée) sur la révision. Avec le socket, le script de démarrage désactive le TLS de la base de données (le socket est déjà chiffré) ; avec `enable_cloudsql_volume = false`, il se connecterait à l'IP privée avec `sslmode=require`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt la connexion s'il est modifié sur un déploiement en cours.** Il écrit un nouveau mot de passe dans Secret Manager alors que la base de données contient toujours l'ancien. Réparez en réexécutant le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - **Ne modifiez pas `database_type`.** ZITADEL v2 est ici configuré exclusivement pour PostgreSQL.
 - Une ligne `pg_hba.conf … no encryption` sous `password authentication failed` correspond à la nouvelle tentative sans SSL de psql, et non à une erreur TLS — corrigez l'identifiant.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Définissez `enable_auto_password_rotation = false` et faites un apply. Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur sont supprimés ; la base de données conserve le mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et périodiques autour de ZITADEL sans perdre le job essentiel `db-init` du module.
 
 **Vous allez :** enchaîner votre propre job après le job intégré `db-init` · ajouter une tâche planifiée qui vérifie l'endpoint de santé · exécuter la tâche planifiée à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `initialization_jobs` | `[]` | Oui | Liste des jobs Cloud Run exécutés pendant le déploiement pour initialiser Zitadel. |
 | `cron_jobs` | `[]` | Oui | Liste des tâches planifiées récurrentes pour la maintenance de Zitadel. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1112,11 +1112,11 @@ cron_jobs = [{
 
 Remplacez `<your service host>` par la partie hôte de `$SERVICE_URL` (le format avec le numéro de projet).
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-marker`, `$SERVICE-idp-check` ainsi que le déclencheur du planificateur, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in db-init lab-marker; do
@@ -1132,19 +1132,19 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-idp-check\"" --project=
 
 *Jobs d'initialisation chaînés et tâches planifiées vérifiés le `Odoo_CloudRun` ; non réexécutés sur Zitadel.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et faites un nouvel apply : le job du planificateur devient `PAUSED`.
 - Ajoutez `secret_env_vars` à un job pour lui attribuer un secret, comme le fait `db-init`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **en parallèle** du job intégré `db-init`. Un job portant le même nom **remplace** le job intégré, il doit donc accomplir le même travail.
 - `script_path` est relatif au répertoire du module, tel qu'indiqué.
 - Les jobs d'initialisation contournent le script de démarrage de ZITADEL ; le schéma et la première instance sont créés par `start-from-init` à l'intérieur du service, et non par un job.
 - Les Cloud Run Jobs nécessitent au moins 1 vCPU / 512Mo ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1155,14 +1155,14 @@ Les valeurs par défaut du module reviennent ; vos jobs et le déclencheur sont 
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** affiner les sondes de ZITADEL, configurer un test de disponibilité (uptime check) qui vous alerte envoie des notifications et ajouter votre propre alerte de métrique.
 
 **Vous allez :** inspecter et ajuster les sondes en cours d'exécution · créer un test de disponibilité sur `/debug/healthz` · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `support_users` (Lab 2) si vous souhaitez recevoir des notifications. L'élément `min_instance_count = 1` par défaut permet déjà d'effectuer un test de disponibilité.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Modifiable sans recréer | Ce qu'elle fait |
 |---|---|---|---|
@@ -1173,7 +1173,7 @@ Les valeurs par défaut du module reviennent ; vos jobs et le déclencheur sont 
 | `uptime_check_config` | voir `variables.tf` | **Non** | Configuration d'un test de disponibilité (uptime check) Google Cloud Monitoring. |
 | `alert_policies` | `[]` | Oui | Règles d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/debug/healthz", check_interval = "60s", timeout = "10s" }
@@ -1193,11 +1193,11 @@ liveness_probe = {
 
 `/debug/healthz` répond sans session et ne dépend pas de l'en-tête `Host` de la même manière que les points de terminaison OIDC ; c'est donc le chemin approprié pour les sondes et le test de disponibilité.
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte, et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1209,18 +1209,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Résultat attendu : la sonde de vivacité affiche `periodSeconds: 60` ; un test de disponibilité `$SERVICE-uptime-check` sur `/debug/healthz` ciblant l'hôte du service (ou le nom d'hôte de l'équilibreur de charge si le Lab 10 est appliqué) ; une règle `$SERVICE-zitadel-request-volume`. Dans la console, **Monitoring → Uptime checks** indique que le test réussit depuis plusieurs régions en quelques minutes. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Zitadel.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Définissez `min_instance_count = 0` et réappliquez : le test de disponibilité est supprimé. C'est intentionnel — un test ciblant un service à mise à l'échelle à zéro (scale-to-zero) indique soit qu'il est hors service pendant sa mise en veille, soit le maintient actif tout en le facturant silencieusement comme actif en permanence.
 - Modifiez `startup_probe_config` et observez l'absence de changement sur la révision — ce qui confirme quels champs sont pris en compte dynamiquement.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte qu'un test externe échouerait indéfiniment alors même que le service est sain.
 - Ne raccourcissez pas la sonde de démarrage (HTTP `/debug/healthz`, délai de 60 s, jusqu'à 30 tentatives espacées de 15 s) : lors du premier démarrage et après une mise à niveau, `start-from-init` exécute ses étapes d'installation avant que le serveur n'écoute.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1233,14 +1233,14 @@ liveness_probe = {
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module transmet à l'application concernant Redis, comment la définition d'un mot de passe modifie ce comportement — et pourquoi tout cela n'a aucune importance pour ZITADEL.
 
 **Vous allez :** lire les variables Redis injectées · modifier le port · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis en co-implantation).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable sans recréer | Ce qu'elle fait |
 |---|---|---|---|
@@ -1249,7 +1249,7 @@ liveness_probe = {
 | `redis_port` | `"6379"` | Oui | Port TCP du serveur Redis (par exemple, '6379'). |
 | `redis_auth` | `""` | Oui | Mot de passe d'authentification pour le serveur Redis. Laissez vide si aucun n'est requis. La définition d'une valeur MODIFIE également ce que le module socle injecte : tant que ce champ est vide, le module socle injecte REDIS_URL (redis://hote:port) ; une fois qu'il est défini, le module socle injecte REDIS_AUTH en tant que secret (SECRET) plutôt que comme simple variable d'environnement et CESSE d'injecter REDIS_URL, de sorte que le mot de passe ne se retrouve jamais dans une URL construite par la plateforme. Un module dont l'application lit REDIS_URL doit donc le construire lui-même en y intégrant le mot de passe. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1257,11 +1257,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 Lisez les variables avant et après :
 
@@ -1280,17 +1280,17 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 **ZITADEL ignore totalement ces paramètres.** Il conserve l'ensemble de son état, y compris ses caches, dans PostgreSQL, et ni le wrapper ni le script de démarrage ne mappent une variable Redis dans sa configuration. Avec `enable_redis = true` et un champ `redis_host` vide, l'hôte injecté est le serveur NFS partagé, ce qui implique que ce lab nécessite également l'existence de ce serveur.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Définissez `enable_redis = true`, `redis_host = ""` et `enable_nfs = false` dans un projet sans serveur NFS détectable : le plan échoue, car il n'y a aucun hôte vers lequel se replier.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une application qui ne lit que `REDIS_URL` perd sa configuration Redis dès que vous définissez `redis_auth` ; une telle application doit construire elle-même l'URL à partir de `REDIS_HOST`, `REDIS_PORT` et `REDIS_AUTH`.
 - `redis_port` et `redis_auth` décrivent le serveur mais ne le modifient pas. Des valeurs erronées entraînent l'incapacité de l'application à se connecter, bien que le déploiement réussisse.
 - Laissez `enable_redis = false` pour ZITADEL (valeur par défaut).
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1300,14 +1300,14 @@ redis_auth   = ""
 
 Les variables Redis disparaissent et le secret d'authentification est supprimé.
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit détaillés et demander un périmètre VPC-SC tout en vérifiant honnêtement s'il a été créé.
 
 **Vous allez :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume de Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id` et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1317,7 +1317,7 @@ Les variables Redis disparaissent et le secret d'authentification est supprimé.
 | `organization_id` | `""` | Oui | ID de l'organisation GCP pour la stratégie Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active Cloud Audit Logs en mode détaillé pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1328,11 +1328,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour** (~3 à 5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; l'apply réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1355,16 +1355,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de sa première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Avec un champ `admin_ip_ranges` vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1374,7 +1374,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspectez le service et ses révisions** (chaque déploiement crée une révision
    immuable ; le trafic bascule vers la plus récente et saine) :
@@ -1407,7 +1407,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Journaux** — depuis la CLI ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1429,7 +1429,7 @@ admin_ip_ranges      = []
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables pour faire face aux modes de défaillance les plus courants. Il s'agit de diagnostics
 au niveau de la plateforme qui ne changent pas selon la charge de travail déployée à l'intérieur du conteneur.
@@ -1462,7 +1462,7 @@ au niveau de la plateforme qui ne changent pas selon la charge de travail déplo
 Consultez la section *Pièges de configuration* du guide de configuration pour connaître les spécificités
 de certains paramètres.
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments** (déploiements), ouvrez le déploiement et cliquez sur l'icône de **corbeille** (**Delete** (supprimer)). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete** (supprimer)) : cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD oublie ainsi le déploiement). Cela supprime tout ce que le module a créé : le service Cloud Run, la base de données et l'utilisateur de l'application, les secrets Secret Manager, les buckets GCS, les jobs Cloud Run et les images Artifact Registry. Les ressources possédées par **Services_GCP** (le VPC, le Cloud SQL partagé, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1481,7 +1481,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-### ZITADEL-specific notes for Tasks 3–6 {#zitadel-specific-notes-for-tasks-36}
+### Notes propres à ZITADEL pour les tâches 3 à 6 {#zitadel-specific-notes-for-tasks-36}
 
 - **La clé maître est le joyau de la couronne.** N'ajoutez jamais de version à `…-zitadel-masterkey` et conservez une copie hors ligne avec vos sauvegardes de base de données ; sans elle, un dump restauré est illisible.
 - **Un seul domaine.** ZITADEL est lié au domaine externe avec lequel il a été initialisé. Les requêtes adressées au mauvais hôte renvoient 404 ; un changement d'émetteur (issuer) perturbe toutes les parties de confiance. Choisissez le domaine final avant d'enregistrer les applications (Lab 10).
@@ -1489,7 +1489,7 @@ Si la destruction échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Mise à niveau.** Définissez `application_version` sur un tag `ghcr.io/zitadel/zitadel` exact (Lab 3) ; `start-from-init` exécute les étapes de configuration au prochain démarrage. Effectuez d'abord une sauvegarde (Lab 7).
 - **Suppression.** La destruction du déploiement supprime la base de données, les buckets et les deux secrets générés (`force_destroy`). Exportez la base de données et copiez d'abord la clé maître si vous pensez avoir à nouveau besoin des identités.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne s'affichent jamais dans le formulaire ; la plateforme les définit.
 
@@ -1539,7 +1539,7 @@ Celles-ci ne s'affichent jamais dans le formulaire ; la plateforme les définit.
 | `mysql_plugins` | `[]` | Yes | Liste des plugins MySQL à installer dans la base de données de l'application après le provisionnement. Nécessite enable_mysql_plugins = true et un database_type MySQL. Plugins courants : 'audit_log', 'validate_password'. |
 | `job_execution_wait_timeout` | `900` | Yes | Nombre maximal de secondes pendant lesquelles un déploiement attend qu'un job d'initialisation ou de configuration de base de données se termine avant d'abandonner. Limite les provisionneurs qui exécutent des jobs via `gcloud run jobs execute --wait`. Définissez cette valeur au moins sur le temps d'attente (timeout) de la tâche propre au job multiplié par (max_retries + 1), plus une marge. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

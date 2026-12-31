@@ -106,7 +106,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais de RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration ; [Tarification NextDNS](https://nextdns.io/pricing). Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 AdGuard Home s'exécute sous forme de conteneur binaire statique Go unique sur Cloud Run v2. Le
 déploiement interconnecte un ensemble ciblé de services Google Cloud :
@@ -212,7 +212,7 @@ Le point d'entrée enregistre une bannière de rappel de la portée DNS à chaqu
 
 ---
 
-## 3. AdGuard Home Application Behaviour {#3-adguard-home-application-behaviour}
+## 3. Comportement de l'application AdGuard Home {#3-adguard-home-application-behaviour}
 
 > **Des statistiques récentes peuvent manquer après un crash et dans une sauvegarde.** AdGuard Home conserve ses fichiers dans des buckets Cloud
 > Storage, et un bucket ne reçoit un fichier que lorsque l'application se ferme ou l'enregistre. Les paramètres sont
@@ -268,7 +268,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 |---|---|---|
 | `tenant_id` | `demo` | Suffixe court qui rend les noms de ressources uniques par environnement. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -276,7 +276,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_display_name` | `AdGuard Home` | Nom lisible affiché dans la console. |
 | `application_version` | `latest` | Tag de suivi du déploiement. Correspond au ARG de build `ADGUARDHOME_VERSION` spécifique à l'application dans le Dockerfile (et non au ARG générique `APP_VERSION`). `latest` crée des builds v1.0.3 ; les paramètres de 0.107 sont conservés. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -296,7 +296,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `ingress_settings` | `all` | Public par défaut ; la console d'administration a sa propre connexion. |
 | `enable_iap` | `false` | Recommandé d'activer — place l'authentification d'identité Google devant la console de stratégie de filtrage DNS. |
 
-### Group 6 — Environment Variables & Secrets {#group-6--environment-variables--secrets}
+### Groupe 6 — Variables d'environnement et secrets {#group-6--environment-variables--secrets}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -342,7 +342,7 @@ Non applicable — AdGuard Home n'utilise pas Redis. `enable_redis` par défaut 
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -363,7 +363,7 @@ Renvoyées lors d'un déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

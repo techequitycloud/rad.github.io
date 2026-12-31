@@ -321,7 +321,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_nfs` | `false` | NFS est désactivé — Rallly stocke tout son état dans PostgreSQL. |
 | `gcs_volumes` | `[]` | Aucun volume GCS Fuse n'est requis. |
 
-### Group 13 — Observability & Health {#group-13--observability--health}
+### Groupe 13 — Observabilité et santé {#group-13--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

@@ -148,7 +148,7 @@ Exécutez à nouveau le bloc de noms dérivés après la tâche 1, une fois que 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer, il est donc abordé ici plutôt que dans son propre lab.
 
@@ -196,7 +196,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex. 'us-west2'). Utilisé comme secours lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Santé et version, via le Service.** `/` est le chemin des sondes de démarrage et de vivacité ;
    Ollama y répond avec le texte brut `Ollama is running` :
@@ -245,23 +245,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un compartiment (bucket) **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses électroniques disposant d'un accès IAM et destinataires des alertes de surveillance. (ex. : ['admin@example.com']) |
 | `resource_labels` | `{}` | Oui | Étiquettes clé-valeur appliquées à toutes les ressources. (ex. : &#123; env = "prod", team = "ai" &#125;) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -271,11 +271,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que des canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur l'espace de noms (namespace), le Deployment, les objets de compte de service et les compartiments (buckets). Rien n'est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -295,17 +295,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux étiquettes présentes sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord dont le titre contient `Ollama LLM Server` (le nom affiché). Google envoie un e-mail de vérification aux nouvelles adresses de notification. *Vérifié sur `App_GKE`, Groupe 2 ; non réexécuté sur Ollama.* Les étiquettes sont également appliquées au bucket des modèles : `gcloud storage buckets describe "gs://$MODELS_BUCKET" --format="yaml(labels)"`.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`in_cluster "for i in \$(seq 50); do curl -s $API/api/tags >/dev/null; done"`) pour voir les graphiques de CPU bouger ; une génération (Tâche 2) les fait bouger beaucoup plus.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés/valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé non valide provoque l'échec de l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. Il n'accorde aucun droit sur l'API Ollama, qui n'a pas d'utilisateurs ; l'accès est contrôlé par l'adresse privée du Service (Lab 4) et, si vous ajoutez une passerelle, par IAP (Lab 5).
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -316,14 +316,14 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom affiché et une description et découvrir où ils apparaissent · comprendre pourquoi `application_name` est fixe · épingler `application_version` et observer le déploiement de la nouvelle image mise en miroir.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** le composant `support_users` de la Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom affiché apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -332,18 +332,18 @@ L'annulation (revert) supprime les canaux, les alertes et le tableau de bord (sa
 | `application_description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application. |
 | `application_version` | `"latest"` | Oui | Tag de l'image Docker Ollama. (ex. : 'latest', '0.3.12') |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Ollama (lab)"                      # shows up in the dashboard title
 application_description  = "Ollama lab deployment"             # recorded as the workload description
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour**. Seul le tableau de bord est mis à jour sur place ; aucune modification de la charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Ollama (lab)"
@@ -352,18 +352,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 *Vérifié sur `App_GKE`, Groupe 3 ; non réexécuté sur Ollama.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Épinglage de version :** définissez `application_version = "0.3.14"` (ou n'importe quel tag exact provenant de la page `ollama/ollama` de Docker Hub). Le module met en miroir `ollama/ollama:<tag>` dans Artifact Registry — une étape de copie via Cloud Build, et non un build — et déploie le Deployment. Confirmez avec `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'` et `in_cluster "curl -sS $API/api/version"`. Les images mises en miroir obtiennent `imagePullPolicy: Always`, de sorte qu'un tag `latest` remis en miroir est téléchargé à nouveau lors du prochain démarrage du pod. *Une mise en miroir de `0.3.14` sans étape de build et avec `/api/version` indiquant `0.3.14` a été observée dans la ligne de base du 14-09-2026.*
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Un tag qui n'existe pas entraîne l'échec de l'étape de mise en miroir, et la charge de travail conserve l'image précédente.
 - La ligne de base utilise une stratégie **RollingUpdate** (sans NFS) : le nouveau pod doit être planifié et prêt (Ready) avant que l'ancien ne disparaisse, de sorte que pendant un moment, deux pods de 8 vCPU s'exécutent simultanément.
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier apply.** Tous deux figurent dans le nom de chaque ressource ; toute modification crée un nouvel espace de noms, une nouvelle charge de travail et un nouveau bucket de modèles, tout en abandonnant ou en détruisant les anciens — y compris tous les modèles téléchargés.
 - Le bucket de modèles est nommé d'après le préfixe du **tenant**, et non d'après le nom du service : deux déploiements Ollama dotés de `application_name` différents au sein d'un même tenant revendiqueraient tous deux `<tenant-prefix>-models`.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Ollama LLM Server"
@@ -384,7 +384,7 @@ partager le même stockage de modèles · consulter le répartiteur de charge in
  facture les requêtes) — 8 vCPU / 16 GiB par pod par défaut · **Prérequis / configuration externe :** un modèle
 téléchargé (tâche 2).
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -426,7 +426,7 @@ pod, ce qui maintient un modèle chargé chaud pour cet appelant lorsque le HPA 
 s'agit pas d'une période de grâce du pod, et sans Gateway, il n'a aucun effet ; `termination_grace_period_seconds` est
 la période de grâce du pod.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count               = 1
@@ -436,12 +436,12 @@ termination_grace_period_seconds = 120        # let an in-flight generation fini
 service_labels                   = { tier = "inference" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Mise à jour**. Le HPA et le Service sont mis à jour sur place, et la modification de la période de grâce entraîne un retour arrière/redémarrage (*roll*) du pod.
 ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get hpa "$SERVICE" -n "$NS"                                   # MINPODS 1  MAXPODS 2
@@ -465,13 +465,13 @@ for p in $(kubectl get pods -n "$NS" -l app="$APP" -o name); do kubectl exec -n 
 
 *Code uniquement sur ce module.* Chaque pod charge sa propre copie d'un modèle en mémoire lors de sa première utilisation.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la protection du plan :** définissez `service_annotations = {}` et soumettez. Le plan échoue avec le message : *"A LoadBalancer Service without the networking.gke.io/load-balancer-type = Internal annotation … puts Ollama on the internet unauthenticated."* Rien n'est modifié. *Le refus a été vérifié par le plan.*
 - `service_type = "ClusterIP"` supprime l'équilibreur de charge interne ; seuls les pods du cluster peuvent alors appeler `$API`. *Code uniquement.*
 - `enable_vertical_pod_autoscaling = true` (avec `min_instance_count = 1`) remplace le HPA par un VPA qui redimensionne le pod en le recréant — utile pour trouver une requête plus petite pour un petit modèle. *Code uniquement sur Ollama.*
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **La mémoire doit contenir le modèle.** Un modèle plus grand que la mémoire libre ne parvient pas à se charger ou le pod est arrêté par le mécanisme OOM (`reason: OOMKilled`). Un pod arrêté avec `137` et `reason: Error` est une interruption par sonde, pas une erreur OOM.
 - Un pod de 8 vCPU / 16 Go nécessite un grand nœud Autopilot ; dans un projet aux quotas restreints, il peut rester `Pending` avec `FailedScaleUp`. Réduisez les limites (pour un modèle 3B, 4 / 8 Go) avant d'augmenter `max_instance_count`.
@@ -481,7 +481,7 @@ for p in $(kubectl get pods -n "$NS" -l app="$APP" -o name); do kubectl exec -n 
 - `container_image` correspond à `ollama/ollama` ; le remplacer par une autre image est possible mais non testé, car les sondes, le port et l'environnement partent du principe qu'il s'agit d'Ollama.
 - `enable_cloudsql_volume = true` est refusé au plan : il n'y a pas de base de données. `cloudsql_volume_mount_path`, `cloud_sql_proxy_version` et `container_protocol` n'ont aucune cible sur laquelle agir.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count               = 1
@@ -500,7 +500,7 @@ service_labels                   = {}
 **Vous allez :** observer le plan refuser une Gateway publique · (en option) publier Ollama sur une Gateway HTTPS `nip.io` avec IAP et voir les appels anonymes redirigés vers la page de connexion Google · activer la journalisation d'audit · découvrir les besoins de VPC Service Controls.
 **Durée :** 10 min pour la protection ; 40 min de plus pour la Gateway IAP (l'émission du certificat représente la majeure partie du temps) · **Coût :** aucun pour la protection ; un équilibreur de charge applicatif externe global et une IP globale pour la Gateway · **Prérequis / configuration externe :** pour l'IAP, un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement) ; pour VPC-SC, une organisation GCP.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -560,7 +560,7 @@ iap_support_email       = "<your-admin-email>"
 
 **Update** (`enable_custom_domain` n'est pas sécurisé pour les mises à jour). Attendez-vous à un Gateway `$PREFIX-gateway`, un HTTPRoute `$PREFIX-route`, un `HealthCheckPolicy` et un `GCPBackendPolicy` dans l'espace de noms, une IP globale et des objets Certificate Manager `$SERVICE-cert-nipio` / `$SERVICE-cert-map`. Tant que le Gateway est actif, le Service `LoadBalancer` est créé en tant que `ClusterIP`, de sorte que l'équilibreur de charge interne et `ILB_IP` disparaissent — les appelants au sein du VPC perdent leur adresse (relisez la tâche 1, étape 4 après le retour arrière).
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 kubectl get gateway,httproute,healthcheckpolicy,gcpbackendpolicy -n "$NS"
@@ -576,21 +576,21 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/api/tags
 
 Dans un navigateur connecté en tant qu'utilisateur autorisé, `https://$HOST/` affiche `Ollama is running`. *L'IAP sur le Gateway, le certificat `nip.io` et la règle de vérification de santé (health-check) reproduisant la sonde de vivacité ont été vérifiés sur `App_GKE`, Groupes 19–20 ; non réexécutés sur Ollama.* Un nouveau Gateway peut renvoyer `404`/`502` pendant 5 à 15 minutes après `PROGRAMMED`, et le certificat peut prendre 10 à 60 minutes.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **Les clients d'API derrière IAP** doivent envoyer un jeton d'identité OIDC pour le client OAuth (`Authorization: Bearer <token>`) ; les clients ordinaires compatibles avec Ollama et OpenAI ne le font pas, l'IAP convient donc aux personnes et aux comptes de service que vous contrôlez, et non à des outils arbitraires. *Code uniquement.*
 - `enable_cloud_armor = true` (avec IAP) crée et joint un `$SERVICE-waf-policy`, qui applique également `admin_ip_ranges` comme liste autorisée. *Vérifié sur `App_GKE`, Groupe 20.*
 - `enable_audit_logging = true` active les journaux d'audit d'accès aux données ; consultez-les sous **Logging → Logs Explorer** (Journalisation → Explorateur de journaux) avec `logName:"cloudaudit.googleapis.com%2Fdata_access"`. Il enregistre les appels d'API Google, et non les requêtes Ollama.
 - **VPC Service Controls** (`enable_vpc_sc`, `vpc_cidr_ranges`, `vpc_sc_dry_run`, `organization_id`) nécessitent une organisation et sont masqués dans les projets gérés par RAD ; en mode simulation (dry-run), ils se contentent de consigner les violations. *Vérifié sur `App_GKE` ; non réexécuté sur Ollama.*
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le rôle d'accédant IAP est accordé au niveau du **projet**, il ouvre donc également d'autres applications protégées par IAP dans le même projet aux mêmes personnes. Une liste autorisée vide est refusée lors de la phase de plan.
 - `reserve_static_ip = true` réserve une adresse **externe**. Sans Gateway, elle alimenterait le Service `LoadBalancer` — qui doit rester interne — laissez-la donc `false` à moins d'utiliser le Gateway. *Code uniquement.*
 - `cloud_armor_policy_name` n'est pas appliqué ; le module crée toujours sa propre règle.
 - Activer et désactiver le Gateway modifie l'adresse de chaque appelant. Faites-le dans un projet de lab, et non sous une application cliente pour laquelle l'adresse interne est configurée.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 enable_custom_domain    = false
@@ -614,7 +614,7 @@ Le Gateway, le certificat et l'IP globale sont supprimés et le `LoadBalancer` i
 **Vous allez :** définir `OLLAMA_NUM_PARALLEL` et `OLLAMA_MAX_LOADED_MODELS` et les relire dans le pod · injecter une valeur Secret Manager · déplacer le Service sur le port 11434 afin que les appelants utilisent le port habituel d'Ollama · voir quelle stratégie le déploiement utilise.
 **Durée :** 25 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (illustré).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -636,7 +636,7 @@ Le Gateway, le certificat et l'IP globale sont supprimés et le `LoadBalancer` i
 
 **Ce qui parvient au conteneur.** `environment_variables` est fusionné avec les propres variables de la configuration d'Ollama, si bien qu'une entrée portant le même nom **remplace** `OLLAMA_MODELS`, `OLLAMA_HOST` ou `OLLAMA_KEEP_ALIVE` — déplacez `OLLAMA_MODELS` et les modèles sont sortis du montage GCS. Ollama lit de nombreuses autres variables `OLLAMA_*` (requêtes parallèles, modèles conservés en mémoire, longueur du contexte, origines des requêtes) ; le module ne les définit pas, les valeurs par défaut d'Ollama s'appliquent donc. `secret_environment_variables` associe une variable d'environnement à un secret Secret Manager, synchronisé dans l'espace de noms. Ollama lui-même n'a besoin d'aucun secret ; le mécanisme est présent pour les sidecars ou vos propres jobs. `enable_auto_password_rotation` n'a pas de mot de passe de base de données à faire pivoter ici. `deployment_strategy` **est** transmis au socle et appliqué, bien que sa description indique pour finir qu'il n'est pas référencé ; laissé `null`, il se résout en `RollingUpdate` car NFS est désactivé.
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 ```bash
 printf 'lab-value' | gcloud secrets create lab-api-key --project="$PROJECT" \
@@ -652,12 +652,12 @@ secret_environment_variables = { LAB_API_KEY = "lab-api-key" }
 service_port                 = 11434 # callers use Ollama's usual port
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le modèle de pod change, le Deployment subit donc un rolling update ; le port du Service change sur place.
 ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl exec -n "$NS" "$WL" -c "$APP" -- sh -c 'env | grep -E "^OLLAMA_|^LAB_API_KEY" | sed "s/=.*KEY=.*/=<set>/"'
@@ -669,19 +669,19 @@ in_cluster "curl -sS $API/api/version"
 
 Attendez-vous à voir les deux nouvelles valeurs `OLLAMA_*` aux côtés des trois définies par le module, `LAB_API_KEY` présent, le Service sur `11434`, et la version répondant sur le nouveau port. *Variables d'environnement en clair et secrètes et `service_port` vérifiés sur `App_GKE`, Groupe 6 ; non réexécuté sur Ollama.* L'équilibreur de charge interne suit le port du Service, les appelants au sein du VPC utilisent donc désormais `http://$ILB_IP:11434`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Chargez deux modèles tour à tour avec `OLLAMA_MAX_LOADED_MODELS = "1"` et observez `ollama ps` dans le pod n'en afficher qu'un seul en résident. *Code uniquement.*
 - `gke_cluster_selection_mode = "explicit"` avec `gke_cluster_name` cible un cluster nommé lorsque Services_GCP en a créé plusieurs ; `explicit` sans nom est refusé lors du plan.
 - `deployment_strategy = "Recreate"` arrête l'ancien pod avant de démarrer le nouveau, ce qui évite de faire tourner brièvement deux pods de 8 vCPU lors d'un déploiement au prix d'une courte interruption.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Maintenez `service_port` et l'URL de chaque client synchronisés : la modifier rompt chaque appelant configuré avec l'ancien port. La sortie `ollama_cluster_url` indique toujours `:11434`, ce qui est correct **uniquement** lorsque `service_port = 11434` ; avec la valeur par défaut 80, elle pointe vers un port que le Service n'expose pas.
 - `protect_sensitive_environment_variables = true` déplace toute entrée `environment_variables` dont le nom ressemble à un identifiant de connexion (`…_API_KEY`, `…_TOKEN`, …) dans un Secret Kubernetes. Le conteneur le voit toujours ; `kubectl describe` ne l'affiche plus.
 - `enable_multi_cluster_service` et les CIDRs `prereq_*` s'appliquent respectivement uniquement aux flottes et aux clusters intégrés ; rien ici ne les utilise.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables        = {}
@@ -693,14 +693,14 @@ Réinitialisez `API` à `http://$SERVICE.$NS.svc.cluster.local`. Conservez ou su
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre pourquoi aucun job de sauvegarde ne s'exécute ici par défaut et ce qu'un planning copierait, tout en protégeant l'élément qui détient l'état d'Ollama — le stockage de modèles.
 
 **Vous allez :** confirmer l'absence de CronJob de sauvegarde · découvrir ce qu'un planning et un import feraient · copier le bucket de modèles vers un bucket d'archivage et apprendre à le restaurer.
 **Durée :** 10 min · **Coût :** stockage de la copie · **Prérequis / configuration externe :** un bucket qui vous appartient pour stocker la copie, si vous en créez un.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -728,12 +728,12 @@ gcloud storage cp -r "gs://$MODELS_BUCKET/ollama" "gs://<your-archive-bucket>/ol
 
 Pour restaurer, recopiez l'arborescence dans `gs://$MODELS_BUCKET/ollama/` et redémarrez le pod (`kubectl rollout restart "$WL" -n "$NS"`) ; Ollama relit ses manifestes au démarrage. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Le bucket de modèles est créé avec `force_destroy = true` : la suppression du déploiement supprime tous les modèles qu'il contient. Copiez tout ce que vous ne pouvez pas retélécharger (par exemple un modèle que vous avez créé avec `ollama create`) avant la Tâche 6.
 - Le socle crée toujours son bucket `gcs-$SERVICE-backups` ; rien n'y écrit tant que `backup_schedule` est vide.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 Rien à rétablir. Supprimez la copie d'archive lorsque vous n'en avez plus besoin (tâche 6).
 
@@ -746,7 +746,7 @@ Rien à rétablir. Supprimez la copie d'archive lorsque vous n'en avez plus beso
 **Vous allez :** activer Binary Authorization et consulter les paramètres du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite aucun élément externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -766,18 +766,18 @@ Rien à rétablir. Supprimez la copie d'archive lorsque vous n'en avez plus beso
 | `quota_max_services` | `"10"` | Oui | Max de Services. |
 | `quota_max_pvcs` | `"5"` | Oui | Max de PVC. |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 enable_binary_authorization = true
 binauthz_evaluation_mode    = "ALWAYS_ALLOW"   # every image runs; nothing is blocked
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update** (le formulaire avertit que l'opération n'est pas update-safe). Attendez-vous à ce que l'attestateur, la note (note) et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -811,17 +811,17 @@ quota_memory_limits   = "40Gi"
 
 Les valeurs de mémoire nécessitent un suffixe binaire ; un nombre brut représente des octets et est rejeté au plan.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Une politique qui exige des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestataire de la politique, y compris lors des retours arrière. `Services_GCP` possède son propre attestataire, l'image de cette application est donc refusée tant qu'il ne l'a pas signée également. Ne testez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de chaque espace de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est rejeté au moment du plan — les releases proviennent exclusivement du pipeline.
 - Avec Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms par étape, et les appelants auraient besoin de nouvelles adresses.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 binauthz_evaluation_mode    = "ALWAYS_ALLOW"
@@ -839,7 +839,7 @@ enable_binary_authorization = false
 **Durée :** 30 min · **Coût :** faible (pods de job pendant leur exécution) · **Prérequis / configuration externe :**
 aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -865,7 +865,7 @@ Le **SQL personnalisé** nécessite une base de données : `enable_custom_sql_sc
 *"enable_custom_sql_scripts = true requires database_type to be set to a valid database engine (not
 "NONE")."* (autrement dit : cette option exige que le type de base de données désigne un vrai moteur de base de données, et non la valeur « NONE »).
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 initialization_jobs = [{
@@ -899,12 +899,12 @@ topology_spread_strict = false    # ScheduleAnyway: never leaves a pod Pending
 Les scripts des jobs utilisent `/bin/sh` (tiret dans cette image) et attendent avec `ollama list`, car l'image
 ne contient pas `curl` — les deux erreurs qui ont cassé le job du module lui-même avant le correctif du 14-09-2026.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Crée et attend `$SERVICE-lab-pull`, crée le CronJob `$SERVICE-lab-refresh`,
 et redéploie le Deployment avec les contraintes de répartition (spread constraints). Environ 5 à 10 minutes, la majeure partie étant constituée par le téléchargement.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl get jobs,cronjobs -n "$NS"                                     # lab-pull 1/1, lab-refresh 0 3 * * *
@@ -917,20 +917,20 @@ kubectl create job --from=cronjob/"$SERVICE"-lab-refresh lab-refresh-now -n "$NS
 *Initialisation jobs, CronJobs, GCS volume mounts on jobs and topology spread verified on `App_GKE`, Group 9; not re-run on Ollama. Module-supplied
 `additional_services` verified on N8N_AI_GKE (2026-11-18 representative run).*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `enable_custom_sql_scripts = true` et validez : le plan échoue avec le message ci-dessus et
   rien ne change.
 - Ajoutez un magasin de vecteurs Qdrant en tant qu'entrée `additional_services` et appelez-le depuis l'espace de noms à l'emplacement `http://$SERVICE-<name>:<port>`. *Code sur Ollama uniquement.*
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - `model-pull` n'existe que tant que `default_model` est défini ; votre job `lab-pull` n'y change rien.
 - Un job sans `ollama-models` dans `mount_gcs_volumes` écrit les données sur son propre disque éphémère, qui disparaît à la fin du pod.
 - Le pod d'un job est dimensionné séparément du pod Ollama ; les valeurs par défaut `initialization_jobs`
   (4 vCPU / 16 GiB) sont importantes — définissez explicitement `cpu_limit`/`memory_limit`.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 initialization_jobs    = []
@@ -942,7 +942,7 @@ La suppression d'un CronJob le supprime ; les modèles qu'il a téléchargés re
 
 ---
 
-### Lab 11 — Cloud Storage (Group 11) {#lab-11--cloud-storage-group-11}
+### Lab 11 — Cloud Storage (Groupe 11) {#lab-11--cloud-storage-group-11}
 
 > **Objectif :** relire le bucket des modèles et son point de montage GCS Fuse, prouver qu'un modèle
 > téléchargé persiste après le remplacement d'un pod, et ajouter votre propre bucket sans perdre le stockage des modèles.
@@ -952,7 +952,7 @@ La suppression d'un CronJob le supprime ; les modèles qu'il a téléchargés re
 **Durée :** 25 min · **Coût :** faible (stockage dans un bucket ; une version de clé KMS si vous testez CMEK) ·
 **Prérequis / configuration externe :** un modèle téléchargé (Tâche 2).
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1006,7 +1006,7 @@ gcs_volumes = [
 
 **Mise à jour** (`storage_buckets` ne tolère pas les mises à jour sans perte). Un bucket est créé et le pod est remplacé.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" --format="yaml(versioning)"
@@ -1015,13 +1015,13 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"          # hello-gcs
 kubectl exec -n "$NS" "$WL" -c "$APP" -- ollama list            # models still there
 ```
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - **Pourquoi le montage des modèles est conservé :** vos entrées `gcs_volumes` sont ajoutées à celles du module. Le nom `ollama-models` appartient au module : une entrée de votre part portant ce nom est ignorée ; utilisez donc un autre nom. *Code uniquement — lu depuis `Ollama_GKE/main.tf` et `App_GKE/modules.tf`.*
 - `manage_storage_kms_iam = true` puts the module's buckets under a customer-managed key.
   *Verified on `App_GKE`, Group 11.*
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - `storage_buckets` a pour valeur par défaut `force_destroy = true` : supprimer une entrée supprime le bucket avec son contenu. Une entrée `storage_buckets` avec `name_suffix = "models"` remplacerait la définition du bucket de modèles du module.
 - A `gcs_volumes` `mount_options` list replaces the defaults; restate `implicit-dirs`.
@@ -1029,7 +1029,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- ollama list            # models still t
   socle Services_GCP, dont le registre partagé possède sa propre règle.
 - Le bucket des modèles est nommé à partir du préfixe du tenant, il est donc partagé par tous les déploiements Ollama de n'importe quel `application_name` au sein du même tenant.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 gcs_volumes            = []
@@ -1041,14 +1041,14 @@ Le montage des modèles provient de la configuration Ollama et est conservé.
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration « sans base de données » d'Ollama et les gardes-fous au moment du plan qui garantissent sa cohérence.
 
 **Vous allez :** confirmer qu'aucun élément lié à une base de données n'existe · observer le plan refuser les fonctionnalités nécessitant exclusivement une base de données · trouver où réside `binauthz_evaluation_mode`.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1090,19 +1090,19 @@ enable_auto_password_rotation = true
 
 *Vérifié sur Homepage_GKE (exécuté de manière représentative le 18-11-2026), qui s'exécute également sans base de données ; les gardes-fous sont des vérifications du plan du socle.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - L'API Ollama ne stocke rien de relationnel ; il n'y a pas de base de données à sauvegarder, migrer ou faire pivoter. Le stockage des modèles (lab 11) constitue le seul état.
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** comprendre pourquoi le nom de volume NFS n'a aucun effet dans un module qui désactive NFS.
 
 **Durée :** 5 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1122,7 +1122,7 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.volume
 
 ---
 
-### Lab 14 — Observability (Group 14) {#lab-14--observability-group-14}
+### Lab 14 — Observabilité (Groupe 14) {#lab-14--observability-group-14}
 
 > **Objectif :** lire et ajuster les sondes qui déterminent quand le pod Ollama est démarré, vivant et
 > prêt, comprendre pourquoi un test de disponibilité (uptime check) ne peut pas exister sur un service privé, et ajouter une alerte sur métrique.
@@ -1131,7 +1131,7 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{range .items[0].spec.volume
 **Durée :** 20 min · **Coût :** faible · **Prérequis / configuration externe :** l'élément `support_users` du lab 2
 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1153,7 +1153,7 @@ vivacité avec un délai de 60 s, une période de 30 s, 3 échecs. `startup_prob
 transmises mais le socle ne les lit pas. Les paramètres de rétention d'images s'appliquent uniquement à un
 registre créé par le module, et non au registre partagé Services_GCP.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 startup_probe = {
@@ -1175,11 +1175,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. Le modèle de pod change (déploiement d'une nouvelle révision) et une politique d'alerte est créée. ~5–8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].startupProbe}{"\n"}{.spec.template.spec.containers[0].livenessProbe}{"\n"}{.spec.template.spec.containers[0].readinessProbe}{"\n"}'
@@ -1195,7 +1195,7 @@ in_cluster "curl -s -o /dev/null -w '%{http_code}\n' $API/"                     
 dernière commande appelle le chemin de la sonde de la même manière que le fait kubelet, sans suivre les redirections ; il doit s'agir d'un
 code 200 littéral pour la vérification de santé d'une Gateway.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Pas de test de disponibilité ici.** `uptime_check_config` crée un test uniquement pour un
   hôte accessible publiquement — une Gateway, un domaine personnalisé ou un `LoadBalancer` externe. L'adresse interne d'Ollama ne correspond à
@@ -1205,13 +1205,13 @@ code 200 littéral pour la vérification de santé d'une Gateway.
   conteneur toutes les `failure_threshold × period_seconds`, et `kubectl get pods` montre que les redémarrages
   augmentent. Rétablissez la situation rapidement.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La génération sollicite fortement le CPU : une requête longue peut provoquer le dépassement du délai d'attente d'une sonde si le pod est saturé.
   Préférez une configuration de vivacité `timeout_seconds` généreuse plutôt que de la raccourcir.
 - Les clés non déclarées sur une variable objet sont ignorées sans erreur. Vérifiez l'orthographe.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 startup_probe = {
@@ -1239,7 +1239,7 @@ groupe n'ont aucun effet ici.
 **Durée :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** le service mesh nécessite Cloud
 Service Mesh sur le cluster et n'est pas disponible dans les projets gérés par RAD.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1272,7 +1272,7 @@ nœud pour un pod à 8 vCPU prend un certain temps. `network_tags` n'atteint rie
 le calcule sans jamais l'appliquer). `sql_instance_name`, `sql_instance_base_name` et les cinq
 alias `db_*_env_var_name` n'ont aucune base de données vers laquelle pointer.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_network_segmentation = true
@@ -1283,12 +1283,12 @@ quota_memory_requests       = "40Gi"
 quota_memory_limits         = "40Gi"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour** (les deux activations affichent un avertissement : non sécurisé pour une mise à jour). Création d'une NetworkPolicy et d'une ResourceQuota.
 ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get pdb -n "$NS"                                           # MIN AVAILABLE 1
@@ -1304,7 +1304,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- ollama pull all-minilm    # egress to t
 provenant d'autres espaces de noms passent toujours découle de la règle `LoadBalancer` de la politique et relève
 ici du *code uniquement*.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Définissez `quota_cpu_requests = "4"` (la valeur par défaut) avec le quota activé : le pod suivant ne peut pas être admis,
   car un pod Ollama en demande 8. `kubectl get events -n "$NS"` indique `exceeded quota`. Rétablissez
@@ -1312,7 +1312,7 @@ ici du *code uniquement*.
 - Avec `max_instance_count = 2` (Lab 4) et `pdb_min_available = 1`, le drainage d'un nœud déplace les pods
   un par un.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - **Dimensionner le quota pour un déploiement progressif.** Une mise à jour propagée (rolling update) exécute brièvement deux pods ; un quota dimensionné pour un seul
   pod bloque la mise à jour (interblocage).
@@ -1320,7 +1320,7 @@ ici du *code uniquement*.
   service sur un autre port serait coupé.
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors de l'apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`. |
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_network_segmentation = false
@@ -1329,7 +1329,7 @@ enable_resource_quota       = false
 
 ---
 
-### Lab 17 — StatefulSet / PVC (Group 17) {#lab-17--statefulset--pvc-group-17}
+### Lab 17 — StatefulSet / PVC (Groupe 17) {#lab-17--statefulset--pvc-group-17}
 
 > **Objectif :** conserver les modèles sur un disque persistant par pod au lieu de GCS, et **prouver** où
 > Ollama écrit réellement.
@@ -1339,7 +1339,7 @@ télécharger un modèle, remplacer le pod, puis le lister à nouveau depuis le 
 **Durée :** 35 min · **Coût :** un disque persistant par réplica (conservé jusqu'à sa suppression) ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1363,7 +1363,7 @@ propre copie et ses propres téléchargements. `backup_file` nomme l'archive qu'
 disque de ce lab, il s'agit de `backups/backup-<time>.tar.gz`, écrite par le job de sauvegarde lorsqu'un planning
 est configuré.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 stateful_pvc_enabled       = true
@@ -1373,7 +1373,7 @@ stateful_pvc_storage_class = "rad-hdd-rwo"        # HDD: keeps the small SSD_TOT
 environment_variables      = { OLLAMA_MODELS = "/mnt/data/models" }   # make Ollama use the disk
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Le formulaire prévient : `stateful_pvc_enabled` n'est pas modifiable en toute sécurité. Le Deployment `$SERVICE` est **détruit** et un StatefulSet `$SERVICE` est créé, attendez-vous donc à une courte interruption. Environ 10 minutes. Puis :
 
@@ -1381,7 +1381,7 @@ Le formulaire prévient : `stateful_pvc_enabled` n'est pas modifiable en toute s
 export WL="sts/$SERVICE"
 ```
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                                          # sts/$SERVICE 1/1; a Bound 50Gi rad-hdd-rwo PVC
@@ -1397,14 +1397,14 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- ollama list                     
 auparavant dans GCS ne sont **pas** visibles maintenant — ils sont toujours dans `$MODELS_BUCKET`, sur un chemin qu'Ollama ne
 lit plus.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Ignorez la ligne `environment_variables` et répétez : `du` montre le disque vide et les modèles dans le
   bucket — la configuration qui a l'air persistante mais ne fait rien.
 - Augmentez `min_instance_count` à 2 : un deuxième pod `$SERVICE-1` obtient son **propre** PVC et ne possède aucun des
   modèles du premier pod tant qu'il ne les a pas téléchargés.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `stateful_pvc_mount_path` ne doit pas être égal à `/mnt/gcs` (deux volumes sur un même chemin sont refusés lors du plan).
 - Modifier `stateful_pvc_storage_class` plus tard n'affecte que les nouveaux PVC.
@@ -1412,7 +1412,7 @@ lit plus.
 - Une mise à jour de StatefulSet échoue parfois avec le message *"Missing Resource Identity After Update"* (un bogue
   du provider). Le changement a généralement bien pris effet : relancez **Update** sans modification.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 stateful_pvc_enabled       = null
@@ -1439,7 +1439,7 @@ journal et le contenu du bucket · exécuter une inférence sur le modèle tél�
 job pendant son téléchargement) · **Prérequis / configuration externe :** aucun — le job télécharge depuis le registre de modèles Ollama
 via Internet.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1459,19 +1459,19 @@ pod (limites `container_resources`) et rejoué jusqu'à trois fois. `network_nam
 uniquement lorsque plusieurs réseaux Services_GCP existent. `gateway_backend_stage` n'a d'importance qu'avec Cloud
 Deploy et une Gateway, dont aucun n'est utilisé par défaut par ce module.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 default_model              = "qwen2.5:0.5b"   # about 400 MB — quick to pull on CPU
 model_pull_timeout_seconds = 1200
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour**. Crée `$SERVICE-model-pull` et attend qu'il se termine. Un petit modèle prend une minute ou deux
 une fois que le pod a un nœud ; un modèle de 7B prend plusieurs minutes ou plus.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get job "$SERVICE-model-pull" -n "$NS"                   # COMPLETIONS 1/1
@@ -1488,7 +1488,7 @@ la référence 2026-09-14 : le job `Complete 1/1` en 48 s,
 `/api/tags` listant `qwen2.5:0.5b`, et `POST /api/generate` renvoyant 200 avec
 `"done_reason":"stop"`.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Télécharger un modèle plus grand que la mémoire du pod : le **téléchargement** réussit (il se contente de télécharger), mais une
   génération échoue ou le pod est arrêté par le gestionnaire de mémoire (OOM-killed). Le téléchargement et le service doivent être dimensionnés séparément dans votre esprit,
@@ -1496,7 +1496,7 @@ la référence 2026-09-14 : le job `Complete 1/1` en 48 s,
 - Définir `model_pull_timeout_seconds = 300` avec un modèle de plusieurs gigaoctets : l'apply arrête d'attendre après
   cinq minutes et échoue, tandis que le Job peut continuer à s'exécuter dans le cluster. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **Le job est recréé chaque fois que sa définition change** — un nouveau `default_model`, délai d'attente (timeout) ou
   taille. Retélécharger un modèle déjà présent dans le stockage est rapide (seules les couches manquantes sont téléchargées).
@@ -1507,7 +1507,7 @@ la référence 2026-09-14 : le job `Complete 1/1` en 48 s,
   l'image n'a pas de `curl`). Si vous copiez le script dans votre propre job, conservez-le en POSIX `sh` et testez
   la disponibilité (readiness) avec `ollama list`.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 default_model              = ""
@@ -1629,7 +1629,7 @@ Si un autre déploiement d'Ollama ou d'application partage le locataire (tenant)
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne sont jamais affichés dans le formulaire ; la plateforme les définit. Le wrapper configure en dur `container_image_source = "prebuilt"`, `enable_image_mirroring = true` et désactive Redis, de sorte que les lignes image, mirroring, build et Redis ci-dessous sont **inertes** quelle que soit leur description ; il en va de même pour `backup_uri`, `application_database_*`, `explicit_secret_values`, `scripts_dir`, `job_execution_wait_timeout`, `extra_service_ports`, `prereq_gke_master_cidr_override` et `job_active_deadline_seconds`, qui sont déclarés mais non transmis au socle.
 

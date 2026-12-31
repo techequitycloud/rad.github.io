@@ -64,7 +64,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Associer un WAF Cloud Armor qui bloque les attaques SQLi/XSS et applique une limitation de débit (rate-limiting), et observer le comportement de `enable_cdn` | 35 min | Oui (politique Armor, LB) | Aucun |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer l'enregistrement des audits du projet ; étudier un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de logs) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -74,7 +74,7 @@ Ce lab a été élaboré à partir de tests du code de socle partagé et de dép
 - Modifier n'importe quel groupe de paramètres à l'aide de **Update**, vérifier le changement sur les objets Kubernetes et Google Cloud en direct, puis le rétablir.
 - Reconnaître les paramètres du formulaire de ce module qui n'ont aucun effet sur Vikunja.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Cloud SQL, Filestore, Artifact Registry et les comptes de service partagés dont dépend ce module). Vous n'avez pas besoin de le déployer vous-même au préalable : la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module si ce n'est pas le cas (voir la tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -116,7 +116,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX  S
 
 L'image de Vikunja ne dispose **d'aucun shell sur son `PATH`** — il s'agit de l'image amont `scratch` augmentée d'un binaire statique busybox. Par conséquent, chaque `kubectl exec` de ce lab appelle explicitement `/bin/busybox` (`/bin/busybox sh -c '…'`, `/bin/busybox wget …`).
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour (Update).** Ouvrez le déploiement depuis la page **Deployments**, cliquez sur **Update**, cochez **Enable advanced mode** pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plan) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Mises à jour sécurisées ou non.** Le tableau des paramètres de chaque lab comporte une colonne **Update-safe** issue des métadonnées propres au module. Un champ marqué comme sécurisé pour la mise à jour peut être modifié sur un déploiement en cours d'exécution. Un champ **ne disposant pas** de ce drapeau affiche un avertissement avant toute modification, car le changement risque de détruire ou de remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Enforce Update Safe**, les champs non marqués sont en lecture seule : il s'agit d'une protection de la plateforme pour un déploiement en production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -127,7 +127,7 @@ L'image de Vikunja ne dispose **d'aucun shell sur son `PATH`** — il s'agit de 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 Le socle de base (baseline) correspond aux valeurs par défaut du module. Le groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer ; il est donc traité ici plutôt que dans un lab dédié.
 
@@ -161,7 +161,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `project_id` | *(requis)* | **Non** | ID du projet GCP où les ressources sont déployées (par ex., 'my-project-123'). |
 | `tenant_id` | `"demo"` | **Non** | Identifiant de tenant utilisé dans le nommage des ressources. Partagé par chaque module déployé pour le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms séparé. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par ex., prod, dev, t1) — la limite supérieure est imposée par la restriction de GCP à 30 caractères pour les ID de comptes de service. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que Vikunja fonctionne via la Gateway. Les sondes et le test de disponibilité de la Gateway utilisent tous les deux l'endpoint `/health` de Vikunja :
 
@@ -209,23 +209,23 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms (namespace), un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun au-delà des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels l'accès au projet et aux alertes de surveillance doit être accordé. |
 | `resource_labels` | `{}` | Oui | Paires clé-valeur de libellés appliquées à toutes les ressources créées par ce module (par ex., &#123; environment = "dev", team = "platform" }). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -235,11 +235,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux règles d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour sur place** sur les objets namespace, Deployment, Service account et les buckets. Rien n'est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -261,17 +261,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 
 Attendu : les deux libellés présents sur les trois ; un canal `$SERVICE-notification-0` avec votre adresse ; `$SERVICE-cpu-utilization-alert` et `$SERVICE-memory-utilization-alert` ; un tableau de bord `App_GKE Application - GKE Dashboard (…)`. Google envoie un e-mail de vérification aux nouvelles adresses de notification.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une seconde adresse et confirmez qu'un second canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/health" >/dev/null; done`) pour voir bouger les panneaux de requêtes et de CPU.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par l'IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -282,14 +282,14 @@ Le retour arrière (rollback) supprime les canaux, les alertes et le tableau de 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils s'affichent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur un build personnalisé.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où le nom d'affichage apparaît.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -298,18 +298,18 @@ Le retour arrière (rollback) supprime les canaux, les alertes et le tableau de 
 | `application_description` | `"Vikunja task manager on GKE Autopilot"` | Oui | Brève description de l'objectif de l'application (par ex., 'Vikunja on GKE'). |
 | `application_version` | `"latest"` | Oui | Tag de version appliqué à l'image de conteneur. Utilisez un tag préfixé par postgresql (par ex., 'latest', 'postgresql-v2.11.3'). |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Lab GKE App"                       # shows up in the dashboard title
 application_description  = "App_GKE lab deployment"            # documentation only
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Seul le tableau de bord est mis à jour sur place ; aucun changement de charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -318,17 +318,17 @@ gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayNa
 kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SERVICE — names did not move
 ```
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Montée de version :** définissez `application_version = "2.3.0"` (le release `latest` le construit déjà). Surveillez **Cloud Build → History** pour un nouveau build, puis confirmez le nouveau tag : `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. Les pods utilisent `imagePullPolicy: Always` pour les images personnalisées, donc une image reconstruite sous un tag réutilisé est tout de même téléchargée.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - `application_version` prend un tag de release Vikunja (par exemple `2.3.0`, la version vers laquelle `latest` se résout). La description de la variable demande un "tag préfixé par postgresql" — cela a été copié depuis un autre module et est incorrect pour Vikunja. Le tag devient également la version de base de l'image via l'argument de build `VIKUNJA_VERSION`, donc un tag jamais publié par Vikunja fera échouer le build.
 - Une montée de version reconstruit l'image — elle teste Cloud Build autant que le module. Si le build échoue, la charge de travail conserve l'image précédente.
 - Le socle est un StatefulSet à un seul réplica (replica), donc un déploiement de version arrête l'ancien pod avant que le nouveau ne démarre — une brève interruption. Vikunja applique les migrations de schéma au premier démarrage de la nouvelle version ; effectuez d'abord un export (Lab 17).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Vikunja"
@@ -338,14 +338,14 @@ application_version      = "latest"     # only if you bumped it; triggers anothe
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objective:** Contrôler le nombre de pods exécutés et leur taille, choisir entre l'autoscaling horizontal (HPA) et vertical (VPA), et découvrir quels paramètres de runtime ne sont appliqués qu'au moment de la création de la charge de travail.
 
 **Vous allez :** augmenter les limites minimale et maximale du HPA et observer l'apparition d'un deuxième pod · allonger le délai d'expiration de l'équilibreur de charge · modifier la taille d'un pod et le voir remplacé · constater que le plan refuse le VPA avec un minimum supérieur à 1.
 **Durée :** 30 min · **Coût :** chaque pod supplémentaire est facturé selon ses demandes de CPU et de mémoire (Autopilot facture les requêtes) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -376,7 +376,7 @@ point d'entrée wrapper, de sorte que rien ne mapperait `DB_*` sur les paramètr
 
 **Maintenez Vikunja à un seul réplica.** Mettre à l'échelle un StatefulSet attribue à chaque nouveau pod son **propre** PVC, de sorte qu'une pièce jointe importée via le pod 0 ne se trouve pas sur le disque du pod 1. Ce lab passe à deux pods pour illustrer le mécanisme du HPA ; revenez-y rapidement. L'exécution de Vikunja sur plus d'un réplica n'a pas été testée.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 min_instance_count = 2          # HPA floor: a second pod starts
@@ -390,11 +390,11 @@ container_resources = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. Le HPA est mis à jour sur place et met à l'échelle le Deployment à 2 pods en une ou deux minutes. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -409,18 +409,18 @@ kubectl get pods -n "$NS" -l app="$APP" -o custom-columns=\
 
 Attendu : le HPA indique `2/5` et deux pods s'exécutent. Les colonnes de ressources affichent les tailles que vous avez définies (Autopilot peut arrondir une taille à une valeur qu'il autorise) : les pods sont remplacés par la nouvelle taille. *Lu à partir du code (`App_GKE/container_sizes.tf`) ; l'enregistrement lié est plus ancien.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la règle de sécurité du plan :** définissez `enable_vertical_pod_autoscaling = true` alors que `min_instance_count = 2`. La mise à jour échoue au moment du plan avec le message *"enable_vertical_pod_autoscaling = true removes the HorizontalPodAutoscaler … min_instance_count = 2 would be SILENTLY IGNORED"*. Essayez ensuite `min_instance_count = 1` avec le VPA activé : l'application réussit, `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa`, et `kubectl get hpa -n "$NS"` indique **No resources found**.
 - **Image préconstruite :** `container_image_source = "prebuilt"` avec un `container_image` vide fait échouer le plan — essayez pour voir le message. Une véritable image préconstruite doit écouter sur `container_port` et répondre au chemin de la sonde, sinon le déploiement ne devient jamais Ready.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `service_annotations` et `service_labels` sont **uniquement applicables lors de la création** sur un déploiement en cours d'exécution : apply vert, pas de diff, pas de modification.
 - Sur Autopilot, vous payez pour les **requêtes** (requests). Laisser les requêtes non définies les rend égales aux limites.
 - `max_instance_count` multiplié par les connexions BDD par pod doit rester inférieur à la limite `max_connections` de Cloud SQL.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 min_instance_count = 1
@@ -437,14 +437,14 @@ Le HPA revient à un seul pod. Le PVC du deuxième pod n'est **pas** supprimé :
 
 ---
 
-### Lab 5 — Identity-Aware Proxy (Group 5) {#lab-5--identity-aware-proxy-group-5}
+### Lab 5 — Identity-Aware Proxy (Groupe 5) {#lab-5--identity-aware-proxy-group-5}
 
 > **Objective:** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant qu'un utilisateur n'accède à l'application.
 
 **Vous allez :** créer un client OAuth · activer l'IAP sur le backend de la Gateway · voir une requête anonyme redirigée vers la connexion Google et une session de navigateur autorisée réussir.
 **Durée :** 30 min · **Coût :** faible · **Prérequis / configuration externe :** **[External setup required]** un écran de consentement OAuth et un client OAuth 2.0 (Console uniquement — la création programmatique est dépréciée) ; la Gateway active (`enable_custom_domain = true` du Lab 19, ou `enable_cloud_armor = true` du Lab 21) ; `enable_cdn = false`. Vous pouvez lire ce lab sans configuration externe — les gardes de la phase de plan de l'étape 2 se déclenchent sans celle-ci.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -455,13 +455,13 @@ Le HPA revient à un seul pod. Le PVC du deuxième pod n'est **pas** supprimé :
 | `iap_oauth_client_secret` | `""` | Yes | Secret client OAuth 2.0 pour l'IAP. Requis lorsque enable_iap est défini sur true. |
 | `iap_support_email` | `""` | Yes | E-mail de support affiché sur l'écran de consentement IAP. Requis lorsque enable_iap est défini sur true. Non affiché dans le formulaire : ce paramètre n'a aucun effet ; Google ne permet plus à un déploiement de définir l'adresse sur la page de connexion. |
 
-#### Step 1 — External setup (Console) {#step-1--external-setup-console}
+#### Étape 1 — Configuration externe (Console) {#step-1--external-setup-console}
 
 1. **APIs & Services → OAuth consent screen** : configurez-le (type *Internal* si votre projet se trouve dans une organisation, sinon *External*), avec votre e-mail de support.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Créez-le, puis modifiez-le et ajoutez l'URI de redirection autorisée `https://iap.googleapis.com/v1/oauth/clientIds/<CLIENT_ID>:handleRedirect` (en y substituant le nouvel ID client).
 3. Copiez l'ID client et le secret.
 
-#### Step 2 — Configure {#step-2--configure}
+#### Étape 2 — Configurer {#step-2--configure}
 
 ```hcl
 enable_custom_domain    = true                       # Gateway with HTTPS (from Lab 19)
@@ -476,7 +476,7 @@ iap_support_email       = "<your-email>"
 
 Essayez d'abord **sans** l'ID client/le secret : le plan échoue avec le message *"When enable_iap is true, both iap_oauth_client_id and iap_oauth_client_secret must be provided. Without credentials, IAP is silently disabled and the application is exposed without authentication."* — ainsi que la vérification associée pour une identité autorisée. Renseignez-les ensuite et effectuez une **Update**. ~5–10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -490,12 +490,12 @@ curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "https://$HOST/"
 
 Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur autorisé : après la connexion Google, vous atteignez la propre page de connexion de Vikunja — l'IAP se place devant les comptes de Vikunja, il ne les remplace pas. Un utilisateur ne figurant pas sur la liste voit s'afficher une page d'accès refusé de l'IAP.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - `curl -s "https://$HOST/whoami"` à partir d'une session de navigateur autorisée affiche `X-Goog-Iap-Jwt-Assertion` parmi les **noms** d'en-têtes — l'assertion d'identité signée qu'une application peut vérifier.
 - Essayez `enable_cdn = true` avec l'IAP activé : le plan échoue — *"Cloud CDN and IAP cannot be enabled together."*
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - **Avec `registration = "open"`, l'IAP décide qui peut s'inscrire** : seules les identités que vous listez atteignent le formulaire. L'inscription est fermée sur un nouveau site, et son premier compte est créé avant que le site ne soit public.
 - Les clients mobiles et de bureau de Vikunja communiquent directement avec l'API et ne peuvent pas effectuer de connexion par navigateur via l'IAP ; lorsque l'IAP est activé, utilisez l'application Web.
@@ -503,7 +503,7 @@ Ouvrez `https://$HOST/` dans un navigateur connecté en tant qu'utilisateur auto
 - Le rôle d'accès IAP est accordé au niveau du **projet**, ce qui ouvre également d'autres applications protégées par l'IAP dans le même projet aux mêmes personnes.
 - Une liste d'autorisations vide est refusée au moment du plan plutôt que de bloquer l'accès à tout le monde.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 enable_iap              = false
@@ -520,7 +520,7 @@ iap_support_email       = ""
 
 ---
 
-### Lab 6 — GKE Backend & Cluster (Group 6) {#lab-6--gke-backend--cluster-group-6}
+### Lab 6 — Backend GKE et cluster (Groupe 6) {#lab-6--gke-backend--cluster-group-6}
 
 > **Objectif :** configurer Vikunja via des variables d'environnement et des secrets, isoler son
 > espace de noms avec une NetworkPolicy et ajuster les délais d'arrêt et de déploiement, tout en maintenant le chemin de la Gateway opérationnel.
@@ -528,7 +528,7 @@ iap_support_email       = ""
 **Vous allez :** définir un paramètre Vikunja via `environment_variables` et le voir dans le pod ; activer la segmentation réseau et prouver que Vikunja joint toujours Cloud SQL et la Gateway ; ajuster le délai de grâce et le délai d'expiration du déploiement.
 **Temps :** 30 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun. Multi-Cluster Services et le service mesh sont des fonctionnalités de plateforme optionnelles qui ne font pas partie de ce lab.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -569,7 +569,7 @@ iap_support_email       = ""
 - `deployment_strategy` — la stratégie de mise à jour d'un **Deployment**. La base est un StatefulSet,
   qui utilise `stateful_update_strategy` (Lab 7) à la place, elle n'a donc aucun effet à moins de désactiver le PVC. (Sa description indique « Non référencé » ; le wrapper le transmet tout de même au socle.)
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 ```hcl
 environment_variables = {
@@ -582,11 +582,11 @@ session_affinity                 = "ClientIP"
 service_type                     = "LoadBalancer"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Crée une NetworkPolicy ; le modèle de pod change (environnement et délai de grâce), ce qui entraîne le redémarrage de Vikunja. 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `Odoo_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -603,13 +603,13 @@ kubectl get pod -n "$NS" -l app="$APP" -o jsonpath='{.items[0].spec.terminationG
 
 La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les plages de l'équilibreur de charge de Google et des sondes de santé, le DNS, l'IP privée de l'instance Cloud SQL, le serveur NFS et Redis.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Lancez un pod jetable dans un autre espace de noms et essayez d'atteindre Vikunja directement — la requête doit expirer :
   `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local:3456/health`.
 - Lisez les règles de trafic sortant (egress) et notez que la règle Cloud SQL cible l'IP privée réelle de l'instance.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne peuvent pas être modifiés sans risque : les modifier déplace
   l'application (et recrée la Gateway ainsi que son IP réservée). Si vous les épinglez un jour, épinglez-les sur les
@@ -619,7 +619,7 @@ La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les 
 - Activer `configure_service_mesh` ou `enable_multi_cluster_service` sans la fonctionnalité de plateforme
   correspondante fait échouer l'apply ou n'a aucun effet utile.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 `enable_network_segmentation = false`, `termination_grace_period_seconds = 30`, `deployment_timeout = 1800`. Supprimez la ligne du fuseau horaire.
 
@@ -628,7 +628,7 @@ La politique autorise le trafic à l'intérieur de l'espace de noms, depuis les 
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** comprendre le disque par pod sur lequel résident les pièces jointes de Vikunja, prouver qu'une pièce jointe
 > survit au remplacement d'un pod et déplacer le calendrier des sauvegardes.
@@ -639,7 +639,7 @@ d'exportation et la rétention.
 **Temps :** 30 min · **Coût :** le disque de 10 Gio fait déjà partie de la base · **Prérequis /
 configuration externe :** votre compte Vikunja de la Tâche 2.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -668,7 +668,7 @@ base de données puis ce PVC, ainsi que la durée de rétention en jours après 
 archives (il conserve les trois plus récentes). Le CronJob `db-export` possède le même planning mais est
 suspendu.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 # Attachment storage: these are the baseline values — nothing to change.
@@ -682,12 +682,12 @@ backup_schedule       = "30 4 * * *"   # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Mise à jour**. Le planning du CronJob et le paramètre de rétention du job de sauvegarde sont modifiés sur place ; le
 StatefulSet n'est pas touché. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Vérifié sur `Vikunja_GKE` lui-même* lors du test complet du 2026-09-13, qui a mesuré le PVC, le `fsGroup` et l'aller-retour de la pièce jointe ci-dessous ; la modification du planning
 de sauvegarde est *vérifiée sur `App_GKE`*. Non
@@ -714,7 +714,7 @@ Prouvez à présent que la pièce jointe survit — selon le test utilisé préc
 3. Téléchargez à nouveau la pièce jointe. Lors d'un test précédent, le téléchargement a renvoyé un code **200 avec des octets identiques** ; avant le
    correctif, la même étape renvoyait une erreur 500.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - `kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- /bin/busybox ls -la /app/vikunja/files` — le répertoire
   propre (vide) des pièces jointes de l'image, l'endroit où allaient les fichiers avant le correctif. Rien ne devrait
@@ -724,7 +724,7 @@ Prouvez à présent que la pièce jointe survit — selon le test utilisé préc
   au lieu du plus petit `SSD_TOTAL_GB`. N'utilisez pas `standard` : un disque de cette classe ne peut pas faire l'objet
   de capture instantanée (snapshot), il n'est donc inclus dans aucune sauvegarde.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **Ne désactivez pas `stateful_pvc_enabled`.** Vikunja continue de s'exécuter, en écrivant désormais les pièces jointes sur
   le disque éphémère du pod, et chaque pièce jointe importée par la suite sera perdue lors du prochain remplacement
@@ -736,7 +736,7 @@ Prouvez à présent que la pièce jointe survit — selon le test utilisé préc
 - Une mise à jour de StatefulSet échoue parfois avec l'erreur *"Missing Resource Identity After Update"* (un
   bogue du fournisseur). La modification a généralement été appliquée : relancez **Apply** sans modification.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_schedule       = "0 2 * * *"
@@ -747,14 +747,14 @@ Laissez les paramètres du PVC à leurs valeurs par défaut.
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner les totaux de CPU, de mémoire et de nombre d'objets que l'espace de noms peut utiliser, dimensionnés de sorte que les déploiements normaux tiennent toujours.
 
 **Vous allez :** créer un ResourceQuota avec une marge de sécurité · lire l'utilisation en direct par rapport à ce quota · voir le plan refuser une valeur de mémoire en entier brut.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -764,7 +764,7 @@ Laissez les paramètres du PVC à leurs valeurs par défaut.
 | `quota_memory_requests` | `""` | Oui | Requêtes mémoire totales autorisées sur l'ensemble des pods de l'espace de noms. Doit utiliser des suffixes d'unités binaires (ex. : « 4Gi », « 8192Mi »). |
 | `quota_memory_limits` | `""` | Oui | Limites mémoire totales autorisées sur l'ensemble des pods de l'espace de noms. Doit utiliser des suffixes d'unités binaires (ex. : « 8Gi », « 16384Mi »). |
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 enable_resource_quota = true
@@ -777,11 +777,11 @@ quota_max_services    = "10"
 quota_max_pvcs        = "5"
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Apply** (Mise à jour). Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -792,17 +792,17 @@ kubectl describe resourcequota app-quota -n "$NS"
 
 Attendu : `Used` montre le ou les pods en cours d'exécution (l'application et le sidecar proxy) bien en deçà de `Hard`.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue lors de la validation des variables avant que quoi que ce soit ne change.
 - Serrez le quota juste au-dessus de l'utilisation actuelle (ex. : `quota_cpu_requests` égal à la valeur utilisée) et effectuez une montée de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surtension est refusé (`kubectl get events -n "$NS" | grep -i quota` affiche `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, pas pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les mises à jour progressives (deadlock).
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -810,14 +810,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** Maintenir le service de l'application malgré des perturbations volontaires telles que les mises à niveau de nœuds Autopilot, et répartir les réplicas entre domaines de défaillance.
 
 **Vous allez :** exécuter deux réplicas avec un PDB qui autorise exactement une éviction · ajouter des contraintes de répartition topologique (topology spread constraints) et les visualiser sur la spécification de pod · apprendre quels valeurs de PDB bloquent les drains indéfiniment.
 **Durée :** 20 min · **Coût :** un second pod · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -834,7 +834,7 @@ enable_resource_quota = false
 
 **Pour Vikunja spécifiquement**, deux réplicas signifient deux pods StatefulSet avec des disques d'attachement **séparés** (voir le Lab 4). Exécutez ce lab pour voir le PDB et les contraintes de répartition, puis revenez en arrière ; ne laissez pas Vikunja sur deux réplicas.
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 min_instance_count           = 2      # Group 4: two replicas so one can be evicted
@@ -845,11 +845,11 @@ enable_topology_spread       = true
 topology_spread_strict       = false  # safe with few replicas/zones
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Apply** (Mise à jour). Le PDB est mis à jour, le modèle de pod acquiert les contraintes de répartition (un déploiement progressif) et le HPA effectue un passage à l'échelle à 2. ~5–10 minutes. Sur un StatefulSet (si vous avez conservé le Lab 7), vous pourriez voir l'erreur « Missing Resource Identity » du provider — relancez **Apply**.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -861,18 +861,18 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.topologySprea
 # kubernetes.io/hostname       ScheduleAnyway
 ```
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `pdb_min_available = "50%"` avec `min_instance_count = 1` : `ALLOWED DISRUPTIONS` vaut `0` — 50 % d'un réplica arrondi à l'entier supérieur donne un, donc un seul pod ne peut jamais être évincé volontairement.
 - Définissez `pdb_min_available = "5"` avec `max_instance_count = 5` : le plan échoue — un PDB exigeant chaque réplica bloquerait définitivement les drains de nœuds.
 - `topology_spread_strict = true` avec deux réplicas se planifie généralement toujours sur Autopilot ; avec plus de réplicas que de zones, surveillez les événements `FailedScheduling`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Un PDB dont le minimum est égal au nombre de réplicas bloque chaque drain et mise à niveau GKE. Conservez une marge.
 - `pdb_min_available = "1"` sur un réplica unique autorise zéro perturbation ; c'est pourquoi le module ignore le PDB lorsque `max_instance_count` vaut 1.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 min_instance_count     = 1
@@ -887,14 +887,14 @@ Supprimez le disque du second pod : `kubectl delete pvc data-$SERVICE-1 -n "$NS"
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** comprendre les sondes de Vikunja et la raison pour laquelle le chemin de vivacité détermine si la Gateway dessert l'application, puis ajouter une surveillance synthétique et basée sur des métriques.
 
 **Vous allez :** lire les sondes en direct et la vérification de santé de la Gateway · voir quelles variables de sonde sont actives sur ce module · créer un test de disponibilité (uptime check) ciblant l'hôte `nip.io` · ajouter une politique d'alerte personnalisée.
 **Durée :** 25 min · **Coût :** faible (exécutions de tests de disponibilité) · **Prérequis / configuration externe :** le paramètre `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -905,7 +905,7 @@ Supprimez le disque du second pod : `kubectl delete pvc data-$SERVICE-1 -n "$NS"
 
 **Quels paramètres de sonde sont actifs — l'inverse de la plupart des modules.** Ce wrapper mappe `startup_probe_config` dans la sonde de démarrage du module et **`health_check_config` dans sa sonde de vivacité**, de sorte que sur Vikunja, les deux sont actives. `health_check_config` pilote par conséquent la vivacité *et* la sonde de disponibilité (readiness) de kubelet et, parce que le socle la met en miroir dans le champ `HealthCheckPolicy` de la Gateway, la vérification de santé de l'équilibreur de charge également. Les deux utilisent par défaut HTTP `/health` sur le port du conteneur : la sonde de démarrage autorise 30 × 10 secondes après un délai initial de 30 secondes ; la sonde de vivacité vérifie toutes les 30 secondes. La vérification de la Gateway nécessite un **200 littéral**, tandis que kubelet accepte n'importe quel code 2xx ou 3xx.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 health_check_config = {
@@ -933,11 +933,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Apply** (Mise à jour). Le modèle de pod change (nouveaux timings de sonde, entraînant le redémarrage du pod), et un test de disponibilité ainsi qu'une politique d'alerte sont créés. ~5–8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -959,18 +959,18 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 La ligne d'état `/health` retournée par le pod n'a pas été enregistrée pour ce module ; l'exécution du groupe du 2026-08-12 enregistre uniquement le Service répondant par un code 200.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Interrompez intentionnellement la sonde de vivacité (`health_check_config.path = "/nope"`) : kubelet redémarre le conteneur toutes les `failure_threshold × period_seconds` et la Gateway marque le backend comme non sain. Rétablissez rapidement la situation.
 - Pointez le test de disponibilité sur `/` à la place et comparez — `/` dessert l'application web de Vikunja, une page plus lourde que `/health`.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne définissez pas `health_check_config.path` sur un chemin qui redirige ou renvoie un code 204.** Le pod reste prêt (Ready) et `kubectl` a l'air sain, tandis que la Gateway renvoie une erreur 503.
 - Les clés non déclarées sur l'objet (par exemple `period` au lieu de `check_interval`) sont ignorées sans erreur. Vérifiez l'orthographe.
 - `gcloud compute backend-services get-health` affichant `EMPTY` n'apporte pas d'information utile ; la réponse HTTP traversant la Gateway constitue le signal.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 health_check_config = { enabled = true, path = "/health" }
@@ -978,14 +978,14 @@ uptime_check_config = { enabled = false, path = "/health" }
 alert_policies      = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objectif :** exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié et un service auxiliaire (sibling) que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'initialisation (avec le remplacement équivalent du `db-init` par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un service auxiliaire `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Temps :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -993,7 +993,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Yes | Tâches de cluster planifiées. (ex. : '0 2 * * *') |
 | `additional_services` | `[]` | **No** | Services GKE sidecar ou auxiliaires. La suppression d'une entrée dotée d'un volume persistant (persistent_volume) supprime ce disque ainsi que ses données. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 initialization_jobs = [
@@ -1039,11 +1039,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. Nouveaux Jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1063,13 +1063,13 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- /bin/busybox sh -c '/bin/busybox wget -
 # <!DOCTYPE html>...
 ```
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son `args` pour que le Job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** des jobs ; seul `execute_on_apply = true` fait en sorte que Terraform attende leur **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → enchaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non positionnés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Les jobs que vous listez dans `initialization_jobs` s'exécutent **en parallèle** du `db-init` intégré. Un job portant le même nom **remplace** le job intégré, il doit donc accomplir le même travail. Le `script_path` est résolu à partir du répertoire du socle, d'où la forme `../Vikunja_Common/…`.
 - Vikunja n'utilise pas `NGINX_URL` ; le service auxiliaire montre uniquement le mécanisme.
@@ -1077,7 +1077,7 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- /bin/busybox sh -c '/bin/busybox wget -
 - Les pods auxiliaires comptent pour un ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []           # back to the module's own db-init
@@ -1087,14 +1087,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objectif :** activer Binary Authorization pour cette application, observer ce qu'il fait et ne fait pas, et comprendre comment sont configurés le pipeline Cloud Build déclenché par GitHub et le pipeline de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet ; constater que la politique par défaut ne bloque rien ; parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Temps :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous disposez d'un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un jeton d'accès personnel GitHub (Personal Access Token, `repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1107,17 +1107,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Étapes (stages) Cloud Deploy. Définit le pipeline de promotion. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image de conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter toutes les images. Les images ne sont refusées que lorsque le cluster les contrôle et que la politique du projet exige des attestations. Les deux sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Mise à jour** (le formulaire prévient : non modifiable en toute sécurité / not update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle (Foundation) ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1132,7 +1132,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations **et** que le cluster contrôle les images. Les deux sont configurés dans `Services_GCP` (`binauthz_evaluation_mode`, `enable_binary_authorization`), et s'appliquent ensuite à chaque pod du cluster.
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un jeton, vous configureriez :
 
@@ -1145,17 +1145,17 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez (push) un commit et observez **Cloud Build → History** compiler et déployer (rollout) une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Une politique exigeant des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestor de la politique, y compris lors des retours arrière (rollbacks). `Services_GCP` possède son propre attestor, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. N'essayez ceci que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD (CI/CD trigger) est refusé au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base (base-namespace) n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms propres à chaque étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
@@ -1163,14 +1163,14 @@ enable_binary_authorization = false
 
 ---
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** Monter le partage NFS partagé où l'application écrit, prouver que les fichiers survit au remplacement d'un pod, et reconnaître que la machine virtuelle NFS fournit également Redis.
 
 **Vous allez :** déplacer le point de montage vers un nouveau chemin et un nouveau nom de volume · écrire, redémarrer, lire · comparer `NFS_SERVER_IP` avec `REDIS_HOST` · définir l'échéance du job.
 **Durée :** 20 min · **Coût :** aucun (serveur NFS partagé) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1187,7 +1187,7 @@ restent sur le PVC. Ce lab illustre le mécanisme NFS ; ne l'utilisez que pour
 les fichiers que vous y placez vous-même. (La variante Cloud Run, qui ne dispose
 pas de disque de bloc, est celle qui lie les pièces jointes de Vikunja à NFS.)
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_nfs                  = true
@@ -1196,11 +1196,11 @@ nfs_volume_name             = "lab-nfs-vol"
 job_active_deadline_seconds = 1800
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Le modèle de pod change et le StatefulSet remplace son pod. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1219,17 +1219,17 @@ kubectl exec -n "$NS" "$WL" -c "$APP" -- /bin/busybox sh -c 'echo NFS=$NFS_SERVE
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" --format="table(name,status,networkInterfaces[0].networkIP)"
 ```
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définir `enable_nfs = false` alors que `enable_redis = true` et aucun `redis_host` : le plan échoue, car l'hôte Redis par défaut **est** le serveur NFS. Des valeurs `NFS_SERVER_IP` et `REDIS_HOST` égales signifient que NFS joue un rôle critique même si le partage est vide.
 - Confirmer que les pièces jointes de Vikunja sont toujours sur le PVC : `kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- /bin/busybox sh -c 'echo $VIKUNJA_FILES_BASEPATH'` affiche toujours `/data`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Montez le partage là où l'application **écrit réellement**. Un montage au mauvais chemin vous donne un partage sain et vide tandis que les données restent sur le disque éphémère du pod — seule une séquence écriture–redémarrage–lecture le prouve.
 - Les stockages basés sur des verrous (SQLite, LevelDB, bbolt, LMDB) se comportent mal sur NFS ; utilisez un disque par pod (Lab 7) pour ceux-ci.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs                  = false
@@ -1242,7 +1242,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** Provisionner un bucket d'application, le monter dans le pod avec le pilote GCS Fuse CSI, y écrire en tant qu'utilisateur d'application non-root et le chiffrer avec une clé gérée par le client.
 
@@ -1251,7 +1251,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 **Vikunja lui-même n'a pas besoin de bucket.** Le module n'en crée aucun par défaut (`storage_buckets = []`) en dehors du bucket de sauvegarde du socle, et rien ne pointe Vikunja vers un montage GCS. Ce lab illustre le mécanisme avec un bucket que vous ajoutez.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1264,7 +1264,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 | `delete_untagged_images` | `true` | Oui | Si défini sur true, supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées d'Artifact Registry. Définissez sur 0 pour désactiver. (ex. : 30)  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de socle, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en direct : définir 7 jours a laissé la politique du dépôt à la valeur 30 de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 create_cloud_storage = true
@@ -1284,11 +1284,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas update-safe). Un bucket et éventuellement une clé KMS sont créés, et le pod est recréé avec le conteneur d'accompagnement (sidecar) Fuse. ~8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1304,20 +1304,20 @@ gcloud storage cat "gs://gcs-$SERVICE-assets/probe.txt"                         
 
 L'écriture doit atteindre le **bucket**, et pas seulement réussir dans le conteneur — la dernière commande le prouve.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Supprimez les options `uid`/`gid`/mode et réécrivez. Le pilote GKE Fuse ne définit pas par défaut un propriétaire accessible en écriture pour les utilisateurs non-root ; sur un StatefulSet avec `stateful_fs_group` défini — la référence de base de Vikunja —, le fsGroup rend le montage accessible en écriture pour le groupe à la place, ce qui correspond au comportement sur la référence. Non testé sur ce module.
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et listez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` n'est **pas** update-safe et `force_destroy` a pour valeur par défaut `true` : la suppression d'une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` et les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle Services_GCP, dont le registre partagé gère sa propre politique.
 - Un chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1332,7 +1332,7 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** voir exactement ce que les paramètres Redis du module injectent, et constater que Vikunja ne
 > les lit pas.
@@ -1342,7 +1342,7 @@ les ignore · apprendre comment configurer Vikunja pour qu'il pointe vers Redis 
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun (avec `redis_host`
 vide, l'hôte Redis par défaut est le serveur NFS partagé, ce lab active donc aussi NFS).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1355,7 +1355,7 @@ vide, l'hôte Redis par défaut est le serveur NFS partagé, ce lab active donc 
 point d'entrée mappe les variables de base de données mais pas celles-ci. Avec `enable_redis = true`, Vikunja
 continue donc d'utiliser son stockage en mémoire intégré. Il n'a pas besoin de Redis pour un seul réplica.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 enable_nfs   = true          # with redis_host empty, the NFS server is the Redis host
@@ -1363,11 +1363,11 @@ enable_redis = true
 redis_port   = "6379"
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Update**. Le partage NFS est monté et le pod redémarre avec les variables Redis. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module. L'exécution du groupe du 2026-08-12 sur ce module a enregistré la même injection : avec `redis_host` vide, `REDIS_HOST` était l'IP interne de la VM NFS.
 
@@ -1378,7 +1378,7 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 # NFS_SERVER_IP    10.x.x.x   (the same address)
 ```
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Pour faire **utiliser** Redis à Vikunja, vous définiriez ses propres variables via `environment_variables`
   (Lab 6) — `VIKUNJA_REDIS_ENABLED`, `VIKUNJA_REDIS_HOST` (en tant que `host:port`) et
@@ -1387,13 +1387,13 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 - Définissez `enable_nfs = false` alors que `enable_redis = true` et `redis_host` sont vides : le plan échoue,
   car l'hôte Redis par défaut est le serveur NFS.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - La description de `enable_redis` indique qu'il configure Redis "pour l'application" — sur Vikunja,
   il injecte seulement des variables que personne ne lit.
 - Faire pointer `redis_host` vers une adresse inexistante se déploie sans problème ; rien ne le remarque dans Vikunja.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1402,7 +1402,7 @@ enable_nfs   = false
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** voir quels paramètres de base de données nomment réellement la base de données de Vikunja, et effectuer une rotation de son
 > mot de passe sans interrompre Vikunja.
@@ -1412,7 +1412,7 @@ pour Vikunja · activer la rotation automatique et exécuter une rotation de bou
 **Temps :** 35 min · **Coût :** faible (un job Cloud Run et un déclencheur Eventarc pour la rotation) ·
 **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1446,19 +1446,19 @@ pour Vikunja · activer la rotation automatique et exécuter une rotation de bou
   a pas besoin : le point d'entrée lit les noms standard `DB_*`.
 - `database_password_length` — voir *Watch out for*.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 120
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Crée le job de rotation `<service>-pw-rotator` et le déclencheur Eventarc
 `<service>-pw-rot-trigger`. Le pod n'est pas redémarré. 5 à 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `Odoo_GKE`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1494,14 +1494,14 @@ curl -s -o /dev/null -w "%{http_code}\n" "${URL}/health"                        
 Le point d'entrée de Vikunja copie `DB_PASSWORD` dans `VIKUNJA_DATABASE_PASSWORD` à chaque démarrage, donc
 après le redémarrage, Vikunja se connecte avec le mot de passe soumis à rotation.
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez les premières lignes de journal du redémarrage (`kubectl logs -n "$NS" "$SERVICE-0" -c "$APP" | head -6`) :
   le point d'entrée affiche l'hôte, la base de données et l'utilisateur qu'il a résolus — jamais le mot de passe.
 - Essayez `postgres_extensions = ["not_a_real_ext"]` avec `enable_postgres_extensions = true` et lisez
   le journal du job d'extensions pour voir un échec signalé clairement.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - **Redémarrage après une rotation.** Le pod en cours d'exécution conserve le mot de passe avec lequel il a démarré ; une fois l'ancien
   mot de passe désactivé, les nouvelles connexions à la base de données depuis ce pod peuvent échouer jusqu'à son redémarrage.
@@ -1514,21 +1514,21 @@ après le redémarrage, Vikunja se connecte avec le mot de passe soumis à rotat
 - `database_type = "NONE"` nécessiterait également `enable_cloudsql_volume = false` (une règle applicable au moment du plan),
   et Vikunja ne peut pas s'exécuter sans PostgreSQL.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 `enable_auto_password_rotation = false` (le job et le déclencheur sont supprimés ; le mot de passe actuel
 reste valide).
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** effectuer à la demande une sauvegarde de la base de données et du disque de pièces jointes de Vikunja, et voir comment cette paire est restaurée sur un nouveau site.
 
 **Ce que vous allez faire :** lancer une sauvegarde immédiate et récupérer les deux archives dans le bucket de sauvegarde · lire comment la paire est restaurée · comprendre pourquoi l'importation n'est pas activée sur un site en cours d'exécution.
 **Durée :** 25 min · **Coût :** faible (stockage dans le bucket de sauvegarde) · **Prérequis / configuration externe :** aucun. Le planning de sauvegarde et la rétention se trouvent dans le groupe 7 du formulaire de ce module (Lab 7).
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_backup_import` | `false` | **No** | Triggers a one-time database import job during deployment. |
 | `backup_file` | `"backup.sql"` | Yes | Filename of the backup to import. |
@@ -1549,11 +1549,11 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/backups/" "gs://gcs-$SERVICE-bac
 
 Ne le lancez pas pendant qu'une exécution planifiée est en cours : les deux utilisent les mêmes noms fixes.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Rien à appliquer. **Ne définissez pas `enable_backup_import = true` sur ce site en cours d'exécution.** Le pod déclencherait une première étape `files-import`, qui ne s'extrait jamais par-dessus un disque contenant déjà des fichiers : il s'arrête avec une erreur et le pod ne démarre pas.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 *Testé en conditions réelles sur `Vaultwarden_GKE`, qui utilise le même code de socle : l'exécution a pris environ 2,5 minutes (base de données 35 s, instantané 40 s, archive 75 s), le pod de l'application n'a pas redémarré et, par la suite, seule la revendication (claim) de l'application a subsisté. Non exécuté sur Vikunja.*
 
@@ -1571,7 +1571,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$URL/health"         # Vikunja still a
 
 Si l'archive du disque est manquante, le pod ne démarre pas et l'étape `files-import` l'indique. Un objet vide `disk-backups/backup-TIME.none` permet de poursuivre sans le disque de manière intentionnelle ; les pièces jointes vers lesquelles pointe la base de données seront alors manquantes.
 
-#### Step 4 — Switch the import off {#step-4--switch-the-import-off}
+#### Étape 4 — Désactiver l'importation {#step-4--switch-the-import-off}
 
 Sur le site restauré, désactivez cette option lors de la prochaine mise à jour :
 
@@ -1579,41 +1579,41 @@ Sur le site restauré, désactivez cette option lors de la prochaine mise à jou
 enable_backup_import = false
 ```
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Téléchargez l'archive de la base de données (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et examinez son contenu.
 - Essayez `enable_backup_import = true` avec `backup_file = ""` : le plan échoue.
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Une restauration s'effectue sur un **nouveau site**, jamais par-dessus un site en cours d'exécution.
 - `backup_file` est un chemin à l'intérieur du bucket de sauvegardes, et non un URI `gs://`.
 - Un job créé à partir de `$SERVICE-db-export` ne sauvegarde que la base de données : une telle sauvegarde ne comporte pas d'archive de disque.
 - Supprimez votre Job manuel par la suite : `kubectl delete job lab-export-now -n "$NS"`.
 
-#### Revert {#revert-15}
+#### Rétablir {#revert-15}
 
 Rien à annuler.
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre le load balancer Gateway API derrière lequel Vikunja s'exécute déjà, le basculer vers votre propre domaine si vous en possédez un, et contrôler son IP statique.
 
 **Ce que vous allez faire :** inspecter la Gateway, le certificat et la sonde de santé créés par la configuration de base · passer éventuellement à votre propre domaine · comprendre l'impact du renommage de l'IP statique.
 **Durée :** 30 min · **Coût :** un Application Load Balancer externe global et une IP statique globale — déjà inclus dans la configuration de base · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine et la possibilité de créer un enregistrement DNS `A` si vous utilisez le vôtre.
 
-#### Settings in this group {#settings-in-this-group-16}
+#### Paramètres de ce groupe {#settings-in-this-group-16}
 
-| Variable | Default | Update-safe | What it does |
+| Variable | Par défaut | Update-safe | Rôle |
 |---|---|---|---|
 | `enable_custom_domain` | `true` | **No** | Déploie une ressource Kubernetes Ingress pour acheminer le trafic en utilisant les noms d'hôtes spécifiés dans application_domains. |
 | `application_domains` | `[]` | **No** | Noms de domaine personnalisés à associer à l'Ingress de l'application. Utilisé uniquement lorsque enable_custom_domain est défini sur true (par ex., ['analytics.example.com']). |
 | `reserve_static_ip` | `true` | Yes | Déploie une adresse IP externe statique globale pour le load balancer. Recommandé pour les déploiements de production. |
 | `static_ip_name` | `""` | **No** | Nom de l'adresse IP statique. Laissez vide pour une génération automatique. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_custom_domain = true      # Gateway + managed certificate
@@ -1623,11 +1623,11 @@ reserve_static_ip    = true
 
 **Ce sont les valeurs par défaut de Vikunja : la configuration de base s'exécute déjà derrière la Gateway** (Tâche 1, étape 3), donc les appliquer ne change rien. Utilisez ce lab pour inspecter la Gateway, puis soit basculez-la vers votre propre domaine (`application_domains = ["tasks.example.com"]`, puis un enregistrement `A` pointant vers l'IP de la Gateway), soit, dans la section *Pour aller plus loin*, désactivez-la.
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 Uniquement si vous avez défini un domaine : **Update** (attention : `enable_custom_domain` n'est pas sécurisé contre les mises à jour). La Gateway `$PREFIX-gateway`, HTTPRoute, `HealthCheckPolicy`, `GCPBackendPolicy` et l'IP globale `$SERVICE-gateway-ip` existent déjà ; un certificat pour votre domaine est ajouté. Comptez environ 10 minutes, puis jusqu'à une heure pour le certificat.
 
-#### Step 3 — Verify {#step-3--verify-16}
+#### Étape 3 — Vérifier {#step-3--verify-16}
 
 *Vérifié sur `App_GKE`*, qui fait appel au même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1643,20 +1643,20 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/health"                 
 kubectl logs -n "$NS" "$SERVICE-0" -c "$APP" | grep PublicURL                     # https://<a-b-c-d>.nip.io
 ```
 
-#### Explore further {#explore-further-16}
+#### Pour aller plus loin {#explore-further-16}
 
 - **Confirmer qu'il n'y a pas d'autre porte d'entrée.** `kubectl get svc "$SERVICE" -n "$NS"` affiche `ClusterIP` avec `EXTERNAL-IP <none>` : tant que la Gateway est active, un paramètre `LoadBalancer` est créé en tant que `ClusterIP`, de sorte que rien ne parvient au pod en contournant IAP ou Cloud Armor. `NodePort` n'est pas converti et ses ports de nœud ne se trouvent pas derrière la Gateway — évitez-le avec IAP ou Cloud Armor.
 - **Désactiver la Gateway** avec `enable_custom_domain = false` : le Service devient un véritable `LoadBalancer` doté de sa propre IP, les navigateurs accèdent à Vikunja en HTTP non chiffré, et `GKE_SERVICE_URL` (et par conséquent l'URL publique de Vikunja) s'adapte à la nouvelle adresse au prochain démarrage du pod. Non testé sur ce module.
 - **Renommage de l'IP statique (non sécurisé contre les mises à jour) :** `static_ip_name = "lab-gke-ip"` réattribue la Gateway — nouvelle IP, nouvel hôte `nip.io`, nouveau certificat et nouvelle URL publique pour Vikunja.
 - `network_tags` se trouve dans le groupe 6 de ce formulaire et ne modifie rien sur les nœuds Autopilot.
 
-#### Watch out for {#watch-out-for-16}
+#### Points de vigilance {#watch-out-for-16}
 
 - Modifier l'adresse publique déplace également l'URL publique de Vikunja. Les liens contenus dans les e-mails de rappel déjà envoyés et dans les applications mobiles configurées avec l'ancienne adresse pointeront vers cette dernière.
 - Utilisez la forme avec **tiret** `nip.io` (`1-2-3-4.nip.io`) ; la forme avec des points résout également l'adresse mais ne dispose d'aucun certificat.
 - Un certificat géré par Google pour votre propre domaine reste `PROVISIONING` tant que le DNS ne pointe pas vers l'IP de la Gateway.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_custom_domain = true
@@ -1668,14 +1668,14 @@ Il s'agit de la configuration de base. Si vous avez désactivé la Gateway, le f
 
 ---
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** Placer un WAF Cloud Armor en amont de l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément le rôle de `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la Gateway avec un certificat `nip.io` même sans le Lab 19) · trouver la règle associée au service backend de la Gateway · observer les sondes SQLi/XSS passer de 200 à 403 · activer Cloud CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5 à 10 min) · ** coût :** une règle Cloud Armor (frais mensuels et par règle) et l'équilibreur de charge mondial · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-17}
+#### Paramètres de ce groupe {#settings-in-this-group-17}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1684,7 +1684,7 @@ Il s'agit de la configuration de base. Si vous avez désactivé la Gateway, le f
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre règle `<SERVICE>-waf-policy` ; lorsqu'il est désactivé, aucune règle n'est associée. |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur le backend de l'Ingress GKE. S'applique uniquement lorsque enable_custom_domain est défini sur true. |
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 enable_cloud_armor = true
@@ -1692,11 +1692,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-16}
+#### Étape 2 — Appliquer {#step-2--apply-16}
 
 **Mise à jour** (avertissement : `enable_cloud_armor` n'est pas update-safe). La Gateway du socle est déjà active, la règle est donc associée à son service backend. Environ 10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-17}
+#### Étape 3 — Vérifier {#step-3--verify-17}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1726,19 +1726,19 @@ gcloud compute backend-services update "$BS" --global --project="$PROJECT" --ena
 gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --format="value(enableCDN)"   # True
 ```
 
-#### Explore further {#explore-further-17}
+#### Pour aller plus loin {#explore-further-17}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/health"; done | sort | uniq -c`) — dès que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles du WAF.
 
-#### Watch out for {#watch-out-for-17}
+#### Points de vigilance {#watch-out-for-17}
 
 - Les règles prennent **5 à 10 minutes** à se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - `cloud_armor_policy_name` ne sélectionne pas de règle — seule la règle propre du module est toujours associée.
 - Armor protège uniquement la Gateway. Une IP L4 externe restante sur le Service (section *Explore further* du Lab 19) n'est pas protégée.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de passerelle GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_cloud_armor = false
@@ -1750,14 +1750,14 @@ La règle est détachée et supprimée. La Gateway reste en place, car `enable_c
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** Activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · ** coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, l'opérateur du déploiement a besoin du rôle Administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet imbriqué dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. La journalisation d'audit ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-18}
+#### Paramètres de ce groupe {#settings-in-this-group-18}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1767,7 +1767,7 @@ La règle est détachée et supprimée. La Gateway reste en place, car `enable_c
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la règle Access Context Manager VPC-SC. Découvert automatiquement à partir du projet si le champ est vide. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge dans le projet. |
 
-#### Step 1 — Configure {#step-1--configure-16}
+#### Étape 1 — Configurer {#step-1--configure-16}
 
 ```hcl
 enable_audit_logging = true
@@ -1778,11 +1778,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-17}
+#### Étape 2 — Appliquer {#step-2--apply-17}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-18}
+#### Étape 3 — Vérifier {#step-3--verify-18}
 
 *Vérifié sur `App_GKE`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1797,17 +1797,17 @@ gcloud logging read 'logName:"cloudaudit.googleapis.com%2Fdata_access"' --projec
 
 Si vous avez également demandé VPC-SC, le journal d'apply contient un avertissement lorsque le périmètre est ignoré, et les sorties de la plateforme indiquent `vpc_sc_enabled = false` sans nom de périmètre — le module indique ce qui s'est réellement produit plutôt que ce que vous avez demandé. Où il est créé : `gcloud access-context-manager perimeters list --policy=<policy-id>` et violations en mode simulation sous `protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata"`.
 
-#### Explore further {#explore-further-18}
+#### Pour aller plus loin {#explore-further-18}
 
 - Dans **IAM & Admin → Journaux d'audit** (IAM & Admin → Audit Logs), consultez les cases à cocher par service définies par le module.
 - Avec un périmètre en mode simulation (dry-run), examinez une journée de journaux de violation avant d'activer `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-18}
+#### Points de vigilance {#watch-out-for-18}
 
 - Les configurations d'audit s'appliquent **à l'échelle du projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer VPC-SC sans examiner les journaux en mode simulation (dry-run) peut bloquer simultanément les tirages d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-18}
+#### Rétablir {#revert-18}
 
 ```hcl
 enable_audit_logging = false
@@ -1816,7 +1816,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter la charge de travail** — contrôleur, pods, autoscaler, politique de perturbation (disruption budget) et volumes :
 
@@ -1864,7 +1864,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — à partir de `kubectl` ou de l'explorateur de journaux (Logs Explorer) :
 
@@ -1889,7 +1889,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les types d'erreurs observés lors des tests de ce module groupe par groupe sur un projet en direct.
 
@@ -1916,7 +1916,7 @@ Consultez la section *Configuration Pitfalls* du guide de configuration pour con
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de **corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des enregistrements de RAD **sans** détruire les ressources cloud (cela fait oublier le déploiement à RAD). Cette action supprime tout ce qui a été créé par le module : la charge de travail et l'espace de noms Kubernetes, la base de données et son utilisateur, les secrets Secret Manager, les buckets GCS, les Jobs Kubernetes, la passerelle et les adresses IP statiques, la règle Cloud Armor et les objets de surveillance. Les ressources possédées par **Services_GCP** (le VPC, le cluster GKE, le Cloud SQL partagé, le serveur NFS, le registre) sont gérées séparément et ne sont pas supprimées ici.
 
@@ -1946,7 +1946,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 
 ---
 
-### Vikunja-specific notes for Tasks 3–6 {#vikunja-specific-notes-for-tasks-36}
+### Notes propres à Vikunja pour les tâches 3 à 6 {#vikunja-specific-notes-for-tasks-36}
 
 - **Mise à niveau de Vikunja.** Éinglez `application_version` sur un tag de version (Lab 3). L'image est reconstruite sur ce tag et Vikunja migre son schéma au démarrage du nouveau pod. Effectuez d'abord une export (Lab 17) : une migration ne peut pas être annulée par un retour arrière (rollback) de l'image.
 - **« Could not init file handler: storage validation failed … permission denied ».** Le PVC est monté avec les privilèges root : `stateful_fs_group` n'est pas `1000`, ou le StatefulSet est antérieur à ce paramètre (il s'applique uniquement à la création — remplacez le StatefulSet).
@@ -1956,7 +1956,7 @@ Une adresse IP statique ou une adresse VPC peut prendre 20 à 30 minutes pour ê
 - **Les liens de connexion pointent vers le mauvais hôte.** L'URL publique a changé (Lab 19) ; redémarrez le pod pour que le point d'entrée prenne en compte le nouveau `GKE_SERVICE_URL`.
 - **Suppression (Tear-down).** La suppression du déploiement supprime la base de données Vikunja et le PVC des pièces jointes — soit l'ensemble des utilisateurs, projets, tâches et fichiers — ainsi que le bucket de sauvegardes avec ses archives. Effectuez d'abord une sauvegarde (Lab 17) et copiez les deux archives hors du bucket si vous en avez besoin.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne sont jamais affichés sur le formulaire ; la plateforme les définit.
 
@@ -1991,7 +1991,7 @@ Ceux-ci ne sont jamais affichés sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré (inline). Intégré (inline) uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget de temps réel pour un Job Kubernetes, mesuré à partir de la CRÉATION DU JOB - et non du démarrage du pod. Sur Autopilot, cette distinction importe : le cluster passe à zéro, donc le premier job après une période d'inactivité attend qu'un nœud soit provisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transfère pas, donc la valeur par défaut propre à App_GKE s'applique - le même modèle inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

@@ -283,7 +283,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `additional_services` | `[]` | Services Cloud Run supplémentaires déployés aux côtés de Qdrant (par exemple, un worker sidecar ou un proxy). Non utilisé par défaut. |
 | `additional_containers` | `[]` | Conteneurs sidecar au sein du pod partageant le même service Cloud Run et localhost. Non utilisé par défaut — Qdrant n'a pas de processus compagnon. |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,

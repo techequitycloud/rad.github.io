@@ -120,7 +120,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Seerr (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'assistant conversationnel **Conversational Assistant** si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -149,7 +149,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond :
 
@@ -202,9 +202,9 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter
 > Seerr sous son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -212,7 +212,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -222,7 +222,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -232,11 +232,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -260,21 +260,21 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v1/status"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret pour voir l'attribution par secret :
   `gcloud secrets get-iam-policy "$DB_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne tous les jobs et le service ; effectuez cette opération lors d'une période de calme. La vider replace Seerr sur le compte partagé.
 - Vérifié sur App_CloudRun (compte dédié, étiquettes, règles d'alerte, barrière de protection) ; ce module n'ajoute rien au Groupe 2.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -287,7 +287,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom de Seerr dans la plateforme, le fixer sur une version connue, et suivre un
 > changement de version jusqu'à une nouvelle révision.
@@ -297,7 +297,7 @@ observer la remise en miroir de l'image et le déploiement d'une nouvelle révis
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** un tag d'image Seerr qui
 existe sur `ghcr.io/seerr-team/seerr`.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -313,7 +313,7 @@ description est écrite sur le service Cloud Run et le nom d'affichage étiquett
 de surveillance. `application_version` est le tag de l'image précompilée que le module met en miroir ; il n'y a pas
 de build.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Seerr (lab)"
@@ -321,12 +321,12 @@ description         = "Seerr media requests — lab walkthrough"
 application_version = "<a-seerr-tag>"   # pin a release instead of latest
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version met en miroir le nouveau tag dans Artifact Registry et
 crée une nouvelle révision (~3–5 min) ; Seerr exécute d'éventuelles nouvelles migrations sur sa base de données au démarrage de cette révision. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -342,13 +342,13 @@ vos paramètres sont inchangés — ils résident dans PostgreSQL et le bucket d
 La mise en miroir d'images précompilées est vérifiée sur Homepage_CloudRun (exécution représentative du 2026-11-18) ; rien
 ici n'a été mesuré sur Seerr.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Avec `application_version = "latest"`, le tag est réutilisé, il est donc impossible de deviner ce qui s'exécute
   uniquement d'après le tag. Lisez plutôt le **digest** de l'image à partir de la révision
   (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le
   formulaire n'affiche aucun avertissement. Les deux sont intégrés dans le nom de chaque ressource ; une modification crée un service,
@@ -356,14 +356,14 @@ ici n'a été mesuré sur Seerr.
 - Passer à une version de Seerr **plus ancienne** que celle qui a migré la base de données n'est pas pris en charge par
   Seerr ; effectuez d'abord une sauvegarde de la base de données (lab 7).
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `display_name = "Seerr"` et la description par défaut ; remettez `application_version` à
 `latest` ou conservez le pin.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Seerr, décider si son instance toujours active vaut la dépense, et déployer
 > en toute sécurité avec la répartition du trafic.
@@ -373,7 +373,7 @@ basé sur les requêtes et voir ce que cela coûterait à Seerr · étiqueter et
 **Temps :** 30–40 min · **Coût :** la base facture déjà une instance toujours active à 2 vCPU /
 4 Go ; ce lab peut réduire ce coût · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -403,7 +403,7 @@ Pourquoi les valeurs par défaut sont ce qu'elles sont, d'après les description
 - `max_instance_count = 1` : les paramètres constituent un unique fichier `settings.json` sur le bucket ; deux instances pourraient écraser mutuellement leurs modifications.
 - `container_resources`, lorsqu'il est défini, remplace `cpu_limit` et `memory_limit` ; `container_port` doit rester à 5055.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "1000m"   # 1 vCPU
@@ -413,11 +413,11 @@ service_labels       = { tier = "media" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -427,7 +427,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v1/status"     # 200
 
 Attendu : `cpu: 1000m` (ou `'1'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1'`, `cpu-throttling: 'false'`, ainsi que votre libellé et votre annotation. Le redimensionnement et les libellés sont vérifiés sur Odoo_CloudRun.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **CPU basé sur les requêtes.** Définissez `cpu_always_allocated = false` et conservez `min_instance_count = 1` : l'instance reste active, mais le CPU est bridé entre les requêtes, de sorte que la facture diminue et que les synchronisations planifiées de Seerr ralentissent. Avec un serveur multimédia connecté, comparez **Settings → Jobs & Cache** (prochaine/dernière exécution de chaque job) avant et après. Non mesuré sur Seerr.
 - **Fractionnement du trafic / canary.** Listez les révisions, puis envoyez 10 % du trafic vers la plus récente et conservez 90 % sur la précédente :
@@ -442,13 +442,13 @@ Attendu : `cpu: 1000m` (ou `'1'`), `memory: 2Gi`, `minScale: '1'`, `maxScale: '1
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"`. Avec `max_instance_count = 1`, les deux révisions partagent toujours le même fichier de paramètres, conservez donc une période canary courte.
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour voir la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **N'augmentez pas `max_instance_count` au-delà de 1** sans test : des instances concurrentes risquent une écriture perdue sur `settings.json`.
 - `min_instance_count = 0` arrête la facturation en continu, mais arrête également les synchronisations planifiées en cas d'inactivité et supprime le test de disponibilité (Lab 14).
 - `execution_environment = "gen1"` est refusé au moment du plan lorsque NFS est activé.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -464,14 +464,14 @@ service_annotations  = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de Seerr, s'assurer que Seerr peut joindre votre serveur multimédia et exiger une connexion Google avant que quiconque ne voie Seerr.
 
 **Vous allez :** restreindre le trafic entrant (ingress) et observer le 404 distinct · choisir un mode de trafic sortant (egress) pour un serveur multimédia sur une adresse privée · lire (ou appliquer) IAP et voir les garde-fous au moment du plan.
 **Durée :** 15 min (ingress/egress) ; +15 min pour IAP · **Coût :** nul · **Prérequis / configuration externe :** IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services → OAuth consent screen) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -481,7 +481,7 @@ service_annotations  = {}
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs autorisés à accéder via l'IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder via l'IAP. (ex. : ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -490,11 +490,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -505,7 +505,7 @@ curl -s "$SERVICE_URL/api/v1/status" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api/v1/status` renvoie 200. Le comportement de l'ingress et d'IAP est vérifié sur Odoo_CloudRun.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **Atteindre le serveur multimédia.** Avec `PRIVATE_RANGES_ONLY`, les appels vers des adresses privées (une VM Jellyfin dans le VPC ou sur site via VPN) transitent par le VPC, et les appels vers des adresses publiques (métadonnées TMDB, serveur Plex public) sortent directement. `ALL_TRAFFIC` achemine tout par le VPC et Cloud NAT.
 - **IAP** (nécessite l'écran de consentement) :
@@ -519,13 +519,13 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/api
   Vérifiez : une requête non authentifiée `curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v1/status"` renvoie désormais **403**, tandis qu'un navigateur connecté en tant qu'utilisateur autorisé accède à la page de connexion de Seerr.
 - **Garde-fous, sans marque :** définissez `enable_iap = true` sans utilisateurs, ou dans un projet sans écran de consentement. Le plan échoue avant que quoi que ce soit ne change. C'est intentionnel : l'activation d'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Seerr inatteignable par quiconque.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois 404 se ressemblent mais ont des significations différentes : `404 Page not found` = ingress interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'appel (invoker) manquante ; la page propre de Seerr = mauvais chemin.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 - IAP ajoute une authentification en amont de Seerr ; Seerr exige toujours sa propre authentification en aval. Les applications de serveurs multimédias qui appellent directement l'API de Seerr (par exemple une application mobile) ne peuvent pas contourner IAP.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -537,14 +537,14 @@ iap_authorized_groups = []
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants à Seerr en toute sécurité, et voir le module empêcher les valeurs d'apparence sensible d'apparaître en texte clair.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion automatique d'une variable au nom d'identifiant en secret.
 **Temps :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -557,7 +557,7 @@ iap_authorized_groups = []
 
 `environment_variables` est fusionné **par-dessus** les propres `DB_TYPE = postgres` du module, l'ajout de variables ne le supprime donc pas, mais ne définissez jamais `DB_TYPE` vous-même. `explicit_secret_values` écrit des valeurs brutes dans de nouveaux secrets Secret Manager lors de l'apply et les injecte ; préférez référencer un secret que vous avez créé (`secret_environment_variables`) pour que la valeur ne transitent jamais par le formulaire.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qui est requis pour les projets gérés par RAD) :
 
@@ -577,11 +577,11 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à la création d'un nouveau secret (pour `SMTP_PASSWORD`), à l'attribution de rôles IAM sur les secrets et à une nouvelle révision. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -591,18 +591,18 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE
 
 Attendu : `TZ`, `LOG_LEVEL` et `DB_TYPE` possèdent des lignes en clair `value:` ; `SEERR_LAB_SECRET` et `SMTP_PASSWORD` disposent de blocs `secretKeyRef` (pas de texte en clair) ; un secret pour `SMTP_PASSWORD` existe. Vérifié sur App_CloudRun et Odoo_CloudRun.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et relancez apply : `SMTP_PASSWORD` s'affiche
   désormais en texte clair pour toute personne ayant un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
 - **Notifications par e-mail.** Les paramètres de messagerie de Seerr sont saisis dans son interface (**Settings → Notifications → Email**) et stockés dans `settings.json` sur le bucket de paramètres, et non récupérés depuis l'environnement ; une variable `SMTP_PASSWORD` n'est ici qu'une démonstration.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus au démarrage d'une instance. Une nouvelle version d'un secret référencé n'atteint Seerr qu'à la révision suivante.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec réplication automatique (globale) est refusé par la politique d'emplacement.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -615,14 +615,14 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete seerr-
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de base de données, en effectuer une à la demande et comprendre ce qu'une restauration restitue pour Seerr.
 
 **Vous allez :** modifier la planification et la conservation des sauvegardes · exécuter une sauvegarde à la demande et trouver le fichier · voir quel fichier une restauration lit et ce qu'elle omet.
 **Temps :** 20 à 30 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -635,18 +635,18 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete seerr-
 
 L'import du socle lit `backup_file`, un nom de fichier simple situé dans le bucket de sauvegardes du module. Rien ne prépare de fichier à cet endroit pour Seerr, donc pour restaurer, vous devez d'abord importer votre dump sous ce nom.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Met à jour le job Cloud Scheduler et le paramètre de rétention du job de sauvegarde (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud scheduler jobs describe "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION" --format="value(schedule)"
@@ -657,19 +657,19 @@ gcloud storage ls -l "gs://gcs-$SERVICE-backups/"
 
 Attendez-vous à voir la nouvelle planification, une règle de cycle de vie unique qui supprime uniquement `unfinished-backups/` après 2 jours (les 21 jours sont appliqués par le job de sauvegarde : dès sa prochaine exécution, il supprime les archives situées dans `backups/` plus anciennes que cette durée et conserve les trois plus récentes), ainsi qu'un nouveau fichier de dump dans le bucket de sauvegardes après l'export. Vérifié sur App_CloudRun, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Déclencher le chemin planifié au lieu du job : `gcloud scheduler jobs run "$SERVICE-backup-schedule" --project="$PROJECT" --location="$REGION"`.
 - **Restauration (lue à partir du code, non exécutée sur ce module).** Une sauvegarde ne s'applique qu'à une base de données **vide** ; sur un site contenant des données, l'import s'arrête et ne modifie rien. Effectuez donc un second déploiement avec d'autres `application_name` et `deploy_application = false`, et copiez le fichier de sauvegarde dans son bucket de sauvegardes. Mettez ensuite à jour ce déploiement avec `deploy_application = true`, `enable_backup_import = true`, `backup_source = "gcs"`, `backup_file = "<file>"` (le nom du fichier uniquement) et `backup_format = "auto"`. Vérifiez le résultat, puis définissez `enable_backup_import = false`.
 - **Sauvegardez également les paramètres.** Le dump de la base de données ne contient pas les paramètres de Seerr. Copiez le bucket : `gcloud storage cp -r "gs://gcs-$SERVICE-storage/*" "gs://<your-backup-bucket>/seerr-settings/"`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - Une restauration de base de données sans le fichier `settings.json` correspondant vous restitue vos requêtes et vos utilisateurs, mais pas votre connexion au serveur de médias ni votre configuration de notification.
 - `backup_file` est un nom de fichier, et non un URI. Un nom incorrect fait échouer le job d'importation, ainsi que l'apply.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -679,14 +679,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -699,7 +699,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe requise). Le mode d'application correspond à la variable `ALWAYS_ALLOW` du socle : ce wrapper déclare `binauthz_evaluation_mode` uniquement en tant que variable d'annexe cachée et ne la transmet pas.
 
@@ -716,11 +716,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` ne gère pas les mises à jour sans risque : le service est mis à jour avec une référence de politique Binary Authorization (~5 min). L'image mise en miroir de Seerr comporte un chemin de registre complet, requis par Binary Authorization. CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -742,32 +742,32 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Barrière de sécurité.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et son propre bucket de paramètres, de sorte qu'un serveur de médias connecté dans `dev` ne l'est pas dans `prod`. Seerr est préconstruit, et un déploiement Cloud Deploy préconstruit met son image en miroir comme le chemin direct.
 - Vérifié sur App_CloudRun (relecture de Binary Authorization et règle de sécurité Cloud Deploy au moment du plan) ; les chemins GitHub et Cloud Deploy nécessitent une configuration externe et relèvent du *code uniquement* pour ce module.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de Seerr dans le cadre d'un déploiement.
 
 **Vous allez :** préparer deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils ont été exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket pour vos fichiers `.sql` — ce lab utilise le propre bucket inutilisé `gcs-$SERVICE-data` du module.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -776,7 +776,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL personnalisés en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts dont le second dépend du premier, de sorte qu'un mauvais ordre échoue de manière explicite. Utilisez un nom de table que Seerr ne possède pas :
 
@@ -793,11 +793,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                    # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -808,31 +808,31 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à voir `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`. Vérifié sur App_CloudRun (PostgreSQL) ; non réexécuté sur ce module.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe
   vide n'exécuterait silencieusement rien).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Ne modifiez pas les tables propres de Seerr** avec du SQL personnalisé. Seerr gère son schéma via ses propres migrations à chaque démarrage ; une modification manuelle peut empêcher la mise à niveau suivante de réussir.
 - Chaque `.sql` situé sous le préfixe s'exécute à chaque apply où le job est exécuté — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites un apply. Supprimez les fichiers préparés : `gcloud storage rm "gs://gcs-$SERVICE-data/sqlscripts/**"`. La table `lab_order` reste dans la base de données ; supprimez-la dans Cloud SQL Studio si vous le souhaitez.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Seerr derrière un équilibreur de charge HTTPS mondial doté d'un pare-feu d'application Web (WAF), d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
 
 **Vous allez :** activer Cloud Armor (qui crée l'équilibreur de charge et bascule le trafic entrant) · accéder à Seerr sur un nom d'hôte automatique `nip.io` · prouver que les sondes XSS et d'injection SQL sont bloquées · activer le CDN.
 **Temps :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transmission globale, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -846,7 +846,7 @@ Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; fait
 
 Les trois paramètres de rétention d'images situés à la fin du groupe sont décrits comme nettoyant les anciennes images ; ils ne peuvent pas purger le dépôt Artifact Registry **partagé** que possède `Services_GCP`.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -855,13 +855,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -883,20 +883,20 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/api/v1/status"           
 
 Attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableCDN` vaut `True`, les règles incluent votre plage d'administration, les règles WAF préconfigurées et un bannissement basé sur le débit, et les deux URLs de sonde renvoient **403**. L'équilibreur de charge, le WAF et le certificat nip.io sont vérifiés sur Odoo_CloudRun ; rien ici n'a été mesuré sur Seerr.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `requests.<your-domain>` pointant vers `LB_IP`, puis définissez `application_domains = ["requests.<your-domain>"]`. Surveillez le certificat jusqu'à ce qu'il soit `ACTIVE`.
 - Seerr dispose d'un paramètre **Application URL** (**Settings → General**) utilisé dans les liens contenus dans ses notifications ; définissez-le sur le nom d'hôte de l'équilibreur de charge une fois Cloud Armor activé.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200 jusque-là.
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Le WAF inspecte chaque requête, y compris les propres appels API de Seerr provenant du navigateur ; si une recherche ou une requête légitime renvoie 403, lisez les journaux de la politique avant d'assouplir une règle.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -910,14 +910,14 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse sans perdre le montage des paramètres de Seerr, et prouver que les paramètres survivaient à une nouvelle révision.
 
 **Vous allez :** ajouter un bucket et un second montage à côté du montage des paramètres · effectuer un cycle écriture-redémarrage-lecture sur un paramètre Seerr · voir à quoi sert (et ne sert pas) le partage NFS du module.
 **Temps :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les options CMEK créent un anneau de clés et des clés KMS ; elles ne sont pas utilisées ici.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -939,7 +939,7 @@ que Seerr n'utilise pas, et le module n'active aucun Redis qui aurait besoin de 
 entrées `gcs_volumes` sont destinées à être ajoutées au propre point de montage du module ; seule une entrée nommée
 `storage` le remplace, n'utilisez donc pas ce nom.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -953,11 +953,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -981,7 +981,7 @@ Rechargez Seerr : le titre est toujours le vôtre, et la même valeur se trouve 
 (Le prochain **Update** supprime à nouveau la variable `LAB_RESTART` ; c'est sans conséquence.) Les montages GCS Fuse
 sont vérifiés sur Odoo_CloudRun ; le cycle complet des paramètres n'a pas été mesuré sur Seerr.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Examinez l'utilisation du partage NFS : il est monté, mais rien dans le module n'écrit sur
   `/opt/seerr/storage`. Désactiver `enable_nfs` supprime le montage et constitue une source d'économie potentielle, mais
@@ -989,7 +989,7 @@ sont vérifiés sur Odoo_CloudRun ; le cycle complet des paramètres n'a pas ét
 - `manage_storage_kms_iam = true` chiffre les buckets à l'aide d'une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-storage" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Ne nommez pas une entrée `gcs_volumes` de la manière suivante `storage` : il s'agit du montage `/app/config` du module. Avec un autre
   chemin, Seerr écrit un `settings.json` frais sur le disque du conteneur et affiche à nouveau l'assistant de configuration
@@ -997,7 +997,7 @@ sont vérifiés sur Odoo_CloudRun ; le cycle complet des paramètres n'a pas ét
 - Supprimer une entrée de `storage_buckets` supprime ce bucket et son contenu (`force_destroy`
   vaut true par défaut). `gcs-$SERVICE-storage` provient de la configuration partagée, et non de cette liste.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data" }]
@@ -1008,7 +1008,7 @@ Ceci supprime `gcs-$SERVICE-media` et revient au montage des paramètres du modu
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver l'identité et les identifiants de la base de données de Seerr, comprendre l'alias
 > `DB_PASS` et faire pivoter le mot de passe automatiquement sans perturber Seerr.
@@ -1018,7 +1018,7 @@ activer la rotation automatique des mots de passe et l'exécuter de bout en bout
 **Temps :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de répartition) ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1040,18 +1040,18 @@ Ce qui est actif ici, lu depuis le code :
   Le vider laisse Seerr sans mot de passe.
 - `database_type` accepte les options PostgreSQL et `NONE` ; Seerr fonctionne exclusivement avec PostgreSQL.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Ajoute le job de rotation, le service de répartition (dispatcher), le déclencheur Eventarc et un compte de service dédié au rotateur (~4 min).
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1071,14 +1071,14 @@ même secret ; puis `=== Rotation complete. … ===`, une nouvelle version `ENAB
 rotation redémarre le service après `rotation_propagation_delay_sec`. La rotation est vérifiée sur
 App_CloudRun et Odoo_CloudRun ; elle n'est pas réexécutée sur Seerr.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Ouvrez **Cloud SQL → your instance → Cloud SQL Studio**, connectez-vous à la base de données nommée dans
   `DB_NAME` en tant qu'utilisateur `DB_USER` avec le mot de passe provenant
   de `gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`, et répertoriez
   les tables de Seerr (`\dt` n'y est pas disponible ; interrogez `information_schema.tables`).
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` provoque des échecs de connexion s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau
   mot de passe dans Secret Manager alors que la base de données contient toujours l'ancien. Pour rétablir la situation, réexécutez le
@@ -1089,7 +1089,7 @@ App_CloudRun et Odoo_CloudRun ; elle n'est pas réexécutée sur Seerr.
   et le composant `DB_TYPE = postgres` du module laisserait Seerr sans aucune cible de connexion. Le plan
   refuse également `NONE` lorsque `enable_cloudsql_volume = true`.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation  = false
@@ -1100,7 +1100,7 @@ Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur so
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs Cloud Run ponctuels et périodiques à côté de Seerr.
 
@@ -1108,7 +1108,7 @@ Le job de rotation, le répartiteur, le déclencheur et le compte du rotateur so
 l'endpoint de santé de Seerr · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1117,7 +1117,7 @@ l'endpoint de santé de Seerr · exécuter le job planifié à la demande.
 
 Le module n'intègre **aucun** job d'initialisation propre : le socle crée la base de données et l'utilisateur, et Seerr migre son schéma au démarrage. Il n'y a donc rien à reformuler — tout ce que vous listez constitue l'ensemble complet.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1140,11 +1140,11 @@ cron_jobs = [{
 
 Les jobs cron reçoivent l'environnement du socle, qui inclut `CLOUDRUN_SERVICE_URL` (l'URL `run.app` du service).
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-status-check` et le déclencheur du planificateur (scheduler), et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1161,18 +1161,18 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-status-check\"" --proje
 
 Attendu : les deux jobs d'init ont réussi, `lab-second` après `lab-first` ; le planificateur est `ENABLED` avec votre cron ; l'exécution manuelle journalise le JSON d'état de Seerr. Le chaînage des jobs et la planification cron sont vérifiés sur Odoo_CloudRun ; ils ne sont pas réexécutés sur Seerr.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Le travail récurrent propre à Seerr (analyses de bibliothèque, synchronisation de la disponibilité) se configure dans son interface utilisateur sous **Settings → Jobs & Cache**, et non en tant que jobs Cloud Run.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - N'écrivez pas dans `/app/config` depuis un job : l'instance en cours d'exécution est le seul auteur du fichier de paramètres.
 - Les jobs d'init exécutent des conteneurs standard avec votre commande ; ils n'exécutent pas Seerr.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1183,14 +1183,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** pointer les sondes de Seerr et un test de disponibilité (uptime check) vers un chemin qui renvoie réellement 200, et ajouter votre propre alerte de métrique.
 
 **Vous allez :** lire les sondes en direct · les déplacer vers le point de terminaison d'état de Seerr · créer un test de disponibilité susceptible de réussir · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `support_users` (Lab 2) si vous souhaitez des notifications. La ligne de base maintient déjà une instance active, ce dont un test de disponibilité a besoin.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1203,7 +1203,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 Quels champs sont dynamiques et lus depuis le wrapper : `startup_probe` et `liveness_probe` passent par la configuration partagée sur la révision. `startup_probe_config` et `health_check_config` sont transmis au socle, qui les ignore au profit des sondes de la configuration. Les valeurs par défaut des sondes du wrapper utilisent `/`, auquel Seerr répond par une redirection 307 ; les valeurs par défaut de la configuration partagée, que le wrapper remplace, utilisent `/api/v1/status`.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 startup_probe = {
@@ -1225,12 +1225,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre règle d'alerte,
 et déploie une nouvelle révision pour la modification de la sonde. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1242,17 +1242,17 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 
 Attendu : les deux sondes sur `/api/v1/status` ; un test de disponibilité `$SERVICE-uptime-check` sur `/api/v1/status` ciblant l'hôte du service (ou le nom d'hôte du répartiteur de charge si le Lab 10 est appliqué) ; une règle `$SERVICE-seerr-request-volume`. Dans la Console, **Monitoring → Uptime checks** montre le test passer avec succès depuis plusieurs régions en quelques minutes. Les sondes, les tests de disponibilité et les règles d'alerte sont vérifiés sur Odoo_CloudRun ; le code 307 sur `/` a été mesuré sur la variante GKE.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Activez plutôt le test de disponibilité avec le chemin par défaut du module `/` : un test de disponibilité s'attend par défaut à une réponse 2xx, un code 307 doit donc signaler le service comme étant hors service alors qu'il est sain. Non mesuré sur ce module — essayez-le et lisez le résultat du test.
 - Définissez `min_instance_count = 0` (Lab 4) et effectuez un nouvel apply : le test de disponibilité est supprimé. C'est délibéré — un test ciblant un service passant à zéro soit le signale comme hors service pendant qu'il dort, soit le maintient actif et le facture silencieusement comme toujours activé.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin.
 - Conservez une sonde de démarrage généreuse : lors d'un premier démarrage, ou après une mise à jour de version, Seerr migre sa base de données avant de répondre.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1263,14 +1263,14 @@ Conservez la modification de la sonde ; `/api/v1/status` est le meilleur chemin.
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** confirmer que Seerr n'a pas besoin de Redis et voir exactement ce que le module injecterait si vous l'activiez.
 
 **Vous allez :** lire les paramètres de Redis et comprendre pourquoi ils sont désactivés · (en option) activer Redis et lire les variables injectées.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1281,7 +1281,7 @@ Conservez la modification de la sonde ; `/api/v1/status` est le meilleur chemin.
 
 Seerr conserve tout son état dans PostgreSQL et `settings.json` ; il ne dispose d'aucun paramètre Redis et le module n'en définit aucun. Avec `enable_redis = true`, le socle injecterait `REDIS_HOST`, `REDIS_PORT` et `REDIS_URL` (pointant vers `redis_host`, ou vers la VM NFS partagée, qui héberge également Redis) ; Seerr les ignore. La vérification au moment du plan (plan-time check) du module requiert `redis_host` ou `enable_nfs` lorsque Redis est activé.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à configurer pour Seerr. Pour voir l'injection malgré tout :
 
@@ -1290,11 +1290,11 @@ enable_redis = true
 redis_host   = ""        # the shared NFS VM; enable_nfs is already true on this module
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour** (non sécurisée pour les mises à jour : le formulaire prévient). Une nouvelle révision, environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1303,15 +1303,15 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendu : `REDIS_HOST` égal à l'adresse de la VM NFS, `REDIS_PORT = 6379` et un `REDIS_URL`. Seerr se comporte exactement comme avant. L'injection Redis du socle est vérifiée sur App_CloudRun.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Aucun pour cette application.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Laissez `enable_redis = false` pour Seerr ; l'activer ajoute des variables et rien d'autre.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1319,14 +1319,14 @@ enable_redis = false
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1336,7 +1336,7 @@ enable_redis = false
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1347,11 +1347,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1372,18 +1372,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 - Un périmètre régit les appels aux API Google, et non les appels de Seerr vers votre serveur multimédia ou vers le service de métadonnées TMDB.
 - La journalisation d'audit et le chemin d'exclusion VPC-SC sont vérifiés sur App_CloudRun.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1497,7 +1497,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

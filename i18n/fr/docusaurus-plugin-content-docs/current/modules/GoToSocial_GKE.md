@@ -85,7 +85,7 @@ vous exécutez.*
   de passe de la base de données, appliquez les mises à jour de sécurité et
   restaurez à partir de la sauvegarde si le disque est plein.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage phare d'un projet géré par RAD, et cela ne coûte rien tant qu'il est en pause.
 La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
@@ -146,7 +146,7 @@ propres frais de RAD et les estimations de crédits quotidiens ;
 [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects)
 pour les affirmations de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 GoToSocial s'exécute en tant que charge de travail binaire Go unique sur GKE Autopilot, déployée
 directement à partir de l'image officielle `docker.io/superseriousbusiness/gotosocial`
@@ -203,7 +203,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the GoToSocial workload {#a-gke-autopilot--the-gotosocial-workload}
+### A. GKE Autopilot — la charge de travail GoToSocial {#a-gke-autopilot--the-gotosocial-workload}
 
 - **Console :** Kubernetes Engine → Workloads (Charges de travail) → sélectionnez la charge de travail GoToSocial pour les réplicas (pods), les révisions et les événements. Kubernetes Engine → Services & Ingress affiche l'adresse IP externe.
 - **CLI :**
@@ -215,7 +215,7 @@ identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type de charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 GoToSocial stocke toutes les données applicatives (comptes, statuts, abonnements, métadonnées des médias) dans une instance Cloud SQL for PostgreSQL 15 gérée, créée avec le classement (collation) `C` obligatoire par le job `db-init`. Les réplicas (pods) s'y connectent via le **sidecar cloud-sql-proxy** sur le port `127.0.0.1` ; aucune IP publique n'est exposée.
 
@@ -302,7 +302,7 @@ disponibilité et des stratégies d'alerte facultatifs sont disponibles.
 
 ---
 
-## 3. GoToSocial Application Behaviour {#3-gotosocial-application-behaviour}
+## 3. Comportement de l'application GoToSocial {#3-gotosocial-application-behaviour}
 
 - **Configuration initiale de la base de données au premier déploiement.** Le job `db-init` exécute
   `scripts/db-init.sh` à l'aide de `postgres:15-alpine`. Il attend que Cloud SQL
@@ -366,7 +366,7 @@ GoToSocial sont listés ; toutes les autres entrées sont héritées de
 [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs par
 défaut.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -448,7 +448,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -479,7 +479,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

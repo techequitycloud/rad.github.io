@@ -71,7 +71,7 @@ réussir ; jamais une session de lab ou un projet client).
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est
   généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si GoAlert s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (soft delete récupérable de 30 jours propre à Google). Contrairement à la suppression du module GoAlert seul, cela ne détruit pas Cloud SQL, les machines virtuelles ni les ressources de calcul une par une : le projet entier s'arrête simplement, et rien n'est facturé pendant son attente, car la facturation est déjà dissociée.
 
@@ -351,7 +351,7 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | E-mails auxquels sont accordés l'accès au projet et les alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -398,7 +398,7 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 | `environment_variables` | `{}` | Paramètres supplémentaires non secrets. `GOALERT_LISTEN` et `GOALERT_PUBLIC_URL` sont définis automatiquement. |
 | `secret_environment_variables` | `{}` | Mappage de la variable d'environnement → nom du secret Secret Manager. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -408,7 +408,7 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 | `db_password_env_var_name` | `""` | **Valeur par défaut résiduelle d'un copier-coller issu d'un modèle précédent.** Additif selon la sémantique du module socle — injecte une variable d'environnement secrète supplémentaire inutilisée aux côtés de la variable standard `DB_PASSWORD` réellement lue par le point d'entrée de GoAlert. Inoffensif ; à vider vers `""` si cela vous gêne. |
 | `database_password_length` | `32` | Longueur du mot de passe généré (16–64). |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -429,7 +429,7 @@ GoAlert sont listés ; toutes les autres entrées sont héritées de
 |---|---|---|
 | `enable_redis` | `false` | Non requis par GoAlert ; présent pour la compatibilité de la plateforme. |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
 Intégration VPC-SC standard `App_CloudRun` — voir [App_CloudRun](App_CloudRun.md).
 
@@ -437,11 +437,11 @@ Intégration VPC-SC standard `App_CloudRun` — voir [App_CloudRun](App_CloudRun
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Retournées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |

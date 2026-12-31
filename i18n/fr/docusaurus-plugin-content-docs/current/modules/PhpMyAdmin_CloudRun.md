@@ -199,7 +199,7 @@ Les logs du conteneur Apache/PHP sont acheminés vers Cloud Logging ; les métri
 
 ---
 
-## 3. PhpMyAdmin Application Behaviour {#3-phpmyadmin-application-behaviour}
+## 3. Comportement de l'application PhpMyAdmin {#3-phpmyadmin-application-behaviour}
 
 - **Aucune configuration de base de données au premier déploiement.** Il n'y a pas de job `db-init` ni de schéma à créer — phpMyAdmin ne possède pas sa propre base de données. Le service est opérationnel dès qu'Apache/PHP démarre.
 - **Pas de migrations, pas de clés immuables.** phpMyAdmin ne stocke rien entre les redémarrages, il n'y a donc aucun schéma à migrer et aucune clé cryptographique susceptible d'être corrompue lors d'un nouveau déploiement. Redéployer ou changer de version d'image présente peu de risques.
@@ -250,7 +250,7 @@ Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
 Toutes les autres entrées suivent le comportement standard d'App_CloudRun.
 
-### Group 4 — Container Image & Runtime {#group-4--container-image--runtime}
+### Groupe 4 — Image de conteneur et exécution {#group-4--container-image--runtime}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

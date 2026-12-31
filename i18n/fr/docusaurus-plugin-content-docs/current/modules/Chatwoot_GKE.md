@@ -251,7 +251,7 @@ Consultez [App_GKE](App_GKE.md) pour l'activation des tests de disponibilité et
 
 Les variables sont regroupées exactement de la même manière que sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Chatwoot sont listés ; tous les autres paramètres sont hérités de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -259,7 +259,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `application_version` | `v4.21.0` | Tag d'image `chatwoot/chatwoot` utilisé comme base de la construction personnalisée. Incrémentez-le pour déclencher un nouveau build. |
 | `admin_email` | `admin@example.com` | E-mail de connexion du premier administrateur. Utilisé uniquement tant que le site ne possède aucun superadministrateur. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -271,7 +271,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `container_image_source` | `custom` | Construit sur mesure à partir de `chatwoot/chatwoot` ; ne pas définir sur `prebuilt`. |
 | `enable_cloudsql_volume` | `true` | Sidecar Auth Proxy (boucle locale/loophead) — requis sur GKE. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -279,21 +279,21 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `workload_type` | `null` → `Deployment` | Déploiement standard (aucun PVC nécessaire par défaut). |
 | `session_affinity` | `ClientIP` | Routage persistant (sticky) afin qu'un client atteigne toujours le même pod. |
 
-### Group 9 — Reliability {#group-9--reliability}
+### Groupe 9 — Fiabilité {#group-9--reliability}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_pod_disruption_budget` | `true` | Limite les évictions volontaires et simultanées de pods. |
 | `pdb_min_available` | `"1"` | Maintient au moins un pod (et son worker Sidekiq) disponible en cas de perturbation. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | NFS est activé par défaut afin que les fichiers joints persistent et soient partagés. |
 | `nfs_mount_path` | `/opt/chatwoot/storage` | Emplacement de montage du disque partagé. Les fichiers sont stockés sur le disque partagé ; `entrypoint.sh` relie le dossier propre de Chatwoot `/app/storage` à ce chemin. |
 
-### Group 15 — Redis {#group-15--redis}
+### Groupe 15 — Redis {#group-15--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -302,7 +302,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `redis_port` | `6379` | Port TCP Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification (AUTH) Redis, si l'instance cible en exige un. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -319,7 +319,7 @@ Les variables sont regroupées exactement de la même manière que sur la platef
 | `elasticsearch_username` | `""` | Nom d'utilisateur Elasticsearch ; laisser vide lorsque `xpack.security.enabled` est faux. |
 | `elasticsearch_password_secret` | `""` | ID de secret Secret Manager contenant le mot de passe Elasticsearch ; lorsqu'il est défini, injecté sous la forme de `ELASTICSEARCH_PASSWORD` et doté de l'accès `secretAccessor`. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -330,7 +330,7 @@ Tous les autres paramètres suivent le comportement standard de [App_GKE](App_GK
 
 ---
 
-### Group 17 — Backup & Restore {#group-17--backup--restore}
+### Groupe 17 — Sauvegarde et restauration {#group-17--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -371,7 +371,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
@@ -401,7 +401,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Chatwoot sur GKE Autopilot](../labs/Chatwoot_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Chatwoot sur Google Cloud Run](Chatwoot_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

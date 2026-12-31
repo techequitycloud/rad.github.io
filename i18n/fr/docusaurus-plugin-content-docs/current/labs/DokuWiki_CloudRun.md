@@ -96,7 +96,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **DokuWiki (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -132,7 +132,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Confirmez que le service répond :
 
@@ -180,9 +180,9 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > DokuWiki sous son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -190,7 +190,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -200,7 +200,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -210,11 +210,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -242,21 +242,21 @@ gcloud storage buckets get-iam-policy "gs://gcs-$SERVICE-data" --format=json | g
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module. La vérification spécifique à l'application est la dernière ligne : la nouvelle identité doit être capable de lire
 et d'écrire dans le bucket du wiki, sinon DokuWiki démarre avec un wiki neuf et vide.
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Le seul secret propre à cette application est le mot de passe administrateur. L'autre attribution de privilèges par application à examiner
   est celle sur le bucket du wiki (la dernière commande ci-dessus).
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réassigne chaque job et le service ; faites-le
   pendant une période calme. Le vider remet DokuWiki sur le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -269,14 +269,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier la version de DokuWiki construite, suivre une montée de version jusqu'à une nouvelle image et une nouvelle révision, et savoir quels champs de nommage ne font rien.
 
 **Vous allez :** incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer · comprendre pourquoi le nom d'affichage et la description ne figurent pas sur ce formulaire.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -289,17 +289,17 @@ version. Les champs du nom d'affichage et de la description appartiennent au gro
 `main.tf` ne les transmet pas et la configuration de DokuWiki n'en définit aucun, de sorte que les valeurs de
 repli du socle (`Cloud Run Application`, une description vide) sont utilisées quel que soit leur contenu.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "2024-02-06b"   # was "latest" — the same release under an honest tag; a new tag forces a build
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mettez à jour** avec le mode avancé. Le changement de version lance Cloud Build (~3 à 5 min) et crée une nouvelle révision. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # Image tag follows application_version
@@ -317,31 +317,31 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=3 --format="t
 Les pages que vous avez créées se trouvent toujours sur `$SERVICE_URL/` — le wiki réside dans le bucket, pas dans la
 révision. *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Définissez `application_version = "latest"` et réappliquez : le tag `latest` est réutilisé, il est donc impossible de deviner ce qui s'exécute à partir du tag. Lisez plutôt le **digest** de l'image à partir de la révision (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un changement de version.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche aucun avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; une modification crée un service et un bucket flambant neufs et détruit les anciens — or l'ancien bucket contient l'intégralité de votre wiki.
 - Copiez le bucket (Lab 7) avant de passer à une version plus récente de DokuWiki.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Laisser `application_version = "2024-02-06b"` est sans conséquence (c'est la version que `latest` builde) ; le rétablir à `latest` déclenche un nouveau build.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner DokuWiki, comprendre pourquoi il s'exécute avec au maximum une instance et passe à zéro, et décider quand il est rentable de payer pour un CPU toujours alloué.
 
 **Vous allez :** augmenter le CPU et la mémoire · relire les paramètres de mise à l'échelle et de facturation · chronométrer un démarrage à froid (cold start) · comprendre pourquoi une deuxième instance n'est pas sûre.
 **Durée :** 20 à 30 min · **Coût :** aucun, sauf si vous activez le CPU toujours alloué · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -365,7 +365,7 @@ Laisser `application_version = "2024-02-06b"` est sans conséquence (c'est la ve
 
 **Pourquoi une seule instance.** DokuWiki conserve les verrous de modification sous forme de fichiers à côté des pages. Sur GCS Fuse, ces fichiers ne peuvent pas empêcher deux instances de modifier la même page, le module définit donc `max_instance_count = 1`. C'était 3 jusqu'à ce que la version de référence (baseline) du 2026-09-10 identifie le risque et le corrige.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # 2 vCPU: faster search indexing and large page renders
@@ -376,11 +376,11 @@ service_labels       = { tier = "docs" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -397,12 +397,12 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"
 
 La première requête après la période d'inactivité attend qu'une instance démarre et monte le compartiment (bucket) ; la suivante est rapide. Cette attente est le prix de la mise à l'échelle à zéro (scale-to-zero), et ce module ne vous permet pas de la supprimer.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Le CPU toujours alloué en vaut-il la peine ?** DokuWiki effectue son travail tout en répondant aux requêtes, ainsi qu'à de petites tâches de maintenance (mises à jour d'index) qu'il déclenche à partir des consultations de pages. Il n'a pas de boucle d'arrière-plan propre, donc `cpu_always_allocated = true` n'apporte pratiquement rien — et comme l'instance passe toujours à zéro, cela ne maintient pas non plus le wiki chaud. *Déduit de l'application, non mesuré.*
 - **Répartition du trafic** (à lire, ne pas exécuter sur un wiki auquel vous tenez). `traffic_split` maintient deux révisions actives en même temps, ce qui signifie deux instances écrivant dans le même compartiment (bucket) — exactement ce pour quoi `max_instance_count = 1` existe.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Conservez `max_instance_count = 1`.**
 - Lors de chaque déploiement (rollout), Cloud Run exécute brièvement l'ancienne et la nouvelle révision côte à côte. Évitez de modifier des pages pendant qu'une mise à jour s'applique.
@@ -410,7 +410,7 @@ La première requête après la période d'inactivité attend qu'une instance d�
 - `memory_limit` en dessous de 512Mi est rejeté par Cloud Run gen2, et `cpu_limit` en dessous de 1 vCPU nécessite un CPU basé sur les requêtes (`cpu_always_allocated = false`).
 - Avec `min_instance_count` fixé à 0, le test de disponibilité (uptime check) du lab 14 ne pourra jamais être créé.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit            = "1000m"
@@ -426,14 +426,14 @@ Le retour arrière (rollback) crée une révision de plus et arrête la facturat
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de DokuWiki et exiger une connexion Google avant quiconque n'accède au wiki.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -443,7 +443,7 @@ Le retour arrière (rollback) crée une révision de plus et arrête la facturat
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -452,11 +452,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise sur place (in-place), environ 2 minutes. Aucun changement de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -467,7 +467,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite de nouveau `ingress_settings = "all"` et confirmez que `/` renvoie 200. *Vérifié sur `App_CloudRun`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -484,13 +484,13 @@ Définissez ensuite de nouveau `ingress_settings = "all"` et confirmez que `/` r
 - **Filets de sécurité, sans marque :** configurez `enable_iap = true` sans aucun utilisateur, ou dans un projet dépourvu d'écran de consentement. Le plan échoue avant toute modification. C'est délibéré : l'activation d'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait le wiki joignable par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de DokuWiki (gestionnaire d'extensions, vérifications de mises à jour, e-mails si configurés) par Cloud NAT. Vérifiez que le service renvoie toujours 200.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic entrant (ingress) interne ; page `Error 404 (Not Found)!!1` de Google = autorisation d'invocateur manquante. DokuWiki répond aux pages inconnues avec sa propre vue « ce sujet n'existe pas », et non avec une page 404.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 - IAP ajoute une étape de connexion en amont de DokuWiki ; les comptes et règles d'accès propres à DokuWiki continuent de s'appliquer en aval. Avec `ingress_settings = "all"` et sans IAP, le service accorde à `allUsers` le rôle d'invocateur, de sorte que toute page laissée ouverte par votre politique d'accès est accessible à tous (par défaut, tout le monde peut lire).
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -504,14 +504,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -523,7 +523,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 | `enable_auto_password_rotation` | `false` | Yes | Déploie un job automatisé de rotation des mots de passe. Non applicable à DokuWiki — laissez à false. |
 | `rotation_propagation_delay_sec` | `90` | Yes | Nombre de secondes à attendre après un événement de rotation de secret avant de redémarrer le service. (ex. : 90) |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -545,11 +545,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -572,13 +572,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe lab-api-key --project="$PROJECT" --format="yaml(rotation,topics)"` (sur un secret géré par le module). Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -586,13 +586,13 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 - `enable_auto_password_rotation` et `rotation_propagation_delay_sec` (dans ce groupe) agissent sur un mot de passe de base de données. DokuWiki n'en a pas, et `enable_auto_password_rotation = true` est refusé au moment du plan (`requires database_type to be set to a valid database engine`).
 - DokuWiki tire ses paramètres de fichiers situés sous `/storage`, modifiés dans ses pages d'administration, et non de variables d'environnement ; les variables que vous ajoutez ici atteignent le conteneur, mais DokuWiki ne les lit pas, sauf si un plugin le fait. Ne définissez pas `DOKUWIKI_DATA_DIR` : le point d'entrée du wrapper ne le lit que pour créer le répertoire, et le compartiment est monté sur `/storage`.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre le rôle de ce groupe pour une application sans base de données, découvrir l'effet d'une importation de sauvegarde ici, et réaliser soi-même une copie datée du wiki DokuWiki.
 
@@ -600,7 +600,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 **Durée :** 15–20 min · **Coût :** faible (une copie du compartiment) · **Prérequis / configuration externe :**
 aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -628,13 +628,13 @@ Ce que cela fait ici, d'après le code :
   module ; aucun job d'import de fichiers n'est alors créé, et ce que fait l'update à la place n'a pas été vérifié.
 - `backup_uri` n'est pas transmis par le wrapper et ne fait rien.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à changer : la sauvegarde des fichiers est activée avec les valeurs par défaut. Ne soumettez pas
 `enable_backup_import = true` sur ce site en cours d'exécution. Cette étape le soumettait auparavant pour illustrer un garde de plan ;
 ce garde ne se déclenche pas sur ce module (voir ci-dessus).
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Aucune mise à jour n'est nécessaire. À titre de référence, ce que fait `enable_backup_import = true` ici : le plan
 ne le refuse pas, et la mise à jour crée le job `$SERVICE-files-import` et l'exécute
@@ -650,7 +650,7 @@ bucket de sauvegardes de l'ancien site dans le nouveau
 `deploy_application = true` et `enable_backup_import = true` ; consultez *A site that has only buckets*
 dans le [guide App_CloudRun](../modules/App_CloudRun.md).
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 *Lu à partir du code du socle (`App_CloudRun/files_backup.tf` et ses deux scripts) ; la sauvegarde des fichiers et l'import n'ont pas été exécutés sur ce module.*
 
@@ -676,33 +676,33 @@ Le job de sauvegarde des fichiers fait partie du code du socle (`App_CloudRun/fi
 `database_type = "NONE"` relève du *code uniquement* sur ce module — lisez les deux commandes de liste ci-dessus plutôt
 que de vous fier à cette phrase.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Restaurer une seule page.** Supprimez une page de test dans le wiki, puis recopiez son `.txt` depuis votre bucket de sauvegarde
   vers `gs://gcs-$SERVICE-data/data/pages/` pendant que personne ne modifie le contenu. Avec le cache de statistiques, la
   page réapparaît en une minute environ, ou immédiatement sur une nouvelle instance.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une restauration par copie de fichiers sous une instance en cours d'exécution peut entrer en conflit avec une modification en cours. Effectuez-la lorsque personne ne modifie le contenu.
 - Supprimer le déploiement supprime `gcs-$SERVICE-data` ainsi que tout son contenu (`force_destroy`).
   Votre bucket de sauvegarde vous appartient et n'est pas supprimé avec lui.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 Aucun paramètre n'a été modifié. Supprimez le bucket de sauvegarde lorsque vous n'en avez plus besoin :
 `gcloud storage rm -r "gs://$SERVICE-backup-$STAMP"`.
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -715,7 +715,7 @@ Aucun paramètre n'a été modifié. Supprimez le bucket de sauvegarde lorsque v
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -732,11 +732,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -760,12 +760,12 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
@@ -773,13 +773,13 @@ Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de 
 - Les environnements (stages) Cloud Deploy sont des services distincts dotés de leurs propres buckets ; chaque environnement constituerait un wiki séparé et
   vide. *Code uniquement sur DokuWiki.*
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** voir le plan refuser du SQL personnalisé sur une app sans base de données, et comprendre les
 > deux paramètres de découverte NFS qui partagent ce groupe.
@@ -787,7 +787,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 **Vous allez :** soumettre une configuration SQL personnalisé et lire l'erreur du plan · lire ce que les paramètres de découverte NFS sélectionneraient si vous activiez le NFS.
 **Temps :** 10–15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -804,7 +804,7 @@ bucket `data`, et non sur NFS. Lorsque NFS est activé, un `nfs_instance_name` v
 découvre automatiquement le serveur NFS partagé que fournit `Services_GCP` ; un nom épingle une VM spécifique ; et `nfs_instance_base_name` nomme
 la VM que le socle crée lui-même uniquement dans le cadre d'un déploiement autonome sans `Services_GCP`.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -812,12 +812,12 @@ custom_sql_scripts_bucket = "gcs-<service>-data"   # any bucket; the plan fails 
 custom_sql_scripts_path   = "sqlscripts"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. La mise à jour échoue au stade du **plan** avec `enable_custom_sql_scripts = true requires
 database_type to be set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~^$SERVICE-custom-sql" --format="value(metadata.name)"
@@ -827,17 +827,17 @@ gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.
 Le garde fait partie du code du socle (`App_CloudRun/validation.tf`) ; le job de requêtes SQL personnalisées lui-même est
 vérifié sur `Odoo_CloudRun`, qui dispose d'une base de données sur laquelle l'exécuter.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Voir quel serveur NFS un `nfs_instance_name` vide sélectionnerait :
   `gcloud compute instances list --project="$PROJECT" --filter="name~nfs"`.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - N'activez pas `enable_nfs` pour « rendre le wiki persistant » : il l'est déjà, dans le bucket, et un
   partage NFS à la valeur par défaut `/mnt/nfs` correspond à un chemin sur lequel DokuWiki n'écrit jamais.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -854,7 +854,7 @@ custom_sql_scripts_path   = ""
 **Vous allez :** voir la protection CDN-sans-Armor se déclencher · provisionner l'équilibreur de charge, la règle (policy) et un certificat nip.io sans configuration · confirmer que la règle est associée et que le CDN est activé · observer une sonde XSS transformée en erreur 403 · voir l'URL directe `run.app` fermée.
 **Durée :** 30 à 40 min (l'émission du certificat prend 10 à 30 min) · **Coût :** **oui** — les règles de transmission (forwarding rules), une IP globale et la règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun ; un domaine personnalisé est optionnel et nécessite le contrôle du DNS.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -863,7 +863,7 @@ custom_sql_scripts_path   = ""
 | `application_domains` | `[]` | Yes | Noms de domaine personnalisés pour l'équilibreur de charge Cloud Armor. Utilisé uniquement lorsque enable_cloud_armor est défini sur true. (par ex. ['search.example.com']) |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur l'équilibreur de charge HTTPS mondial. Utilisé uniquement lorsque enable_cloud_armor a la valeur true. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 1. *(Vérification de garde.)* Soumettez `enable_cdn = true` seul : le plan échoue, car aucun équilibreur de charge n'est présent pour y associer le CDN.
 2. Définissez :
@@ -875,11 +875,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]   # a SPECIFIC trusted range (documentat
 # application_domains = ["app.<your-domain>"]   # optional: then add a DNS A record to the LB IP
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Crée environ 17 ressources (~5-8 min). L'accès au service change, l'URL `run.app` est donc fermée.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 export LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -912,19 +912,19 @@ curl -s -o /dev/null -w "OK:   %{http_code}\n" "https://$LB_HOST/"              
 
 Un code 200 renvoyant la page d'accueil du wiki via l'équilibreur de charge prouve que toute la chaîne fonctionne — équilibreur de charge → Cloud Armor → NEG sans serveur → Cloud Run → le bucket. Les sondes de santé de backend ne sont pas prises en charge pour les NEG sans serveur ; la réponse HTTP constitue donc le seul signal. *Vérifié sur `App_CloudRun`*, qui fait appel au même code du module socle ; cette étape n'a pas été réexécutée sur ce module.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - `curl -sI "http://$LB_HOST/"` renvoie une redirection vers `https://$LB_HOST/` avec conservation de l'hôte. Appeler l'application par son IP brute génère une erreur de non-correspondance de certificat ; utilisez toujours l'hôte nip.io.
 - DokuWiki construit ses liens à partir de l'hôte sur lequel il est appelé ; les pages servies via `$LB_HOST` pointent ainsi vers `$LB_HOST`. *Comportement propre à DokuWiki, non testé ici.*
 - Récupérez un fichier statique deux fois (par exemple `https://$LB_HOST/lib/tpl/dokuwiki/images/logo.png`) et recherchez un en-tête `Age` pour vérifier la mise en cache par le CDN ; les pages du wiki sont quant à elles dynamiques.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Ne conservez pas de requête vers l'URL directe `run.app` comme signal de santé : elle est fermée par conception dès que l'équilibreur de charge est activé.
 - Le certificat d'un domaine personnalisé reste `PROVISIONING` tant que son enregistrement DNS A ne pointe pas vers `$LB_IP`.
 - N'insérez jamais `0.0.0.0/0` dans `admin_ip_ranges` ; cela exempte tout le monde du WAF.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cdn         = false
@@ -936,7 +936,7 @@ L'équilibreur de charge, le certificat, l'adresse IP et la règle sont détruit
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un second montage GCS Fuse sans perdre le montage du wiki, et
 > prouver qu'une page est durable.
@@ -946,7 +946,7 @@ effectuer une séquence écriture-redémarrage-lecture sur une page.
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un trousseau de clés KMS et des clés ; elles n'ont pas été exercées sur ce module.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -965,7 +965,7 @@ Fonctionnement du stockage sur ce module, d'après la lecture du code :
 - `enable_nfs` reste `false` (sa description qualifie DokuWiki de sans état, ce qui est inexact — l'état
   réside dans ce bucket). `create_cloud_storage` doit rester `true` : c'est ce qui crée le bucket `data`.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 storage_buckets = [
@@ -979,11 +979,11 @@ gcs_volumes = [
 
 Omettre `mount_options` permet de conserver les valeurs par défaut (`implicit-dirs`, caches de statistiques et de types de 60 secondes).
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-exports` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -1004,11 +1004,11 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/doku.php?id=lab11"   # 20
 
 Ouvrez la page dans le navigateur : elle affiche ce que vous avez enregistré. Le fait que vos propres entrées soient ajoutées au montage du wiki se déduit du code ; la dérivation du nom du bucket relève du code du module socle vérifié sur `Odoo_CloudRun` et n'a pas été réexécutée sur DokuWiki. (L'étape de **mise à jour** suivante supprime à nouveau la variable `LAB_RESTART` ; cela est sans conséquence.)
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Ne placez pas de volume personnel à l'emplacement `/storage` à moins que son bucket ne contienne le wiki : il remplacerait le
   montage du module, et DokuWiki y démarrerait un nouveau wiki vide.
@@ -1021,7 +1021,7 @@ Ouvrez la page dans le navigateur : elle affiche ce que vous avez enregistré. L
 - Le wiki repose sur GCS Fuse, un magasin d'objets dépourvu de verrouillage de fichiers. Cela ne présente aucun risque ici uniquement parce qu'
   une seule instance y écrit (Lab 4) ; veillez à conserver cette configuration.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1032,14 +1032,14 @@ Cette opération supprime `gcs-$SERVICE-exports` et rétablit le montage du wiki
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** confirmer à partir du service en cours d'exécution que DokuWiki ne possède pas de base de données, et identifier les paramètres de ce groupe qui n'ont aucun effet.
 
 **Ce que vous allez faire :** lire les variables de base de données et les points de montage de la révision · observer le plan refuser la rotation du mot de passe.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1050,18 +1050,18 @@ module socle ne crée aucune base de données, aucun utilisateur, aucun secret d
 `database_password_length` n'a aucune action à mener, et les alias `db_*_env_var_name` (Annexe)
 n'ont aucun lien avec l'alias.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation = true     # Group 6 field; will be refused at plan
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Le plan échoue avec `enable_auto_password_rotation = true requires database_type to be
 set to a valid database engine (not "NONE")`. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1076,12 +1076,12 @@ Attendu : aucun socket Cloud SQL parmi les volumes, et toutes les valeurs `DB_*`
 pas d'instance vers laquelle pointer. Les gardes sont du code de socle (`App_CloudRun/validation.tf`) ; le
 résultat « pas de base de données » sur ce module relève *uniquement du code*.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **Ne modifiez pas `database_type`** (Annexe). Un moteur Cloud SQL créerait une base de données que DokuWiki
   ne lit jamais, ajouterait des jobs de base de données et activerait un export nocturne d'une base de données vide.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1089,7 +1089,7 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs Cloud Run ponctuels et périodiques à côté de DokuWiki, y compris
 > un job qui lit le wiki depuis son bucket.
@@ -1098,7 +1098,7 @@ enable_auto_password_rotation = false
 taille du wiki via un montage GCS Fuse · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1109,7 +1109,7 @@ DokuWiki ne fournit **aucun** job d'initialisation propre, il n'y a donc rien à
 que vous listez constitue l'ensemble complet. Un job peut monter le wiki en nommant son volume dans `mount_gcs_volumes`
 (`"dokuwiki-data"`), et il est alors monté au même chemin `/storage` qu'utilise le service.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1129,12 +1129,12 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-wiki-size` ainsi que le
 déclencheur du scheduler, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1153,18 +1153,18 @@ Attendu : les deux jobs d'initialisation ont réussi, `lab-second` se terminant 
 `ENABLED` avec votre cron ; l'exécution manuelle liste les pages du wiki. Le chaînage des jobs et la planification cron
 sont vérifiés sur `Odoo_CloudRun` ; le montage du propre volume GCS du module dans un job relève *uniquement du code*.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Maintenez les jobs en **lecture seule** sur `/storage`. L'application en cours d'exécution est le seul auteur du wiki (Lab 4) ; un
   job qui modifie les pages entre en concurrence avec elle.
 - Les jobs d'initialisation exécutent des conteneurs standards avec votre commande ; ils n'exécutent pas DokuWiki.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1175,7 +1175,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** ajuster les sondes de DokuWiki, comprendre pourquoi ce module ne peut pas avoir de test de disponibilité, et
 > ajouter votre propre alerte sur les métriques.
@@ -1185,7 +1185,7 @@ alerte sur le volume de requêtes.
 **Temps :** 20 min · **Coût :** faible · **Prérequis :** `support_users` (Lab 2) si vous souhaitez
 des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1204,7 +1204,7 @@ un service qui maintient au moins une instance en cours d'exécution, car un tes
 le signale soit comme étant arrêté pendant qu'il dort, soit le maintient chaud et le facture comme s'il était toujours actif. Ce wrapper fixe
 `min_instance_count` à 0, de sorte que `enabled = true` est accepté mais ne crée rien.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/", check_interval = "60s", timeout = "10s" }   # accepted; creates nothing
@@ -1222,12 +1222,12 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée votre règle d'alerte (ainsi que les alertes de processeur et de mémoire, la surveillance étant désormais configurée) et
 déploie une nouvelle révision pour la modification des sondes. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1241,13 +1241,13 @@ Attendu : la sonde de vivacité sur `/doku.php` avec `periodSeconds: 60` ; **auc
 politique `$SERVICE-request-volume`. *Vérifié sur `App_CloudRun`*, qui appelle le même code du socle ; cette étape n'a pas été réexécutée sur ce module. Le verrou du test de disponibilité est lu à partir du code
 (`App_CloudRun/monitoring.tf`).
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Les variables `startup_probe_config` et `health_check_config` sont déclarées mais ne sont pas lues : le
   wrapper transmet `startup_probe` et `liveness_probe` au socle sous ces noms. Modifiez-les
   et les sondes de la révision ne changeront pas.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez pas un moniteur externe vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin,
   il échouerait donc indéfiniment alors que le service est sain.
@@ -1257,7 +1257,7 @@ politique `$SERVICE-request-volume`. *Vérifié sur `App_CloudRun`*, qui appelle
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1270,14 +1270,14 @@ liveness_probe = {
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module indiquerait à l'application concernant Redis, et pourquoi DokuWiki le désactive.
 
 **Vous allez :** lire les paramètres Redis et ce qu'ils injecteraient · voir la règle du plan pour un hôte Redis.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1288,7 +1288,7 @@ liveness_probe = {
 
 DokuWiki n'utilise pas Redis ; il met en cache les pages rendues sous forme de fichiers dans `/storage`. `enable_redis` a pour valeur par défaut `false`, et sa description mentionnant « rate limiting and bot detection » (limitation du débit et détection de bots) est copiée d'un autre module — DokuWiki ne dispose pas d'une telle fonctionnalité. Si vous activez Redis, le socle injecte `REDIS_HOST`, `REDIS_PORT` et soit `REDIS_URL`, soit (avec `redis_auth`) un secret `REDIS_AUTH`, que DokuWiki ignore.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à appliquer pour DokuWiki. Pour voir la règle de protection (guard), soumettez :
 
@@ -1297,11 +1297,11 @@ enable_redis = true
 redis_host   = ""          # no host, and enable_nfs = false — nothing to fall back to
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Update**. Sans `redis_host`, le socle se replie sur le serveur NFS, qui exécute également Redis ; si NFS est désactivé et qu'aucun serveur n'est détectable, le plan échoue. Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1312,7 +1312,7 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 Attendu : aucune variable `REDIS_*`. Les règles d'injection (`REDIS_URL` retiré lorsque `redis_auth` est défini, le repli NFS) sont vérifiées sur `App_CloudRun`.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1323,14 +1323,14 @@ redis_auth   = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1340,7 +1340,7 @@ redis_auth   = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. Découverte automatique si vide. |
 | `enable_audit_logging` | `false` | **No** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge. Augmente le volume des logs et les coûts de stockage. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1351,11 +1351,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 *Vérifié sur `App_CloudRun`*, qui appelle le même code de socle ; cette étape n'a pas été réexécutée sur ce module.
 
@@ -1378,16 +1378,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Lire un secret (par exemple celui du lab 6 : `gcloud secrets versions access latest --secret=lab-api-key --project="$PROJECT"`) et trouver l'entrée DATA_READ correspondante dans l'explorateur de logs (Logs Explorer) — elle n'existe qu'avec la journalisation d'audit activée. Le propre secret de DokuWiki, le mot de passe administrateur, est lu au démarrage d'une instance.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `vpc_sc_dry_run = false` lors d'une première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès — y compris le montage GCS Fuse qui héberge le wiki.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1495,7 +1495,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **Un secret, pas de base de données.** Secret Manager ne contient que le premier mot de passe de `admin` ; les utilisateurs et les hachages de leurs mots de passe sont des fichiers situés dans le bucket, sous `/storage`.
 - **Avant de supprimer,** copiez le wiki à l'extérieur si vous souhaitez le conserver : `gcloud storage cp -r "gs://gcs-$SERVICE-data" ./dokuwiki-storage`.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

@@ -162,7 +162,7 @@ gcloud compute addresses list --project "$PROJECT"
 
 `service_type` utilise par défaut `LoadBalancer` (externe), ce qui correspond à la valeur par défaut du socle. Les webhooks de la forge doivent pouvoir atteindre ce serveur depuis Internet pour que les pipelines se déclenchent automatiquement — voir la section §6 pour connaître l'écart de configuration du déploiement de référence concernant `ClusterIP` et savoir quand le rétablir.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard et le flux d'erreur (stdout/stderr) du pod sont acheminés vers Cloud Logging ; les métriques GKE sont acheminées vers Cloud Monitoring.
 
@@ -367,7 +367,7 @@ Pour en savoir plus sur le comportement du socle mentionné tout au long de ce d
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Woodpecker CI sur GKE Autopilot](../labs/Woodpecker_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [Woodpecker Common — Configuration d'application partagée](Woodpecker_Common.md) — la configuration partagée par les deux cibles de déploiement.

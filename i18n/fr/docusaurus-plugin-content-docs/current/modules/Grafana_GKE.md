@@ -48,7 +48,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Le coût d'exécution du projet propre à RAD ici comprend les tableaux de bord plus une base de données Postgres dédiée pour l'état propre de Grafana, que les niveaux hébergés de Grafana Cloud intègrent dans leur tarification d'utilisation au lieu de les facturer comme une instance Cloud SQL distincte.
 - Une alternative VPS autogérée, dimensionnée à ce module : Hetzner CPX22 (2 vCPU/4 Go) coûte environ 24 $/mois, un Droplet DigitalOcean 2 vCPU/4 Go coûte le même prix de 24 $/mois, et un GCP Compute Engine e2-standard-2 (2 vCPU/8 Go) coûte environ 49 $/mois — moins cher que le niveau Pro de Grafana Cloud ou la pile gérée de RAD en prix affiché, mais sans sauvegardes gérées ni correctifs inclus.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage principal d'un projet géré par RAD, et cela ne coûte rien lorsqu'il est en pause.
 Supprimer un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer
@@ -151,7 +151,7 @@ nombres minimum et maximum de réplicas.
 Voir [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du type de charge de travail
 (Déploiement vs StatefulSet).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Grafana stocke toutes les données applicatives (tableaux de bord, utilisateurs, organisations, règles d'alerte, état des plugins) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods y accèdent de manière privée via le sidecar **Cloud SQL Auth Proxy** sur un socket Unix, de sorte qu'aucune adresse IP publique n'est exposée. Grafana migre automatiquement son schéma au démarrage — aucun job d'initialisation distinct n'est requis.
 
@@ -212,7 +212,7 @@ moment de l'exécution (runtime). Il en va de même pour le premier mot de passe
 Le nom du secret du mot de passe de la base de données se trouve dans les [Sorties](#5-outputs). Consultez
 [App_GKE](App_GKE.md) pour en savoir plus sur l'intégration et la rotation de Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 La charge de travail est exposée via une adresse IP externe de Cloud Load Balancing. `enable_custom_domain`
 utilise par défaut `true`, ce qui provisionne un Ingress Kubernetes avec un certificat géré par Google pour
@@ -244,7 +244,7 @@ démarrage et de vivacité, et optionnellement par un contrôle de disponibilit�
 
 ---
 
-## 3. Grafana Application Behaviour {#3-grafana-application-behaviour}
+## 3. Comportement de l'application Grafana {#3-grafana-application-behaviour}
 
 - **Migration de schéma au démarrage.** Grafana se connecte à PostgreSQL et applique toutes les
   migrations de schéma en attente au premier démarrage. Aucun job d'initialisation de base de données
@@ -315,7 +315,7 @@ héritées de [App_GKE](App_GKE.md) avec son comportement standard et ses valeur
 | `support_users` | `[]` | E-mails ayant accès au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources pour le suivi des coûts/propriétés. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -337,16 +337,16 @@ héritées de [App_GKE](App_GKE.md) avec son comportement standard et ses valeur
 | `enable_vertical_pod_autoscaling` | `false` | Laisser Autopilot ajuster automatiquement les requêtes de ressources. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Grafana dans Artifact Registry avant le déploiement. |
 
-### Group 5 — Environment Variables & Secrets {#group-5--environment-variables--secrets}
+### Groupe 5 — Variables d'environnement et secrets {#group-5--environment-variables--secrets}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `environment_variables` | `{}` | Paramètres `GF_*` supplémentaires non secrets. `GF_DATABASE_TYPE=postgres` est injecté automatiquement — ne le surchargez pas. |
 | `secret_environment_variables` | `{}` | Correspondance variable d'env → nom du secret Secret Manager. Le mot de passe administrateur s'y trouve déjà. Ne définissez pas `GF_SECURITY_SECRET_KEY` sur un site doté de sources de données, voir la section 3. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `service_type` | `LoadBalancer` | Mode d'exposition du Service. |
 | `session_affinity` | `None` | Tourniquet (round-robin) par défaut — Grafana est sans état avec PostgreSQL. |
@@ -398,7 +398,7 @@ héritées de [App_GKE](App_GKE.md) avec son comportement standard et ses valeur
 | `cron_jobs` | `[]` | CronJobs Kubernetes planifiés optionnels (par exemple, exportation de snapshots). |
 | `additional_services` | `[]` | Services sidecar ou auxiliaires déployés aux côtés de Grafana. |
 
-### Group 12 — CI/CD & GitHub Integration {#group-12--cicd--github-integration}
+### Groupe 12 — CI/CD et intégration GitHub {#group-12--cicd--github-integration}
 
 Intégration standard Cloud Build / Cloud Deploy pour App_GKE — voir [App_GKE](App_GKE.md). Entrées clés : `enable_cicd_trigger`,
 `github_repository_url`, `github_token`, `enable_cloud_deploy`.
@@ -442,7 +442,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `postgres_extensions` | `[]` | Liste des extensions à installer (par exemple `['pg_trgm']`). |
 | `enable_auto_password_rotation` | `false` | Rotation du mot de passe de la base de données sans interruption de service. |
 
-### Group 17 — Backup & Maintenance {#group-17--backup--maintenance}
+### Groupe 17 — Sauvegarde et maintenance {#group-17--backup--maintenance}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -465,7 +465,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `application_domains` | `[]` | Noms d'hôtes à servir. |
 | `reserve_static_ip` | `true` | IP externe stable sur les redéploiements. |
 
-### Group 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
+### Groupe 20 — Identity-Aware Proxy (IAP) {#group-20--identity-aware-proxy-iap}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -496,7 +496,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -527,7 +527,7 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

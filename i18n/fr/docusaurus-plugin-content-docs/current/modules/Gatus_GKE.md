@@ -61,7 +61,7 @@ Votre premier déploiement réussi sur RAD est exempt de frais de module, quel q
 - Ce prix inférieur n'inclut pas le temps de l'administrateur : patcher le système d'exploitation, faire tourner les sauvegardes de base de données, renouveler les certificats TLS et surveiller les temps d'arrêt. Les services Cloud SQL, Secret Manager et de surveillance gérés par RAD le font pour vous, ce qui est le véritable compromis, et non le prix affiché.
 - RAD ne prétend pas être moins cher qu'un VPS nu en termes d'argent — ce n'est généralement pas le cas. L'intérêt de RAD est ce qui est géré pour vous.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Gatus s'exécute dans un **projet géré par RAD**, vous pouvez cesser totalement de payer pour celui-ci sans pour autant le détruire. La suppression de ce projet dissocie d'abord sa facturation, puis demande à Google de supprimer définitivement le projet — via la suppression logique récupérable de 30 jours propre à Google. Contrairement à la suppression du module Gatus seul, cette opération ne supprime pas Cloud SQL, les machines virtuelles ni les ressources de calcul une par une : l'ensemble du projet s'arrête simplement et aucun frais n'est facturé pendant cette période, la facturation étant déjà dissociée.
 
@@ -104,7 +104,7 @@ dernière sauvegarde avant de supprimer si vous voulez la conserver.
 
 **Sources (8 octobre 2026) :** Prix catalogue de l'API Google Cloud Billing Catalog ; radmodules.dev/pricing pour les frais propres à RAD et les estimations de crédits quotidiens ; [documentation de Google sur la suppression/restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de pause/restauration.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Gatus s'exécute en tant que charge de travail web Go unique. Le déploiement associe un ensemble délibérément restreint de services Google Cloud — Gatus n'a aucune dépendance propre envers une base de données, un cache ou un stockage d'objets :
 
@@ -136,7 +136,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Gatus workload {#a-gke-autopilot--the-gatus-workload}
+### A. GKE Autopilot — la charge de travail Gatus {#a-gke-autopilot--the-gatus-workload}
 
 Les pods Gatus sont planifiés sur Autopilot, qui facture le CPU et la mémoire effectivement
 demandés par les pods. Par défaut, la charge de travail est un `StatefulSet` avec un seul réplica et
@@ -195,7 +195,7 @@ la configuration d'alerte de `config.yaml`).
 
 Voir [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing par le biais d'un Service de type LoadBalancer. Un domaine personnalisé doté d'un certificat géré par Google et d'une adresse IP statique réservée peuvent tous deux être activés si nécessaire, mais aucun n'est requis pour le bon fonctionnement, car la configuration de Gatus n'intègre aucune URL d'auto-référence.
 
@@ -263,9 +263,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_name` | `gatus` | Nom de base des ressources. Ne pas modifier après le premier déploiement. |
 | `application_version` | `latest` | Tag de version de l'image ; `latest` correspond à une base `v5.36.0` épinglée. Épinglez `v5.x.y` en production. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définir sur `false` pour provisionner uniquement l'infrastructure. |
 | `container_image_source` | `custom` | `custom` build l'image enveloppe via Cloud Build ; `prebuilt` déploie une image directement. |
@@ -278,9 +278,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_cloudsql_volume` | `false` | Désactivé — Gatus n'a pas de base de données. |
 | `enable_image_mirroring` | `true` | Mettre en miroir l'image Gatus dans Artifact Registry. |
 
-### Group 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
+### Groupe 5 — Identity-Aware Proxy (IAP) {#group-5--identity-aware-proxy-iap}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_iap` | `false` | Exiger la connexion Google. **Bloque la consultation sans authentification.** Nécessite `iap_oauth_client_id` / `_secret`. |
 
@@ -390,7 +390,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

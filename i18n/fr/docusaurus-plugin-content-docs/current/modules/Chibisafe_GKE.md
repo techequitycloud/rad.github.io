@@ -17,11 +17,11 @@ Ce guide se concentre sur les services cloud utilisés par Chibisafe et sur la m
 
 ---
 
-## What Chibisafe costs on RAD, and how that compares {#what-chibisafe-costs-on-rad-and-how-that-compares}
+## Ce que Chibisafe coûte sur RAD, et comparaison {#what-chibisafe-costs-on-rad-and-how-that-compares}
 
 **Chibisafe sur le module GKE Autopilot de RAD coûte environ 42 $US par mois dans votre propre projet Google Cloud, sans frais de licence supplémentaires** — Chibisafe est open source. Dans un projet géré par RAD pour vous, le même déploiement est facturé **75 crédits par jour** (environ 2 250 par mois, soit environ 225 $US au prix des recharges). Ou consultez le [guide Cloud Run](Chibisafe_CloudRun.md) pour découvrir l'option la moins coûteuse. Si vous n'avez besoin de Chibisafe que de manière occasionnelle — étude, démo, projet de courte durée —, un projet géré par RAD peut être supprimé et restauré dans un délai de 30 jours sans frais supplémentaires, ce qui ramène ce montant mensuel à quelques dollars. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 Chibisafe étant open source, il n'y a pas de frais de licence. Vous payez pour trois éléments :
 
@@ -59,7 +59,7 @@ Chibisafe ne propose pas d'offre hébergée officielle — il est fourni sous fo
 - Un droplet Hetzner CPX22 ou DigitalOcean (2 vCPU / 4 Go, environ 24 $US/mois) ou un e2-standard-2 GCP (2 vCPU / 8 Go, environ 49 $US/mois) l'exécuterait confortablement — surdimensionné pour l'empreinte de 1 vCPU / 1 Go de Chibisafe ici, une instance plus petite et moins chère conviendrait donc tout aussi bien.
 - Sur un VPS nu, vous gérez vous-même le système d'exploitation, les correctifs de sécurité et votre stratégie de sauvegarde. Le module de RAD vous fournit la puissance de calcul, Secret Manager et Cloud Monitoring déjà configurés, pour le prix du module plus l'utilisation de Google Cloud ci-dessus.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Chibisafe s'exécute dans **un projet géré par RAD pour vous**, la suppression de l'ensemble du projet — plutôt que la suppression de ce seul module — dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet. Google le conserve, récupérable, pendant 30 jours, et comme la facturation est déjà dissociée, aucun frais n'est appliqué pendant cette attente. Contrairement à la suppression d'un module unique, cela ne détruit pas Cloud SQL, une machine virtuelle ou une ressource de calcul une par une : l'ensemble du projet s'arrête tout simplement.
 
@@ -71,7 +71,7 @@ Si Chibisafe s'exécute dans **un projet géré par RAD pour vous**, la suppress
 
 Source : [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects).
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Dans votre propre projet, ou une fois la période de restauration de 30 jours écoulée, la solution pour arrêter de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.
 
@@ -79,7 +79,7 @@ Dans votre propre projet, ou une fois la période de restauration de 30 jours é
 - La majeure partie des coûts de fonctionnement provient généralement de la base de données et/ou de la machine virtuelle ou du cluster de fichiers/cache partagé. Ceux-ci ne s'arrêtent que lorsque plus rien d'autre dans le projet ne les utilise ; par conséquent, supprimer Chibisafe alors qu'une autre application partage le projet ne permet d'économiser que la partie calcul propre à Chibisafe.
 - **Sécurisez vos données en premier.** Les sauvegardes nocturnes sont envoyées vers un bucket situé à l'intérieur du déploiement et sont supprimées avec lui. Pensez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur lance une session pour une classe. Chaque participant dispose de l'application dans son propre projet Google Cloud pendant une durée allant de 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Soit le formateur finance l'ensemble des accès, soit chaque participant paie pour sa part. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il alimente, et règle les comptes directement avec le client. Si le solde du portefeuille devient trop bas, la facturation s'interrompt et les données sont conservées, de sorte que personne ne reçoit de facture inattendue. À la fin, le partenaire transmet le projet et les déploiements deviennent ceux du client.
@@ -88,7 +88,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Tarifs publics de Google Cloud issus de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de suspension/restaurations et la mise en garde concernant le bucket de sauvegarde ; les prix sont susceptibles d'évoluer, veuillez consulter chaque source avant de vous fier à un montant.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Chibisafe s'exécute sous la forme d'une charge de travail unique — un conteneur avec Caddy en amont de deux processus Node.js (backend et front-end) — sans base de données externe. Le déploiement assemble un ensemble ciblé de services Google Cloud :
 
@@ -116,11 +116,11 @@ Chibisafe s'exécute sous la forme d'une charge de travail unique — un contene
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region "$REGION" --project "$PROJECT"` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans la section [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Chibisafe workload {#a-gke-autopilot--the-chibisafe-workload}
+### A. GKE Autopilot — la charge de travail Chibisafe {#a-gke-autopilot--the-chibisafe-workload}
 
 Les pods Chibisafe sont planifiés sur Autopilot, qui facture le processeur et la mémoire réellement demandés par les pods. Avec la valeur par défaut `stateful_pvc_enabled = true`, la charge de travail est un **StatefulSet** doté d'une gestion des pods `OrderedReady` et d'un PVC stable par pod — une option plus adaptée qu'un Deployment pour une application SQLite à écrivain unique.
 
@@ -161,7 +161,7 @@ Chibisafe possède un secret généré, un mot de passe administrateur aléatoir
 
 Consultez [App_GKE](App_GKE.md) pour le modèle d'injection Secret Store CSI / secret natif et la rotation.
 
-### D. Networking & ingress {#d-networking--ingress}
+### D. Réseau et ingress {#d-networking--ingress}
 
 `enable_custom_domain = true` par défaut, exposant Chibisafe via une passerelle Kubernetes (Gateway) avec un certificat géré par Google une fois que `application_domains` est renseigné. Tant que la passerelle est active, le Service sous-jacent est `ClusterIP`. Avec `enable_custom_domain = false`, `service_type = "LoadBalancer"` fournit une IP externe directe.
 
@@ -175,7 +175,7 @@ Consultez [App_GKE](App_GKE.md) pour le modèle d'injection Secret Store CSI / s
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails sur l'IP statique.
 
-### E. Cloud Logging & Monitoring {#e-cloud-logging--monitoring}
+### E. Cloud Logging et Monitoring {#e-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont envoyés vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring. Des tests de disponibilité et des règles d'alerte optionnels sont disponibles mais désactivés par défaut (`uptime_check_config.enabled = false`).
 
@@ -190,7 +190,7 @@ Consultez [App_GKE](App_GKE.md) pour les prérequis de joignabilité des tests d
 
 ---
 
-## 3. Chibisafe Application Behaviour {#3-chibisafe-application-behaviour}
+## 3. Comportement de l'application Chibisafe {#3-chibisafe-application-behaviour}
 
 - **Pas de job d'init ou de migration.** Chibisafe gère son propre stockage SQLite ; `Chibisafe_Common` n'injecte aucun job `db-init`/de migration par défaut. La variable `initialization_jobs` est disponible uniquement pour les tâches de chargement de données personnalisées.
 - **Déplacement de l'état au premier démarrage.** L'image conserve l'état mutable sous trois répertoires frères dans son WORKDIR — `/app/database` (SQLite), `/app/uploads` (fichiers/miniatures) et `/app/logs`. Le point d'entrée (`entrypoint.sh`) crée un lien symbolique pour chacun d'eux vers un sous-répertoire du montage persistant unique (`/data` par défaut), migrant tout contenu pré-intégré dans l'image vers le volume vide lors du premier démarrage. Cette opération est idempotente lors des redémarrages — les répertoires déjà liés par un lien symbolique ne sont pas modifiés.
@@ -223,11 +223,11 @@ Consultez [App_GKE](App_GKE.md) pour les prérequis de joignabilité des tests d
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Chibisafe sont listés ; tous les autres intrants sont hérités de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -235,7 +235,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_version` | `latest` | Tag d'image `chibisafe/chibisafe-server` ; `latest` est épinglé à `v6.7.0` au moment du build via l'argument de build `CHIBISAFE_VERSION` spécifique à l'application. |
 | `enable_api_key` | `true` | Génère une valeur aléatoire dans Secret Manager, injectée sous forme de `ADMIN_PASSWORD` via un secret Kubernetes natif : le premier mot de passe de `admin` au lieu de la valeur par défaut amont. Sur un site existant, il remplace le mot de passe uniquement tant que la valeur par défaut amont fonctionne toujours. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -246,9 +246,9 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `enable_cloudsql_volume` | `false` | Chibisafe n'a pas de base de données Cloud SQL — laissez `false`. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image construite dans Artifact Registry. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `service_type` | `LoadBalancer` | Interne par défaut ; le chemin Gateway (Groupe 19) constitue la route par défaut vers le trafic externe. |
 | `workload_type` | `null` → `StatefulSet` | Résolution automatique, car `stateful_pvc_enabled = true` par défaut. |
@@ -256,7 +256,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 
 ### Group 7 — StatefulSet / PVC {#group-7--statefulset--pvc}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `stateful_pvc_enabled` | `true` | Obligatoire — SQLite ne tolère pas le verrouillage de fichiers POSIX de GCS FUSE. Résout automatiquement `workload_type` en `StatefulSet`. |
 | `stateful_pvc_size` | `20Gi` | Dimensionnez le PVC pour qu'il puisse contenir la base de données SQLite ainsi que l'ensemble des fichiers importés. |
@@ -264,30 +264,30 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `stateful_pvc_storage_class` | `standard-rwo` | Disque persistant équilibré (Balanced PD) sur SSD ; consomme le quota `SSD_TOTAL_GB` — remplacez-le par `rad-hdd-rwo` (HDD) sur les projets dont le quota est restreint. |
 | `stateful_fs_group` | `3000` | Respecte la convention UID 1000 / GID 2000 du chart Helm Chibisafe afin que le PVC dispose des droits d'écriture pour le groupe. |
 
-### Group 10 — Observability {#group-10--observability}
+### Groupe 10 — Observabilité {#group-10--observability}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` / `liveness_probe` | `path = "/api/health"` | Les sondes actives et effectives (transférées vers `App_GKE` dans `main.tf`). Envoyées via le proxy Caddy vers le backend — un chemin littéral `200 {"status":"yes"}`, sans authentification requise. |
 | `health_check_config` / `startup_probe_config` | `path = "/api/health"` | Inactives — déclarées uniquement pour la mise en miroir des variables du socle, jamais transférées vers `App_GKE`. Ne comptez pas sur elles pour modifier la sonde déployée. |
 | `uptime_check_config` | `enabled = false`, `path = "/api/health"` | Activez-les pour ajouter un test de disponibilité public et une alerte dès que l'endpoint est accessible publiquement. |
 
-### Group 14 — Cloud Storage {#group-14--cloud-storage}
+### Groupe 14 — Cloud Storage {#group-14--cloud-storage}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `create_cloud_storage` | `true` | Provisionne le bucket `storage` toujours présent (suffixe `storage`). |
 | `gcs_volumes` | `[]` | Points de montage GCS FUSE supplémentaires. Le bucket de stockage Chibisafe est monté automatiquement sur `/data` uniquement lorsque `stateful_pvc_enabled = false` ; avec la valeur par défaut du StatefulSet, il est créé mais laissé non monté pour éviter un double montage sur `/data`. |
 
-### Group 15 — Redis Cache {#group-15--redis-cache}
+### Groupe 15 — Cache Redis {#group-15--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `true` (mis en miroir, **inerte**) | Déclaré uniquement pour assurer la parité avec les conventions du socle — `Chibisafe_GKE/main.tf` transmet toujours `enable_redis = false` à App_GKE, quelle que soit cette valeur. Chibisafe n'a aucune dépendance envers Redis. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_domain` | `true` | Activé par défaut (ce qui est inhabituel parmi les modules) — Gateway Kubernetes + certificat géré. |
 | `application_domains` | `[]` | Doit être renseigné pour que le certificat géré puisse se rattacher à un nom d'hôte réel. |
@@ -297,11 +297,11 @@ Tous les autres inputs suivent le comportement standard de [App_GKE](App_GKE.md)
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel s'exécute la charge de travail. |
@@ -328,13 +328,13 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et leurs combinaisons* au moment du plan — association de `workload_type = "Deployment"` avec `stateful_pvc_enabled = true`, `quota_memory_*` fournis sous forme d'entiers bruts, `container_port`/`backup_retention_days` hors limites. Une configuration invalide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `stateful_pvc_enabled` | `true` | Critique | Sa désactivation bascule sur un montage GCS FUSE sur `/data`, dont le comportement de verrouillage de fichiers POSIX n'est pas sûr pour SQLite et risque de corrompre la base de données. |
 | `stateful_pvc_mount_path` | `/data` | Critique | Les liens symboliques de relocalisation du point d'entrée (`/app/database`, `/app/uploads`, `/app/logs`) sont codés en dur vers ce point de montage ; le modifier sans mettre également à jour l'image rompt la persistance de l'état. |
@@ -355,7 +355,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Chibisafe sur GKE Autopilot](../labs/Chibisafe_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [Chibisafe sur Google Cloud Run](Chibisafe_CloudRun.md) — la même application sur Cloud Run, pour les cas où vous avez besoin de l'autre cible de déploiement.

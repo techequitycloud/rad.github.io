@@ -100,7 +100,7 @@ Le module nomme le service `<application_name><tenant_id><8-character hash>` (pa
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **SearXNG (Cloud Run)** dans la liste des **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
@@ -137,7 +137,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région à partir des sous-réseaux VPC existants. |
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 
 1. Confirmez que le service répond :
@@ -185,9 +185,9 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts et exécuter
 > SearXNG sous son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -195,7 +195,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -205,7 +205,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -215,11 +215,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -243,14 +243,14 @@ gcloud alpha monitoring policies list --project="$PROJECT" --format="value(displ
 curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 ```
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la règle IAM du secret pour afficher l'attribution spécifique à ce secret :
   `gcloud secrets get-iam-policy "$SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte tous les jobs ainsi que le service ; effectuez
   cette opération au cours d'une période creuse. Effacer cette valeur ramène SearXNG vers le compte partagé.
@@ -258,7 +258,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/"   # expect 200
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -271,7 +271,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** épingler SearXNG à une version déterminée et suivre le changement de version jusqu'à l'obtention
 > d'une nouvelle image et d'une nouvelle révision.
@@ -281,7 +281,7 @@ d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jam
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** un tag d'image SearXNG
 existant sur Docker Hub (`searxng/searxng`) ; choisissez-en un dans la liste des tags du projet.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -294,17 +294,17 @@ version de SearXNG exécutée. Le nom d'affichage et la description (`display_na
 des variables d'annexe masquées que ce wrapper ne transmet jamais au socle ; elles ne modifient en rien
 le service.
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_version = "<a-searxng-tag>"   # e.g. a dated tag from searxng/searxng on Docker Hub
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version exécute Cloud Build (~3–5 min) et crée une nouvelle révision. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 # The image the revision runs, and the build that produced it
@@ -325,14 +325,14 @@ indiquant la version de SearXNG correspondante. L'API JSON doit toujours renvoye
 surcharge est réappliquée à chaque build. Les rebuilds pilotés par la version sont vérifiés sur
 Odoo_CloudRun ; la relecture `/config` n'a pas été mesurée sur ce module.
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez la configuration avec `application_version = "latest"` : cela correspond à la version testée
   `2026.12.26-34c191342`, et l'image est étiquetée avec cette version. Un nouveau build réutilise le tag, par conséquent
   pour distinguer deux builds, lisez le **condensé (digest)** de l'image à partir de la révision
   (`gcloud run revisions describe <rev> --format="value(status.imageDigest)"`).
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne modifiez jamais `application_name` (ni `tenant_id`) après le premier déploiement**, même si le
   formulaire n'affiche aucun avertissement. Ces deux éléments sont intégrés dans le nom de chaque ressource ; toute modification crée un service
@@ -340,20 +340,20 @@ Odoo_CloudRun ; la relecture `/config` n'a pas été mesurée sur ce module.
 - **Un rebuild du même tag n'atteint pas toujours le service en cours d'exécution.** Lors de l'exécution de référence, une image `latest` reconstruite a laissé le service sur l'ancien digest jusqu'à ce qu'une nouvelle révision soit forcée. Si `/config` affiche toujours l'ancienne version, forcez-en une (l'astuce `LAB_RESTART` du Lab 11).
 - SearXNG renomme des paramètres entre les versions ; la modification apportée par ce module est minime (`use_default_settings: true` plus secret, limiteur et formats), mais lisez les notes de version avant de sauter plusieurs versions.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Définissez `application_version = "latest"` et faites apply, ou conservez le tag épinglé.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner SearXNG pour son trafic, comprendre pourquoi son image doit être construite et déployer en toute sécurité avec le fractionnement du trafic.
 
 **Vous allez :** augmenter le CPU/la mémoire et le plafond d'instances · relire ce que le wrapper corrige et ce qu'il vous permet de modifier · voir ce que `container_image_source = "prebuilt"` coûterait · tagger et fractionner le trafic entre les révisions.
 **Durée :** 30–40 min · **Coût :** nul au repos — le service passe toujours à zéro · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -380,7 +380,7 @@ travail à l'intérieur d'une requête (il répartit la requête entre les moteu
 de travail d'arrière-plan que le CPU basé sur les requêtes pourrait affamer, c'est pourquoi `cpu_always_allocated` a pour valeur par défaut
 `false`.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"   # 2 vCPU: more parallel engine requests per query
@@ -391,11 +391,11 @@ service_labels       = { tier = "search" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -408,7 +408,7 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 1Gi`, `maxScale: '5'`, **pas de `min
 d'inactivité, la première recherche subit un démarrage à froid (cold start) ; les suivantes non. Le redimensionnement et les labels sont vérifiés sur
 Odoo_CloudRun.
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Pourquoi `custom` importe (à lire, ne pas appliquer).** `container_image_source = "prebuilt"` déploie l'
   image standard `searxng/searxng` sans la modification RAD. Lors de l'exécution de référence, avant que la valeur par défaut
@@ -431,7 +431,7 @@ Odoo_CloudRun.
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ;
   chaque balise obtient sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée REVISION sans `revision`, entraînent l'échec du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - Vous ne pouvez pas maintenir une instance chaude sur ce module : il n'y a pas de champ de formulaire qui atteigne le minimum du service. Chaque recherche après environ 15 minutes d'inactivité subit un démarrage à froid (cold start).
 - `container_port` (Annexe) doit rester 8080 : le wrapper définit `SEARXNG_BIND_ADDRESS =
@@ -440,7 +440,7 @@ Odoo_CloudRun.
   entre les requêtes. Avec le limiteur activé, chaque instance partage ses compteurs via Redis
   (Lab 21).
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit           = "1000m"
@@ -456,7 +456,7 @@ Le retour arrière (revert) crée une révision supplémentaire.
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent atteindre l'URL `run.app` de SearXNG, décider de la manière dont ses
 > appels sortants vers les moteurs de recherche sortent, et exiger une connexion Google avant que quiconque ne puisse effectuer de recherches.
@@ -464,7 +464,7 @@ Le retour arrière (revert) crée une révision supplémentaire.
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -474,7 +474,7 @@ Le retour arrière (revert) crée une révision supplémentaire.
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Oui | Google Groups autorisés via IAP. S'applique uniquement lorsque enable_iap est défini sur true. (par ex., ['group:engineering@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe). `internal` est le paramètre naturel pour un SearXNG qui ne
 sert que des appelants de serveur à serveur à l'intérieur du VPC :
@@ -484,11 +484,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -500,7 +500,7 @@ curl -s "$SERVICE_URL/" | grep -o "<title>[^<]*</title>"
 Définissez ensuite `ingress_settings = "all"` à nouveau et confirmez que `/` renvoie 200. Le comportement de l'ingress et d'IAP
 est vérifié sur Odoo_CloudRun.
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **Egress.** Tout le travail de SearXNG consiste en des appels HTTPS sortants vers des moteurs de recherche publics. Avec la valeur par défaut
   `PRIVATE_RANGES_ONLY`, seul le trafic de plage privée entre dans le VPC et ces appels quittent Cloud Run
@@ -525,14 +525,14 @@ est vérifié sur Odoo_CloudRun.
   supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait SearXNG inaccessible pour
   tout le monde.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois erreurs 404 se ressemblent mais ont des significations différentes : `404 Page not found` = trafic d'entrée interne (ingress) ;
   la page `Error 404 (Not Found)!!1` de Google = absence de permission d'appel (invoker) **ou** un chemin géré par le front-end,
   tel que `/healthz` ; la page 404 propre à SearXNG = chemin erroné.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -546,14 +546,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -571,7 +571,7 @@ socle trouve une base de données pour l'application ; par conséquent, sur Sear
 sur leurs valeurs par défaut. Le secret que cette application possède, `SEARXNG_SECRET`, est généré une seule fois et n'est jamais soumis à une rotation par
 le module.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -596,11 +596,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -621,13 +621,13 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du service — seule une référence de secret y figure — et pourtant le conteneur voit toujours `LAB_PASSWORD=not-a-real-secret`.
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et cochez `gcloud secrets describe "$SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans le `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
@@ -635,13 +635,13 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
   veniez à le remplacer, les cookies de préférences existants et les liens du proxy d'images cesseraient d'être valides.
 - Vérifié sur App_CloudRun (variables en clair et secrètes, déplacement automatique vers Secret Manager, libellés et annotations).
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** comprendre le rôle des paramètres de sauvegarde pour une application sans base de données, et ce
 > qu'il y a à conserver à la place.
@@ -650,7 +650,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 opération utile à demander ici · noter les deux éléments qu'il est utile de conserver pour un déploiement SearXNG.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -676,15 +676,15 @@ Ce que cela fait ici, d'après le code :
   et ne se déclenche pas. Les conséquences exactes d'un apply n'ont pas été mesurées. De toute façon, il n'y a aucune base de données
   vers laquelle importer.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Rien à configurer. Consultez plutôt les mécanismes de sauvegarde en retour.
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 Aucun apply.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --format="value(name)" | grep "$SERVICE" || echo "no scheduler jobs"
@@ -697,7 +697,7 @@ L'absence des jobs de sauvegarde avec `database_type = "NONE"` relève uniquemen
 plutôt aux commandes de liste ci-dessus qu'à cette phrase. Le chemin de sauvegarde de la base de données proprement dit est
 vérifié sur App_CloudRun.
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Ce qu'il y a à conserver pour SearXNG : l'**image** (Artifact Registry conserve chaque build ;
   `application_version` identifie une version exacte, de sorte qu'un rebuild est reproductible) et la valeur
@@ -705,25 +705,25 @@ vérifié sur App_CloudRun.
   `gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"`. Tout ce qu'un
   utilisateur configure dans **Preferences** est stocké dans le cookie du navigateur de cet utilisateur, et non sur le serveur.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Les préférences d'un utilisateur résident dans un cookie signé avec `SEARXNG_SECRET` ; un nouveau secret (par exemple lors d'un
   déploiement récent) les réinitialise aux valeurs par défaut. Il n'y a aucune donnée côté serveur à perdre.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 Rien à annuler.
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -736,7 +736,7 @@ Rien à annuler.
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (aucune configuration externe). Le mode d'application est le paramètre `ALWAYS_ALLOW` du socle :
 ce wrapper déclare `binauthz_evaluation_mode` uniquement en tant que variable d'annexe masquée et ne
@@ -755,11 +755,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -781,25 +781,25 @@ gcloud builds list --project="$PROJECT" --region="$REGION" --limit=5 --format="t
 
 Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de votre application, ainsi qu'à un nouveau build (et une nouvelle révision) pour chaque push sur la branche.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Barrière de sécurité.** Soumettez `enable_cloud_deploy = true` sans `enable_cicd_trigger` : le plan échoue avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, configurez `enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services d'étape `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service et sa propre copie du secret du module.
 - Vérifié sur App_CloudRun (relecture de Binary Authorization et règle de sécurité Cloud Deploy au moment du plan) ; les chemins GitHub et Cloud Deploy nécessitent une configuration externe et relèvent du *code uniquement* pour ce module.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false` et `enable_cloud_deploy = false` si vous les avez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre pourquoi le SQL personnalisé n'a rien à exécuter ici, et ce que les deux paramètres
 > de découverte NFS de ce groupe permettraient de sélectionner.
@@ -807,7 +807,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 **Vous allez :** comprendre pourquoi les paramètres custom-SQL sont inactifs pour cette application · trouver le serveur NFS qu'un `nfs_instance_name` vide sélectionnerait.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -821,15 +821,15 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 - Le job custom-SQL ne s'exécute que lorsque le module socle trouve une base de données pour l'application ; avec `database_type = "NONE"` ce n'est pas le cas, donc rien ne s'exécuterait. Comme dans le lab 7, la vérification au moment du plan qui refuse normalement `enable_custom_sql_scripts = true` sur un module sans base de données lit une variable que ce wrapper ne transmet pas, donc sur SearXNG elle ne se déclenche pas. Laissez `enable_custom_sql_scripts` désactivé.
 - `nfs_instance_name` et `nfs_instance_base_name` sont transmis au module socle mais n'ont d'importance que lorsque `enable_nfs = true` (lab 11), que ce module laisse désactivé. Avec NFS activé, un `nfs_instance_name` vide découvre automatiquement le serveur NFS partagé que `Services_GCP` fournit ; un nom épingle une VM spécifique ; et `nfs_instance_base_name` nomme la VM que le module socle crée lui-même uniquement dans un déploiement autonome sans `Services_GCP`. La même découverte fournit également l'hôte **Redis** par défaut dans le lab 21, car cette VM NFS héberge également Redis.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Rien à configurer. Examinez le serveur que la découverte choisirait :
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 Aucun apply.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud compute instances list --project="$PROJECT" --filter="name~nfs" \
@@ -838,15 +838,15 @@ gcloud compute instances list --project="$PROJECT" --filter="name~nfs" \
 
 C'est le serveur qu'un `nfs_instance_name` vide sélectionnerait, et son IP est l'hôte Redis que le lab 21 injecte. Le job custom-SQL lui-même est vérifié sur Odoo_CloudRun, qui dispose d'une base de données pour l'exécuter ; rien ici n'a été mesuré sur SearXNG.
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Aucun pour cette application.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - N'activez pas `enable_custom_sql_scripts` ou `enable_nfs` ici pour faire des essais : aucun des deux n'a de cible sur laquelle agir, et la protection de la base de données ne protège pas ce module.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Rien à annuler.
 
@@ -859,7 +859,7 @@ Rien à annuler.
 **Vous allez :** voir la protection CDN-sans-Armor se déclencher · provisionner l'équilibreur de charge, la règle (policy) et un certificat nip.io sans configuration · confirmer que la règle est associée et que le CDN est activé · observer une sonde XSS transformée en erreur 403 · voir l'URL directe `run.app` fermée.
 **Durée :** 30 à 40 min (l'émission du certificat prend 10 à 30 min) · **Coût :** **oui** — les règles de transmission (forwarding rules), une IP globale et la règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** aucun ; un domaine personnalisé est optionnel et nécessite le contrôle du DNS.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -868,7 +868,7 @@ Rien à annuler.
 | `application_domains` | `[]` | Yes | Noms de domaine personnalisés pour l'équilibreur de charge Cloud Armor. Utilisé uniquement lorsque enable_cloud_armor est défini sur true. (par ex. ['search.example.com']) |
 | `enable_cdn` | `false` | Oui | Active Cloud CDN sur l'équilibreur de charge HTTPS mondial. Utilisé uniquement lorsque enable_cloud_armor a la valeur true. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 1. *(Vérification de garde.)* Soumettez `enable_cdn = true` seul : le plan échoue, car aucun équilibreur de charge n'est présent pour y associer le CDN.
 2. Définissez :
@@ -880,11 +880,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]   # a SPECIFIC trusted range (documentat
 # application_domains = ["app.<your-domain>"]   # optional: then add a DNS A record to the LB IP
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Update**. Crée environ 17 ressources (~5-8 min). L'accès au service change, l'URL `run.app` est donc fermée.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 export LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -918,21 +918,21 @@ curl -s -o /dev/null -w "OK:   %{http_code}\n" "https://$LB_HOST/"              
 
 Une liste de résultats JSON passant par l'équilibreur de charge prouve toute la chaîne — Équilibreur de charge → Cloud Armor → NEG sans serveur → Cloud Run → SearXNG → moteurs en amont. Les sondes de santé (health checks) du backend ne sont pas prises en charge pour les NEG sans serveur, la réponse HTTP est donc le seul signal.
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - `curl -sI "http://$LB_HOST/"` renvoie une redirection vers `https://$LB_HOST/` avec conservation de l'hôte. Appeler l'application par son IP brute génère une erreur de non-correspondance de certificat ; utilisez toujours l'hôte nip.io.
 - Derrière l'équilibreur de charge, `X-Forwarded-For` transporte l'adresse de l'appelant suivie de l'ajout propre de l'équilibreur de charge ; seules les entrées ajoutées par l'équilibreur de charge sont dignes de confiance. SearXNG n'a aucune route qui renvoie les en-têtes, ce n'est donc pas quelque chose que vous pouvez relire depuis l'application.
 - Récupérez un élément statique deux fois (`curl -sI "https://$LB_HOST/static/themes/simple/img/searxng.png"`) et recherchez un en-tête `Age` pour observer la mise en cache par le CDN. Les résultats de recherche sont spécifiques à chaque requête et ne doivent pas être mis en cache ; le fait qu'un chemin donné soit mis en cache dépend des en-têtes envoyés par SearXNG, ce qui n'a pas été mesuré.
 - Le WAF, le certificat nip.io et l'URL `run.app` fermée sont vérifiés sur App_CloudRun et Odoo_CloudRun ; rien ici n'a été mesuré sur SearXNG.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Ne conservez pas de requête vers l'URL directe `run.app` comme signal de santé : elle est fermée par conception dès que l'équilibreur de charge est activé.
 - Le certificat d'un domaine personnalisé reste `PROVISIONING` tant que son enregistrement DNS A ne pointe pas vers `$LB_IP`.
 - N'insérez jamais `0.0.0.0/0` dans `admin_ip_ranges` ; cela exempte tout le monde du WAF.
 - La règle de blocage basée sur le taux compte les requêtes par IP client au niveau de l'équilibreur de charge, qui voit la véritable adresse du client. C'est un contrôle des abus plus grossier mais plus fiable pour un SearXNG public que le limiteur intégré à l'application sur Cloud Run (lab 21).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cdn         = false
@@ -944,14 +944,14 @@ L'équilibreur de charge, le certificat, l'adresse IP et la règle sont détruit
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** ajouter un bucket et un point de montage GCS Fuse à une application sans état, et observer exactement ce qui survit à une nouvelle révision.
 
 **Vous allez :** créer un bucket et le monter · écrire un fichier via le point de montage et le relire après une révision forcée · constater que rien de ce que SearXNG écrit de manière autonome ne nécessite de persistance.
 **Durée :** 20 min · **Coût :** faible · **Prérequis / configuration externe :** l'option CMEK crée un trousseau de clés et des clés KMS ; elle n'est pas mise en pratique ici.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -965,7 +965,7 @@ L'équilibreur de charge, le certificat, l'adresse IP et la règle sont détruit
 
 Le module ne provisionne **aucun** bucket et **aucun** point de montage qui lui soit propre (`storage_buckets = []` et `gcs_volumes = []` dans la configuration partagée), de sorte que tout ce que vous listez ici constitue l'ensemble complet. SearXNG ne conserve rien sur disque entre les requêtes : ses paramètres proviennent de l'image et de l'environnement, et les préférences utilisateur résident dans les cookies du navigateur.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -978,11 +978,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-lab` et déploie une nouvelle révision avec le volume monté. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -1001,18 +1001,18 @@ gcloud storage cat "gs://gcs-$SERVICE-lab/marker.txt"
 
 L'objet est toujours présent après la nouvelle révision : le bucket se trouve en dehors du conteneur. (La **Mise à jour** suivante supprime à nouveau la variable `LAB_RESTART` ; cela est sans conséquence.) La création de buckets et les points de montage GCS Fuse sont vérifiés sur Odoo_CloudRun ; rien ici n'a été mesuré sur SearXNG.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-lab" --format="value(default_kms_key)"`.
 - `enable_nfs` (valeur par défaut `false`) monterait le partage NFS partagé sur `nfs_mount_path`. SearXNG n'y écrit jamais ; la seule utilité de ce partage pour ce module est que la même VM héberge également Redis (lab 21), et Redis n'a pas besoin du point de montage.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket et son contenu (`force_destroy`
   vaut true par défaut).
 - Un point de montage ne permet pas de modifier la configuration de SearXNG : le point d'entrée régénère `settings.yml` à partir de la surcharge de l'image à chaque démarrage.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 create_cloud_storage = false
@@ -1024,14 +1024,14 @@ Cela supprime `gcs-$SERVICE-lab` ainsi que son contenu et retire le point de mon
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** confirmer à partir du service en cours d'exécution que SearXNG n'a pas de base de données, et comprendre le paramètre de base de données unique que le formulaire affiche toujours.
 
 **Vous allez :** lire les variables de base de données et les volumes de la révision · lire ce que `database_password_length` ferait.
 **Durée :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1039,15 +1039,15 @@ Cela supprime `gcs-$SERVICE-lab` ainsi que son contenu et retire le point de mon
 
 Le moteur est fixé à `NONE` par la configuration partagée, et le module ne monte pas le socket Cloud SQL (`enable_cloudsql_volume = false`). `database_password_length` dimensionne un mot de passe pour une base de données qui n'existe pas ; le modifier ne sert à rien ici. Les variables de nom de base de données, d'utilisateur et d'alias sont des variables d'annexe masquées ; les variables d'alias sont transmises mais n'ont aucune base de données à décrire. La rotation automatique des mots de passe du groupe du Lab 6 n'a rien à faire pivoter.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Rien à configurer.
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 Aucun apply.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json \
@@ -1059,28 +1059,28 @@ gcloud secrets list --project="$PROJECT" --filter="name~$SERVICE" --format="valu
 
 Attendu : aucune référence de secret `DB_PASSWORD` et aucun socket Cloud SQL parmi les volumes ; toutes les valeurs `DB_*` sont vides ou absentes ; `CLOUDRUN_SERVICE_URL` est la forme avec le numéro de projet de l'URL du service ; aucun secret de mot de passe de base de données dans la liste. Le chemin `database_type = "NONE"` est vérifié sur App_CloudRun.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - SearXNG n'a pas besoin de connaître sa propre URL publique pour que l'API JSON fonctionne. Si vous voulez des liens absolus dans son HTML (par exemple derrière l'équilibreur de charge du Lab 10), SearXNG lit `SEARXNG_BASE_URL` ; définissez-le via `environment_variables` (Lab 6). Non mesuré ici.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Ne définissez pas `database_type` sur un moteur pour ce module ; la configuration partagée fixe `NONE` et SearXNG n'utiliserait jamais de base de données.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 Rien à annuler.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs Cloud Run ponctuels et périodiques aux côtés de SearXNG, dont un qui exerce son API JSON selon un planning.
 
 **Vous allez :** ajouter une paire enchaînée de jobs d'initialisation · ajouter un job nocturne qui exécute une recherche via l'API JSON · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1089,7 +1089,7 @@ Rien à annuler.
 
 Le module ne fournit **aucun** job d'initialisation propre, il n'y a donc rien à reformuler : ce que vous listez constitue l'ensemble complet.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1112,11 +1112,11 @@ cron_jobs = [{
 
 Le job cron lit l'URL du service à partir de `CLOUDRUN_SERVICE_URL`, que le socle injecte dans le service ; si elle est absente de l'environnement du job, collez l'URL à la place de la variable.
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-search-probe` ainsi que le déclencheur Cloud Scheduler, et exécute la chaîne d'initialisation dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1133,18 +1133,18 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-search-probe\"" --proje
 
 Attendu : les deux jobs d'initialisation ont réussi, `lab-second` s'achevant après `lab-first` ; le planificateur est `ENABLED` avec votre cron ; l'exécution manuelle journalise `json search: 200`. L'enchaînement des jobs et la planification par cron sont vérifiés sur Odoo_CloudRun ; le résultat de la sonde est *code uniquement* sur ce module.
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Activez le limiteur (Lab 21) et exécutez à nouveau la sonde : un appel API sans en-têtes de navigateur est exactement ce que le limiteur est conçu pour brider, à moins que l'adresse de l'appelant ne figure dans `limiter_pass_ips`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Chaque exécution de sonde est une recherche réelle répartie sur des moteurs publics. Maintenez une fréquence de planification espacée.
 - Les jobs d'initialisation exécutent des conteneurs simples avec votre commande ; ils n'exécutent pas SearXNG.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1155,14 +1155,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes actives de SearXNG, choisir un chemin de santé qui fonctionne depuis l'extérieur de Cloud Run, et ajouter votre propre alerte de métrique.
 
 **Vous allez :** inspecter les sondes sur la révision · prouver quel chemin appartient au frontal (front end) · ajouter une alerte de volume de requêtes · comprendre pourquoi ce module ne peut pas obtenir de test de disponibilité significatif.
 **Durée :** 20 min · **Coût :** faible (politique d'alerte) · **Prérequis :** `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1173,7 +1173,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 `startup_probe` et `liveness_probe` sont les paramètres des sondes de vie : le wrapper les transmet à la configuration partagée, qui les applique à la révision. Toutes deux ont par défaut le protocole HTTP `/healthz`, auquel SearXNG répond à l'intérieur de l'instance.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 alert_policies = [{
@@ -1190,11 +1190,11 @@ liveness_probe = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée votre politique d'alerte et déploie une nouvelle révision pour la modification de la sonde. Environ 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1209,17 +1209,17 @@ done
 
 Attendu : la sonde de vivacité affiche `periodSeconds: 60` sur le chemin `/healthz` ; une politique `$SERVICE-searxng-request-volume` ; `/healthz` renvoie la page `Error 404 (Not Found)!!1` de Google tandis que le chemin inconnu renvoie la page 404 **de SearXNG** et `/stats` une page SearXNG. Cette division a été mesurée sur ce module lors de l'exécution de référence ; les sondes et les politiques d'alerte sont vérifiées sur Odoo_CloudRun.
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - **Test de disponibilité (Uptime check).** `uptime_check_config` définit par défaut son chemin à `/`, ce qui est correct ici. Mais le socle crée un test de disponibilité uniquement pour un service qui maintient au moins une instance chaude, et ce wrapper fixe le minimum à zéro, donc `uptime_check_config = { enabled = true, ... }` ne crée **aucun** test sur ce module. C'est un choix délibéré du socle : un test effectué sur un service à mise à l'échelle à zéro (scale-to-zero) le signale soit comme indisponible pendant son sommeil, soit le maintient chaud et le facture comme toujours actif. Surveillez plutôt les erreurs de requête à l'aide d'une politique d'alerte.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte. La latence de recherche est dominée par le moteur amont le plus lent.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - Ne pointez jamais un test externe à Cloud Run vers `/healthz` ; il échouera indéfiniment face à un service sain.
 - `startup_probe_config` et `health_check_config` sont des noms d'annexes masqués ici : le wrapper y transmet les deux mêmes variables de sonde, il n'y a donc rien de distinct à régler.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 alert_policies = []
@@ -1231,14 +1231,14 @@ liveness_probe = {
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** connecter SearXNG à Redis, lire le point de terminaison que le point d'entrée écrit dans ses paramètres et activer le limiteur de détection de bots avec une liste d'autorisation pour les appelants de confiance.
 
 **Vous allez :** activer Redis et lire les variables injectées · trouver la ligne Valkey dans le journal du point d'entrée · activer le limiteur et observer le plan le refuser sans Redis · découvrir ce que le limiteur peut et ne peut pas distinguer sur Cloud Run.
 **Durée :** 20 à 30 min · **Coût :** aucun (la machine virtuelle NFS partagée héberge également Redis) · **Prérequis / configuration externe :** un serveur NFS `Services_GCP` dans le projet, ou votre propre hôte Redis.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1258,7 +1258,7 @@ Comment les pièces s'emboîtent, lu depuis le code :
 - `enable_limiter` devient `SEARXNG_LIMITER` ; le point d'entrée l'écrit dans `settings.yml`, et refuse de démarrer (`FATAL: the limiter is enabled but REDIS_URL is unset`) si le limiteur est activé sans Redis. Le wrapper fait en outre échouer le **plan** lorsque `enable_limiter = true` et `enable_redis = false`.
 - Lorsque le limiteur est activé, `limiter_pass_ips` et `limiter_trusted_proxies` sont écrits dans `limiter.toml` en tant que `pass_ip` et `trusted_proxies` ; `link_token` reste désactivé afin que les clients d'API ne soient pas forcés de passer par un aller-retour dans le navigateur.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Soumettez d'abord le limiteur seul pour voir la protection :
 
@@ -1276,11 +1276,11 @@ enable_limiter   = true
 limiter_pass_ips = ["10.0.0.0/8"]     # your trusted server-to-server callers
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 La première soumission échoue au stade du **plan** avec `enable_limiter = true requires enable_redis = true` ; rien ne change. La seconde crée une nouvelle révision (~2 min). `enable_redis` ne prend pas en charge les mises à jour sécurisées : le formulaire affiche un avertissement avant votre confirmation.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1294,18 +1294,18 @@ gcloud run services logs read "$SERVICE" --project="$PROJECT" --region="$REGION"
 Attendu : `REDIS_HOST` égal à l'IP de la machine virtuelle NFS, `REDIS_URL = redis://<that IP>:6379`, `SEARXNG_LIMITER = true`, `SEARXNG_LIMITER_PASS_IPS = 10.0.0.0/8` ; et deux lignes de point d'entrée, `valkey url set to valkey://<that IP>:6379/0` et `limiter ON; /etc/searxng/limiter.toml pass_ip =
 ["10.0.0.0/8"]`. L'injection Redis du socle est vérifiée sur App_CloudRun ; **le limiteur lui-même n'a jamais été testé en direct** sur ce module, considérez donc le comportement ci-dessous comme une prédiction du code et non comme un résultat mesuré.
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - **Ce que le limiteur peut identifier sur Cloud Run.** Le frontal de Cloud Run transmet la véritable adresse du client, mais uniquement en tant qu'entrée la plus à **droite** de `X-Forwarded-For` (il ajoute l'adresse et ne la remplace jamais) ; la connexion en elle-même provient toujours d'une adresse de liaison locale (link-local). Si `limiter_trusted_proxies` est vide, SearXNG utilise l'adresse de connexion, de sorte que chaque appelant lui apparaît identique et `limiter_pass_ips` ne peut pas correspondre à l'adresse d'un véritable appelant. Faire confiance à une plage de proxy amène SearXNG à lire `X-Forwarded-For`, mais les mesures effectuées dans ce dépôt ont montré qu'il prend l'entrée la plus à **gauche**, qui est contrôlée par l'appelant. Aucun de ces paramètres ne permet de limiter par client ou d'obtenir une liste d'autorisation fonctionnelle sur l'URL `run.app` directe. Pour une instance publique, préférez IAP (Lab 5) ou la règle de blocage basée sur le débit du répartiteur de charge (Lab 10).
 - Avec un mot de passe : définissez `redis_auth` **et** un paramètre `redis_host` explicite, faites un apply, puis lisez `REDIS_URL` à nouveau — il s'agit désormais d'une référence secrète, et `REDIS_AUTH` apparaît également comme telle.
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - **Ne définissez jamais `limiter_trusted_proxies` sur une plage large** telle que `0.0.0.0/0` : cela indique au détecteur de bots de faire confiance à un en-tête `X-Forwarded-For` fourni par l'appelant, permettant ainsi à n'importe qui de revendiquer une adresse autorisée.
 - Lorsque le limiteur est activé, les appels API sans en-tête (n8n et similaires) sont traités comme des bots, à moins que leur source ne corresponde à `limiter_pass_ips` — et sur Cloud Run, conformément à la note ci-dessus, ce ne sera pas le cas.
 - `enable_redis = true` sans `redis_host` et sans serveur NFS détectable laisse le paramètre `redis://127.0.0.1:6379` du wrapper, sur lequel rien n'écoute sur Cloud Run ; ce module ne dispose pas de vérification au moment du plan pour ce cas de figure.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_limiter          = false
@@ -1318,14 +1318,14 @@ redis_auth              = ""
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1335,7 +1335,7 @@ redis_auth              = ""
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la stratégie Access Context Manager de VPC-SC. Découverte automatique si vide. |
 | `enable_audit_logging` | `false` | **No** | Active les Cloud Audit Logs détaillés pour tous les services GCP pris en charge. Augmente le volume des logs et les coûts de stockage. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1346,11 +1346,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1371,18 +1371,18 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
   --project="$PROJECT" --limit=20 --format="table(timestamp,protoPayload.serviceName,protoPayload.methodName)"
 ```
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Lire un secret (`gcloud secrets versions access latest --secret="$SECRET" --project="$PROJECT"`) et rechercher l'entrée DATA_READ correspondante dans Logs Explorer — elle n'existe qu'avec la journalisation d'audit activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 - Un périmètre n'affecte pas les recherches sortantes de SearXNG vers les moteurs publics (il ne s'agit pas d'API Google) ; il régit les appels aux API Google telles que Secret Manager.
 - La journalisation d'audit et le chemin d'exclusion VPC-SC sont vérifiés sur App_CloudRun.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1504,7 +1504,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 
 ---
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

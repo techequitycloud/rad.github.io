@@ -91,7 +91,7 @@ déploiement entre le nombre minimal et le nombre maximal de réplicas.
 Consultez [App_GKE](App_GKE.md) pour la gestion d'Autopilot, de la mise à l'échelle et du
 type de charge de travail (Deployment ou StatefulSet).
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 L'application Sample stocke son compteur de visiteurs dans une instance gérée Cloud SQL
 for PostgreSQL 15. Les pods s'y connectent de manière privée via le sidecar **Cloud SQL

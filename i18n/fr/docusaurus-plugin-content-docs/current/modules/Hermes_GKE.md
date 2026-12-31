@@ -82,7 +82,7 @@ exécutez.*
   deux cas — cette comparaison ne concerne que l'infrastructure d'hébergement
   sur laquelle Hermes s'exécute, pas les appels de modèle qu'il effectue.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 C'est l'avantage principal d'un projet géré par RAD : il ne coûte rien lorsqu'il est mis en pause.
 La suppression d'un projet géré par RAD dissocie d'abord sa facturation, puis demande à Google de supprimer purement et simplement le projet (via la suppression douce de 30 jours récupérable propre à Google). Contrairement à la suppression d'un seul module, cela ne supprime **pas** Cloud SQL, les machines virtuelles ou les ressources de calcul une par une : tout le projet s'arrête simplement et rien n'est facturé pendant cette période d'attente, la facturation étant déjà dissociée.

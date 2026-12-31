@@ -23,13 +23,13 @@ veuillez vous référer au [guide du module socle App_CloudRun](App_CloudRun.md)
 
 ---
 
-## What Forgejo costs on RAD, and how that compares {#what-forgejo-costs-on-rad-and-how-that-compares}
+## Ce que Forgejo coûte sur RAD, et comparaison {#what-forgejo-costs-on-rad-and-how-that-compares}
 
 **Dans un projet Google Cloud dont vous êtes propriétaire, Forgejo sur le module Cloud Run de RAD coûte environ 84 $ par mois, plus 11 $ une fois par déploiement et sans licence par utilisateur.** GKE Autopilot constitue l'alternative pour les charges de travail qui doivent rester opérationnelles en continu ou s'exécuter aux côtés d'autres applications Kubernetes ; consultez le [guide GKE](Forgejo_GKE.md), environ 143 $ par mois. Forgejo est une forge Git auto-hébergée et légère, fork communautaire de Gitea, avec hébergement de référentiels, tickets, pull requests et un runner Actions intégré. Les chiffres sont valables au 8 octobre 2026 ; les sources sont répertoriées à la fin de cette section.
 
 Si cette application s'exécute dans un projet géré par RAD pour vous, elle peut être supprimée et restaurée dans un délai de 30 jours sans frais supplémentaires au lieu de tourner en permanence — un déploiement à usage occasionnel ne coûte donc que quelques dollars par mois, et non les 201 $ par mois nécessaires pour le maintenir actif en continu. Voir **Pause it for free**, ci-dessous.
 
-### What you pay on RAD {#what-you-pay-on-rad}
+### Ce que vous payez sur RAD {#what-you-pay-on-rad}
 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
@@ -54,7 +54,7 @@ Votre premier déploiement réussi sur RAD est exempt des frais de module, quels
 | **Total** | **environ 84 $** |
 
 
-### How it compares {#how-it-compares}
+### Comment cela se compare {#how-it-compares}
 
 Nous n'avons pas trouvé d'offre commerciale gérée / SaaS spécifique pour Forgejo au 8 octobre 2026, la comparaison honnête consiste donc à l'exécuter vous-même :
 
@@ -71,7 +71,7 @@ L'empreinte propre de Forgejo ici (1 vCPU / 2 Go) est plus légère que cette ma
 - **RAD n'est généralement pas moins cher en espèces qu'un VPS nu — la différence réside dans ce qui est géré pour vous.** Le prix d'un VPS n'inclut pas le temps passé par l'administrateur pour les sauvegardes, les correctifs de sécurité et les mises à niveau du système d'exploitation ; Cloud SQL géré par RAD (où cette application utilise une base de données), Secret Manager et la surveillance couvrent ces aspects à la place.
 - **Forgejo est une forge Git auto-hébergée et légère, fork communautaire de Gitea, avec hébergement de référentiels, tickets, pull requests et un runner Actions intégré.** Cela détermine quelle colonne importe le plus : un fonctionnement prévisible et sans intervention vaut plus pour la plupart des équipes exécutant ce type d'outil que de gratter quelques dollars sur la facture mensuelle.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Forgejo s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une option qui va au-delà de la réduction de la mise à l'échelle : **supprimer l'intégralité du projet et le restaurer dans les 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un déploiement dont vous n'avez besoin que de manière occasionnelle — préparation à une certification, démonstration, besoin saisonnier — que de le faire tourner en permanence.
 
@@ -83,7 +83,7 @@ Si Forgejo s'exécute dans **un projet géré par RAD pour vous**, vous disposez
 - **Ce dont vous avez besoin.** Vous devez être propriétaire du projet (et non d'un projet personnel où RAD gère uniquement la facturation), et vous devez effectuer la restauration vous-même dans les 30 jours — passé ce délai, Google supprime définitivement le projet. La restauration est soumise aux mêmes règles que la création d'un nouveau projet : votre solde de crédits achetés doit toujours atteindre le seuil minimal du palier (100 crédits pour le palier bac à sable (sandbox) utilisé par la plupart des sessions d'étude ou de démo). Google indique que la plupart des services sont à nouveau pleinement opérationnels dans les 36 heures suivant une restauration.
 - **Une lacune réelle : les sauvegardes nocturnes ne survivent pas.** Les sauvegardes sont écrites dans un seau (bucket) à l'intérieur du projet, et ce seau ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module), ne comptez donc pas dessus une fois que vous supprimez le projet — même si le projet lui-même reste récupérable pendant 30 jours. Si vous avez personnalisé ce déploiement et souhaitez conserver ce travail, extrayez une sauvegarde (vers Google Drive, ou un seau en dehors du projet) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 Cloud Run passe déjà à zéro entre les requêtes, de sorte que la plupart de ses propres coûts de calcul s'arrêtent d'eux-mêmes lorsque personne ne l'utilise. L'option ci-dessus ne s'applique qu'à un projet géré par RAD ; **dans votre propre projet, ou une fois la période de 30 jours écoulée, la solution pour arrêter de payer consiste à supprimer le déploiement et à le redéployer lorsque vous en avez besoin.**
 
@@ -92,7 +92,7 @@ Cloud Run passe déjà à zéro entre les requêtes, de sorte que la plupart de 
 - **Conservez d'abord les données.** Les sauvegardes nocturnes vont dans un bucket à l'intérieur du déploiement et sont supprimées avec lui, pensez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur lance une session pour une classe. Chaque participant obtient Forgejo dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota fixé par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de prélèvement inattendu. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -101,7 +101,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud issus de l'API Cloud Billing Catalog ; tarifs propres à RAD et estimation des crédits journaliers sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de suspension/restauration. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Forgejo s'exécute sous la forme d'un unique binaire Go à l'intérieur d'un wrapper de build personnalisé léger posé sur l'image `codeberg.org/forgejo/forgejo` standard : le wrapper ajoute un point d'entrée
 de plateforme (`/platform-entrypoint.sh`) qui assemble la connexion à la base de données au
@@ -178,11 +178,11 @@ associe un ensemble ciblé de services Google Cloud :
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que `PROJECT` et `REGION` sont définis. Les noms des services et des ressources sont indiqués dans les [sorties](#5-outputs) du déploiement.
 
-### A. Cloud Run — the Forgejo service {#a-cloud-run--the-forgejo-service}
+### A. Cloud Run — le service Forgejo {#a-cloud-run--the-forgejo-service}
 
 Forgejo s'exécute en tant que service Cloud Run v2 qui effectue une mise à l'échelle automatique en fonction de la charge de requêtes, entre les nombres d'instances minimal et maximal. Chaque déploiement crée une révision immuable ; le trafic peut être réparti entre les révisions pour des rollouts en toute sécurité.
 
@@ -196,7 +196,7 @@ Forgejo s'exécute en tant que service Cloud Run v2 qui effectue une mise à l'�
 
 Consultez [App_CloudRun](App_CloudRun.md) pour en savoir plus sur la mise à l'échelle, la concurrence, l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Forgejo stocke toutes les métadonnées de l'application (utilisateurs, dépôts, issues, pull requests, runs Actions) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Par défaut (`enable_cloudsql_volume = false`), le service se connecte via **TCP avec IP privée directe** et `sslmode=require` ; la configuration de `enable_cloudsql_volume = true` bascule à la place sur la socket Unix du Cloud SQL Auth Proxy (`sslmode=disable`). Lors du premier déploiement, un job Cloud Run `db-init` crée le rôle applicatif et la base de données, puis accorde les privilèges sur le schéma. Forgejo crée et migre ensuite son propre schéma au premier démarrage du conteneur.
 
@@ -261,7 +261,7 @@ Deux secrets Forgejo sont générés automatiquement et stockés dans Secret Man
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les détails d'injection et de rotation.
 
-### G. Networking & ingress {#g-networking--ingress}
+### G. Réseau et entrée {#g-networking--ingress}
 
 Le service est accessible via son URL `run.app` par défaut (`ingress_settings = "all"`), ce qui permet un accès public à l'interface web et aux points de terminaison de clone/push Git `https://`. Un équilibreur de charge HTTPS externe doté d'un domaine personnalisé, de Cloud CDN et de Cloud Armor peut être superposé. Seul le port HTTP (3000) est exposé par Cloud Run — l'élément `sshd` interne de Forgejo ne peut pas être atteint depuis cette plateforme, les URL de clone `git+ssh://` ne sont donc pas disponibles ; clonez plutôt via `https://`.
 
@@ -274,7 +274,7 @@ Le service est accessible via son URL `run.app` par défaut (`ingress_settings =
 
 Consultez [App_CloudRun](App_CloudRun.md).
 
-### H. Cloud Logging & Monitoring {#h-cloud-logging--monitoring}
+### H. Cloud Logging et Monitoring {#h-cloud-logging--monitoring}
 
 Les logs des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Run et de Cloud SQL affluent vers Cloud Monitoring, avec des tests de disponibilité et des stratégies d'alerte facultatifs.
 
@@ -286,7 +286,7 @@ Les logs des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Ru
 
 ---
 
-## 3. Forgejo Application Behaviour {#3-forgejo-application-behaviour}
+## 3. Comportement de l'application Forgejo {#3-forgejo-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job Cloud Run `db-init` exécute `db-init.sh` en utilisant `postgres:15-alpine`. Il attend que Cloud SQL accepte les connexions, crée de manière idempotente (ou renouvelle le mot de passe de) le rôle applicatif avec `CREATEDB`, crée la base de données possédée par ce rôle et accorde tous les privilèges de la base de données et du schéma `public` (PG15+). Aucune extension Postgres n'est installée par le script — les propres migrations de Forgejo créent tout ce dont il a besoin. Le job peut être relancé en toute sécurité (`execute_on_apply = true`, `max_retries = 3`).
 - **Pas de job de migration séparé — la création du schéma a lieu au démarrage du conteneur.** Avec `GITEA__security__INSTALL_LOCK = "true"`, l'assistant d'installation web de Forgejo est ignoré ; le point d'entrée standard `forgejo/forgejo` crée et migre le schéma dans la base de données vide au premier démarrage, et applique d'autres migrations lors des mises à niveau ultérieures de version.
@@ -304,18 +304,18 @@ Les logs des conteneurs affluent vers Cloud Logging ; les métriques de Cloud Ru
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Forgejo sont listés ; toutes les autres entrées sont héritées de [App_CloudRun](App_CloudRun.md) avec leur comportement standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(required)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour le service et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -323,7 +323,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -332,7 +332,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `description` | `Forgejo - Self-hosted Git service and source-code hosting` | Description du service. |
 | `application_version` | `11.0.16` | Version de Forgejo à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `11.0.16`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. Un tag mobile tel que `11` suit chaque nouvelle version sans test et n'est pas recommandé. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -351,7 +351,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `traffic_split` | `[]` | Répartit le trafic entre les révisions pour des déploiements progressifs. |
 | `max_revisions_to_retain` | `7` | Déclaré par souci de parité de convention ; non référencé par le déploiement de ce module. |
 
-### Group 5 — Access & Ingress Control {#group-5--access--ingress-control}
+### Groupe 5 — Accès et contrôle des entrées {#group-5--access--ingress-control}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -360,7 +360,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `enable_iap` | `false` | Exiger la connexion Google. **Bloque le clone/push Git en CLI**, qui ne peut pas mener à bien un flux de navigateur Google OAuth. |
 | `iap_authorized_users` / `iap_authorized_groups` | `[]` | Qui peut accéder via IAP. |
 
-### Group 6 — Environment Variables, Secrets & Public URL {#group-6--environment-variables-secrets--public-url}
+### Groupe 6 — Variables d'environnement, secrets et URL publique {#group-6--environment-variables-secrets--public-url}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -374,7 +374,7 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 | `public_domain` | `localhost` | Nom d'hôte pour les URL de clonage et les liens. Avec la valeur par défaut, l'adresse du déploiement est utilisée. |
 | `public_url` | `""` | Adresse complète, par exemple `https://git.example.com/`. Vide : `http://<public_domain>/`, ou l'adresse du déploiement tant que `public_domain` vaut `localhost`. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -385,17 +385,17 @@ Les variables sont regroupées exactement telles qu'elles apparaissent sur la pl
 
 **Clés après une restauration.** Une partie de ce que cette application conserve est stockée sous des clés que ce module génère et conserve dans les secrets du site (la sortie `data_key_secrets` les nomme) — `SECRET_KEY` : les secrets à double facteur des utilisateurs, les secrets d'Actions et les identifiants des miroirs et des sources de connexion ; `GITEA__security__SECRET_KEY` : les secrets à double facteur des utilisateurs, les secrets d'Actions et les identifiants des miroirs et des sources de connexion. Elles ne figurent pas dans une sauvegarde. Chaque sauvegarde consigne une empreinte de chacune d'elles, et une restauration sur un site doté d'autres clés s'interrompt avant de modifier quoi que ce soit et indique comment procéder. Conservez les valeurs là où vous stockez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-les au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { SECRET_KEY = "...", GITEA__security__SECRET_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Clés après une restauration » (« Keys after a restore »).
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `enable_cloud_deploy`, `enable_binary_authorization`.
 
 Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base de données, ses propres buckets et ses propres fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié.
 
-### Group 9 — Custom Initialization & SQL {#group-9--custom-initialization--sql}
+### Groupe 9 — Initialisation personnalisée et SQL {#group-9--custom-initialization--sql}
 
 `enable_custom_sql_scripts`, `custom_sql_scripts_bucket`, `custom_sql_scripts_path`, `custom_sql_scripts_use_root` — exécuter du code SQL à partir d'un bucket GCS après le provisionnement. Le schéma propre de Forgejo ne nécessite aucun SQL personnalisé. Voir [App_CloudRun](App_CloudRun.md).
 
-### Group 10 — Load Balancer, CDN & Image Retention {#group-10--load-balancer-cdn--image-retention}
+### Groupe 10 — Équilibreur de charge, CDN et conservation des images {#group-10--load-balancer-cdn--image-retention}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -405,7 +405,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend du LB HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | _(set)_ | Politique de nettoyage d'Artifact Registry. |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -417,9 +417,9 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2) ; non utilisés par Forgejo par défaut. |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `db_name` | `forgejo` | Nom de la base de données, injecté sous la forme `GITEA__database__NAME`. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
 | `db_user` | `forgejo` | Utilisateur de la base de données, injecté sous la forme `GITEA__database__USER`. Mot de passe généré automatiquement et relié à `GITEA__database__PASSWD` (via un `main.tf` de niveau `db_password_env_var_name`, et non une variable visible par l'utilisateur). Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
@@ -428,16 +428,16 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `sql_instance_name` / `sql_instance_base_name` | _(auto-discover)_ | Cibler ou nommer une instance Cloud SQL existante ou intégrée (inline). |
 | `enable_auto_password_rotation` / `rotation_propagation_delay_sec` | off | Rotation du mot de passe de la base de données. |
 
-### Group 13 — Jobs & Scheduled Tasks {#group-13--jobs--scheduled-tasks}
+### Groupe 13 — Jobs et tâches planifiées {#group-13--jobs--scheduled-tasks}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `initialization_jobs` | `[]` | Laisser vide pour utiliser le job `db-init` intégré. |
 | `cron_jobs` | `[]` | Non utilisé — Forgejo ne dispose d'aucune tâche récurrente planifiée par la plateforme par défaut. |
 
-### Group 14 — Observability & Health {#group-14--observability--health}
+### Groupe 14 — Observabilité et santé {#group-14--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/api/healthz`, `initial_delay_seconds=30`, `period_seconds=20`, `failure_threshold=10` | Sonde de démarrage spécifique à l'application. |
 | `liveness_probe` | HTTP `/api/healthz`, `initial_delay_seconds=15`, `period_seconds=30`, `failure_threshold=3` | Sonde de vivacité spécifique à l'application. |
@@ -446,18 +446,18 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `uptime_check_config` | `{ enabled=false, path="/" }` | Test de disponibilité Cloud Monitoring ; désactivé par défaut, l'activer explicitement pour l'utiliser. |
 | `alert_policies` | `[]` | Politiques d'alerte sur les métriques. |
 
-### Group 21 — Redis Cache {#group-21--redis-cache}
+### Groupe 21 — Cache Redis {#group-21--redis-cache}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `true` | Injecte `REDIS_HOST` / `REDIS_PORT`, mais `Forgejo_Common` ne définit aucune configuration `GITEA__cache__*`/`session__*`/`queue__*` pour les consommer — voir la [Section 1](#1-overview). |
 | `redis_host` | `""` | Remplacement pour pointer vers Cloud Memorystore ou une autre instance Redis ; utilise par défaut l'IP du serveur NFS. |
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` (sensitive) | Mot de passe d'authentification Redis optionnel. |
 
-### Group 22 — VPC Service Controls & Audit Logging {#group-22--vpc-service-controls--audit-logging}
+### Groupe 22 — VPC Service Controls et journalisation d'audit {#group-22--vpc-service-controls--audit-logging}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_vpc_sc` | `false` | Appliquer un périmètre VPC-SC (nécessite `organization_id`). |
 | `vpc_cidr_ranges` / `vpc_sc_dry_run` | _(set)_ | CIDR des niveaux d'accès / mode simulation (dry-run). |
@@ -471,12 +471,12 @@ déploiement Forgejo — suivent le comportement standard de [App_CloudRun](App_
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer
 les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `service_url` | URL `run.app` par défaut du service. |
@@ -502,14 +502,14 @@ les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_CloudRun](App_CloudRun.md), qui valide les valeurs *et les combinaisons* au moment du plan — un réplica de lecture sans sa base principale, IAP sans identités autorisées, un environnement d'exécution `gen1` avec des montages NFS/GCS, un `timeout_seconds`/`backup_retention_days` hors limites. Une configuration non valide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée, de sorte que la plupart des erreurs ci-dessous sont détectées en amont plutôt qu'au moment de l'apply ou de l'exécution.
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `database_type` | `POSTGRES_15` | Critique | `db-init.sh` est réservé à `psql` ; MySQL/`NONE` interrompt la configuration de la base de données bien que les métadonnées de la variable les listent. |
 | `db_name` / `db_user` | Jamais | Aucun | Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur prennent le nom du déploiement. |
@@ -541,7 +541,7 @@ module `Forgejo_Common` et partagée avec la variante GKE de cette application.
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Forgejo sur Cloud Run](../labs/Forgejo_CloudRun.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.
 - [Forgejo sur GKE Autopilot](Forgejo_GKE.md) — la même application sur Kubernetes, pour lorsque vous avez besoin de l'autre cible de déploiement.

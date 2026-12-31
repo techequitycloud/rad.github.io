@@ -65,7 +65,7 @@ Si Appsmith s'exécute dans **un projet géré par RAD pour vous**, vous dispose
 - **Ce que cela nécessite.** Vous devez posséder le projet (et non un projet dont RAD gère uniquement la facturation), vous devez le restaurer vous-même dans les 30 jours — après quoi Google le supprime définitivement —, et la restauration est admise comme la création d'un nouveau projet, de sorte que votre solde de crédits achetés doit toujours respecter le seuil minimal du palier (les 100 crédits du palier sandbox utilisé pour la plupart des études et des démos conviennent). Google indique que la plupart des services fonctionnent de nouveau pleinement dans les 36 heures suivant une restauration.
 - **Une lacune réelle : les sauvegardes ne survivent pas.** Tout ce qu'Appsmith écrit dans un compartiment de sauvegarde (bucket) à l'intérieur du projet ne doit pas être considéré comme garanti une fois que vous supprimez le projet, même si le projet lui-même reste récupérable pendant 30 jours — ce compartiment ne conserve les objets supprimés que pendant 7 jours (suppression logique Cloud Storage, telle que configurée par le module). Quiconque a personnalisé le déploiement et souhaite conserver ce travail doit copier une sauvegarde en dehors du projet (vers Google Drive ou un compartiment externe) avant la suppression. Pour une installation par défaut ne contenant rien d'irremplaçable, cela n'a pas d'importance.
 
-### Pay only while you use it, the other way: delete and redeploy {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
+### Payez uniquement pendant que vous l'utilisez, l'autre méthode : supprimer et redéployer {#pay-only-while-you-use-it-the-other-way-delete-and-redeploy}
 
 C'est la solution de secours pour un projet dont vous êtes propriétaire, ou une fois la période de restauration de 30 jours ci-dessus écoulée : **supprimez le déploiement et redéployez-le lorsque vous en aurez à nouveau besoin.**
 
@@ -74,7 +74,7 @@ C'est la solution de secours pour un projet dont vous êtes propriétaire, ou un
 - **Conservez d'abord vos données.** Tout ce qu'Appsmith écrit dans un bucket de sauvegarde à l'intérieur du déploiement est supprimé avec lui — exportez la dernière sauvegarde (vers Google Drive ou vers un bucket que vous conservez) avant la suppression si vous souhaitez la garder.
 - **RAD ne recrée pas un déploiement supprimé à votre place.** Vous devez saisir à nouveau les paramètres lors du redéploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant dispose d'Appsmith dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application ainsi que ses données. Soit le formateur finance chaque emplacement, soit chaque participant paie pour le sien. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements gérés, pour les sociétés de conseil.** Un partenaire exécute Appsmith pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle les comptes directement avec le client. Si le portefeuille s'épuise, la facturation est suspendue et les données sont conservées, afin que personne ne reçoive de facture inattendue. À la fin, le partenaire transfère le projet et les déploiements deviennent ceux du client.
@@ -83,7 +83,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud issus de l'API Cloud Billing Catalog ; frais de RAD et estimation des crédits quotidiens sur [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour les mécanismes de suspension/restauration ; [Tarifs Retool](https://retool.com/pricing). Les prix changent ; consultez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Appsmith s'exécute sous la forme d'une unique charge de travail en conteneur « monolithique » ("fat" container) regroupant l'ensemble de l'état — MongoDB intégré, Redis, assets importés et configuration — sur un seul volume persistant. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -109,11 +109,11 @@ Appsmith s'exécute sous la forme d'une unique charge de travail en conteneur «
 
 ---
 
-## 2. Google Cloud Services & How to Explore Them {#2-google-cloud-services--how-to-explore-them}
+## 2. Services Google Cloud et comment les explorer {#2-google-cloud-services--how-to-explore-them}
 
 Toutes les commandes supposent que vous avez exécuté `gcloud container clusters get-credentials <cluster> --region <region> --project <project>` et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Appsmith workload {#a-gke-autopilot--the-appsmith-workload}
+### A. GKE Autopilot — la charge de travail Appsmith {#a-gke-autopilot--the-appsmith-workload}
 
 Appsmith s'exécute en tant que `StatefulSet` (sélectionné automatiquement car `stateful_pvc_enabled
 = true`), offrant au pod unique une identité stable et son propre PVC lors des replanifications. Le conteneur monolithique est lent à démarrer (backend Java + Mongo + Redis intégrés), prévoyez donc plusieurs minutes avant qu'il ne passe à l'état Ready.
@@ -176,7 +176,7 @@ d'administrateur. Sur GKE, les secrets sont injectés dans le pod via le pilote 
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation de Secret Store CSI.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée via une adresse IP externe Cloud Load Balancing
 (`service_type = LoadBalancer`, `reserve_static_ip = true` afin que l'adresse
@@ -192,7 +192,7 @@ nom d'hôte à `application_domains` pour provisionner un certificat géré par 
 
 Consultez [App_GKE](App_GKE.md) pour les détails concernant les domaines personnalisés, Cloud CDN et l'adresse IP statique.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 Les flux stdout/stderr des pods sont acheminés vers Cloud Logging ; les métriques GKE vont vers Cloud
 Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte facultatifs sont disponibles
@@ -207,7 +207,7 @@ Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'aler
 
 ---
 
-## 3. Appsmith Application Behaviour {#3-appsmith-application-behaviour}
+## 3. Comportement de l'application Appsmith {#3-appsmith-application-behaviour}
 
 - **Premier démarrage autonome — pas de job d'initialisation.** L'image lourde (fat image) initialise sa
   base de données MongoDB et Redis intégrées, et crée les données applicatives initiales au
@@ -253,7 +253,7 @@ Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'aler
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées par leur tag `{{UIMeta group=N}}` tel qu'il est déclaré dans le fichier
 `variables.tf` de ce module (ce qui détermine la disposition
@@ -261,7 +261,7 @@ du formulaire UI de la plateforme de déploiement). Seuls les paramètres spéci
 autres paramètres sont hérités de [App_GKE](App_GKE.md) avec leur comportement
 et leurs valeurs par défaut standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -269,7 +269,7 @@ et leurs valeurs par défaut standard.
 | `application_version` | `latest` | Tag de l'image de base `appsmith/appsmith-ce`, transmis au build en tant que `APPSMITH_VERSION` ; `latest` est le tag `latest` de Docker Hub. |
 | `admin_email` | `admin@example.com` | E-mail de connexion du premier administrateur. Utilisé uniquement tant que le site n'a aucun utilisateur. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -280,7 +280,7 @@ et leurs valeurs par défaut standard.
 | `enable_cloudsql_volume` | `false` | Toujours faux — Appsmith CE n'a pas de base de données Cloud SQL externe. |
 | `enable_image_mirroring` | `true` | Met en miroir l'image de Docker Hub dans Artifact Registry avant le déploiement (utilisé avec `prebuilt`). |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -296,14 +296,14 @@ et leurs valeurs par défaut standard.
 | `nfs_mount_path` | `/appsmith-stacks` | Chemin de montage utilisé si NFS est activé à la place du PVC. |
 | `initialization_jobs` / `cron_jobs` | `[]` | Aucun job par défaut — Appsmith CE s'initialise de manière autonome. |
 
-### Group 15 — Database Backend {#group-15--database-backend}
+### Groupe 15 — Backend de base de données {#group-15--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `database_type` | `NONE` | Fixe — Appsmith CE utilise un MongoDB intégré ; aucune instance Cloud SQL n'est provisionnée. |
 | `application_database_name` / `application_database_user` | `appsmith` | Non utilisé par Appsmith CE ; conservé uniquement pour la compatibilité des wrappers. |
 
-### Group 16 — Stateful Workload (PVC) {#group-16--stateful-workload-pvc}
+### Groupe 16 — Charge de travail avec état (PVC) {#group-16--stateful-workload-pvc}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -312,9 +312,9 @@ et leurs valeurs par défaut standard.
 | `stateful_pvc_mount_path` | `/appsmith-stacks` | Emplacement où tout l'état d'Appsmith est persistant. |
 | `stateful_pvc_storage_class` | `""` → valeur par défaut du cluster (SSD `standard-rwo`) | À remplacer par `rad-hdd-rwo` (HDD) si le quota SSD régional est limité. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_custom_domain` | `true` | Activé par défaut (contrairement à la plupart des modules) — ajoutez un nom d'hôte à `application_domains` pour l'acheminer. |
 | `application_domains` | `[]` | Noms d'hôtes personnalisés + certificat géré. |
@@ -322,7 +322,7 @@ et leurs valeurs par défaut standard.
 
 ### Group 21 — Cloud Armor & Redis {#group-21--cloud-armor--redis}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `enable_redis` | `false` | Ne pas activer — Appsmith CE intègre son propre Redis en interne et ne lit pas les variables d'environnement génériques `REDIS_HOST`/`REDIS_URL` que cela injecterait. |
 
@@ -332,11 +332,11 @@ Tous les autres inputs suivent le comportement standard de [App_GKE](App_GKE.md)
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Kubernetes. |
 | `namespace` | Espace de noms dans lequel la charge de travail s'exécute. |
@@ -362,13 +362,13 @@ Ces valeurs sont renvoyées en cas de déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
 > **Validation héritée au moment du plan.** Ce module transmet sa configuration au moteur de socle [App_GKE](App_GKE.md), qui valide les valeurs *et les combinaisons* au moment du plan — un `container_port` invalide, un conflit `StatefulSet`/`Deployment`, IAP activé sans identifiants OAuth, `quota_memory_*` fourni sous forme d'entiers bruts. Ce module déclare également sa propre règle de garde (`validation.tf`) : `min_instance_count ≤ max_instance_count`, IAP exigeant les deux identifiants OAuth, `enable_cloudsql_volume` rejeté lorsque `database_type = "NONE"`, et `enable_redis` exigeant un `redis_host` non vide. Une configuration non valide fait échouer le **plan** avec une erreur claire et explicite avant qu'aucune ressource ne soit créée — mais notez que `max_instance_count > 1` ne fait **pas** partie des combinaisons protégées (voir ci-dessous).
 
-| Setting | Sensible value | Risk | Consequence if wrong |
+| Paramètre | Valeur judicieuse | Risque | Conséquence en cas d'erreur |
 |---|---|---|---|
 | `max_instance_count` | `1` | Critique | Non bloqué au moment du plan au-dessus de 1, mais chaque pod StatefulSet obtient son propre PVC **vide** — un deuxième réplica exécute une base de données MongoDB intégrée divergente et non synchronisée sans clustering, ce qui corrompt l'hypothèse d'une source de vérité unique. |
 | `stateful_pvc_enabled` | `true` | Critique | La désactiver supprime le PVC — tout l'état (Mongo intégré, Redis, fichiers téléversés, configuration d'application connectée à Git) devient éphémère et est perdu lors du redémarrage ou du replanification d'un pod. |
@@ -390,7 +390,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Appsmith sur GKE Autopilot](../labs/Appsmith_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque phase.
 - [Appsmith Common — Configuration d'application partagée](Appsmith_Common.md) — la configuration partagée par les deux cibles de déploiement.

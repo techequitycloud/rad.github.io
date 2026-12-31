@@ -102,7 +102,7 @@ Jitsi purement et simplement et à le redéployer plus tard.
 
 ---
 
-## Standard Configuration Reference {#standard-configuration-reference}
+## Référence de la configuration standard {#standard-configuration-reference}
 
 Les domaines de configuration suivants sont fournis par le module sous-jacent `App_GKE`. Consultez les sections correspondantes du [Guide de configuration d'App_GKE](./App_GKE.md) pour obtenir la documentation complète.
 
@@ -135,7 +135,7 @@ Les domaines de configuration suivants sont fournis par le module sous-jacent `A
 
 ---
 
-## How Jitsi GKE Relates to App GKE {#how-jitsi-gke-relates-to-app-gke}
+## Lien entre Jitsi GKE et App GKE {#how-jitsi-gke-relates-to-app-gke}
 
 `Jitsi GKE` transmet ses variables à `App GKE` et ajoute un sous-module `Jitsi Common` qui fournit la configuration spécifique à Jitsi. Il crée également une ressource propre. Les principaux effets sont les suivants :
 
@@ -196,7 +196,7 @@ Les variables d'exécution restantes (`deploy_application`, `container_build_con
 
 ---
 
-## Group 5: Environment Variables & Secrets {#group-5-environment-variables--secrets}
+## Groupe 5 : Variables d'environnement et secrets {#group-5-environment-variables--secrets}
 
 Ces variables spécifiques à Jitsi sont transmises à `Jitsi Common` :
 
@@ -265,7 +265,7 @@ Les variables restantes (`protect_sensitive_environment_variables`, `secret_prop
 
 ---
 
-## Group 7: Stateful Workloads {#group-7-stateful-workloads}
+## Groupe 7 : Charges de travail avec état {#group-7-stateful-workloads}
 
 Identique à `App_GKE`. Les seules données stockées sont les comptes de connexion, sur un disque de 1 Go propre à prosody ; par conséquent, `stateful_pvc_enabled` (par défaut `false`) doit rester désactivé.
 
@@ -311,7 +311,7 @@ Chacun exécute un réplica. jicofo rejoint le MUC `jvbbrewery` sur le domaine M
 
 ---
 
-## Group 12: CI/CD & GitHub Integration {#group-12-cicd--github-integration}
+## Groupe 12 : CI/CD et intégration GitHub {#group-12-cicd--github-integration}
 
 Identique à `App_GKE`. Voir [App_GKE](./App_GKE.md#group-12--cicd). Variables : `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`.
 
@@ -433,7 +433,7 @@ Les sorties de la base de données sont vides. Il n'y a pas de sortie pour l'adr
 
 ---
 
-## Configuration Pitfalls & Sensible Defaults {#configuration-pitfalls--sensible-defaults}
+## Pièges de configuration et valeurs par défaut judicieuses {#configuration-pitfalls--sensible-defaults}
 
 > Niveaux de risque : **Critique** (perte de données, panne totale, faille de sécurité) — **Élevé** (service indisponible ou dégradation importante) — **Moyen** (fonctionnalité dégradée ou coût accru) — **Faible** (impact mineur).
 

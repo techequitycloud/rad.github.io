@@ -92,7 +92,7 @@ La tâche 1 ajoute `SERVICE` et `SERVICE_URL` ; la tâche 2 ajoute une machine v
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Jellyfin (Cloud Run)** dans la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'onglet **Conversational Assistant** si vous détenez des crédits achetés ou si vous êtes un partenaire ou un administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous apportez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les journaux en temps réel.
 
@@ -128,7 +128,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **No** | Région GCP pour le déploiement des ressources (par ex., 'us-central1'). Utilisée comme valeur de repli lorsque la découverte réseau ne peut pas déterminer la région. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Depuis l'extérieur, l'URL est fermée.** Il s'agit du rejet lié au trafic entrant interne (internal-ingress), et non d'une anomalie :
 
@@ -195,16 +195,16 @@ sur `/config`, code `/System/Info/Public` 200 depuis l'intérieur du VPC.*
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le reporting des coûts, et exécuter Jellyfin sous son propre compte de service à moindre privilège au sein d'un projet partagé.
 
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -214,7 +214,7 @@ sur `/config`, code `/System/Info/Public` 200 depuis l'intérieur du VPC.*
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -224,11 +224,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -254,7 +254,7 @@ jcurl "$SERVICE_URL/health"   # expect 200
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Le secret propre au module contient le mot de passe de l'administrateur (Tâche 2).
@@ -262,13 +262,13 @@ jcurl "$SERVICE_URL/health"   # expect 200
   au compte dédié.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réaffecte tous les jobs ainsi que le service ; effectuez cette opération lors d'une période creuse. La réinitialisation de cette valeur ramène Jellyfin vers le compte partagé.
 - Le compte dédié et ses rôles au niveau du projet **sont supprimés lors de la destruction** (il est lié à l'application) ; le compte partagé ne l'est pas.
 - `support_users` sont de véritables attributions IAM sur le projet, pas seulement des destinataires d'e-mails.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -284,14 +284,14 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre une montée de version jusqu'à une nouvelle image et une nouvelle révision.
 
 **Vous allez :** définir un nom d'affichage et une description · incrémenter `application_version` et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -301,7 +301,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 | `application_version` | `"latest"` | Yes | Tag de version de l'image Docker Jellyfin. Utilisez 'latest' pour la version la plus récente ou épinglez une version spécifique (par exemple, 'latest', 'v1.9.0'). |
 | `enable_api_key` | `false` | **No** | Génère une clé d'API aléatoire et la stocke dans Secret Manager pour un accès programmatique à l'API REST de Jellyfin. Recommandé pour tout déploiement accessible en dehors du VPC du service. L'authentification principale reste le compte administrateur ; les clés d'API peuvent également être créées et révoquées directement dans l'application sous Dashboard → API Keys. |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 `application_display_name` et `description` sont les champs de nom de ce module.
 
@@ -315,11 +315,11 @@ application_version      = "10.10.7"   # an exact release tag; this is the one `
 traduit vers le tag épinglé `10.10.7`. Le fait de modifier la valeur de `latest` vers le tag exact build la
 même version sous un tag que vous pouvez lire, et force une nouvelle révision.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Mise à jour** en mode avancé. Le changement de version exécute Cloud Build (~3 à 5 min) et crée une nouvelle révision ; les champs de nom mettent à jour le service en place. Rien n'est détruit.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -335,7 +335,7 @@ La nouvelle révision monte le même répertoire NFS, de sorte que le serveur `I
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Réappliquez avec la *même* version : aucun nouveau build ni aucune nouvelle révision n'est créé — une reconstruction nécessite un changement de version.
 - **`enable_api_key`** (Groupe 3) génère une valeur de 32 caractères dans un secret Secret Manager et
@@ -344,13 +344,13 @@ La nouvelle révision monte le même répertoire NFS, de sorte que le serveur `I
   Les propres clés API de Jellyfin sont créées dans le tableau de bord (**Dashboard → API Keys**). Le fanion
   n'importe qu'en raison de la protection d'ingress (entrée) du Lab 5.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire ne prévient pas. Tous deux sont intégrés dans chaque nom de ressource, y compris le répertoire NFS `/share/$SERVICE` ; un changement démarre un nouveau Jellyfin vide.
 - **Ne passez pas à une version de Jellyfin plus ancienne** que celle en cours d'exécution : Jellyfin migre ses bases de données SQLite au démarrage. Copiez `/config` d'abord (Lab 7).
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 Restaurez `application_display_name = "Jellyfin"` et la description par défaut. Laissez `application_version` sur le tag exact, ou remettez-le à `latest`, ce qui déclenche un autre build de la même release.
 
@@ -359,14 +359,14 @@ Restaurez `application_display_name = "Jellyfin"` et la description par défaut.
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner Jellyfin pour les analyses de médiathèque et le transcodage, et comprendre pourquoi il s'exécute sous forme d'instance unique.
 
 **Vous allez :** augmenter le CPU/la mémoire et le délai d'attente des requêtes · relire les champs de mise à l'échelle · comprendre pourquoi `max_instance_count` doit rester à 1 et pourquoi le fractionnement du trafic est exclu.
 **Durée :** 20 à 30 min · **Coût :** oui — une instance plus grande toujours présente · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -386,7 +386,7 @@ Restaurez `application_display_name = "Jellyfin"` et la description par défaut.
 | `container_protocol` | `"http1"` | Yes | Version du protocole HTTP utilisée par le service Cloud Run. Utilisez 'http1' pour le protocole HTTP/1.1 standard (par défaut pour Jellyfin), ou 'h2c' pour HTTP/2 en clair. |
 | `cloudsql_volume_mount_path` | `"/cloudsql"` | Yes | Chemin de montage du socket Cloud SQL Auth Proxy. Non applicable — Jellyfin n'a pas de base de données Cloud SQL. |
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit          = "2000m"   # transcoding and library scans are CPU-bound
@@ -399,11 +399,11 @@ service_labels     = { tier = "media" }
 
 Ce module ne propose pas `cpu_always_allocated`, de sorte que le service s'exécute sur le processeur (CPU) par défaut basé sur les requêtes du socle : entre les requêtes, le processeur de l'instance est bridé. Les analyses de bibliothèque et les tâches planifiées qui s'exécutent sans client connecté s'exécutent donc lentement ou attendent la requête suivante. *Non mesuré sur Jellyfin.*
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -416,18 +416,18 @@ Attendu : `cpu: 2000m` (ou `'2'`), `memory: 4Gi`, `minScale: '1'`, `maxScale: '1
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - Essayez `min_instance_count = 2` avec `max_instance_count = 1` pour observer la validation du module au moment du plan.
 - `container_resources` est un champ masqué du groupe 0 que ce wrapper ne transmet jamais ; dimensionnez l'instance avec `cpu_limit` et `memory_limit`.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **Conservez `max_instance_count = 1` et laissez `traffic_split` vide.** Une seconde instance, ou deux révisions partageant le trafic, exécuteraient deux processus Jellyfin sur les mêmes fichiers SQLite. Rien dans le module ne l'impose — la validation vérifie uniquement `min ≤ max`. Même un déploiement normal (rollout) fait se chevaucher brièvement l'ancienne et la nouvelle révision ; le test du 2026-09-12 a montré que la révision sortante continuait d'écrire pendant 57 secondes après la création de la nouvelle (sur GCS Fuse, avant le correctif NFS).
 - `container_port` doit rester `8096`, le port HTTP de Jellyfin.
 - `execution_environment = "gen1"` est refusé au moment du plan lorsque NFS est activé.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_limit          = "1000m"
@@ -443,14 +443,14 @@ service_labels     = {}
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** comprendre pourquoi Jellyfin est réservé au réseau interne par défaut, l'atteindre depuis le VPC et savoir exactement ce qu'il faut — et ce que cela n'apporte pas — pour l'ouvrir.
 
 **Vous allez :** relire le paramètre d'ingress · comparer la réponse depuis l'extérieur et l'intérieur du VPC · soumettre `ingress_settings = "all"` et lire la règle de protection · lire (ou appliquer) IAP.
 **Durée :** 15 min ; +15 min pour IAP · **Coût :** aucun · **Prérequis / configuration externe :** la machine virtuelle de lab de la tâche 2. IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services → Écran de consentement OAuth). Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -460,7 +460,7 @@ service_labels     = {}
 | `iap_authorized_users` | `[]` | Oui | Utilisateurs individuels ou comptes de service autorisés via IAP (ex. : ['user:alice@example.com']). |
 | `iap_authorized_groups` | `[]` | Oui | Groupes Google autorisés via IAP (ex. : ['group:engineering@example.com']). |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 La valeur par défaut est déjà le paramètre privé ; ce lab commence par la lire, puis tente de l'ouvrir :
 
@@ -469,11 +469,11 @@ ingress_settings   = "all"                 # submit WITHOUT enable_api_key first
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Mise à jour**. Le plan échoue : *"Setting ingress_settings = 'all' (public internet access) without enable_api_key = true exposes the Jellyfin REST API and dashboard without authentication. Either restrict ingress to 'internal' or enable API key protection."* Rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -487,7 +487,7 @@ Les deux réponses à la même URL illustrent tout l'intérêt de `internal` : I
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **Ce que le garde-fou vérifie réellement.** Il est satisfait par `enable_api_key = true`, mais cette clé est
   injectée sous un nom de variable Qdrant que Jellyfin ne lit jamais (Lab 3). Ouvrir l'entrée réseau de
@@ -511,7 +511,7 @@ Les deux réponses à la même URL illustrent tout l'intérêt de `internal` : I
 - `vpc_egress_setting = "ALL_TRAFFIC"` sends Jellyfin's outbound calls (metadata providers,
   plugin repository) through Cloud NAT.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - The three 404s look alike but mean different things: `404 Page not found` = internal ingress;
   Google's `Error 404 (Not Found)!!1` page = missing invoker permission; Jellyfin's own 404 =
@@ -520,7 +520,7 @@ Les deux réponses à la même URL illustrent tout l'intérêt de `internal` : I
   client Internet.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "internal"
@@ -535,14 +535,14 @@ iap_authorized_groups = []
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre la configuration et les identifiants au conteneur de la bonne manière, et voir le module protéger un identifiant que vous auriez placé au mauvais endroit.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion d'une variable en clair nommée comme un identifiant en secret · ajouter une annotation de service personnalisée et des labels de service.
 **Temps :** 20 à 30 min · **Coût :** aucun · **Prérequis / configuration externe :** créer un secret (Étape 1).
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -552,7 +552,7 @@ iap_authorized_groups = []
 | `secret_propagation_delay` | `30` | Oui | Secondes à attendre après la création d'un secret avant de continuer. Permet la fin de la réplication globale de Secret Manager. Plage valide : 0 à 300 (ex. : 30). |
 | `secret_rotation_period` | `"2592000s"` | Oui | Période de rotation pour les secrets gérés par Secret Manager (ex. : '2592000s' pour 30 jours). |
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que le service référencera (un réplica géré par l'utilisateur dans votre région, ce qui satisfait les règles d'organisation limitant l'emplacement) :
 
@@ -574,11 +574,11 @@ service_labels               = { tier = "frontend" }
 secret_propagation_delay     = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update**. Crée un nouveau secret pour `LAB_PASSWORD`, des attributions IAM sur les deux secrets et une nouvelle révision (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 # Plain vs secret-backed variables on the live revision
@@ -601,26 +601,26 @@ La valeur de `LAB_PASSWORD` n'apparaît plus nulle part dans la description du s
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Référencez un secret qui n'existe pas (`{ MISSING = "no-such-secret" }`) et lisez l'échec — les secrets référencés doivent exister avant le déploiement.
 - Modifiez `secret_rotation_period` en `"604800s"` (7 jours) et vérifiez `gcloud secrets describe "$DB_SECRET" --project="$PROJECT" --format="yaml(rotation,topics)"`. Essayez `"604800"` sans `s` pour observer la vérification du format au moment du plan.
 - Nommez une variable `SMTP_PASSWORD_SECRET_NAME` : les noms tels que `*_SECRET_NAME`, `*_SECRET_ID`, `*_KEY_ID` et `*_PUBLIC_KEY` sont délibérément laissés en texte clair.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Une clé `run.googleapis.com/…` dans `service_annotations` fait échouer l'apply — il s'agit d'annotations système.
 - Les valeurs des secrets sont lues au **démarrage de l'instance** ; l'ajout d'une nouvelle version de secret n'atteint pas les instances en cours d'exécution tant qu'une nouvelle instance ne démarre pas.
 - La plupart des paramètres de Jellyfin se trouvent dans ses propres fichiers XML sous `/config` et se modifient dans le tableau de bord, et non par des variables d'environnement. Les variables d'environnement conviennent aux options de démarrage telles que `JELLYFIN_PublishedServerUrl`. Ne remplacez pas `JELLYFIN_CONFIG_DIR` — elle dirige Jellyfin vers le partage NFS.
 - `secret_rotation_period` planifie uniquement une notification. Sans `enable_auto_password_rotation` (Lab 12), rien n'est soumis à rotation.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `service_annotations = {}`, `service_labels = {}`, `secret_propagation_delay = 30`, et appliquez. Supprimez ensuite le secret que vous avez créé vous-même : `gcloud secrets delete lab-api-key --project="$PROJECT"`. Le secret `LAB_PASSWORD` créé par le module est supprimé par l'apply.
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objective:** see what the foundation's scheduled backup holds on a module without a
 > database, and how to take a copy of Jellyfin's state yourself.
@@ -629,7 +629,7 @@ Définissez `environment_variables = {}`, `secret_environment_variables = {}`, `
 `backup_retention_days` · apprendre ce que fait ici un import · copier `/config` depuis le partage NFS avec un job.
 **Durée :** 15 à 25 min · **Coût :** faible (stockage du bucket) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -652,17 +652,17 @@ nombre de jours, et garde toujours les trois plus récentes. `enable_backup_impo
 moment du plan ; la fin de l'étape 3 indique ce qu'il fait ici. `backup_source` et `backup_format` ne sont lus
 que par un import, et `backup_uri` n'est pas utilisé par le socle (il lit `backup_file`).
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps its archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Seul le paramètre de rétention du job de sauvegarde change ; le service n'est pas touché. Environ 1 minute.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 gcloud run jobs list --project="$PROJECT" --region="$REGION" --filter="metadata.name~$SERVICE-files-export"   # one job
@@ -698,7 +698,7 @@ Exécutez-le une fois avec `gcloud run jobs execute "$SERVICE-config-backup" --p
 et listez `gs://gcs-$SERVICE-backups/`. *Code uniquement : ce job n'a pas été exécuté sur Jellyfin.* Le
 `$(date …)` est développé par le shell du job, et non par Cloud Run.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Une copie effectuée pendant que Jellyfin écrit peut capturer un fichier SQLite en pleine mise à jour. Effectuez-la lorsque
   personne ne diffuse de contenu ni n'analyse de bibliothèque, ou restaurez en gardant ce risque à l'esprit.
@@ -706,7 +706,7 @@ et listez `gs://gcs-$SERVICE-backups/`. *Code uniquement : ce job n'a pas été 
 - Jellyfin dispose aussi de sa propre fonction de sauvegarde dans les versions récentes ; elle écrit sous `/config`, donc, dans
   ce déploiement, sur le même partage NFS. *Comportement du produit, non testé ici.*
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 backup_retention_days = 7
@@ -719,14 +719,14 @@ cron_jobs             = []
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service et ses dépendances associées · observer une vérification au moment du plan sur les bascules Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build lors d'un push · *(externe)* promouvoir une release à travers dev → staging → prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** nul (les environnements Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour CI/CD uniquement — un dépôt GitHub que vous contrôlez et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit une installation de l'application Cloud Build GitHub. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -739,7 +739,7 @@ cron_jobs             = []
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline de livraison Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -756,11 +756,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service (and on any additional_services sibling)
@@ -784,24 +784,24 @@ Attendez-vous à un déclencheur dont le nom contient votre tenant et le nom de 
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - **Cela ne bloque rien en soi.** Avec la politique par défaut, `ALWAYS_ALLOW`, chaque image s'exécute. Les images ne sont refusées que lorsque la politique du projet exige des attestations ; cela se configure dans `Services_GCP` (`binauthz_evaluation_mode`) et s'applique à l'ensemble du projet, retours arrière (rollbacks) compris.
 - Cloud Deploy constitue un **second chemin de code** : chaque étape possède son propre service, sa propre base de données et ses propres jobs. Un déploiement préconstruit Cloud Deploy met en miroir son image à la manière du chemin direct.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** comprendre que les scripts SQL personnalisés nécessitent une base de données et que le module les refuse au lieu de ne rien faire silencieusement.
 
@@ -809,7 +809,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 classés dans ce groupe.
 **Durée :** 5 à 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -822,7 +822,7 @@ classés dans ce groupe.
 
 Des scripts SQL personnalisés s'exécutent sur la base de données Cloud SQL de l'application. Jellyfin n'en a pas — ses données se trouvent dans des fichiers SQLite sous `/config` sur le partage NFS.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 enable_custom_sql_scripts = true
@@ -830,12 +830,12 @@ custom_sql_scripts_bucket = "<any-bucket>"
 custom_sql_scripts_path   = "sql"
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le plan échoue avec une erreur mentionnant `database_type` et `NONE`. Rien n'est modifié.
 `custom_sql_scripts_use_root` est lu uniquement par ce job.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 La dernière opération du déploiement indique l'échec du plan, et le service dessert toujours sa révision actuelle (`jcurl "$SERVICE_URL/health"` → 200). *La protection fait partie de la validation du socle ; la configuration « sans base de données » est validée sur `App_CloudRun` ; elle n'est pas réexécutée sur Jellyfin.*
 
@@ -844,7 +844,7 @@ La dernière opération du déploiement indique l'échec du plan, et le service 
 de `Services_GCP`, et `nfs_instance_base_name` nomme la VM NFS intégrée qu'un déploiement autonome crée. Laissez les deux vides ou par défaut sur un socle `Services_GCP` : pointer `nfs_instance_name` vers
 un serveur différent monte un `/config` différent et vide, et Jellyfin redémarre comme un nouveau serveur vide.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 enable_custom_sql_scripts = false
@@ -857,7 +857,7 @@ custom_sql_scripts_path   = ""
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Jellyfin derrière un équilibreur de charge HTTPS global doté d'un pare-feu
 > d'application web, d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -868,7 +868,7 @@ le CDN.
 **Durée :** 30 à 45 min (le provisionnement du certificat prend le plus de temps) · **Coût :** oui — une règle de transfert global, une IP statique et une politique Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration externe :** changer d'abord le mot de passe administrateur généré (tâche 2) — ce lab rend Jellyfin accessible depuis
 l'Internet. Aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que vous contrôlez.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -880,7 +880,7 @@ l'Internet. Aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS que
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneurs sans tag d'Artifact Registry. (ex. : true) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez sur 0 pour désactiver. (ex. : 30) REMARQUE : ceci s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement de type socle (Foundation), Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage. Cette valeur n'a donc aucun effet dans ce cas — vérifié en conditions réelles : définir 7 jours laisse la politique du dépôt à la valeur de 30 jours de Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -889,13 +889,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -921,7 +921,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Domaine personnalisé :** créer un enregistrement `A` pour `media.<your-domain>` pointant vers `LB_IP`, puis définir
   `application_domains = ["media.<your-domain>"]`. Surveiller le certificat avec
@@ -932,7 +932,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
   CDN les mette en cache.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -944,7 +944,7 @@ comprennent votre plage administrative, les règles préconfigurées SQLi/XSS/LF
 - Le test de disponibilité (Lab 14) bascule sur le nom d'hôte de l'équilibreur de charge lorsque Cloud Armor est actif.
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -961,7 +961,7 @@ valeur `ingress_settings` (`internal`). Supprimez tout enregistrement DNS que vo
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** doter Jellyfin d'une médiathèque provenant d'un bucket, conserver son état sur NFS et prouver
 > que cet état survit à une nouvelle révision.
@@ -971,7 +971,7 @@ valeur `ingress_settings` (`internal`). Supprimez tout enregistrement DNS que vo
 première connexion effectuée (tâche 2) ; quelques fichiers multimédias personnels à importer. Les deux options CMEK
 créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées sur ce module.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -983,7 +983,7 @@ créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées 
 | `manage_storage_kms_iam` | `false` | **Non** | Si défini sur true, crée un trousseau de clés (keyring) et une clé de chiffrement de stockage KMS CMEK. |
 | `enable_artifact_registry_cmek` | `false` | **Non** | Si défini sur true, active le chiffrement CMEK des images de conteneurs dans Artifact Registry. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 storage_buckets = [
@@ -995,7 +995,7 @@ gcs_volumes = [
 # leave enable_nfs = true and nfs_mount_path = "/config" exactly as they are
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-media` et déploie une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 Importez ensuite des médias et ajoutez une bibliothèque :
@@ -1007,7 +1007,7 @@ gcloud storage cp ./my-media/* "gs://gcs-$SERVICE-media/movies/"
 Dans le tableau de bord (via le tunnel SOCKS de la tâche 2) : **Dashboard → Libraries → Add Media
 Library** (Tableau de bord → Bibliothèques → Ajouter une bibliothèque de médias), type de contenu *Movies* (Films), dossier `/media/movies`, puis **Scan All Libraries** (Analyser toutes les bibliothèques).
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1026,14 +1026,14 @@ jget "$SERVICE_URL/System/Info/Public"      # same Id, wizard still complete
 
 Le même `Id` issu d'une nouvelle révision, et votre bibliothèque et votre compte toujours présents après la connexion, prouvent que l'état se trouve sur le partage : un `/config` frais générerait un nouveau `Id` et ne contiendrait aucune bibliothèque. (La **Update** (Mise à jour) suivante supprime `LAB_RESTART` ; c'est sans conséquence.) *Cette vérification exacte constituait la preuve de persistance sur la variante GKE lors d'un test précédent ; sur Cloud Run, la persistance d'une révision à l'autre n'a pas été testée séparément.* Montages : *Vérifié sur `App_CloudRun`, qui appelle le même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec
   `gcloud storage buckets describe "gs://gcs-$SERVICE-media" --format="value(default_kms_key)"`.
 - Regardez le bucket `gcs-$SERVICE-storage` inutilisé : `gcloud storage ls "gs://gcs-$SERVICE-storage"`.
   La configuration de Jellyfin le crée systématiquement ; il n'est monté sur `/config` que si NFS est désactivé.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Ne désactivez pas `enable_nfs`.** Le module monterait alors `gcs-$SERVICE-storage` sur
   `/config` avec GCS Fuse — la configuration qui, lors d'un test précédent, écrivait les fichiers de verrouillage SQLite dans le désordre — et Jellyfin démarrerait à partir d'un bucket vide, comme un nouveau serveur.
@@ -1043,7 +1043,7 @@ Le même `Id` issu d'une nouvelle révision, et votre bibliothèque et votre com
 - La suppression d'une entrée de `storage_buckets` supprime ce bucket et son contenu
   (`force_destroy` a pour valeur par défaut true) — y compris vos médias.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = []
@@ -1057,14 +1057,14 @@ Cela supprime `gcs-$SERVICE-media` **ainsi que les médias qu'il contient**. Sup
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** comprendre la configuration "sans base de données" du module et les contrôles qui garantissent sa cohérence.
 
 **Vous allez :** confirmer l'absence de base de données Cloud SQL ou de proxy · voir le plan refuser la rotation · identifier les champs de ce groupe qui n'ont aucun effet sur ce module.
 **Temps :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1075,7 +1075,7 @@ Cela supprime `gcs-$SERVICE-media` **ainsi que les médias qu'il contient**. Sup
 
 **Ce qui s'applique ici.** La configuration de Jellyfin fixe `database_type = "NONE"` ; sans base de données, le socle ne crée aucune base de données, aucun utilisateur, aucun secret de mot de passe ni aucun job de base de données. `database_password_length` ne change donc rien, `rotation_propagation_delay_sec` est lu uniquement par la rotation, et les alias `db_*_env_var_name` (groupe 0) nomment des valeurs que Jellyfin ne lit jamais. Le proxy Cloud SQL est désactivé dans le wrapper lui-même (`enable_cloudsql_volume = false` dans `Jellyfin_CloudRun/main.tf`).
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 Soumettez ceci et lisez l'erreur du plan :
 
@@ -1083,11 +1083,11 @@ Soumettez ceci et lisez l'erreur du plan :
 enable_auto_password_rotation = true     # refused: needs a database engine
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update (Mise à jour)**. Échec au plan avec une erreur mentionnant `database_type` et `NONE` ; rien n'est modifié.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1097,11 +1097,11 @@ gcloud secrets list --project="$PROJECT" --filter="name~cloudsql.*-$SERVICE$" --
 
 *La vérification est assurée par la validation du socle ; la configuration "sans base de données" est prouvée sur `App_CloudRun` ; non réexécuté sur Jellyfin.*
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Laissez `database_type` sur `NONE`. Les contrôles lisent la valeur du formulaire ; définir un moteur permettrait à la rotation de contourner sa vérification au moment du plan pour une base de données que Jellyfin n'utilise pas.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation = false
@@ -1112,14 +1112,14 @@ enable_auto_password_rotation = false
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs ponctuels et périodiques aux côtés de Jellyfin.
 
 **Vous allez :** ajouter une paire de jobs d'initialisation enchaînés · ajouter un job nocturne qui monte le partage NFS et signale la taille de `/config` · exécuter le job planifié à la demande.
 **Temps :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1128,7 +1128,7 @@ enable_auto_password_rotation = false
 
 Jellyfin n'a **pas de job d'initialisation par défaut** — le serveur crée ses bases de données au premier démarrage — donc rien n'a besoin d'être redéfini. (Le propre job `nfs-setup` du socle est distinct et n'est pas affecté par cette liste.) Les jobs s'exécutent en tant que Cloud Run Jobs distincts ; avec `mount_nfs = true`, ils voient le partage au même chemin `/config`.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1149,11 +1149,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-config-size` ainsi que le déclencheur du planificateur (scheduler), et exécute les deux jobs d'initialisation dans l'ordre. Le service lui-même n'est pas modifié. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1171,18 +1171,18 @@ Attendu : les deux jobs d'initialisation ont réussi, `lab-second` après `lab-f
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Le job `config-backup` du lab 7 suit le même modèle avec une copie vers le bucket de sauvegardes.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 - **Ne lisez `/config` depuis un job que pendant que Jellyfin est en cours d'exécution.** Un job qui y écrit entre en concurrence avec le serveur pour les mêmes fichiers SQLite.
 - Les jobs d'initialisation contournent le point d'entrée du conteneur de Jellyfin ; ce sont des conteneurs simples dotés de votre commande.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1196,14 +1196,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes de Jellyfin, comprendre pourquoi un test de disponibilité (uptime check) nécessite un point de terminaison public, et ajouter votre propre alerte sur métrique.
 
 **Vous allez :** inspecter les sondes en direct · comprendre pourquoi le test de disponibilité n'est pas créé sur un service interne · ajouter une alerte sur le volume de requêtes.
 **Durée :** 20 min · **Coût :** faible · **Prérequis :** `support_users` (lab 2) si vous souhaitez des notifications ; le load balancer du lab 10 si vous souhaitez un test de disponibilité.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1214,7 +1214,7 @@ Vos jobs et le déclencheur sont supprimés.
 | `uptime_check_config` | voir `variables.tf` | **No** | Configuration d'un test de disponibilité Google Cloud Monitoring pour le service Jellyfin. |
 | `alert_policies` | `[]` | Oui | Règles d'alerte sur seuil de métrique notifiant `support_users`. Champs : `name`, `metric_type`, `comparison`, `threshold_value`, `duration_seconds`, `aggregation_period`, `per_series_aligner` (par défaut `ALIGN_MEAN`). |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 Les deux sondes sont de type HTTP sur `/health`, le point de terminaison de santé non authentifié de Jellyfin : la sonde de démarrage attend 15 s et tolère 10 échecs espacés de 10 s ; la sonde de vivacité vérifie toutes les 30 s et redémarre après 3 échecs. (La description de la sonde de vivacité indique « Do not change to /health » alors que sa valeur par défaut *est* `/health` — la phrase se contredit elle-même ; c'est la valeur par défaut qui s'exécute.)
 `startup_probe_config` et `health_check_config` ne sont pas utilisés.
@@ -1231,11 +1231,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 Crée votre politique d'alerte. Le test de disponibilité est créé **uniquement lorsque le point de terminaison est publiquement accessible** — sur le trafic entrant (ingress) par défaut `internal`, il ne l'est pas, donc aucun test n'apparaît ; avec le load balancer du lab 10 en place, il cible le nom d'hôte du load balancer. Environ 2 à 4 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -1249,20 +1249,20 @@ Attendu : deux sondes `httpGet` sur `/health` ; pas de test de disponibilité su
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Une fois le lab 10 appliqué, relancez un apply et confirmez que le test de disponibilité apparaît désormais pour le nom d'hôte du load balancer.
 - Modifiez `startup_probe_config` et observez l'absence de modification sur la révision — ce qui confirme quels champs
   sont actifs.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin.
 - Un premier démarrage sur une grande bibliothèque existante prend plus de temps ; augmentez le paramètre `failure_threshold` de la sonde de démarrage plutôt que de la désactiver.
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/health" }
@@ -1274,14 +1274,14 @@ alert_policies      = []
 
 ---
 
-### Lab 23 — VPC Service Controls & Audit Logging (Group 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
+### Lab 23 — VPC Service Controls et journalisation d'audit (Groupe 23) {#lab-23--vpc-service-controls--audit-logging-group-23}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1291,7 +1291,7 @@ alert_policies      = []
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_audit_logging = true
@@ -1302,11 +1302,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 17 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 # Audit logging is real
@@ -1329,16 +1329,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
 
 *Vérifié sur `App_CloudRun`, qui fait appel au même code de socle ; non réexécuté sur Jellyfin.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Lisez un secret (`gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`) et trouvez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que si la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1460,7 +1460,7 @@ Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau p
 - **L'administrateur est créé pour vous.** Modifiez le mot de passe généré de `admin` avant d'ouvrir le trafic entrant ou d'ajouter un équilibreur de charge (Tâche 2).
 - **Mises à niveau.** Modifiez `application_version` (Lab 3) ; le wrapper est reconstruit par Cloud Build et Jellyfin migre ses bases de données au démarrage. Copiez d'abord `/config`.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Celles-ci ne sont jamais affichées sur le formulaire ; la plateforme les définit.
 

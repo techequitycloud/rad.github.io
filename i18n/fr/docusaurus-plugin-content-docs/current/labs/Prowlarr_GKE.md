@@ -57,7 +57,7 @@ Ce lab a été conçu à partir de tests du code de socle partagé et de déploi
 | [Lab 21](#lab-21--cloud-armor--cdn-group-21) | 21 | Attacher une WAF Cloud Armor qui bloque les injections SQL et XSS ainsi que le trafic abusif (rate-limiting), et observer ce que `enable_cdn` fait et ne fait pas | 35 min | Oui (règle Armor, LB) | Aucune |
 | [Lab 22](#lab-22--vpc-service-controls--audit-logging-group-22) | 22 | Activer la journalisation d'audit du projet ; examiner un périmètre VPC Service Controls en mode simulation (dry-run) | 15 min | Oui (volume de journaux) | **VPC-SC nécessite une organisation** |
 
-## Objectives {#objectives}
+## Objectifs {#objectives}
 
 À la fin de ce lab, vous saurez :
 
@@ -66,7 +66,7 @@ Ce lab a été conçu à partir de tests du code de socle partagé et de déploi
 - Modifier n'importe quel groupe de paramètres sur un déploiement en cours d'exécution, et prouver que chaque modification a bien pris effet en consultant la charge de travail déployée, le job, le bucket, le secret ou la règle — ou reconnaître lorsqu'un paramètre n'a aucun effet sur Prowlarr.
 - Exploiter, observer, dépanner et supprimer le déploiement.
 
-## Prerequisites {#prerequisites}
+## Prérequis {#prerequisites}
 
 - **Services_GCP** (fournit le VPC, le cluster GKE Autopilot, Artifact Registry et les comptes de service partagés dont ce module dépend). Vous n'avez pas besoin de le déployer vous-même au préalable — la plateforme détecte automatiquement s'il existe déjà dans le projet cible et le provisionne avant ce module le cas échéant (voir la Tâche 1).
 - Un projet Google Cloud avec la **facturation activée**.
@@ -104,7 +104,7 @@ echo "Cluster=$CLUSTER  Namespace=$NS  Service=$SERVICE  TenantPrefix=$PREFIX"
 
 Exécutez à nouveau le bloc de noms dérivés après la Tâche 1, une fois que l'espace de noms existe. Deux variables supplémentaires proviennent du déploiement en cours et sont définies dans la Tâche 1 : `HOST` (le nom d'hôte HTTPS public) et `URL`.
 
-## How to change settings in the feature labs {#how-to-change-settings-in-the-feature-labs}
+## Comment modifier les paramètres dans les labs de fonctionnalités {#how-to-change-settings-in-the-feature-labs}
 
 - **Le flux de mise à jour.** Ouvrez le déploiement depuis la page **Déploiements** (**Deployments**), cliquez sur **Mettre à jour** (**Update**), cochez **Activer le mode avancé** (**Enable advanced mode**) pour afficher tous les groupes, modifiez uniquement les paramètres indiqués par le lab, puis soumettez. La plateforme recalcule le plan (re-plans) et applique le module sur le même déploiement. Les extraits HCL de chaque lab indiquent les valeurs à saisir ; chaque ligne correspond à un champ de formulaire portant le même nom.
 - **Sécurité de la mise à jour vs non sécurisée.** Le tableau des paramètres de chaque lab comporte une colonne **Mise à jour sécurisée** (**Update-safe**) issue des métadonnées propres au module. Un champ signalé comme sécurisé pour la mise à jour peut être modifié sur un déploiement en cours d'exécution. Un champ **sans** ce fanion affiche un avertissement avant que vous ne le modifiiez, car la modification peut détruire ou remplacer une ressource (un bucket, la charge de travail, une adresse IP). Lorsque le déploiement est configuré sur **Appliquer la mise à jour sécurisée** (**Enforce Update Safe**), les champs non signalés sont en lecture seule — il s'agit d'une protection de la plateforme pour un déploiement de production, et non d'un bug. Dans un projet de lab, lisez l'avertissement, comprenez ce qui sera remplacé, puis continuez.
@@ -115,7 +115,7 @@ Exécutez à nouveau le bloc de noms dérivés après la Tâche 1, une fois que 
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 La version de base correspond aux valeurs par défaut du module. Le Groupe 1 (`project_id`, `tenant_id`, `region`) est le seul groupe que vous devez configurer ; il est donc traité ici plutôt que dans son propre lab.
 
@@ -155,7 +155,7 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 | `project_id` | *(requis)* | **Non** | Sélectionnez un projet existant sur la plateforme RAD ou saisissez l'ID de projet d'un projet GCP externe. Vous devez octroyer le rôle de propriétaire (Owner) au compte de service de l'agent de projet GCP RAD lors d'un déploiement dans un projet externe. (par exemple, 'mon-projet-123') |
 | `tenant_id` | `"demo"` | **Non** | Identifiant du tenant utilisé dans la nomenclature des ressources. Partagé par chaque module déployé sur le même tenant dans ce projet — réutilisez-le pour partager les ressources cloud de ce tenant, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tiret (par exemple, prod, dev, t1) — la limite supérieure est imposée par la limite de 30 caractères des ID de compte de service GCP. |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. **Accessibilité.** L'endpoint `/ping` de Prowlarr est public et correspond à ce que les sondes appellent :
 
@@ -229,23 +229,23 @@ Paramètres du Groupe 1 (affichés dans le formulaire, définis au moment du dé
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Identity (Group 2) {#lab-2--deployment-identity-group-2}
+### Lab 2 — Identité de déploiement (Groupe 2) {#lab-2--deployment-identity-group-2}
 
 > **Objectif :** Envoyer des alertes de surveillance à des personnes nommées et appliquer des libellés d'attribution des coûts à chaque ressource créée par le module.
 
 **Vous allez :** ajouter `support_users` et voir apparaître les canaux de notification, les alertes par défaut et le tableau de bord GKE · ajouter `resource_labels` et confirmer qu'ils s'appliquent sur un espace de noms, un Deployment et un bucket **déjà existants**.
 **Durée :** 15 min · **Coût :** aucun en dehors des objets d'alerte et de tableau de bord · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
 | `support_users` | `[]` | Oui | Adresses e-mail des utilisateurs auxquels accorder l'accès au projet Google Cloud, aux alertes de surveillance et aux notifications (par ex., ['admin@example.com', 'ops@example.com']). |
 | `resource_labels` | `{}` | Oui | Libellés fusionnés avec les libellés de chaque ressource (aux côtés des propres libellés `application`, `deployment`, `tenant`, `managed-by`, `module` du module). |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users = ["<your-email>"]          # receives alert notifications
@@ -255,11 +255,11 @@ resource_labels = {
 }
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Cliquez sur **Update**. Attendez-vous à ce que les canaux de notification, deux politiques d'alerte et un tableau de bord soient **créés**, et que les libellés soient **mis à jour en place** sur l'espace de noms, le Deployment, les objets de compte de service et les buckets. Rien n'est remplacé. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # Labels reached the live Kubernetes objects (they existed before this update)
@@ -281,17 +281,17 @@ Attendu : les deux libellés présents sur les trois éléments ; un canal `$SER
 
 *Vérifié sur `App_GKE`, Groupe 2 ; non re-testé sur Prowlarr.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Ajoutez une deuxième adresse et confirmez qu'un deuxième canal `…-notification-1` apparaît.
 - Ouvrez le tableau de bord dans **Monitoring → Dashboards** et générez du trafic (`for i in $(seq 50); do curl -s "$URL/ping" >/dev/null; done`) pour voir les panneaux de requêtes et de CPU bouger.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Les clés et valeurs des libellés doivent être en minuscules (règles des libellés GCP). Un libellé invalide fait échouer l'apply sur la première ressource GCP qui le rejette.
 - `support_users` sert uniquement aux alertes. L'accès à l'application est contrôlé par IAP (Lab 20), et non par cette liste.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 support_users   = []
@@ -302,14 +302,14 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** Modifier ce que les opérateurs voient de l'application sans perturber aucun nom de ressource, et savoir quel champ d'identité ne doit jamais changer.
 
 **Vous allez :** définir un nom d'affichage et une description et trouver où ils apparaissent · comprendre pourquoi `application_name` est fixe · voir ce que fait `application_version` sur une image préconstruite et mise en miroir.
 **Durée :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** le `support_users` du Lab 2 permet l'existence du tableau de bord, qui est l'endroit où s'affiche le nom d'affichage.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -318,18 +318,18 @@ Le retour arrière supprime les canaux, les alertes et le tableau de bord (sauf 
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif du déploiement de Prowlarr. Remplit la description de la charge de travail GKE et la documentation de la plateforme. (par ex., 'Prowlarr indexer manager') |
 | `application_display_name` | `"Prowlarr"` | Oui | Nom d'application lisible par l'homme à des fins d'affichage. (par ex., "Prowlarr") |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 application_display_name = "Lab Prowlarr"              # shows up in the dashboard title
 description              = "Prowlarr lab deployment"   # the foundation's application description
 ```
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update**. Seul le tableau de bord est mis à jour en place ; aucune modification de la charge de travail. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud monitoring dashboards list --project="$PROJECT" --format="value(displayName)" | grep "Lab Prowlarr"
@@ -338,17 +338,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{.metadata.name}{"\n"}'     # still $SER
 
 *Vérifié sur `App_GKE`, Groupe 3 ; non re-testé sur Prowlarr.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - **Montée de version :** définissez `application_version` sur un tag LinuxServer Prowlarr spécifique (vérifiez d'abord qu'il existe sur `lscr.io/linuxserver/prowlarr` — l'étape de mise en miroir échoue en cas de tag manquant). Il n'y a pas de build Cloud Build pour une image préconstruite : le module copie le tag dans l'Artifact Registry et le StatefulSet est mis à jour vers la nouvelle référence. Confirmez-le avec `kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`. Prowlarr migre sa base de données au prochain démarrage, effectuez donc une capture instantanée du disque au préalable (Lab 17). *Le chemin de mise en miroir préconstruit est vérifié sur Homepage_GKE (exécution représentative du 18-11-2026).*
 - **Description :** `description` est le nom du champ de formulaire pour la description de l'application. Le wrapper la transmet à la configuration de Prowlarr et au socle ; elle ne modifie aucun nom de ressource ni rien à l'intérieur de Prowlarr. Sa valeur par défaut est le texte du catalogue décrivant Prowlarr. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - Le `application_version = "latest"` par défaut désigne la version testée `3.2.1.5871-ls174`, de sorte que l'image que vous obtenez ne dépend pas du moment où l'étape de mise en miroir a été exécutée. Un tag mobile peut toujours être défini manuellement, mais cela n'est pas recommandé.
 - Prowlarr est un StatefulSet à réplica unique, de sorte qu'un déploiement de version entraîne une brève interruption pendant que `$SERVICE-0` est arrêté et remplacé.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 application_display_name = "Prowlarr"
@@ -356,14 +356,14 @@ description              = "<the default shown on the form>"
 application_version      = "latest"     # only if you pinned a tag
 ```
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** comprendre pourquoi Prowlarr s'exécute avec exactement un réplica, quels champs de dimensionnement de son formulaire sont pris en compte en direct, et quels paramètres d'exécution ne prennent effet qu'à la création.
 
 **Vous allez :** lire les paramètres de réplicas et de ressources sur le pod en direct · modifier `cpu_limit` et voir le pod remplacé · définir le délai d'expiration (timeout) de l'équilibreur de charge · observer l'option VPA.
 **Durée :** 20 min · **Coût :** le pod plus grand est facturé à sa taille jusqu'à ce que vous le révertiez · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -384,18 +384,18 @@ application_version      = "latest"     # only if you pinned a tag
 **Ce qui s'applique ici.** Prowlarr conserve ses bases de données SQLite sur un disque par pod, il doit donc s'exécuter avec **un seul** réplica : un second pod StatefulSet obtiendrait son propre disque vide et ses propres bases de données, et les utilisateurs verraient des indexeurs différents selon le pod qui a répondu. Conservez `min_instance_count =
 max_instance_count = 1`. La taille du conteneur provient des champs visibles **`cpu_limit`** et **`memory_limit`** : le wrapper les transmet dans la configuration de Prowlarr, qui en déduit les ressources du conteneur. Le champ masqué `container_resources` n'est **pas** transmis par ce wrapper, il n'a donc aucun effet ici. Modifier `cpu_limit` ou `memory_limit` remplace le pod par la nouvelle taille. `cloud_sql_proxy_version` et `enable_cloudsql_volume` concernent une base de données que Prowlarr ne possède pas — laissez le proxy désactivé. `container_image_source` doit rester `prebuilt` : la configuration de Prowlarr n'embarque aucun Dockerfile.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 timeout_seconds = 600        # load-balancer backend timeout
 cpu_limit       = "2000m"    # the pod is replaced with this size (see Verify)
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 **Update**. La stratégie du backend Gateway est mise à jour, et le pod est remplacé par la nouvelle taille : l'ancien pod s'arrête avant que le nouveau ne démarre, prévoyez donc une courte coupure. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o custom-columns=\
@@ -407,18 +407,18 @@ kubectl get hpa -n "$NS"                     # min 1, max 1
 
 *Le timeout du backend est vérifié sur `App_GKE` (Groupe 4) ; il n'est pas réexécuté sur Prowlarr. Le fait que `cpu_limit` et `memory_limit` (et non `container_resources`) alimentent le conteneur, et qu'une modification remplace le pod, relève uniquement du code : lecture depuis `Prowlarr_GKE/main.tf`, `Prowlarr_Common/main.tf` et `App_GKE/container_sizes.tf`.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Prouver la protection du plan (plan guard) :** définissez `enable_vertical_pod_autoscaling = true`. Avec `min_instance_count = 1`, cela s'applique : `kubectl get vpa -n "$NS"` affiche `$SERVICE-vpa` et le HPA est supprimé. Avec un seul réplica, les recommandations du VPA constituent le résultat utile ; lisez-les avec `kubectl describe vpa -n "$NS"`.
 - Essayez `container_image_source = "custom"` : la configuration de Prowlarr ne contient pas de Dockerfile, le plan ou le build échoue donc. *Code uniquement.*
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - **N'augmentez pas `max_instance_count` au-dessus de 1.** Chaque pod supplémentaire obtient son propre disque et ses propres bases de données.
 - `service_annotations` et `service_labels` s'appliquent **uniquement à la création** sur un StatefulSet en cours d'exécution : apply vert, pas de diff, aucune modification.
 - Sur Autopilot, vous payez pour les **requests**. Laisser les requests non définies les rend égales aux limites.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 timeout_seconds                 = 300
@@ -428,14 +428,14 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 
 ---
 
-### Lab 5 — Environment Variables & Secrets (Group 5) {#lab-5--environment-variables--secrets-group-5}
+### Lab 5 — Variables d'environnement et secrets (Groupe 5) {#lab-5--environment-variables--secrets-group-5}
 
 > **Objectif :** transmettre des configurations et des secrets au pod en toute sécurité — valeurs en clair sous forme de variables d'environnement, secrets Secret Manager via la synchronisation Secret Manager de GKE, et valeurs en clair ressemblant à des identifiants automatiquement retirées de la spécification du pod.
 
 **Vous allez :** créer un secret Secret Manager et l'injecter comme variable d'environnement · ajouter des variables d'environnement en clair · voir une valeur nommée comme un token devenir un `secretKeyRef` · lire le calendrier de rotation.
 **Durée :** 20 min · **Coût :** négligeable (un secret) · **Prérequis / configuration externe :** aucun — vous créez le secret à l'étape 1.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -445,7 +445,7 @@ enable_vertical_pod_autoscaling = false     # if you tried it — this recreates
 | `secret_propagation_delay` | `30` | Oui | Temps d'attente en secondes après la création ou la mise à jour d'un secret avant de poursuivre les opérations dépendantes. (par ex. 30) |
 | `secret_rotation_period` | `"2592000s"` | Oui | Calendrier de rotation des secrets. (par ex. '2592000s' pour 30 jours) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Créez d'abord le secret (une référence à un secret manquant fait échouer le déploiement). Éinglez le réplica à votre région — les projets gérés par RAD refusent les secrets répliqués globalement :
 
@@ -468,11 +468,11 @@ secret_environment_variables = {
 secret_propagation_delay = 45
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 **Update**. Le secret est ajouté au SecretSync, les Secrets Kubernetes sont mis à jour et le pod est redémarré (rolling update). ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 # Values the app sees
@@ -496,12 +496,12 @@ Un pod qui est `2/2 Running` constitue en soi une preuve ici : un élément `sec
 
 *Vérifié sur `App_GKE`, Groupe 5 ; non réexécuté sur Prowlarr.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - Ajoutez une nouvelle version au secret (`printf 'v2' | gcloud secrets versions add lab-gke-api-key --data-file=- --project="$PROJECT"`). La synchronisation Secret Manager → Kubernetes effectue une rotation environ toutes les **120 s**, donc en ~1 à 2 minutes, `kubectl get secret "$PREFIX-secrets" -n "$NS" -o jsonpath='{.data.LAB_API_KEY}' | base64 -d` affiche `v2`. Le processus en **cours d'exécution** conserve l'ancienne valeur — les variables d'environnement sont lues au démarrage — jusqu'à ce que vous le redémarriez : `kubectl rollout restart "$WL" -n "$NS"`.
 - Essayez un nom avec un double underscore (`LAB__KEY`) et observez la synchronisation le rejeter.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Le secret référencé doit exister avant la mise à jour ; sinon, le plan ou le démarrage du pod échoue.
 - **Les variables LinuxServer vous appartiennent.** La configuration de Prowlarr n'injecte aucun environnement propre, de sorte que `TZ`, `PUID` et `PGID` définis ici parviennent inchangés à l'init s6 de l'image (par exemple `TZ = "Europe/London"` pour les horodatages de logs). Modifier `PUID`/`PGID` sur un déploiement en cours d'exécution amène l'init à ré-attribuer la propriété de `/config` au prochain démarrage. *Code uniquement ; non exécuté sur Prowlarr.*
@@ -509,7 +509,7 @@ Un pod qui est `2/2 Running` constitue en soi une preuve ici : un élément `sec
 - `secret_rotation_period` ne fait tourner (rotate) rien du tout — il planifie uniquement des notifications.
 - Les valeurs ayant subi une rotation atteignent le Secret Kubernetes en ~2 minutes mais n'atteignent le **pod** qu'au redémarrage.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 environment_variables        = {}
@@ -519,7 +519,7 @@ secret_propagation_delay     = 30
 
 Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --project="$PROJECT" --quiet`.
 
-### Lab 6 — GKE Backend Config (Group 6) {#lab-6--gke-backend-config-group-6}
+### Lab 6 — Configuration du backend GKE (Groupe 6) {#lab-6--gke-backend-config-group-6}
 
 > **Objectif :** façonner la manière dont Prowlarr est exposé au sein du cluster et dont il se met à jour, et isoler l'espace de noms avec une NetworkPolicy sans couper le trafic dont Prowlarr dépend.
 
@@ -549,7 +549,7 @@ Supprimez ensuite le secret du lab : `gcloud secrets delete lab-gke-api-key --pr
 `service_type` ne s'applique pas lorsque la Gateway est active (le service est `ClusterIP`).
 `deployment_strategy` s'applique uniquement aux Deployments ; Prowlarr est un StatefulSet. (Sa description indique toujours qu'il n'est pas référencé, mais depuis novembre 2026, le wrapper le transmet.)
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 ```hcl
 termination_grace_period_seconds = 90
@@ -557,11 +557,11 @@ deployment_timeout               = 2400
 enable_network_segmentation      = true    # default-deny with explicit allow rules
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 **Update** (attention : `enable_network_segmentation` n'est pas modifiable en toute sécurité). Une NetworkPolicy est créée et la modification du modèle de pod remplace `$SERVICE-0`. ~5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 kubectl get networkpolicy -n "$NS"                                  # <PREFIX>-namespace-isolation
@@ -574,19 +574,19 @@ curl -s "$URL/ping"                                                  # {"status"
 
 La NetworkPolicy autorise le répartiteur de charge (load balancer) et les plages de test de santé (health-check), le trafic au sein de l'espace de noms, le DNS et le trafic sortant **TCP 443 vers n'importe quelle destination**. *Vérifié sur `App_GKE` (Groupe 6) ; non réexécuté sur Prowlarr.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Lancez un pod jetable dans un autre espace de noms et essayez d'atteindre Prowlarr directement — cela devrait expirer (délai dépassé) : `kubectl run np-test -n default --rm -it --image=curlimages/curl --restart=Never -- curl -m 5 -s -o /dev/null -w '%{http_code}\n' http://${SERVICE}.${NS}.svc.cluster.local/ping`.
 - Dans Prowlarr, utilisez **Test** sur un indexeur HTTPS : cela doit toujours réussir. Un indexeur ou une application *arr contactée via du HTTP en clair ou sur un autre port (le port 8989 de Sonarr, le port 7878 de Radarr) est **bloqué** — la seule règle de trafic sortant générale de la politique est TCP 443. *Code uniquement : lu depuis `App_GKE/network_policy.tf`.*
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - `gke_cluster_name` et `namespace_name` ne sont pas modifiables en toute sécurité : les modifier déplace l'application — un nouvel espace de noms signifie un nouveau StatefulSet et un **disque nouveau et vide** ; vos indexeurs et paramètres Prowlarr ne suivent pas. Ne les fixez qu'aux valeurs que vous voyez aujourd'hui (`$CLUSTER`, `$NS`).
 - `configure_service_mesh = true` dans un projet géré par RAD échoue lors du apply avec `RESOURCE_USAGE_RESTRICTION_VIOLATED`.
 - Ne baissez pas `termination_grace_period_seconds` en dessous de la valeur par défaut ; une écriture SQLite interrompue par `SIGKILL` est précisément ce que le délai de grâce (grace period) permet d'éviter.
 - Laissez la segmentation désactivée si Prowlarr doit joindre des applications *arr sur des ports autres que le port 443.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 termination_grace_period_seconds = 60
@@ -596,7 +596,7 @@ enable_network_segmentation      = false
 
 ---
 
-### Lab 7 — StatefulSet / PVC (Group 7) {#lab-7--statefulset--pvc-group-7}
+### Lab 7 — StatefulSet / PVC (Groupe 7) {#lab-7--statefulset--pvc-group-7}
 
 > **Objectif :** prouver que les données SQLite de Prowlarr survivent à la suppression d'un pod sur le disque propre au pod que la base de référence possède déjà, et lire les paramètres du StatefulSet.
 
@@ -618,7 +618,7 @@ enable_network_segmentation      = false
 
 **Ce qui s'applique ici.** Prowlarr démarre en tant que StatefulSet : `stateful_pvc_enabled` prend par défaut la valeur `true` et le disque est monté sur **`/config`**, là où l'image LinuxServer conserve l'ensemble des éléments. La classe prend par défaut la valeur `rad-hdd-rwo` (HDD), ce qui puise dans le quota étendu `DISKS_TOTAL_GB` plutôt que dans le quota restreint `SSD_TOTAL_GB`. Le paramètre `fsGroup` du pod prend par défaut la valeur `3000` ; l'initialisation s6 de l'image réattribue la propriété de `/config` à son propre utilisateur `abc` à chaque démarrage, de sorte que Prowlarr peut écrire sur le disque indépendamment de tout le reste. Deux descriptions de ce tableau sont copiées à partir d'un autre module : `stateful_pvc_size` mentionne des "collections" et `stateful_fs_group` prétend que Prowlarr s'exécute en tant qu'UID 1000 / GID 2000 à partir d'un "chart Helm Prowlarr" — aucune de ces affirmations n'est vraie pour l'image LinuxServer exécutée par ce module.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 Le test de persistance ne nécessite aucune modification. Pour tester les paramètres qui peuvent être modifiés en toute sécurité sur un StatefulSet en cours d'exécution :
 
@@ -627,11 +627,11 @@ stateful_pod_management_policy = "OrderedReady"
 stateful_update_strategy       = "RollingUpdate"
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Update**. Le StatefulSet est mis à jour sur place. ~5 minutes. Une mise à jour de StatefulSet échoue parfois avec le message *"Missing Resource Identity After Update"* (un bogue du fournisseur, rencontré une seule fois dans l'historique de test de Prowlarr) ; la modification a généralement bien été appliquée — exécutez à nouveau **Update** sans modifier les paramètres.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 kubectl get sts,pvc -n "$NS"                 # sts/$SERVICE 1/1; data-$SERVICE-0 Bound 20Gi
@@ -648,18 +648,18 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- stat -c '%i %s' /config/prowlarr
 
 *L'écriture, le redémarrage et la lecture du StatefulSet + PVC HDD ont été vérifiés sur `Odoo_GKE`, Groupe 7 ; non réexécutés sur Prowlarr. Sur Prowlarr, l'historique de test du 12-08-2026 a indiqué que le pod de remplacement patientait environ deux minutes pour que l'ancien pod libère le disque (Multi-Attach) avant de devenir Ready. Les noms de fichiers sous `/config` correspondent à la structure de l'image amont (upstream) et n'ont pas été consignés.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Examinez ce qui réside sur le disque : `kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- ls -la /config` — les bases de données, `config.xml`, les journaux (logs) et les sauvegardes planifiées de Prowlarr (accessibles sous **System → Backup** dans l'interface utilisateur).
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - **Ne désactivez jamais le PVC.** Avec `stateful_pvc_enabled = false`, le module monte à la place le compartiment `storage` sur `/config` via GCS FUSE. SQLite nécessite un verrouillage par plage d'octets que le stockage d'objets ne fournit pas ; sur d'autres applications SQLite de LinuxServer dans ce catalogue, ce montage a corrompu la base de données. Ce changement démarre également Prowlarr sur un compartiment vide. *Code uniquement sur Prowlarr.*
 - **Ne modifiez jamais `stateful_pvc_mount_path`.** Partout ailleurs que sur `/config` où le disque se monte, rien n'y est écrit, et les bases de données résident sur la couche conteneur pour être perdues au redémarrage suivant.
 - `stateful_fs_group` s'applique uniquement au moment de la création sur un StatefulSet ; modifier `stateful_pvc_storage_class` ou `stateful_pvc_size` ultérieurement n'affecte que les **nouveaux** PVC.
 - La suppression du déploiement ne supprime pas le PVC ; reportez-vous à la Tâche 6.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 stateful_pod_management_policy = null
@@ -668,20 +668,20 @@ stateful_update_strategy       = null
 
 ---
 
-### Lab 8 — Resource Quota (Group 8) {#lab-8--resource-quota-group-8}
+### Lab 8 — Quota de ressources (Groupe 8) {#lab-8--resource-quota-group-8}
 
 > **Objectif :** Plafonner le total des vCPU, de la mémoire et du nombre d'objets que l'espace de noms peut consommer, avec une taille suffisante pour permettre les déploiements normaux (rollouts).
 
 **Ce que vous allez faire :** créer une ResourceQuota avec une marge de sécurité · lire l'utilisation en direct par rapport à celle-ci · constater que le plan rejette une valeur de mémoire sans unité.
 **Temps :** 15 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
 | `enable_resource_quota` | `false` | **Non** | Crée un ResourceQuota Kubernetes dans l'espace de noms de l'application. |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 ```hcl
 enable_resource_quota = true
@@ -694,11 +694,11 @@ quota_max_services    = "10"
 quota_max_pvcs        = "5"
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. Un objet ResourceQuota est créé ; les pods ne sont pas affectés. ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 kubectl describe resourcequota app-quota -n "$NS"
@@ -709,17 +709,17 @@ Attendu : `Used` indique que le pod Prowlarr unique (il n'y a pas de sidecar pro
 
 *Vérifié sur `App_GKE`, Groupe 8 ; non réexécuté sur Prowlarr.*
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - Définissez `quota_memory_requests = "8"` : le plan échoue lors de la validation de la variable avant que quoi que ce soit ne change.
 - Réduisez le quota juste au-dessus de l'utilisation actuelle (par exemple, `quota_cpu_requests` égal à la valeur utilisée) et effectuez une modification de version ou un `kubectl rollout restart "$WL" -n "$NS"`. Avec une stratégie RollingUpdate, le pod de surtension (surge pod) est refusé (`kubectl get events -n "$NS" | grep -i quota` indique `exceeded quota`) ; c'est pourquoi le lab dimensionne le quota à environ deux fois l'état stable.
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Le quota compte **chaque** pod de l'espace de noms, y compris les jobs d'initialisation, le CronJob de sauvegarde et les services supplémentaires (Lab 11). Dimensionnez pour le pic, et non pour l'état stable.
 - Un quota qui correspond exactement à l'ensemble en cours d'exécution bloque les mises à jour progressives.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 ```hcl
 enable_resource_quota = false
@@ -727,14 +727,14 @@ enable_resource_quota = false
 
 ---
 
-### Lab 9 — Reliability (Group 9) {#lab-9--reliability-group-9}
+### Lab 9 — Fiabilité (Groupe 9) {#lab-9--reliability-group-9}
 
 > **Objectif :** comprendre pourquoi une application SQLite à réplica unique ne dispose d'aucun PodDisruptionBudget, et ce que cela implique lors des mises à niveau de nœuds.
 
 **Ce que vous allez faire :** confirmer qu'aucun PDB n'existe avec un seul réplica, quels que soient les paramètres du PDB · planifier la courte interruption causée par le drainage d'un nœud.
 **Temps :** 10 min · **Coût :** aucun · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -747,19 +747,19 @@ bloquerait chaque drainage de nœud et chaque mise à niveau GKE. Prowlarr doit 
 de PDB, et un drainage de nœud ou une mise à niveau Autopilot le redémarre avec une courte interruption. C'est le bon
 compromis pour une base de données à écriture unique.
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 ```hcl
 pdb_min_available = "2"      # more than max_instance_count = 1
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Mise à jour**. Le plan l'accepte : la vérification du socle indiquant que `pdb_min_available` est inférieur à
 `max_instance_count` est ignorée lorsque `max_instance_count` vaut 1, car aucun PDB n'est créé.
 Rien ne change.
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 kubectl get pdb -n "$NS"                       # No resources found
@@ -768,13 +768,13 @@ kubectl get sts "$SERVICE" -n "$NS" -o jsonpath='{.spec.replicas}{"\n"}'   # 1
 
 *Code uniquement : lu depuis `App_GKE/pdb.tf` et `App_GKE/validation.tf` ; le PDB en lui-même est vérifié sur `App_GKE` (Groupe 9) avec deux réplicas.*
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - N'augmentez pas le nombre de réplicas pour obtenir un PDB : deux pods Prowlarr signifient deux bases de données distinctes.
 - Planifiez la maintenance disruptive (mises à niveau, changements de version) pendant une période creuse ; l'interruption correspond au temps de redémarrage
   du pod, généralement inférieur à une minute.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 ```hcl
 pdb_min_available = "1"
@@ -782,14 +782,14 @@ pdb_min_available = "1"
 
 ---
 
-### Lab 10 — Observability (Group 10) {#lab-10--observability-group-10}
+### Lab 10 — Observabilité (Groupe 10) {#lab-10--observability-group-10}
 
 > **Objectif :** confirmer que le chemin de sonde de Prowlarr satisfait la vérification de santé de la Gateway, affiner les sondes, et ajouter un test de disponibilité (uptime check) et une alerte personnalisée.
 
 **Ce que vous allez faire :** tester `/ping` de la même manière que l'équilibreur de charge le fait · lire les sondes et la HealthCheckPolicy depuis le cluster · affiner la temporisation des sondes · créer un test de disponibilité · ajouter une règle d'alerte.
 **Temps :** 25 min · **Coût :** faible (exécutions des tests de disponibilité) · **Prérequis / configuration externe :** le `support_users` du Lab 2 si vous souhaitez que les alertes notifient quelqu'un.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Modifiable sans risque | Ce qu'elle fait |
 |---|---|---|---|
@@ -809,7 +809,7 @@ les ignore lorsque l'application fournit ses propres sondes. Les deux sondes act
 échecs ; vivacité toutes les 30 s après 30 s, 3 échecs. Kubernetes accepte n'importe quel `2xx` ou `3xx` provenant d'une
 sonde, mais la vérification de santé de la Gateway nécessite un **200 littéral** — `/ping` en renvoie un, il n'y a donc rien à déplacer. Le test de disponibilité utilise également `/ping` par défaut.
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 Mesurez d'abord `/ping` de la manière dont l'équilibreur de charge le perçoit (aucune redirection suivie) :
 
@@ -844,12 +844,12 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 **Mise à jour**. Le modèle de pod change (`$SERVICE-0` est remplacé), et un test de disponibilité ainsi qu'une règle
 d'alerte sont créés. ~5–8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].startupProbe.failureThreshold}{" "}{.spec.template.spec.containers[0].livenessProbe.httpGet.path}{"\n"}'   # 30 /ping
@@ -866,12 +866,12 @@ du 12-08-2026. La mise en miroir de la sonde vers la HealthCheckPolicy, le
 test de disponibilité et la règle d'alerte sont vérifiés sur `App_GKE`
 (Groupe 10) ; non réexécuté sur Prowlarr.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Définissez `health_check_config.path = "/nope"` et appliquez : les sondes du pod ne changent pas — preuve que
   le champ est ignoré sur ce module.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - Un test de disponibilité n'est créé que lorsque l'endpoint dispose d'un nom d'hôte public stable ; avec la Gateway dessus,
   il sonde le nom `nip.io`.
@@ -880,7 +880,7 @@ test de disponibilité et la règle d'alerte sont vérifiés sur `App_GKE`
 - `/ping` prouve que le processus est actif, et non que vos indexeurs fonctionnent. La page **System →
   Status** propre à Prowlarr et ses tests d'indexeurs constituent la vérification fonctionnelle.
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 startup_probe = {
@@ -891,14 +891,14 @@ uptime_check_config = { enabled = false, path = "/ping" }
 alert_policies      = []
 ```
 
-### Lab 11 — Workload Automation (Group 11) {#lab-11--workload-automation-group-11}
+### Lab 11 — Automatisation des charges de travail (Groupe 11) {#lab-11--workload-automation-group-11}
 
 > **Objective :** Exécuter des jobs de configuration ponctuels dans un ordre contrôlé, un CronJob planifié et un service connexe (sibling) que l'application atteint via une URL injectée.
 
 **Vous allez :** ajouter une chaîne ordonnée de jobs d'init (Prowlarr n'a pas de job d'init par défaut) · ajouter un CronJob et l'exécuter à la demande · ajouter un service connexe `nginx` et l'appeler depuis l'intérieur du conteneur de l'application.
 **Durée :** 30 min · **Coût :** un petit pod supplémentaire · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -906,7 +906,7 @@ alert_policies      = []
 | `cron_jobs` | `[]` | Yes | Liste de CronJob à déployer aux côtés de Prowlarr (par exemple, pour des instantanés de collection ou des tâches de maintenance). |
 | `additional_services` | `[]` | **No** | Liste de services Kubernetes supplémentaires à déployer aux côtés de Prowlarr (par exemple, des sidecars ou des services d'assistance). La suppression d'une entrée dotée d'un persistent_volume entraîne la suppression de ce disque et de ses données. |
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 initialization_jobs = [
@@ -943,11 +943,11 @@ additional_services = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 **Update**. Nouveaux jobs, un CronJob, un Deployment + Service pour `nginx`, et un déploiement progressif (rollout) de l'application (qui gagne `NGINX_URL`). L'apply attend environ 45 s pour `lab-base`. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 kubectl get jobs -n "$NS" -o custom-columns=NAME:.metadata.name,START:.status.startTime,DONE:.status.completionTime
@@ -967,13 +967,13 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'wget -q -O - "$NGINX_URL"
 
 *Vérifié sur `App_GKE`, Groupe 11 ; non réexécuté sur Prowlarr.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - Supprimez `execute_on_apply = true` de `lab-base` et relancez (modifiez son `args` pour que le job soit recréé). Les deux jobs démarrent désormais à la même seconde : `depends_on_jobs` ordonne la **création** du job ; seul `execute_on_apply = true` force Terraform à attendre son **achèvement**.
 - Les chaînes sont prises en charge jusqu'à quatre niveaux de profondeur (base → dépendant → chaîné → profond). Un cinquième niveau ou un cycle fait échouer le plan en nommant les jobs non placés.
 - Définissez `suspend = true` sur le CronJob et confirmez que `kubectl get cronjob` affiche `SUSPEND True`.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - Prowlarr ne livre aucun job d'init (il crée et migre ses bases de données lui-même au démarrage), votre liste se résume donc à cela ; rien d'autre n'est à ajouter.
 - Un job ne peut pas partager le disque `/config` de Prowlarr : un disque `ReadWriteOnce` déjà monté par le pod en cours d'exécution ne peut pas l'être également par un pod de job. Chargez plutôt les données via l'API de Prowlarr (`/api/v1/…` avec l'en-tête `X-Api-Key` de la tâche 2).
@@ -981,7 +981,7 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- sh -c 'wget -q -O - "$NGINX_URL"
 - Les pods connexes comptent dans un ResourceQuota (Lab 8) et sont facturés comme n'importe quel pod.
 - Supprimez les jobs de test manuels que vous créez (`kubectl delete job lab-cron-manual -n "$NS"`) ; le module ne les gère pas.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 initialization_jobs = []
@@ -991,14 +991,14 @@ additional_services = []
 
 ---
 
-### Lab 12 — CI/CD (Group 12) {#lab-12--cicd-group-12}
+### Lab 12 — CI/CD (Groupe 12) {#lab-12--cicd-group-12}
 
 > **Objective :** Activer Binary Authorization pour cette application, voir ce qu'il fait et ne fait pas, et comprendre comment sont configurés le pipeline Cloud Build déclenché par GitHub et le pipeline de promotion Cloud Deploy.
 
 **You will :** activer Binary Authorization et relire le paramètre du cluster ainsi que la politique du projet · constater que la politique par défaut ne bloque rien · parcourir les paramètres de CI/CD et de Cloud Deploy.
 **Durée :** 20 min pour Binary Authorization ; +40 min pour la CI/CD si vous possédez un dépôt · **Coût :** aucun pour BinAuthz ; minutes Cloud Build pour la CI/CD · **Prérequis / configuration externe :** **[Configuration externe requise pour la CI/CD]** un dépôt GitHub contenant un Dockerfile, ainsi qu'un token d'accès personnel GitHub (PAT) (`repo`, `admin:repo_hook`) ou une installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | What it does |
 |---|---|---|---|
@@ -1011,17 +1011,17 @@ additional_services = []
 | `cloud_deploy_stages` | voir `variables.tf` | **No** | Liste ordonnée des étapes du pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **No** | Signe l'image conteneur pour Binary Authorization. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) laisse s'exécuter chaque image. Les images ne sont refusées que lorsque le cluster les vérifie et que la politique du projet exige des attestations. Les deux sont définis dans Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_binary_authorization = true
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Update** (le formulaire prévient : non update-safe). Attendez-vous à ce que l'attestateur, la note et la clé de signature KMS soient créés ou réutilisés, et que l'image soit signée. La politique du projet reste inchangée. Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 gcloud container clusters describe "$CLUSTER" --region="$LOCATION" --project="$PROJECT" \
@@ -1036,7 +1036,7 @@ kubectl get pods -n "$NS"                                      # app (and any si
 
 *Vérifié sur `App_GKE`, Groupe 12 ; non réexécuté sur Prowlarr. L'enregistrement de test du 2026-08-12 a exercé le Groupe 12 sur Prowlarr lui-même et a constaté la création du déclencheur Cloud Build.*
 
-#### CI/CD walkthrough (read-only unless you have a repository) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
+#### Visite guidée de la CI/CD (en lecture seule sauf si vous possédez un dépôt) {#cicd-walkthrough-read-only-unless-you-have-a-repository}
 
 Avec un dépôt et un token, vous configureriez :
 
@@ -1049,30 +1049,30 @@ cicd_trigger_config   = { branch_pattern = "^main$" }
 
 Vérifiez avec `gcloud builds triggers list --project="$PROJECT" --region="$REGION"`, poussez un commit et observez **Cloud Build → History** compiler et déployer une nouvelle image (`kubectl get "$WL" -n "$NS" -o jsonpath='{.spec.template.spec.containers[0].image}'`). L'ajout de `enable_cloud_deploy = true` crée un pipeline de livraison (`gcloud deploy delivery-pipelines list --region="$REGION" --project="$PROJECT"`) et un espace de noms par étape ; les promotions vers `prod` attendent une approbation.
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - Une politique exigeant des attestations (`REQUIRE_ATTESTATION`, définie dans `Services_GCP`) refuse toute image qui n'a pas été signée par chaque attestor de la politique, y compris lors des retours arrière. `Services_GCP` possède son propre attestor, l'image de cette application est donc refusée tant que celui-ci ne l'a pas signée également. À n'essayer que dans un projet jetable, et consultez `kubectl get events -n "$NS"` pour les refus `image policy webhook`.
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - La politique Binary Authorization est un **singleton à l'échelle du projet** : son durcissement affecte toutes les charges de travail de tous les espaces de noms du projet, et pas seulement cette application.
 - Cloud Deploy sans le déclencheur CI/CD est refusé au moment du plan — les releases proviennent exclusivement du pipeline.
 - Sous Cloud Deploy, le Service de l'espace de noms de base n'est pas créé ; les charges de travail s'exécutent dans des espaces de noms par étape.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_binary_authorization = false
 ```
 
-### Lab 13 — NFS Storage (Group 13) {#lab-13--nfs-storage-group-13}
+### Lab 13 — Stockage NFS (Groupe 13) {#lab-13--nfs-storage-group-13}
 
 > **Objectif :** monter le partage NFS partagé dans Prowlarr aux côtés de `/config`, prouver que les fichiers qui s'y trouvent surviennent au remplacement d'un pod et comprendre pourquoi la base de données de Prowlarr doit rester sur son propre disque.
 
 **Vous allez :** activer le NFS sur le paramètre par défaut `/mnt/nfs` · écrire, redémarrer et lire à travers celui-ci · comprendre pourquoi déplacer `/config` vers NFS n'est pas la solution sur GKE.
 **Durée :** 20 min · **Coût :** nul si le serveur NFS partagé existe déjà ; sinon, la plateforme le provisionne · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1084,18 +1084,18 @@ enable_binary_authorization = false
 
 **Ce qui s'applique ici.** `enable_nfs` est désactivé par défaut et Prowlarr n'en a pas besoin : le disque par pod est l'emplacement idéal pour une base de données SQLite, qui repose sur un verrouillage de fichiers que les systèmes de fichiers réseau gèrent mal. Un partage à l'adresse `/mnt/nfs` n'est utile que comme zone de dépôt pour les fichiers que vous copiez vers ou depuis l'extérieur ; Prowlarr ne le lit pas. Prowlarr n'utilise pas Redis, donc rien d'autre ne dépend du NFS ici.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 enable_nfs     = true
 nfs_mount_path = "/mnt/nfs"       # never /config: the PVC owns that path
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 **Mise à jour (Update).** Le modèle de pod reçoit le volume NFS et `$SERVICE-0` est remplacé. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[0].volumeMounts[*]}{.mountPath}{"\t"}{.name}{"\n"}{end}'
@@ -1108,16 +1108,16 @@ kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- cat /mnt/nfs/marker.txt   # lab1
 
 *Le montage NFS ainsi que ses opérations d'écriture, de redémarrage et de lecture sont vérifiés sur `App_GKE` (Groupe 13) ; ils ne sont pas relancés sur Prowlarr. L'enregistrement de test du 2026-08-12 indique que le Groupe 13 a réussi sur Prowlarr, à une époque où la plateforme provisionnait encore le serveur NFS pour ce module.* `kubectl exec` s'exécute en tant que root dans cette image ; la question de savoir si l'utilisateur `abc` propre à Prowlarr peut écrire sur le partage n'a pas été mesurée.
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Définissez `nfs_mount_path = "/config"` : le plan échoue — le PVC et le partage NFS ne peuvent pas tous deux monter `/config`.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Ne déplacez **pas** la base de données de Prowlarr vers NFS en désactivant le PVC : vous remplaceriez un disque bloc par un système de fichiers réseau et repartiriez d'un partage vide.
 - `nfs_instance_name` épingle une VM NFS spécifique au lieu de découvrir automatiquement celle de Services_GCP ; `nfs_volume_name` et `nfs_instance_base_name` ne font que renommer des éléments.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 enable_nfs = false
@@ -1127,14 +1127,14 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 
 ---
 
-### Lab 14 — Cloud Storage (Group 14) {#lab-14--cloud-storage-group-14}
+### Lab 14 — Cloud Storage (Groupe 14) {#lab-14--cloud-storage-group-14}
 
 > **Objectif :** provisionner un bucket d'application, le monter dans le pod avec le pilote CSI GCS Fuse, y écrire en tant qu'utilisateur d'application non-root et le chiffrer à l'aide d'une clé gérée par le client.
 
 **Vous allez :** créer un bucket `assets` avec le versionnement · le monter sur `/srv/gcs` avec les options de montage des droits de propriété · écrire un fichier depuis le pod et le retrouver dans le bucket · activer le chiffrement CMEK sur les buckets.
 **Durée :** 30 min · **Coût :** faible (stockage du bucket, une version de clé KMS) · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1147,7 +1147,7 @@ Le fichier marqueur reste sur le partage (`/share/<SERVICE>`) ; il est supprimé
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneurs sans tag d'Artifact Registry. (par ex. true) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 jours, conformément à Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneurs peuvent être supprimées. Définissez sur 0 pour désactiver. (par ex. 30) REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa propre politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à 30 jours, conformément à Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 create_cloud_storage = true
@@ -1167,11 +1167,11 @@ gcs_volumes = [{
 manage_storage_kms_iam = true          # CMEK on the module's buckets
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour (Update)** (attention : `storage_buckets` et `manage_storage_kms_iam` ne sont pas update-safe). Un bucket et potentiellement une clé KMS sont créés, et le pod est recréé avec le conteneur secondaire (sidecar) Fuse. Environ 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud storage buckets describe "gs://gcs-$SERVICE-assets" \
@@ -1187,7 +1187,7 @@ L'écriture doit atteindre le **bucket**, et non pas seulement réussir dans le 
 
 *Vérifié sur `App_GKE`, Groupe 14 ; non relancé sur Prowlarr. L'enregistrement de test du 2026-08-12 indique que le Groupe 14 a réussi sur Prowlarr.*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - `kubectl exec` s'exécute en tant que root dans cette image, de sorte que le test d'écriture prouve le montage, mais pas l'accès par Prowlarr ; ce sont les options `uid`/`gid` qui le rendent accessible en écriture pour les processus de Prowlarr. L'uid est celui par défaut de LinuxServer, *non mesuré sur Prowlarr* — vérifiez-le avec `kubectl exec -n "$NS" "$SERVICE-0" -c "$APP" -- id abc`.
 - **Ne montez jamais un bucket sur `/config`.** SQLite nécessite un verrouillage par plage d'octets (byte-range locking) que GCS FUSE ne fournit pas. Une vérification au moment du plan refuse également un second volume sur un chemin déjà possédé par le PVC.
@@ -1195,14 +1195,14 @@ L'écriture doit atteindre le **bucket**, et non pas seulement réussir dans le 
 - Téléchargez un fichier depuis votre shell (`gcloud storage cp README.md "gs://gcs-$SERVICE-assets/"`) et répertoriez-le depuis le pod après l'expiration du cache stat (60 s).
 - Notez que le bucket de sauvegarde `gcs-$SERVICE-backups` (Lab 17) est créé indépendamment de `storage_buckets`.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - `storage_buckets` n'est **pas** update-safe et `force_destroy` a pour valeur par défaut `true` : supprimer une entrée supprime le bucket **avec son contenu**.
 - `mount_options` remplace la liste par défaut — redéfinissez toujours `implicit-dirs` ainsi que les TTL du cache.
 - Les paramètres de rétention du registre et `enable_artifact_registry_cmek` ne modifient rien sur un socle (foundation) Services_GCP, dont le registre partagé possède sa propre politique.
 - Le chemin de montage GCS ne doit pas être égal au chemin de montage du PVC (vérification au moment du plan).
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 gcs_volumes            = []
@@ -1214,14 +1214,14 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 
 ---
 
-### Lab 15 — Redis Cache (Group 15) {#lab-15--redis-cache-group-15}
+### Lab 15 — Cache Redis (Groupe 15) {#lab-15--redis-cache-group-15}
 
 > **Objectif :** constater que le module n'injecte jamais de Redis pour Prowlarr, de sorte que l'unique champ Redis de son formulaire n'a aucun effet.
 
 **Vous allez :** confirmer l'absence de variables `REDIS_*` dans le pod · comprendre pourquoi `redis_auth` est sans effet ici.
 **Temps :** 5 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1231,15 +1231,15 @@ Les trousseaux de clés et les clés KMS ne peuvent pas être supprimés dans GC
 socle sans condition, et les autres champs Redis sont masqués, si bien que le seul présent sur le formulaire,
 `redis_auth`, n'a rien à authentifier : le configurer ne change rien.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 Rien à modifier.
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\n"}{end}' | grep -c '^REDIS_'   # 0
@@ -1248,20 +1248,20 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 *Code uniquement : lecture depuis `Prowlarr_GKE/main.tf`. L'injection Redis elle-même est vérifiée sur `App_GKE`
 (Groupe 15).*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - Une valeur saisie dans `redis_auth` est enregistrée dans les paramètres du déploiement mais n'atteint jamais aucune ressource.
 
 ---
 
-### Lab 16 — Database Backend (Group 16) {#lab-16--database-backend-group-16}
+### Lab 16 — Backend de base de données (Groupe 16) {#lab-16--database-backend-group-16}
 
 > **Objectif :** comprendre la configuration « sans base de données » de Prowlarr et identifier les champs de ce groupe qui sont sans effet.
 
 **Vous allez :** confirmer l'absence de base de données, d'utilisateur ou de proxy Cloud SQL · comprendre pourquoi chaque champ de ce groupe est inerte sur Prowlarr · constater que les protections du socle ne vous protègent pas ici.
 **Temps :** 10 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1282,17 +1282,17 @@ kubectl get "$WL" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[0]
 la paire de plugins MySQL, la rotation ainsi que les alias `db_*_env_var_name` — n'a aucun élément sur lequel agir. Le
 wrapper transmet bien `db_name` et `db_user` au socle, mais uniquement en tant que noms pour une base de données qui n'est jamais créée.
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 Rien à modifier. N'activez **pas** `enable_auto_password_rotation` (ou, dans le Groupe 4,
 `enable_cloudsql_volume`) pour observer une erreur de plan : sur d'autres modules « sans base de données », le socle
 les refuse lors de la phase de plan, mais ces vérifications ne se déclenchent pas pour Prowlarr.
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 Aucun.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 kubectl get pod "$SERVICE-0" -n "$NS" -o jsonpath='{range .spec.containers[*]}{.name}{"\n"}{end}'   # prowlarr only — no cloud-sql-proxy
@@ -1304,20 +1304,20 @@ gcloud secrets list --project="$PROJECT" --filter="name~$SERVICE" --format="valu
 représentative du 18-11-2026).* *Code uniquement : `Prowlarr_GKE` ne transmet pas `database_type` au socle, si bien que les
 vérifications du socle au moment du plan (« non NONE ») comparent par rapport à sa propre valeur par défaut et ne se déclenchent pas ici.*
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - Les paramètres sont acceptés et enregistrés mais sont sans effet. Ignorez ce groupe sur Prowlarr.
 
 ---
 
-### Lab 17 — Backup & Maintenance (Group 17) {#lab-17--backup--maintenance-group-17}
+### Lab 17 — Sauvegarde et maintenance (Groupe 17) {#lab-17--backup--maintenance-group-17}
 
 > **Objectif :** découvrir comment le socle sauvegarde le disque de Prowlarr sans base de données, et protéger également `/config` à l'aide d'un instantané de disque personnel.
 
 **Vous allez :** trouver le CronJob `files-export` · définir la durée de conservation de ses archives · effectuer un instantané du disque `/config`. **Temps :** 15 min · **Coût :** un instantané de disque (quelques centimes par Go et par mois) ·
 **Prerequisites / external setup :** aucun.
 
-#### Settings in this group {#settings-in-this-group-15}
+#### Paramètres de ce groupe {#settings-in-this-group-15}
 
 | Variable | Valeur par défaut | Modifiable en toute sécurité | Ce qu'elle fait |
 |---|---|---|---|
@@ -1360,17 +1360,17 @@ job-type=files-export`.
 *Extrait du code du socle (le [guide App_GKE](../modules/App_GKE.md), Groupe 17, le décrit) ;*
 *non exécuté sur Prowlarr.*
 
-#### Step 1 — Configure {#step-1--configure-15}
+#### Étape 1 — Configurer {#step-1--configure-15}
 
 ```hcl
 backup_retention_days = 21          # how long the backup job keeps its archives
 ```
 
-#### Step 2 — Apply {#step-2--apply-15}
+#### Étape 2 — Appliquer {#step-2--apply-15}
 
 **Mise à jour (Update)**. Seul le paramètre de rétention du job de sauvegarde est modifié ; la charge de travail n'est pas touchée. Environ 2 minutes.
 
-#### Step 3 — Verify {#step-3--verify-15}
+#### Étape 3 — Vérifier {#step-3--verify-15}
 
 ```bash
 kubectl get cronjobs -n "$NS"                                                        # $SERVICE-files-export (no …-db-export)
@@ -1396,13 +1396,13 @@ Prowlarr (`kubectl scale sts "$SERVICE" -n "$NS" --replicas=0`), réalisez l'ins
 pouvez également télécharger un fichier zip de sauvegarde depuis **System → Backup** dans l'interface utilisateur et le conserver en dehors du cluster.
 *Code uniquement.*
 
-#### Watch out for {#watch-out-for-15}
+#### Points de vigilance {#watch-out-for-15}
 
 - Le bucket de sauvegardes est supprimé avec le déploiement, de même que les archives planifiées : commencez par copier celles que vous souhaitez conserver vers un autre emplacement.
 - Les instantanés ne sont **pas** supprimés avec le déploiement — supprimez-les vous-même (Tâche 6).
 - Un `kubectl scale` manuel est annulé par la **Mise à jour (Update)** suivante, qui rétablit un réplica.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 backup_retention_days = 7
@@ -1410,7 +1410,7 @@ backup_retention_days = 7
 
 ---
 
-### Lab 18 — Custom SQL Scripts (Group 18) {#lab-18--custom-sql-scripts-group-18}
+### Lab 18 — Scripts SQL personnalisés (Groupe 18) {#lab-18--custom-sql-scripts-group-18}
 
 > **Objectif :** comprendre pourquoi les scripts SQL personnalisés ne peuvent pas s'exécuter sur Prowlarr.
 
@@ -1454,7 +1454,7 @@ kubectl get jobs -n "$NS" | grep -c custom-sql      # 0
 
 ---
 
-### Lab 19 — Access & Networking (Group 19) {#lab-19--access--networking-group-19}
+### Lab 19 — Accès et réseau (Groupe 19) {#lab-19--access--networking-group-19}
 
 > **Objectif :** comprendre l'équilibreur de charge mondial de l'API Gateway à travers lequel Prowlarr est publié par défaut — son certificat `nip.io`, sa sonde de santé et son IP statique — et le déplacer vers votre propre domaine.
 
@@ -1540,7 +1540,7 @@ Supprimez tout enregistrement DNS que vous avez créé.
 
 ---
 
-### Lab 20 — Identity-Aware Proxy (Group 20) {#lab-20--identity-aware-proxy-group-20}
+### Lab 20 — Identity-Aware Proxy (Groupe 20) {#lab-20--identity-aware-proxy-group-20}
 
 > **Objectif :** Exiger une connexion Google, limitée à des utilisateurs ou des groupes nommés, avant quiconque n'accède à l'application.
 
@@ -1615,14 +1615,14 @@ iap_support_email       = ""
 
 Passer `curl` à `https://$HOST/ping` renvoie à nouveau `{"status":"OK"}`. Supprimez le client OAuth dans la Console si vous n'en avez plus besoin.
 
-### Lab 21 — Cloud Armor & CDN (Group 21) {#lab-21--cloud-armor--cdn-group-21}
+### Lab 21 — Cloud Armor et CDN (Groupe 21) {#lab-21--cloud-armor--cdn-group-21}
 
 > **Objectif :** placer un WAF Cloud Armor devant l'application pour bloquer les attaques courantes et limiter le débit des clients, et observer précisément le rôle de `enable_cdn` sur GKE.
 
 **Vous allez :** activer Cloud Armor (ce qui active la passerelle avec un certificat `nip.io` même sans le Lab 19) · trouver la règle associée au service backend de la passerelle · observer le passage des sondes SQLi/XSS de 200 à 403 · activer le CDN hors bande.
 **Durée :** 35 min (propagation des règles ~5–10 min) · **Coût :** une règle Cloud Armor (frais mensuels + par règle) et l'équilibreur de charge global · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-19}
+#### Paramètres de ce groupe {#settings-in-this-group-19}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1631,7 +1631,7 @@ Passer `curl` à `https://$HOST/ping` renvoie à nouveau `{"status":"OK"}`. Supp
 | `cloud_armor_policy_name` | `"default-waf-policy"` | Oui | **Non appliqué.** Lorsque Armor est activé, le module crée et associe toujours sa propre règle `<SERVICE>-waf-policy` ; lorsqu'il est désactivé, aucune règle n'est associée. |
 | `enable_cdn` | `false` | Oui | Activer Cloud CDN via GCPBackendPolicy. (ex. : false) |
 
-#### Step 1 — Configure {#step-1--configure-18}
+#### Étape 1 — Configurer {#step-1--configure-18}
 
 ```hcl
 enable_cloud_armor = true
@@ -1639,11 +1639,11 @@ admin_ip_ranges    = ["203.0.113.0/24"]     # documentation range; use your offi
 enable_cdn         = true                   # only if IAP (Lab 20) is OFF
 ```
 
-#### Step 2 — Apply {#step-2--apply-18}
+#### Étape 2 — Appliquer {#step-2--apply-18}
 
 **Mise à jour** (avertissement : `enable_cloud_armor` n'est pas update-safe). La passerelle est déjà active dans le socle de base, la règle est donc associée à son backend. ~10 minutes.
 
-#### Step 3 — Verify {#step-3--verify-19}
+#### Étape 3 — Vérifier {#step-3--verify-19}
 
 ```bash
 gcloud compute security-policies describe "$SERVICE-waf-policy" --project="$PROJECT" \
@@ -1673,12 +1673,12 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 
 *Vérifié sur `App_GKE`, Groupe 21 ; non rejoué sur Prowlarr.*
 
-#### Explore further {#explore-further-14}
+#### Pour aller plus loin {#explore-further-14}
 
 - Envoyez 600 requêtes en moins d'une minute (`for i in $(seq 600); do curl -s -o /dev/null -w "%{http_code}\n" "https://$HOST/ping"; done | sort | uniq -c`) — une fois que la règle basée sur le débit se déclenche, les réponses passent à `429`.
 - Ajoutez votre propre IP publique (`curl -s https://ifconfig.me`) en tant que `admin_ip_ranges = ["<your-ip>/32"]` ; la sonde XSS renvoie alors 200, car la priorité 100 vous autorise avant les règles WAF.
 
-#### Watch out for {#watch-out-for-19}
+#### Points de vigilance {#watch-out-for-19}
 
 - Les règles prennent **5 à 10 minutes** pour se propager ; un code 200 immédiat sur une sonde d'attaque n'est pas un échec.
 - Le trafic API propre à Prowlarr (provenant des applications *arr appelant l'adresse publique) est pris en compte par la règle de débit ; une application qui se synchronise fréquemment depuis une seule IP peut être bridée. *Code uniquement.*
@@ -1686,7 +1686,7 @@ gcloud compute backend-services describe "$BS" --global --project="$PROJECT" --f
 - Armor ne protège que la passerelle. Si vous désactivez la passerelle (section *Explore further* du Lab 19), l'IP du service L4 n'est pas protégée.
 - Un paramètre CDN ajouté hors bande est géré par le contrôleur de passerelle de GKE, qui peut le réinitialiser lors de la réconciliation du backend — revérifiez `enableCDN` après des mises à jour ultérieures.
 
-#### Revert {#revert-16}
+#### Rétablir {#revert-16}
 
 ```hcl
 enable_cloud_armor = false
@@ -1698,14 +1698,14 @@ La règle est dissociée et supprimée ; la passerelle est conservée, car `enab
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer les journaux d'audit Cloud détaillés pour le projet et comprendre comment le module construit — ou refuse honnêtement de construire — un périmètre VPC Service Controls.
 
 **Vous allez :** activer les journaux d'audit d'accès aux données et les consulter · demander un périmètre VPC-SC en mode simulation (dry-run) et lire le rapport du module indiquant s'il a été créé.
 **Durée :** 15 min · **Coût :** volume Cloud Logging accru · **Prérequis / configuration externe :** **[Configuration externe requise pour VPC-SC]** le projet doit appartenir à une **organisation**, l'opérateur du déploiement a besoin du rôle d'administrateur Access Context Manager au niveau de l'organisation, `admin_ip_ranges` ne doit pas être vide, et un projet niché dans un dossier nécessite `organization_id`. Dans un projet géré par RAD, les champs VPC-SC sont masqués. L'audit logging ne nécessite rien en externe.
 
-#### Settings in this group {#settings-in-this-group-20}
+#### Paramètres de ce groupe {#settings-in-this-group-20}
 
 | Variable | Valeur par défaut | Update-safe | Rôle |
 |---|---|---|---|
@@ -1715,7 +1715,7 @@ La règle est dissociée et supprimée ; la passerelle est conservée, car `enab
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la règle Access Context Manager VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Activer les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-19}
+#### Étape 1 — Configurer {#step-1--configure-19}
 
 ```hcl
 enable_audit_logging = true
@@ -1726,11 +1726,11 @@ enable_audit_logging = true
 # organization_id  = "<your-org-id>"      # if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-19}
+#### Étape 2 — Appliquer {#step-2--apply-19}
 
 **Mise à jour** (avertissement sur `enable_audit_logging`). ~3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-20}
+#### Étape 3 — Vérifier {#step-3--verify-20}
 
 ```bash
 gcloud projects get-iam-policy "$PROJECT" --format="yaml(auditConfigs)"
@@ -1745,17 +1745,17 @@ Si vous avez également demandé VPC-SC, le journal d'application contient un av
 
 *Vérifié sur `App_GKE`, Groupe 22 ; non rejoué sur Prowlarr.*
 
-#### Explore further {#explore-further-15}
+#### Pour aller plus loin {#explore-further-15}
 
 - Dans **IAM & Admin → Audit Logs** (IAM et administration > Journaux d'audit), consultez les cases à cocher par service configurées par le module.
 - Avec un périmètre en mode simulation, examinez une journée de journaux de violation avant de définir `vpc_sc_dry_run = false`.
 
-#### Watch out for {#watch-out-for-20}
+#### Points de vigilance {#watch-out-for-20}
 
 - Les configurations d'audit sont **globales au projet** : elles affectent la journalisation (et le coût) de chaque service du projet, et une autre application qui les gère également peut les écraser ou les supprimer.
 - Appliquer les contrôles VPC-SC sans examiner les journaux de simulation peut interrompre simultanément les récupérations d'images, le proxy Cloud SQL et les lectures Secret Manager.
 
-#### Revert {#revert-17}
+#### Rétablir {#revert-17}
 
 ```hcl
 enable_audit_logging = false
@@ -1764,7 +1764,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 3 — Operate & keep it running (Day-2) [Manual] {#task-3--operate--keep-it-running-day-2-manual}
+## Tâche 3 — Exploiter et maintenir en service (jour 2) [Manuel] {#task-3--operate--keep-it-running-day-2-manual}
 
 1. **Inspecter la charge de travail** — contrôleur, pods, autoscaler, budget de perturbation et volumes :
 
@@ -1801,7 +1801,7 @@ enable_vpc_sc        = false
 
    Surveillez l'espace disque disponible ; une mise à jour avec un paramètre `stateful_pvc_size` plus grand l'agrandit. Il ne peut pas rétrécir.
 
-## Task 4 — Observe: Logging & Monitoring [Manual] {#task-4--observe-logging--monitoring-manual}
+## Tâche 4 — Observer : journalisation et surveillance [Manuel] {#task-4--observe-logging--monitoring-manual}
 
 1. **Logs** — depuis `kubectl` ou l'explorateur de journaux (Logs Explorer) :
 
@@ -1825,7 +1825,7 @@ enable_vpc_sc        = false
 
 ---
 
-## Task 5 — Troubleshoot & debug [Manual] {#task-5--troubleshoot--debug-manual}
+## Tâche 5 — Dépanner et déboguer [Manuel] {#task-5--troubleshoot--debug-manual}
 
 Techniques durables, ainsi que les types d'incidents observés lors des tests de ce module groupe par groupe sur un projet en direct.
 
@@ -1856,7 +1856,7 @@ Consultez la section *Configuration Pitfalls* (Pièges de configuration) du guid
 
 ---
 
-## Task 6 — Tear down [Automated] {#task-6--tear-down-automated}
+## Tâche 6 — Démanteler [Automatisé] {#task-6--tear-down-automated}
 
 Sur la page **Deployments**, ouvrez le déploiement et cliquez sur l'icône de la **Corbeille** (**Delete**). La suppression exécute `terraform destroy` et est irréversible (l'enregistrement du déploiement est conservé dans l'historique). Si un déploiement est bloqué et que la plateforme RAD ne peut plus le gérer (par exemple après des modifications manuelles en conflit avec l'état Terraform), utilisez plutôt **Purge** (depuis la même boîte de dialogue **Delete**) — cela supprime le déploiement des registres de RAD **sans** détruire les ressources cloud (RAD « oublie » ainsi le déploiement). Cette action supprime tout ce qui a été créé par le module : la charge de travail
 et l'espace de noms Kubernetes, le StatefulSet, les secrets Secret Manager, les buckets GCS, les jobs Kubernetes,
@@ -1963,7 +1963,7 @@ Elles ne s'affichent jamais sur le formulaire ; la plateforme les définit.
 | `prereq_gke_master_cidr_override` | `""` | **Non** | `/28` du plan de contrôle du cluster intégré (inline). Intégré (inline) uniquement. |
 | `job_active_deadline_seconds` | `3600` | Oui | Budget calendaire pour un job Kubernetes, mesuré à partir de la CRÉATION DU JOB — et non à partir du démarrage du pod. Sur Autopilot, cette distinction a son importance : le cluster passe à zéro, donc le premier job après une période d'inactivité attend qu'un nœud soit approvisionné et cette attente est déduite de ce budget avant qu'aucun travail ne commence. C'est également un budget unique partagé entre toutes les tentatives backoff_limit. Déclaré ici pour refléter le socle ; main.tf ne le transmet pas, donc la valeur par défaut propre à App_GKE s'applique — le même modèle inerte que job_execution_wait_timeout. |
 
-## Summary {#summary}
+## Résumé {#summary}
 
 | Partie | Ce que vous avez fait |
 |---|---|

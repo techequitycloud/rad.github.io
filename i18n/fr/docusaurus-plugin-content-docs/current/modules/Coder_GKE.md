@@ -176,7 +176,7 @@ Par défaut, la charge de travail est exposée via un Ingress Kubernetes adossé
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard et la sortie d'erreur standard (stdout/stderr) des pods affluent vers Cloud Logging ; les métriques GKE et Cloud SQL affluent vers Cloud Monitoring. Des tests de disponibilité (uptime checks) et des politiques d'alerte optionnels sont disponibles (`uptime_check_config` est désactivé par défaut).
 
@@ -333,7 +333,7 @@ Pour le comportement du socle référencé tout au long de ce document — IAM e
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Coder sur GKE Autopilot](../labs/Coder_GKE.md) — déployez-le pas à pas, avec les écrans de la console et les commandes à chaque étape.
 - [Coder sur Google Cloud Run](Coder_CloudRun.md) — la même application sur Cloud Run, pour lorsque vous avez besoin de l'autre cible de déploiement.

@@ -98,7 +98,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, y compris XAF, XOF,
 
 **Sources (8 octobre 2026) :** Prix catalogue Google Cloud de l'API Cloud Billing Catalog ; frais RAD et estimation des crédits quotidiens de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de pause/restauration et la mise en garde sur le bucket de sauvegarde ; les prix changent, vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Beszel s'exécute en tant que conteneur Go unique sur Cloud Run v2, servant son interface web et son API REST sur le port 8090. Il conserve l'ensemble de son état dans une base de données SQLite intégrée sous `/beszel_data`, qui est montée à partir du volume NFS partagé (Filestore). Le déploiement relie un ensemble délibérément restreint de services Google Cloud :
 
@@ -212,7 +212,7 @@ Beszel surveille.)
 
 ---
 
-## 3. Beszel Application Behaviour {#3-beszel-application-behaviour}
+## 3. Comportement de l'application Beszel {#3-beszel-application-behaviour}
 
 - **Pas de job d'initialisation ; le schéma est géré de manière autonome.** Beszel crée et migre sa base de données embarquée PocketBase/SQLite automatiquement au premier démarrage (et à chaque mise à niveau de version). Il n'y a pas de job `db-init` car il n'y a pas de base de données externe.
 - **L'état réside sur le volume NFS.** Tout ce qui se trouve sous `/beszel_data` — la base de données SQLite, la configuration et les métriques historiques — est persistant sur le partage NFS. Les révisions et les redémarrages réutilisent le même partage, de sorte que l'historique est conservé.
@@ -232,7 +232,7 @@ Beszel surveille.)
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour Beszel sont listés ; toutes les autres entrées sont héritées de [App_CloudRun](App_CloudRun.md) avec son comportement standard.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -282,9 +282,9 @@ module — le `main.tf` du wrapper code en dur `enable_redis = false` dans son a
 `App_CloudRun` (dont la valeur par défaut est `true`), il n'y a donc rien à
 configurer ici.
 
-### Group — Observability & Health {#group--observability--health}
+### Groupe — Observabilité et santé {#group--observability--health}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/api/health` 15s delay | Sonde de démarrage (startup) ; fenêtre de 55 essais pour la création du schéma au premier démarrage. |
 | `liveness_probe` | HTTP `/api/health` 30s delay | Sonde de vivacité. |
@@ -294,11 +294,11 @@ Tous les autres paramètres suivent le comportement standard de [App_CloudRun](A
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyés lors d'un déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
-| Output | Description |
+| Sortie | Description |
 |---|---|
 | `service_name` | Nom du service Cloud Run. |
 | `beszel_url` | URL du service pour l'UI/API du hub Beszel. |
@@ -320,7 +320,7 @@ Renvoyés lors d'un déploiement réussi — le moyen le plus rapide de localise
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

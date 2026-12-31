@@ -96,7 +96,7 @@ fournisseurs pourrait également l'exécuter confortablement.
   plus pour la plupart des équipes utilisant ce type d'outil que de réduire de
   quelques dollars la facture mensuelle.
 
-### Pause it for free: delete a RAD-managed project, restore it when you need it {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
+### Mettez-le en pause gratuitement : supprimez un projet géré par RAD, restaurez-le lorsque vous en avez besoin {#pause-it-for-free-delete-a-rad-managed-project-restore-it-when-you-need-it}
 
 Si Firefly III s'exécute dans **un projet géré par RAD pour vous**, vous disposez d'une option allant au-delà de la réduction d'échelle : **supprimer l'intégralité du projet et le restaurer dans un délai de 30 jours pour un coût quasi nul.** Cette approche convient bien mieux à un déploiement dont vous n'avez besoin que occasionnellement — préparation d'une certification, démonstration, besoin saisonnier — que de le faire tourner en continu.
 
@@ -160,7 +160,7 @@ restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-res
 pour le mécanisme de pause/restauration. Les prix changent ; vérifiez chaque
 source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Firefly III s'exécute sous la forme d'un conteneur Laravel/PHP (Apache) sur Cloud Run v2. Le déploiement
 associe un ensemble ciblé de services Google Cloud :
@@ -236,7 +236,7 @@ peut être réparti entre les révisions pour des déploiements sûrs.
 Voir [App_CloudRun](App_CloudRun.md) pour la mise à l'échelle, la concurrence,
 l'environnement d'exécution et la répartition du trafic.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Firefly III stocke toutes les données de l'application (comptes, transactions, budgets, factures, règles, utilisateurs) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Sur Cloud Run, le service se connecte via l'**IP privée de l'instance par TCP** avec TLS requis (`PGSQL_SSL_MODE = require`) ; aucune IP publique n'est exposée. Lors du premier déploiement, un job d'initialisation crée le rôle d'application ainsi que la base de données et accorde les privilèges.
 
@@ -334,7 +334,7 @@ disponibilité et des politiques d'alerte facultatifs.
 
 ---
 
-## 3. Firefly III Application Behaviour {#3-firefly-iii-application-behaviour}
+## 3. Comportement de l'application Firefly III {#3-firefly-iii-application-behaviour}
 
 - **Configuration initiale de la base de données au premier déploiement.** Un job d'initialisation exécute `db-init.sh` à l'aide de
   `postgres:15-alpine`. Il crée de manière idempotente le rôle et la base de données de l'application, et
@@ -384,18 +384,18 @@ Firefly III sont listés ; toutes les autres entrées sont héritées de
 | `support_users` | `[]` | Adresses e-mail autorisées à accéder au projet et aux alertes de surveillance. |
 | `resource_labels` | `{}` | Étiquettes appliquées à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `application_name` | `fireflyiii` | Nom de base des ressources. Ne le modifiez pas après le premier déploiement. |
 | `display_name` | `FireflyIII` | Nom lisible par l'homme affiché dans la Console. |
 | `application_version` | `latest` | Version de Firefly III à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `version-6.7.24`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et faites un apply. |
 | `admin_email` | `admin@example.com` | E-mail de connexion du premier propriétaire. Utilisé uniquement sur un nouveau site. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `deploy_application` | `true` | Définissez `false` pour provisionner uniquement l'infrastructure. |
 | `container_image_source` | `prebuilt` | Déploie directement l'image officielle `fireflyiii/core`. |
@@ -428,7 +428,7 @@ Firefly III sont listés ; toutes les autres entrées sont héritées de
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -439,7 +439,7 @@ Firefly III sont listés ; toutes les autres entrées sont héritées de
 
 **Clés après une restauration.** Une partie de ce que conserve cette application est stockée sous une clé que ce module génère et conserve dans un secret du site (la sortie `data_key_secrets` la nomme) — `APP_KEY` : les secrets d'authentification à deux facteurs des utilisateurs et d'autres valeurs que Firefly III stocke de manière chiffrée. Elle ne figure pas dans une sauvegarde. Chaque sauvegarde en consigne une empreinte, et une restauration sur un site doté d'une autre clé s'interrompt avant de modifier quoi que ce soit et indique la marche à suivre. Conservez la valeur là où vous conservez vos copies de sauvegarde (`gcloud secrets versions access latest --secret=NAME`) et fournissez-la au site sur lequel vous effectuez la restauration lors de son premier déploiement : `restore_data_keys = { APP_KEY = "..." }`. Une clé n'est prise en compte que lors de la création du secret du site ; sur un site existant, le paramètre ne change rien. Détails : le guide App_CloudRun, section « Keys after a restore ».
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -469,7 +469,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 | `gcs_volumes` | `[]` | Montages de volume GCS Fuse (nécessite gen2). |
 | `manage_storage_kms_iam` / `enable_artifact_registry_cmek` | `false` | Options CMEK. |
 
-### Group 12 — Database Backend {#group-12--database-backend}
+### Groupe 12 — Backend de base de données {#group-12--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -512,7 +512,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape dispose de sa propre ba
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -542,7 +542,7 @@ Renvoyées en cas de déploiement réussi — le moyen le plus rapide de localis
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

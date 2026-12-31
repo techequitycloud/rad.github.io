@@ -119,7 +119,7 @@ La tâche 1 ajoute `SERVICE`, `SERVICE_URL`, `ADMIN_SECRET`, `ADMIN_USER` et `DB
 
 ---
 
-## Task 1 — Deploy the baseline [Automated] {#task-1--deploy-the-baseline-automated}
+## Tâche 1 — Déployer la configuration de référence [Automatisé] {#task-1--deploy-the-baseline-automated}
 
 1. Ouvrez **Solutions → Solution Catalog → RAD modules** dans la navigation supérieure de la plateforme RAD, ouvrez **Tolgee (Cloud Run)** depuis la liste **Platform Modules**, et choisissez **Configuration Form** sous *How would you like to configure this deployment?* (le formulaire s'ouvre sur l'**Assistante conversationnelle** si vous disposez de crédits achetés ou si vous êtes partenaire ou administrateur). Définissez `project_id`, conservez toutes les autres valeurs par défaut et cliquez sur **Deploy Module**. Examinez le coût estimé dans la boîte de dialogue **Deployment Confirmation** et cliquez sur **Submit** (si la boîte de dialogue ajoute une étape de confirmation, telle que la vérification d'un projet que vous fournissez, effectuez-la et cliquez sur **Confirm**). La page d'état du déploiement s'ouvre avec les logs en temps réel.
 
@@ -160,7 +160,7 @@ Paramètres du groupe 1 (affichés sur le formulaire, définis au moment du dép
 | `tenant_id` | `"demo"` | **No** | Identifiant du locataire utilisé dans le nommage des ressources. Partagé par chaque module déployé sur le même locataire dans ce projet — réutilisez-le pour partager les ressources cloud de ce locataire, ou modifiez-le pour créer un espace de noms distinct. Doit comporter de 1 à 7 caractères alphanumériques minuscules, sans tirets (par exemple prod, dev, t1) — la limite est fixée par la limite de 30 caractères de l'ID de compte de service GCP. |
 | `region` | `"us-central1"` | **Non** | Région GCP pour le déploiement des ressources (par exemple, 'us-central1'). |
 
-## Task 2 — Access & verify the baseline [Manual] {#task-2--access--verify-the-baseline-manual}
+## Tâche 2 — Accéder à la configuration de référence et la vérifier [Manuel] {#task-2--access--verify-the-baseline-manual}
 
 1. Vérifiez que Tolgee est démarré. L'endpoint de santé de Spring Boot répond sans qu'il soit nécessaire de se connecter :
 
@@ -235,9 +235,9 @@ gcloud sql databases list --instance="$(gcloud sql instances list --project="$PR
 
 ---
 
-## Part 2 — Feature labs {#part-2--feature-labs}
+## Partie 2 — Labs de fonctionnalités {#part-2--feature-labs}
 
-### Lab 2 — Deployment Environment & Isolation (Group 2) {#lab-2--deployment-environment--isolation-group-2}
+### Lab 2 — Environnement de déploiement et isolation (Groupe 2) {#lab-2--deployment-environment--isolation-group-2}
 
 > **Objectif :** acheminer les alertes vers votre équipe, étiqueter chaque ressource pour le rapport de coûts, et exécuter
 > Tolgee sous son propre compte de service à moindre privilège au sein d'un projet partagé.
@@ -245,7 +245,7 @@ gcloud sql databases list --instance="$(gcloud sql instances list --project="$PR
 **Vous allez :** ajouter des utilisateurs de support et des libellés · basculer l'identité d'exécution vers un compte de service dédié · découvrir comment fonctionne la barrière optionnelle IAM-deny et pourquoi elle nécessite un accès au niveau de l'**organisation**.
 **Durée :** 20 à 25 min · **Coût :** aucun · **Prérequis / configuration externe :** la barrière nécessite `roles/iam.denyAdmin` et `roles/resourcemanager.tagAdmin`, et `iam.denyAdmin` ne peut être accordé qu'au niveau de l'**organisation** (ou du dossier) — un propriétaire de projet (Owner) seul ne peut pas l'activer.
 
-#### Settings in this group {#settings-in-this-group}
+#### Paramètres de ce groupe {#settings-in-this-group}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -255,7 +255,7 @@ gcloud sql databases list --instance="$(gcloud sql instances list --project="$PR
 | `fence_enabled` | `false` | **No** | Isole cette application au sein d'un projet partagé : ses secrets, buckets, services et jobs sont étiquetés, et une politique de refus IAM (deny) permet uniquement à son propre compte de service et à fence_administrators d'y accéder, de sorte que le compte partagé perd son accès à l'échelle du projet. Nécessite dedicated_service_account_id. Le déployeur a besoin de roles/resourcemanager.tagAdmin et roles/iam.denyAdmin. |
 | `fence_administrators` | `[]` | **No** | Adresses e-mail des personnes autorisées à accéder aux ressources cloisonnées de cette application lorsque fence_enabled est actif : quiconque déploie l'application et les administrateurs de secours (break-glass). (ex. : ['admin@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure}
+#### Étape 1 — Configurer {#step-1--configure}
 
 ```hcl
 support_users                = ["<your-email>"]                     # alerts + project access
@@ -265,11 +265,11 @@ fence_enabled                = false            # true only if you hold the org-
 fence_administrators         = ["<your-email>"] # used only when fence_enabled = true
 ```
 
-#### Step 2 — Apply {#step-2--apply}
+#### Étape 2 — Appliquer {#step-2--apply}
 
 Attendez-vous à de nouvelles liaisons IAM et au compte dédié (créé lors de la première utilisation), à des canaux de notification et à trois politiques d'alerte, à des modifications de libellés sur les ressources existantes, ainsi qu'à une **nouvelle révision** (le compte de service fait partie du modèle de révision). Environ 5 à 8 minutes.
 
-#### Step 3 — Verify {#step-3--verify}
+#### Étape 3 — Vérifier {#step-3--verify}
 
 ```bash
 # The revision runs as the dedicated account
@@ -297,14 +297,14 @@ Connectez-vous ensuite à nouveau : la nouvelle identité peut lire les secrets 
 
 *Compte de service dédié vérifié sur `Odoo_CloudRun` ; la barrière n'a pas été exercée là-bas (elle nécessite des rôles au niveau de l'organisation) ; non relancé sur Tolgee.*
 
-#### Explore further {#explore-further}
+#### Pour aller plus loin {#explore-further}
 
 - Comparez avec le compte partagé : listez les rôles de `cloudrun-sa-*` de la même manière. Le compte partagé dispose d'un accès à l'échelle du projet à tous les secrets de chaque application dans le tenant ; le compte dédié est limité aux secrets de cette application, il ne peut donc pas lire les identifiants d'une autre application.
 - Lisez la politique IAM du secret administrateur pour observer l'attribution accordée par secret :
   `gcloud secrets get-iam-policy "$ADMIN_SECRET" --project="$PROJECT"`.
 - **Barrière (parcours de lecture seule si vous n'avez pas les rôles d'organisation).** Avec `fence_enabled = true`, le plan teste d'abord les permissions de l'identité qui déploie ; si `iam.denyAdmin` ou `tagAdmin` est manquant, il **échoue au moment du plan** avec un message nommant la permission manquante, avant qu'aucune ressource ne soit créée. En cas de succès, vous verrez une clé de tag `fence-$SERVICE` liée aux ressources de l'application et une politique de refus qui bloque tous les principaux à l'exception du compte dédié et de `fence_administrators`.
 
-#### Watch out for {#watch-out-for}
+#### Points de vigilance {#watch-out-for}
 
 - Modifier `dedicated_service_account_id` après coup réoriente chaque job et le service ; effectuez
   cette opération lors d'une période creuse. Le vider ramène Tolgee vers le compte partagé.
@@ -312,7 +312,7 @@ Connectez-vous ensuite à nouveau : la nouvelle identité peut lire les secrets 
 - `support_users` sont de véritables attributions IAM sur le projet, et non de simples destinataires d'e-mails. Elles n'accordent
   aucun droit au sein de Tolgee, qui possède ses propres utilisateurs.
 
-#### Revert {#revert}
+#### Rétablir {#revert}
 
 ```hcl
 dedicated_service_account_id = ""
@@ -325,7 +325,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 
 ---
 
-### Lab 3 — Application Identity (Group 3) {#lab-3--application-identity-group-3}
+### Lab 3 — Identité de l'application (Groupe 3) {#lab-3--application-identity-group-3}
 
 > **Objectif :** modifier le nom et la version de l'application, et suivre un changement de version
 > jusqu'à un nouveau build et une nouvelle révision.
@@ -334,7 +334,7 @@ Rétablir le compte crée une nouvelle révision s'exécutant en tant que compte
 exact et observer le déploiement d'un nouveau build et d'une nouvelle révision · confirmer quel nom ne doit jamais changer.
 **Durée :** 20 min · **Coût :** nul · **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-1}
+#### Paramètres de ce groupe {#settings-in-this-group-1}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -343,7 +343,7 @@ exact et observer le déploiement d'un nouveau build et d'une nouvelle révision
 | `description` | voir `variables.tf` | Oui | Brève description de l'objectif de l'application (par ex. 'Tolgee localization platform on Cloud Run'). |
 | `application_version` | `"latest"` | Oui | Version de Tolgee à exécuter, sous forme de tag exact de son image. 'latest' désigne la version testée 'v3.269.4', afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et lancez un apply. |
 
-#### Step 1 — Configure {#step-1--configure-1}
+#### Étape 1 — Configurer {#step-1--configure-1}
 
 ```hcl
 display_name        = "Tolgee (lab)"                    # free text
@@ -362,13 +362,13 @@ application_version = "<an exact tolgee/tolgee tag from Docker Hub>"   # default
   tag exact depuis Docker Hub (la version testée est `v3.269.4`).
 - `application_name` (`tolgee`) est la base de chaque nom de ressource — consultez *Attention à*.
 
-#### Step 2 — Apply {#step-2--apply-1}
+#### Étape 2 — Appliquer {#step-2--apply-1}
 
 **Update** avec le mode avancé. Un changement de version exécute Cloud Build (quelques minutes) et crée une
 nouvelle révision ; au démarrage, Tolgee applique d'éventuelles nouvelles migrations de schéma à sa base de données. La description
 met à jour le service en place.
 
-#### Step 3 — Verify {#step-3--verify-1}
+#### Étape 3 — Vérifier {#step-3--verify-1}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -383,13 +383,13 @@ Connectez-vous ensuite : vos projets et l'avatar de la tâche 2 sont toujours l�
 et nouvelle révision vérifiés sur `App_CloudRun` ;
 non relancés sur Tolgee.*
 
-#### Explore further {#explore-further-1}
+#### Pour aller plus loin {#explore-further-1}
 
 - Avec le `latest` par défaut, l'image est étiquetée avec la version testée, `v3.269.4`, et une
   reconstruction ne fait pas progresser Tolgee. Le condensé (digest) d'image de la révision le confirme :
   `gcloud run revisions describe <revision> --project="$PROJECT" --region="$REGION" --format="value(status.imageDigest)"`.
 
-#### Watch out for {#watch-out-for-1}
+#### Points de vigilance {#watch-out-for-1}
 
 - **Ne changez jamais `application_name` (ou `tenant_id`) après le premier déploiement**, même si le formulaire n'affiche pas d'avertissement. Tous deux sont intégrés dans le nom de chaque ressource ; un changement crée un service, une base de données, des buckets et des secrets flambant neufs, tout en rendant les anciens orphelins ou en les détruisant.
 - `application_name` plus `tenant_id` doivent respecter le budget de nommage de 63 caractères — une vérification au moment du plan rejette les noms trop longs.
@@ -397,7 +397,7 @@ non relancés sur Tolgee.*
   mise à niveau n'est pas pris en charge par les migrations Liquibase ; effectuez d'abord une sauvegarde (lab 7).
 - Un tag qui n'existe pas fait échouer le build ; le service conserve sa révision précédente.
 
-#### Revert {#revert-1}
+#### Rétablir {#revert-1}
 
 ```hcl
 display_name = "Tolgee"
@@ -407,7 +407,7 @@ description  = "Tolgee - Open-source localization (i18n) platform"
 
 ---
 
-### Lab 4 — Runtime & Scaling (Group 4) {#lab-4--runtime--scaling-group-4}
+### Lab 4 — Exécution et mise à l'échelle (Groupe 4) {#lab-4--runtime--scaling-group-4}
 
 > **Objectif :** dimensionner le conteneur de Tolgee, comprendre pourquoi il s'exécute en continu par défaut, et
 > déterminer à quel moment une configuration privilégiant les coûts est sans risque.
@@ -415,7 +415,7 @@ description  = "Tolgee - Open-source localization (i18n) platform"
 **Vous allez :** redimensionner le CPU/la mémoire · comprendre pourquoi le CPU est toujours alloué et une instance maintenue chaude · basculer sur une configuration privilégiant les coûts et revenir en arrière · répartir le trafic entre révisions · consulter les paramètres de source d'image et de port.
 **Durée :** 30–40 min · **Coût :** la valeur par défaut facture déjà une instance 2 vCPU / 4 GiB en continu ; la configuration privilégiant les coûts supprime cela · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-2}
+#### Paramètres de ce groupe {#settings-in-this-group-2}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -452,7 +452,7 @@ description  = "Tolgee - Open-source localization (i18n) platform"
 - `enable_cloudsql_volume` reste `false` : le pilote JDBC de Tolgee ne peut pas utiliser le socket. Le définir à `true` monte le socket, et le script de démarrage revient de toute façon à l'IP privée. `cloudsql_volume_mount_path` n'a donc aucun effet.
 - `container_protocol = "http1"` ; Tolgee sert du HTTP/1.1.
 
-#### Step 1 — Configure {#step-1--configure-2}
+#### Étape 1 — Configurer {#step-1--configure-2}
 
 ```hcl
 cpu_limit            = "2000m"
@@ -465,11 +465,11 @@ service_labels       = { tier = "i18n" }
 service_annotations  = { "lab/owner" = "<your-email>" }
 ```
 
-#### Step 2 — Apply {#step-2--apply-2}
+#### Étape 2 — Appliquer {#step-2--apply-2}
 
 Attendez-vous à une mise à jour sur place du service et **d'une nouvelle révision**. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-2}
+#### Étape 3 — Vérifier {#step-3--verify-2}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -484,7 +484,7 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/actuator/health"
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur Tolgee.*
 
-#### Explore further {#explore-further-2}
+#### Pour aller plus loin {#explore-further-2}
 
 - **Fractionnement du trafic / canari.** Listez les révisions, puis envoyez 10 % vers la plus récente et conservez 90 % sur la précédente, avec une balise stable pour chacune :
 
@@ -502,14 +502,14 @@ time curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/actuator/health"
   Vérifiez avec `gcloud run services describe "$SERVICE" ... --format="yaml(status.traffic)"` ; chaque tag obtient sa propre URL (`https://canary---...run.app`). Les entrées dont la somme n'est pas égale à 100, ou une entrée REVISION sans `revision`, font échouer le plan. Les deux révisions s'exécutent sur la **même** base de données, ne répartissez donc pas le trafic sur un changement de version dont les migrations ne peuvent pas être lues par l'ancienne révision.
 - Essayez `min_instance_count = 3` avec `max_instance_count = 2` pour observer la validation au moment du plan.
 
-#### Watch out for {#watch-out-for-2}
+#### Points de vigilance {#watch-out-for-2}
 
 - `memory_limit` en deçà de 2 GiB n'est pas recommandé pour Tolgee.
 - `execution_environment = "gen1"` est refusé lors de la planification lorsque NFS est activé ; conservez `gen2`.
 - `min_instance_count = 0` supprime le test de disponibilité (Lab 14) — un test ciblant un service à mise à l'échelle à zéro (scale-to-zero) n'est pas créé.
 - Sous un CPU basé sur les requêtes, lancez une importation importante ou un job de traduction automatique uniquement avec l'onglet du navigateur ouvert, et vérifiez qu'il est terminé.
 
-#### Revert {#revert-2}
+#### Rétablir {#revert-2}
 
 ```hcl
 cpu_always_allocated = true
@@ -525,14 +525,14 @@ Le retour arrière (rollback) crée une révision supplémentaire et restaure la
 
 ---
 
-### Lab 5 — Ingress, VPC & IAP (Group 5) {#lab-5--ingress-vpc--iap-group-5}
+### Lab 5 — Entrée réseau, VPC et IAP (Groupe 5) {#lab-5--ingress-vpc--iap-group-5}
 
 > **Objectif :** contrôler quels réseaux peuvent accéder à l'URL `run.app` de Tolgee et exiger une connexion Google avant d'atteindre la page de connexion de Tolgee.
 
 **Vous allez :** restreindre l'ingress et observer le code 404 distinct · choisir un mode d'egress · lire (ou appliquer) l'IAP et voir les barrières de sécurité (guardrails) au moment du plan.
 **Temps :** 15 min (ingress/egress) ; +15 min pour l'IAP · **Coût :** aucun · **Prérequis / configuration externe :** l'IAP nécessite un **écran de consentement OAuth (marque OAuth)** dans le projet, créé dans la console Cloud (APIs & Services (API et services) → OAuth consent screen (Écran de consentement OAuth)) — gcloud ne peut plus en créer sur les nouveaux projets. Une marque ne peut pas être supprimée une fois créée.
 
-#### Settings in this group {#settings-in-this-group-3}
+#### Paramètres de ce groupe {#settings-in-this-group-3}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -542,7 +542,7 @@ Le retour arrière (rollback) crée une révision supplémentaire et restaure la
 | `iap_authorized_users` | `[]` | Yes | Utilisateurs autorisés à accéder via l'IAP. (ex. : ['user:alice@example.com']) |
 | `iap_authorized_groups` | `[]` | Yes | Groupes Google autorisés à accéder via l'IAP. (ex. : ['group:support@example.com']) |
 
-#### Step 1 — Configure {#step-1--configure-3}
+#### Étape 1 — Configurer {#step-1--configure-3}
 
 Commencez par l'ingress (aucune configuration externe requise) :
 
@@ -551,11 +551,11 @@ ingress_settings   = "internal"           # only VPC / Google-internal callers
 vpc_egress_setting = "PRIVATE_RANGES_ONLY"
 ```
 
-#### Step 2 — Apply {#step-2--apply-3}
+#### Étape 2 — Appliquer {#step-2--apply-3}
 
 Mise à jour sur place, environ 2 minutes. Aucun changement de base de données ou de stockage.
 
-#### Step 3 — Verify {#step-3--verify-3}
+#### Étape 3 — Vérifier {#step-3--verify-3}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -566,7 +566,7 @@ curl -s "$SERVICE_URL/actuator/health" | grep -o "<title>[^<]*</title>"
 
 Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/actuator/health` répond à `UP`. *Vérifié sur `App_CloudRun` ; non réexécuté sur Tolgee.*
 
-#### Explore further {#explore-further-3}
+#### Pour aller plus loin {#explore-further-3}
 
 - **IAP** (nécessite l'écran de consentement) :
 
@@ -583,14 +583,14 @@ Définissez ensuite à nouveau `ingress_settings = "all"` et confirmez que `/act
 - **Filets de sécurité, sans marque :** configurez `enable_iap = true` sans aucun utilisateur ou dans un projet sans écran de consentement. Le plan échoue avant que quoi que ce soit ne soit modifié. C'est délibéré : l'activation d'IAP supprime l'accès public lors du même apply, de sorte qu'un échec ultérieur laisserait Tolgee accessible par personne.
 - `vpc_egress_setting = "ALL_TRAFFIC"` achemine les appels sortants de Tolgee (fournisseurs de traduction automatique, e-mail) via Cloud NAT. Vérifiez que le service répond toujours à `UP`.
 
-#### Watch out for {#watch-out-for-3}
+#### Points de vigilance {#watch-out-for-3}
 
 - Les trois 404 se ressemblent mais ont des significations différentes : `404 Page not found` = entrée interne ; la page `Error 404 (Not Found)!!1` de Google = permission d'invocation manquante ; la réponse propre de Tolgee = chemin erroné.
 - L'IAP et Cloud CDN s'excluent mutuellement — ne combinez pas l'IAP avec le `enable_cdn` du Lab 10.
 - L'IAP couvre également l'API REST de Tolgee. Les SDK et la CLI utilisés par les applications pour récupérer les traductions avec une clé d'API Tolgee ne peuvent pas contourner l'IAP, cette solution ne convient donc qu'à un déploiement utilisé via le navigateur.
 - L'IAP ajoute une connexion Google en amont de Tolgee ; Tolgee demande toujours sa propre connexion en aval.
 
-#### Revert {#revert-3}
+#### Rétablir {#revert-3}
 
 ```hcl
 ingress_settings      = "all"
@@ -604,14 +604,14 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 ---
 
-### Lab 6 — Environment Variables & Secrets (Group 6) {#lab-6--environment-variables--secrets-group-6}
+### Lab 6 — Variables d'environnement et secrets (Groupe 6) {#lab-6--environment-variables--secrets-group-6}
 
 > **Objectif :** transmettre en toute sécurité la configuration et les identifiants à Tolgee, et veiller à ce que le module protège les valeurs sensibles contre l'affichage en clair.
 
 **Vous allez :** ajouter des variables d'environnement en clair · référencer un secret Secret Manager existant · observer la conversion automatique d'une variable au nom d'identifiant en secret.
 **Temps :** 20 min · **Coût :** négligeable (un ou deux secrets) · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-4}
+#### Paramètres de ce groupe {#settings-in-this-group-4}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -624,7 +624,7 @@ La désactivation de l'IAP rétablit la liaison d'invoker public.
 
 Tolgee est configuré via des variables d'environnement de style Spring (`TOLGEE_…`, `SPRING_…`). C'est donc dans ce groupe que vous définissez ses options — par exemple le serveur de messagerie sortant (`TOLGEE_SMTP_HOST` et associés) ou la clé d'un fournisseur de traduction automatique. Vos valeurs sont fusionnées **après** celles du module, elles ont donc la priorité : ne surchargez pas `TOLGEE_FILE_STORAGE_FS_DATA_PATH`, `SERVER_PORT`, `TOLGEE_POSTGRES_AUTOSTART_ENABLED` ou les valeurs `SPRING_DATASOURCE_*` sauf si c'est intentionnel.
 
-#### Step 1 — Configure {#step-1--configure-4}
+#### Étape 1 — Configurer {#step-1--configure-4}
 
 Créez le secret que vous allez référencer (épinglé à votre région, ce qui est requis pour les projets gérés par RAD) :
 
@@ -644,11 +644,11 @@ protect_sensitive_environment_variables = true
 secret_propagation_delay                = 60
 ```
 
-#### Step 2 — Apply {#step-2--apply-4}
+#### Étape 2 — Appliquer {#step-2--apply-4}
 
 Attendez-vous à la création d'un nouveau secret (pour `SMTP_PASSWORD`), à l'attribution de rôles IAM sur les secrets et à une nouvelle révision. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-4}
+#### Étape 3 — Vérifier {#step-3--verify-4}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=export \
@@ -658,21 +658,21 @@ gcloud secrets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE
 
 Attendu : `TZ` et `TOLGEE_LAB_MARKER` comportent des lignes `value:` en clair ; `TOLGEE_LAB_SECRET` et `SMTP_PASSWORD` comportent des blocs `secretKeyRef` (pas de texte en clair) ; un secret nommé `secret-$SERVICE-env-smtp-password-...` existe. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Tolgee.*
 
-#### Explore further {#explore-further-4}
+#### Pour aller plus loin {#explore-further-4}
 
 - Définissez `protect_sensitive_environment_variables = false` et relancez apply : `SMTP_PASSWORD` s'affiche
   désormais en texte clair pour toute personne ayant un accès en lecture au service — c'est la raison pour laquelle la valeur par défaut est `true`.
 - Référencez un secret qui n'existe pas : le plan affiche un avertissement le mentionnant (il n'échoue pas),
   et la révision échoue ensuite à démarrer car le secret ne peut pas être résolu.
 
-#### Watch out for {#watch-out-for-4}
+#### Points de vigilance {#watch-out-for-4}
 
 - Les secrets sont lus au démarrage d'une instance. L'ajout d'une nouvelle version d'un secret référencé n'est pris en compte par Tolgee qu'à la révision suivante ou au redémarrage de l'instance.
 - Dans un projet géré par RAD, les secrets doivent être épinglés à la région de déploiement ; un secret avec réplication automatique (globale) est refusé par la politique d'emplacement.
 - `explicit_secret_values` écrit les valeurs brutes dans Secret Manager au moment du déploiement ; elles figurent également dans l'état Terraform du déploiement.
 - `secret_rotation_period` planifie uniquement une notification ; rien n'est pivoté. Le mot de passe administrateur et le secret JWT ne sont jamais pivotés par le module ; pivoter manuellement le secret JWT déconnecterait tous les utilisateurs.
 
-#### Revert {#revert-4}
+#### Rétablir {#revert-4}
 
 ```hcl
 environment_variables                   = {}
@@ -685,14 +685,14 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete tolgee
 
 ---
 
-### Lab 7 — Backup & Maintenance (Group 7) {#lab-7--backup--maintenance-group-7}
+### Lab 7 — Sauvegarde et maintenance (Groupe 7) {#lab-7--backup--maintenance-group-7}
 
 > **Objectif :** planifier des sauvegardes de base de données, en effectuer une à la demande et savoir comment en restaurer une.
 
 **Vous allez :** modifier le calendrier de sauvegarde et la rétention · exécuter une sauvegarde à la demande et trouver le fichier · voir comment fonctionne une restauration.
 **Temps :** 20 min · **Coût :** faible (stockage bucket) · **Prérequis / configuration externe :** aucun. Une restauration (étape 4) nécessite un second déploiement.
 
-#### Settings in this group {#settings-in-this-group-5}
+#### Paramètres de ce groupe {#settings-in-this-group-5}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -705,18 +705,18 @@ Supprimez ensuite le secret que vous avez créé : `gcloud secrets delete tolgee
 
 Le module socle exporte la base de données PostgreSQL de Tolgee et les fichiers du partage NFS vers `gs://gcs-$SERVICE-backups/backups/` sur `backup_schedule`. Tolgee ne fournit **aucun exemple de dump** (il n'y a pas de `backup.sql` dans ses scripts), une restauration nécessite donc un fichier de sauvegarde que vous placez vous-même dans le bucket de sauvegardes.
 
-#### Step 1 — Configure {#step-1--configure-5}
+#### Étape 1 — Configurer {#step-1--configure-5}
 
 ```hcl
 backup_schedule       = "30 4 * * *"    # daily 04:30 UTC
 backup_retention_days = 21
 ```
 
-#### Step 2 — Apply {#step-2--apply-5}
+#### Étape 2 — Appliquer {#step-2--apply-5}
 
 **Mise à jour**. Met à jour le planificateur et le paramètre de rétention du job de sauvegarde (~2 min). Pas de nouvelle révision.
 
-#### Step 3 — Verify {#step-3--verify-5}
+#### Étape 3 — Vérifier {#step-3--verify-5}
 
 ```bash
 # Schedule and retention
@@ -754,17 +754,17 @@ Une sauvegarde effectuée par ce module contient la base de données (projets, c
 
 *Ces étapes sont lues à partir du code ; la restauration n'a pas été exécutée sur Tolgee.*
 
-#### Explore further {#explore-further-5}
+#### Pour aller plus loin {#explore-further-5}
 
 - Téléchargez l'export (`gcloud storage cp "gs://gcs-$SERVICE-backups/backups/<file>" .`) et répertoriez son contenu (`tar tzf <file>`) : `database.sql`, ainsi que les fichiers importés sous `nfs_files/`.
 
-#### Watch out for {#watch-out-for-5}
+#### Points de vigilance {#watch-out-for-5}
 
 - Un import ne remplace jamais les données d'un site en cours d'exécution : il s'arrête avec le message *"already has … tables, so the backup was not restored"* et la mise à jour échoue. Définissez `enable_backup_import = false` et effectuez une nouvelle mise à jour.
 - `backup_file` est un nom de fichier, et non un URI. Un nom incorrect fait échouer le job d'importation, ainsi que l'apply.
 - Un dump provenant d'une version plus récente de Tolgee restauré sous une image plus ancienne ne correspondra pas à son schéma.
 
-#### Revert {#revert-5}
+#### Rétablir {#revert-5}
 
 ```hcl
 enable_backup_import  = false
@@ -774,14 +774,14 @@ backup_retention_days = 7
 
 ---
 
-### Lab 8 — CI/CD & GitHub Integration (Group 8) {#lab-8--cicd--github-integration-group-8}
+### Lab 8 — CI/CD et intégration GitHub (Groupe 8) {#lab-8--cicd--github-integration-group-8}
 
 > **Objectif :** activer Binary Authorization pour le service, observer ce qu'il fait et ne fait pas, et comprendre (ou exécuter) le pipeline de build piloté par GitHub et de promotion Cloud Deploy.
 
 **Vous allez :** activer Binary Authorization et relire le paramètre depuis le service · observer une vérification au moment du plan (plan-time guard) sur les bascules de Cloud Deploy · *(externe)* connecter un dépôt GitHub et lancer un build sur push · *(externe)* promouvoir une release de dev vers staging puis prod.
 **Durée :** 20 min (Binary Authorization) / 40+ min (CI/CD) · **Coût :** aucun (les stages de Cloud Deploy ajoutent des services) · **Prérequis / configuration externe :** **[Configuration externe requise]** pour la CI/CD uniquement — un dépôt GitHub sous votre contrôle et soit un Personal Access Token (portées `repo`, `admin:repo_hook`), soit un ID d'installation de l'application GitHub Cloud Build. Binary Authorization ne nécessite rien d'externe.
 
-#### Settings in this group {#settings-in-this-group-6}
+#### Paramètres de ce groupe {#settings-in-this-group-6}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -794,7 +794,7 @@ backup_retention_days = 7
 | `cloud_deploy_stages` | voir `variables.tf` | **Non** | Liste ordonnée des étapes de promotion pour le pipeline Cloud Deploy. La suppression d'une étape de la liste supprime la base de données et les buckets de cette étape. |
 | `enable_binary_authorization` | `false` | **Non** | Signe l'image de conteneur et permet à Cloud Run de vérifier les images par rapport à la politique Binary Authorization du projet. Cela ne bloque rien en soi : la politique par défaut (ALWAYS_ALLOW) autorise l'exécution de toutes les images. Les images sont refusées uniquement lorsque la politique exige des attestations. La politique appartient à l'ensemble du projet et est définie dans Services_GCP (binauthz_evaluation_mode). |
 
-#### Step 1 — Configure {#step-1--configure-6}
+#### Étape 1 — Configurer {#step-1--configure-6}
 
 Binary Authorization (pas de configuration externe) :
 
@@ -815,11 +815,11 @@ github_token          = "<your-github-pat>"        # or github_app_installation_
 cicd_trigger_config   = { branch_pattern = "^main$", ignored_files = ["**.md"] }
 ```
 
-#### Step 2 — Apply {#step-2--apply-6}
+#### Étape 2 — Appliquer {#step-2--apply-6}
 
 **Mise à jour**. `enable_binary_authorization` n'est pas modifiable sans risque : le service est mis à jour avec une référence de politique Binary Authorization et l'image est signée (~5 min). CI/CD ajoute la connexion, le lien vers le dépôt et le déclencheur (~3 min).
 
-#### Step 3 — Verify {#step-3--verify-6}
+#### Étape 3 — Vérifier {#step-3--verify-6}
 
 ```bash
 # Binary Authorization is set on the service
@@ -845,30 +845,30 @@ Le déclencheur (trigger) compile le Dockerfile dans **votre** dépôt. Pour que
 doit reproduire le wrapper léger du module — `FROM tolgee/tolgee:<tag>` plus le script de démarrage
 qui établit la connexion à la base de données — sans quoi Tolgee démarrera sans base de données.
 
-#### Explore further {#explore-further-6}
+#### Pour aller plus loin {#explore-further-6}
 
 - **Garde-fous.** Soumettez `cicd_enable_cloud_deploy = true` seul, puis `enable_cloud_deploy = true` sans `enable_cicd_trigger` : les deux échouent au moment du plan avec un message explicite.
 - **Cloud Deploy** *(externe)* : une fois le déclencheur opérationnel, définissez `enable_cloud_deploy = true` et `cicd_enable_cloud_deploy = true`. Inspectez `gcloud deploy delivery-pipelines list --project="$PROJECT" --region="$REGION"` et les services des étapes `$SERVICE-dev`, `$SERVICE-staging`, `$SERVICE-prod`. La promotion vers `prod` attend une approbation (`require_approval = true`).
 
-#### Watch out for {#watch-out-for-6}
+#### Points de vigilance {#watch-out-for-6}
 
 - Cloud Deploy constitue un **second chemin de code** : chaque stage possède son propre service, sa propre base de données et ses propres jobs. La présence d'un répertoire NFS dédié sur Tolgee pour chaque stage n'a pas été testée ; vérifiez les volumes des services de stage avant de vous fier aux imports dans un stage.
 - Le jeton GitHub n'est requis que pour la première connexion ; il est ensuite conservé dans Secret Manager.
 
-#### Revert {#revert-6}
+#### Rétablir {#revert-6}
 
 Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigger = false`, `enable_cloud_deploy = false`, `cicd_enable_cloud_deploy = false` si vous les aviez configurés). Le service supprime sa référence de politique ; le déclencheur et le pipeline sont supprimés. L'attestateur et la clé de signature appartiennent à l'ensemble du projet et ne sont pas supprimés.
 
 ---
 
-### Lab 9 — Custom Initialisation & SQL (Group 9) {#lab-9--custom-initialisation--sql-group-9}
+### Lab 9 — Initialisation personnalisée et SQL (Groupe 9) {#lab-9--custom-initialisation--sql-group-9}
 
 > **Objectif :** exécuter vos propres scripts SQL ordonnés sur la base de données de Tolgee dans le cadre d'un déploiement.
 
 **Vous allez :** stocker deux scripts interdépendants dans un bucket · les exécuter via le job du module · prouver qu'ils se sont exécutés dans l'ordre lexicographique avec les privilèges de l'utilisateur de l'application.
 **Durée :** 20–30 min · **Coût :** aucun · **Prérequis / configuration externe :** un bucket contenant vos fichiers `.sql` — ce lab utilise le bucket `gcs-$SERVICE-storage` du module, que possède chaque déploiement.
 
-#### Settings in this group {#settings-in-this-group-7}
+#### Paramètres de ce groupe {#settings-in-this-group-7}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -877,7 +877,7 @@ Définissez `enable_binary_authorization = false` (ainsi que `enable_cicd_trigge
 | `custom_sql_scripts_path` | `""` | Oui | Préfixe de chemin dans le bucket GCS pour les scripts SQL. |
 | `custom_sql_scripts_use_root` | `false` | Oui | Exécute les scripts SQL personnalisés en tant qu'utilisateur root de la base de données. |
 
-#### Step 1 — Configure {#step-1--configure-7}
+#### Étape 1 — Configurer {#step-1--configure-7}
 
 Préparez deux scripts dont le second dépend du premier, de sorte qu'un ordre incorrect échouerait bruyamment.
 Utilisez un nom de table qui vous est propre — ne touchez jamais aux tables de Tolgee, dont le schéma est géré par les migrations de Tolgee :
@@ -895,11 +895,11 @@ custom_sql_scripts_path     = "sqlscripts"
 custom_sql_scripts_use_root = false                     # prove the app user has enough privilege
 ```
 
-#### Step 2 — Apply {#step-2--apply-7}
+#### Étape 2 — Appliquer {#step-2--apply-7}
 
 **Update**. Crée et exécute le job (~2 à 3 min).
 
-#### Step 3 — Verify {#step-3--verify-7}
+#### Étape 3 — Vérifier {#step-3--verify-7}
 
 ```bash
 gcloud run jobs executions list --job="$SERVICE-custom-sql" --project="$PROJECT" --region="$REGION" \
@@ -910,24 +910,24 @@ gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_nam
 
 Attendez-vous à `Found 2 SQL script(s)`, puis `01-create.sql` → `CREATE TABLE` avant `02-insert.sql` → `INSERT 0 1`, et aucun `relation does not exist`. *Ordre vérifié sur `App_CloudRun` et le job sur `Odoo_CloudRun` ; non réexécuté sur Tolgee.*
 
-#### Explore further {#explore-further-7}
+#### Pour aller plus loin {#explore-further-7}
 
 - Ajoutez `03-ext.sql` avec `CREATE EXTENSION IF NOT EXISTS pg_trgm;` et relancez avec `use_root = false`, puis `true`, pour voir quelles instructions nécessitent l'utilisateur root.
 - Définissez `enable_custom_sql_scripts = true` avec un chemin vide et lisez l'erreur au moment du plan (un préfixe vide n'exécuterait rien silencieusement).
 
-#### Watch out for {#watch-out-for-7}
+#### Points de vigilance {#watch-out-for-7}
 
 - Chaque `.sql` sous le préfixe s'exécute à chaque apply où le job s'exécute — écrivez des scripts idempotents (`IF NOT EXISTS`).
 - `use_root = true` exécute du SQL arbitraire avec les privilèges globaux de l'instance sur une instance **partagée**.
 - N'initialisez pas (seed) et ne modifiez pas les tables propres de Tolgee de cette manière ; utilisez plutôt l'interface utilisateur, l'API ou l'import de Tolgee.
 
-#### Revert {#revert-7}
+#### Rétablir {#revert-7}
 
 Définissez `enable_custom_sql_scripts = false` et videz le bucket/chemin ; faites apply. Supprimez les fichiers stockés : `gcloud storage rm "gs://gcs-$SERVICE-storage/sqlscripts/**"`. La table `lab_order` reste dans la base de données ; supprimez-la avec un script ultérieur si vous le souhaitez.
 
 ---
 
-### Lab 10 — Cloud Armor, Domains & Artifact Registry (Group 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
+### Lab 10 — Cloud Armor, domaines et Artifact Registry (Groupe 10) {#lab-10--cloud-armor-domains--artifact-registry-group-10}
 
 > **Objectif :** placer Tolgee derrière un équilibreur de charge HTTPS global doté d'un pare-feu d'application Web,
 > d'un CDN optionnel et d'un nom d'hôte avec un certificat géré.
@@ -938,7 +938,7 @@ le CDN.
 **Durée :** 30–45 min (l'obtention du certificat prend le plus clair du temps) · **Coût :** oui — une règle de transmission globale (forwarding rule), une IP statique et une règle Cloud Armor sont facturées tant qu'elles existent · **Prérequis / configuration
 externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS sous votre contrôle.
 
-#### Settings in this group {#settings-in-this-group-8}
+#### Paramètres de ce groupe {#settings-in-this-group-8}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -950,7 +950,7 @@ externe :** aucun pour `nip.io` ; un domaine personnalisé nécessite un DNS sou
 | `delete_untagged_images` | `true` | Oui | Supprime automatiquement les images de conteneur sans tag d'Artifact Registry.  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 | `image_retention_days` | `30` | Oui | Nombre de jours après lesquels les images de conteneur peuvent être supprimées. (ex. : 30)  REMARQUE : cela s'applique UNIQUEMENT à un dépôt créé de manière intégrée (inline). Dans un déploiement Foundation, Services_GCP fournit un Artifact Registry PARTAGÉ et gère sa politique de nettoyage, cette valeur n'a donc AUCUN effet dans ce cas — vérifié en conditions réelles : définir 7 jours a laissé la politique du dépôt à la valeur de 30 fixée par Services_GCP. |
 
-#### Step 1 — Configure {#step-1--configure-8}
+#### Étape 1 — Configurer {#step-1--configure-8}
 
 ```hcl
 enable_cloud_armor  = true
@@ -959,13 +959,13 @@ application_domains = []                    # empty: use the automatic nip.io ho
 enable_cdn          = true                  # static assets cached at the edge
 ```
 
-#### Step 2 — Apply {#step-2--apply-8}
+#### Étape 2 — Appliquer {#step-2--apply-8}
 
 Attendez-vous à environ 15 à 17 nouvelles ressources (règle de sécurité, NEG, service backend, mappage d'URL, IP globale, certificat, proxy HTTPS, règles de transfert) et à une modification du trafic entrant (ingress) sur le service. L'apply prend
 5 à 10 minutes ; le certificat géré doit ensuite devenir `ACTIVE`, ce qui peut prendre
 15 à 60 minutes supplémentaires.
 
-#### Step 3 — Verify {#step-3--verify-8}
+#### Étape 3 — Vérifier {#step-3--verify-8}
 
 ```bash
 LB_IP=$(gcloud compute addresses describe "$SERVICE-lb-ip" --global --project="$PROJECT" --format="value(address)")
@@ -990,7 +990,7 @@ Résultat attendu : `securityPolicy` pointe vers `$SERVICE-waf-policy`, `enableC
 incluent votre plage d'administration, les règles préconfigurées SQLi/XSS/LFI/RCE ainsi qu'un bannissement basé sur le taux (rate-based ban), et les deux
 URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non réexécuté sur Tolgee.*
 
-#### Explore further {#explore-further-8}
+#### Pour aller plus loin {#explore-further-8}
 
 - **Domaine personnalisé :** créez un enregistrement `A` pour `tolgee.<your-domain>` pointant vers `LB_IP`, puis définissez
   `application_domains = ["tolgee.<your-domain>"]`. Suivez l'état du certificat avec
@@ -999,7 +999,7 @@ URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non réexécut�
   `curl -sI "http://$LB_HOST/" | grep -i location`.
 - `enable_cdn = true` avec Cloud Armor désactivé fait échouer le plan ; essayez-le pour voir la protection.
 
-#### Watch out for {#watch-out-for-8}
+#### Points de vigilance {#watch-out-for-8}
 
 - **Les règles WAF prennent environ 5 à 10 minutes pour se propager** après l'apply ; les sondes peuvent renvoyer 200
   d'ici là. Patientez avant de conclure que la règle ne fonctionne pas.
@@ -1014,7 +1014,7 @@ URL de sonde renvoient **403**. *Vérifié sur `Odoo_CloudRun` ; non réexécut�
   l'Artifact Registry partagé que Services_GCP possède (voir le tableau).
 - Ne combinez pas le CDN avec IAP (Lab 5).
 
-#### Revert {#revert-8}
+#### Rétablir {#revert-8}
 
 ```hcl
 enable_cloud_armor  = false
@@ -1028,7 +1028,7 @@ valeur `ingress_settings` (`all`). Supprimez tout enregistrement DNS que vous av
 
 ---
 
-### Lab 11 — Cloud Storage & NFS (Group 11) {#lab-11--cloud-storage--nfs-group-11}
+### Lab 11 — Cloud Storage et NFS (Groupe 11) {#lab-11--cloud-storage--nfs-group-11}
 
 > **Objectif :** lire l'emplacement où Tolgee stocke les fichiers importés, ajouter un bucket et un point de montage
 > GCS Fuse, et prouver qu'un fichier importé survit à une nouvelle révision.
@@ -1038,7 +1038,7 @@ montage en lecture seule · effectuer une séquence écriture → nouvelle révi
 **Durée :** 25 min · **Coût :** faible · **Prérequis / configuration externe :** les deux options CMEK
 créent un trousseau de clés KMS et des clés ; elles n'ont pas été testées lors du test de groupe.
 
-#### Settings in this group {#settings-in-this-group-9}
+#### Paramètres de ce groupe {#settings-in-this-group-9}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1060,7 +1060,7 @@ partage (`/share/<service>`), de sorte que les locataires voisins ne peuvent pas
 `data` et le bucket de la configuration de Tolgee `storage` sont créés mais **non montés** —
 Tolgee n'y écrit rien à moins que vous n'en montiez un ou que vous ne configuriez le stockage compatible S3 propre à Tolgee.
 
-#### Step 1 — Configure {#step-1--configure-9}
+#### Étape 1 — Configurer {#step-1--configure-9}
 
 ```hcl
 create_cloud_storage = true
@@ -1074,11 +1074,11 @@ gcs_volumes = [
 ]
 ```
 
-#### Step 2 — Apply {#step-2--apply-9}
+#### Étape 2 — Appliquer {#step-2--apply-9}
 
 Crée `gcs-$SERVICE-lab-files` et une nouvelle révision avec le volume supplémentaire. Environ 3 à 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-9}
+#### Étape 3 — Vérifier {#step-3--verify-9}
 
 ```bash
 gcloud storage buckets list --project="$PROJECT" --format="value(name)" | grep "$SERVICE"
@@ -1093,13 +1093,13 @@ mise à jour que vous venez d'appliquer a créé une nouvelle révision ; rechar
 *Montages GCS Fuse vérifiés sur `Odoo_CloudRun` ;
 un import survécuant à une nouvelle révision sur Tolgee a été mesuré dans l'enregistrement du 2026-09-08.*
 
-#### Explore further {#explore-further-9}
+#### Pour aller plus loin {#explore-further-9}
 
 - `manage_storage_kms_iam = true` chiffre les buckets avec une clé gérée par le client ; vérifiez avec `gcloud storage buckets describe "gs://gcs-$SERVICE-data" --format="value(default_kms_key)"`.
 - Le lab 13 ajoute un job planifié qui liste `/data` sur le partage, ce qui vous permet de voir les fichiers
   sans shell dans le conteneur.
 
-#### Watch out for {#watch-out-for-9}
+#### Points de vigilance {#watch-out-for-9}
 
 - **Ne désactivez pas `enable_nfs`.** Tolgee continuerait d'écrire sur `/data`, qui serait alors le
   disque propre du conteneur : les imports fonctionneraent jusqu'au redémarrage suivant puis renverraient une erreur 500, tandis que
@@ -1112,7 +1112,7 @@ un import survécuant à une nouvelle révision sur Tolgee a été mesuré dans 
   n'est pas affecté.
 - Ne montez pas de volume GCS sur `/data` ; cela entrerait en collision avec le montage NFS.
 
-#### Revert {#revert-9}
+#### Rétablir {#revert-9}
 
 ```hcl
 storage_buckets = [{ name_suffix = "data" }]   # DELETES gs://gcs-<SERVICE>-lab-files and its objects
@@ -1121,7 +1121,7 @@ gcs_volumes     = []
 
 ---
 
-### Lab 12 — Database Backend (Group 12) {#lab-12--database-backend-group-12}
+### Lab 12 — Backend de base de données (Groupe 12) {#lab-12--database-backend-group-12}
 
 > **Objectif :** trouver la base de données et les identifiants de Tolgee, comprendre quels champs de ce groupe
 > ne font rien sur ce module, et pivoter le mot de passe de la base de données de bout en bout.
@@ -1131,7 +1131,7 @@ gcs_volumes     = []
 **Temps :** 30–40 min · **Coût :** faible (un job de rotation et un petit service de dispatch) ·
 **Prérequis / configuration externe :** aucun.
 
-#### Settings in this group {#settings-in-this-group-10}
+#### Paramètres de ce groupe {#settings-in-this-group-10}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1153,20 +1153,20 @@ gcs_volumes     = []
 - `database_password_length`, `enable_auto_password_rotation` et `rotation_propagation_delay_sec`
   sont actifs.
 
-#### Step 1 — Configure {#step-1--configure-10}
+#### Étape 1 — Configurer {#step-1--configure-10}
 
 ```hcl
 enable_auto_password_rotation  = true
 rotation_propagation_delay_sec = 90
 ```
 
-#### Step 2 — Apply {#step-2--apply-10}
+#### Étape 2 — Appliquer {#step-2--apply-10}
 
 **Mise à jour**. Environ 15 à 20 nouvelles ressources : le job de rotation et son compte de service, un service de dispatch à mise à l'échelle à zéro
 (`$SERVICE-rot-dispatch`), un déclencheur Eventarc et le câblage Pub/Sub. Environ 5
 minutes.
 
-#### Step 3 — Verify {#step-3--verify-10}
+#### Étape 3 — Vérifier {#step-3--verify-10}
 
 ```bash
 # The database identity Tolgee uses
@@ -1186,21 +1186,21 @@ délai de propagation, le service redémarre et `/actuator/health` est de nouvea
 de base de données utilise le nouveau mot de passe). Connectez-vous une fois de plus pour vous en assurer. *Rotation réelle suivie d'une nouvelle révision
 avec zéro échec d'authentification vérifiée sur `Odoo_CloudRun` ; non réexécuté sur Tolgee.*
 
-#### Explore further {#explore-further-10}
+#### Pour aller plus loin {#explore-further-10}
 
 - Pour voir les données, ouvrez **Cloud SQL → votre instance → Cloud SQL Studio**, connectez-vous à la base de données
   `${SERVICE//-/_}` en tant qu'utilisateur du même nom avec
   `gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"`, et listez
   les tables de Tolgee (`\dt` n'y est pas disponible ; interrogez `information_schema.tables`).
 
-#### Watch out for {#watch-out-for-10}
+#### Points de vigilance {#watch-out-for-10}
 
 - **`database_password_length` interrompt la connexion s'il est modifié sur un déploiement en cours d'exécution.** Il écrit un nouveau mot de passe dans Secret Manager et détruit l'ancienne version alors que la base de données conserve l'ancien mot de passe. Pour corriger ce problème, réexécutez le job de base de données idempotent : `gcloud run jobs execute "$SERVICE-db-create" --project="$PROJECT" --region="$REGION" --wait`. Utilisez `enable_auto_password_rotation` pour modifier les mots de passe.
 - Tolgee lit le mot de passe une seule fois, au démarrage ; une instance en cours d'exécution conserve ses connexions ouvertes
   jusqu'à ce que le service redémarre, ce que le flux de rotation fait après `rotation_propagation_delay_sec`.
 - Lors du diagnostic d'un échec de connexion, une ligne `pg_hba.conf … no encryption` sous `password authentication failed` est une nouvelle tentative sans SSL d'un client, et non une erreur TLS — corrigez l'identifiant.
 
-#### Revert {#revert-10}
+#### Rétablir {#revert-10}
 
 ```hcl
 enable_auto_password_rotation  = false
@@ -1212,14 +1212,14 @@ mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 ---
 
-### Lab 13 — Jobs & Scheduled Tasks (Group 13) {#lab-13--jobs--scheduled-tasks-group-13}
+### Lab 13 — Jobs et tâches planifiées (Groupe 13) {#lab-13--jobs--scheduled-tasks-group-13}
 
 > **Objectif :** ajouter vos propres jobs uniques et récurrents autour de Tolgee.
 
 **Vous allez :** ajouter une paire enchaînée de jobs d'initialisation · ajouter un job nocturne qui indique la taille du répertoire de téléchargement sur le partage NFS · exécuter le job planifié à la demande.
 **Durée :** 25 min · **Coût :** faible · **Prérequis :** aucun.
 
-#### Settings in this group {#settings-in-this-group-11}
+#### Paramètres de ce groupe {#settings-in-this-group-11}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1228,7 +1228,7 @@ mot de passe le plus récent, qui correspond à la dernière version du secret.
 
 Tolgee n'a **pas de job d'initialisation par défaut** propre — la base de données est créée par le job `db-create` du socle, et Tolgee crée son schéma lui-même —, donc `initialization_jobs` vous appartient entièrement. (Le dossier de scripts du module contient toujours un `db-init.sh` qu'aucun job n'utilise.) Les champs que vous omettez dans un job obtiennent des valeurs par défaut : 1 vCPU / 512 Mo, une nouvelle tentative et `execute_on_apply = false`.
 
-#### Step 1 — Configure {#step-1--configure-11}
+#### Étape 1 — Configurer {#step-1--configure-11}
 
 ```hcl
 initialization_jobs = [
@@ -1248,11 +1248,11 @@ cron_jobs = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-11}
+#### Étape 2 — Appliquer {#step-2--apply-11}
 
 Crée `$SERVICE-lab-first`, `$SERVICE-lab-second`, `$SERVICE-uploads-size` et son déclencheur scheduler, et exécute les deux jobs d'init dans l'ordre. Environ 5 minutes.
 
-#### Step 3 — Verify {#step-3--verify-11}
+#### Étape 3 — Vérifier {#step-3--verify-11}
 
 ```bash
 for J in lab-first lab-second; do
@@ -1270,18 +1270,18 @@ gcloud logging read "resource.labels.job_name=\"$SERVICE-uploads-size\"" --proje
 Attendu : les deux jobs d'init ont réussi, `lab-second` après `lab-first` ; le scheduler est `ENABLED` avec votre expression cron ; l'exécution manuelle liste les fichiers sous `/data`, y compris l'avatar de la tâche 2.
 *L'ordre des jobs et le scheduler ont été vérifiés sur `Odoo_CloudRun` ; non réexécutés sur Tolgee. Le fait que le job voie le partage à `/data` provient du code (les jobs le montent à `nfs_mount_path`).*
 
-#### Explore further {#explore-further-11}
+#### Pour aller plus loin {#explore-further-11}
 
 - Définissez `paused = true` sur l'entrée cron et relancez un apply : le job du planificateur devient `PAUSED`.
 - Ajouter `secret_env_vars` à un job pour lui transmettre un secret.
 
-#### Watch out for {#watch-out-for-11}
+#### Points de vigilance {#watch-out-for-11}
 
 - Les jobs d'init sont de simples conteneurs dotés de votre commande ; ils n'exécutent pas le script de démarrage de Tolgee.
 - N'écrivez pas dans `/data` à partir d'un job pendant que Tolgee est en cours d'exécution ; ajoutez des fichiers via Tolgee.
 - Les jobs Cloud Run ont besoin d'au moins 1 vCPU / 512Mi ; les valeurs inférieures sont rejetées.
 
-#### Revert {#revert-11}
+#### Rétablir {#revert-11}
 
 ```hcl
 initialization_jobs = []
@@ -1292,14 +1292,14 @@ Vos jobs et le déclencheur sont supprimés.
 
 ---
 
-### Lab 14 — Observability & Health (Group 14) {#lab-14--observability--health-group-14}
+### Lab 14 — Observabilité et santé (Groupe 14) {#lab-14--observability--health-group-14}
 
 > **Objectif :** lire les sondes de Tolgee, voir quels champs de sonde sont actifs, puis ajouter un test de disponibilité et votre propre alerte.
 
 **Vous allez :** lire les sondes actives · ajouter un test de disponibilité sur `/actuator/health` · ajouter une alerte sur le volume de requêtes · voir quels champs de sonde sont inerts.
 **Durée :** 20 min · **Coût :** faible (test de disponibilité) · **Prérequis :** `min_instance_count >= 1` (la valeur par défaut) pour le test de disponibilité, et `support_users` (Lab 2) si vous souhaitez des notifications.
 
-#### Settings in this group {#settings-in-this-group-12}
+#### Paramètres de ce groupe {#settings-in-this-group-12}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1317,7 +1317,7 @@ Vos jobs et le déclencheur sont supprimés.
 
 `/actuator/health` répond sans s'identifier et ne renvoie `UP` que lorsque la connexion à la base de données de Tolgee fonctionne, c'est donc une cible de sonde fiable. **`startup_probe_config` et `health_check_config` sont INERTS** : ils sont transmis, mais le socle utilise plutôt les sondes de la configuration de Tolgee, de sorte que leur modification n'a aucun effet sur la révision.
 
-#### Step 1 — Configure {#step-1--configure-12}
+#### Étape 1 — Configurer {#step-1--configure-12}
 
 ```hcl
 uptime_check_config = { enabled = true, path = "/actuator/health", check_interval = "60s", timeout = "10s" }
@@ -1331,11 +1331,11 @@ alert_policies = [{
 }]
 ```
 
-#### Step 2 — Apply {#step-2--apply-12}
+#### Étape 2 — Appliquer {#step-2--apply-12}
 
 **Mise à jour**. Crée le test de disponibilité, son alerte d'échec (lorsque `support_users` est défini) et votre politique d'alerte ; aucune nouvelle révision. Environ 2 à 3 minutes.
 
-#### Step 3 — Verify {#step-3--verify-12}
+#### Étape 3 — Vérifier {#step-3--verify-12}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=yaml \
@@ -1348,12 +1348,12 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 
 *Vérifié sur `App_CloudRun` ; non réexécuté sur Tolgee.*
 
-#### Explore further {#explore-further-12}
+#### Pour aller plus loin {#explore-further-12}
 
 - Remplacez `health_check_config.path` par `/nope` et faites un apply : la sonde de vivacité de la révision appelle toujours `/actuator/health`. C'est le champ inerte, démontré ainsi.
 - Remplacez plutôt `liveness_probe.period_seconds` par `60` : la révision change. C'est le champ actif.
 
-#### Watch out for {#watch-out-for-12}
+#### Points de vigilance {#watch-out-for-12}
 
 - N'écourtez pas la sonde de démarrage : lors d'un premier démarrage, ou après un changement de version comportant de nombreuses migrations, Tolgee a besoin de plusieurs minutes avant que `/actuator/health` ne réponde.
 - Ne pointez pas un test de disponibilité vers `/healthz` : le frontal de Cloud Run répond lui-même à ce chemin, de sorte
@@ -1362,7 +1362,7 @@ gcloud alpha monitoring policies list --project="$PROJECT" --filter="displayName
 - Pour `run.googleapis.com/request_latencies` (une métrique de distribution), définissez
   `per_series_aligner = "ALIGN_PERCENTILE_99"` (ou un autre centile) dans l'alerte.
 
-#### Revert {#revert-12}
+#### Rétablir {#revert-12}
 
 ```hcl
 uptime_check_config = { enabled = false, path = "/" }
@@ -1371,14 +1371,14 @@ alert_policies      = []
 
 ---
 
-### Lab 21 — Redis Cache (Group 21) {#lab-21--redis-cache-group-21}
+### Lab 21 — Cache Redis (Groupe 21) {#lab-21--redis-cache-group-21}
 
 > **Objectif :** voir exactement ce que le module indique à l'application concernant Redis (sur une application qui ne l'utilise pas) et comment la définition d'un mot de passe modifie ce comportement.
 
 **Vous allez :** lire les variables Redis injectées · définir `redis_auth` et observer ce qui est ajouté et ce qui est supprimé.
 **Durée :** 15 min · **Coût :** nul · **Prérequis / configuration externe :** aucun (la machine virtuelle NFS partagée héberge également Redis).
 
-#### Settings in this group {#settings-in-this-group-13}
+#### Paramètres de ce groupe {#settings-in-this-group-13}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1389,7 +1389,7 @@ alert_policies      = []
 
 Tolgee conserve son état dans PostgreSQL et n'est pas configuré pour utiliser Redis : les variables génériques `REDIS_*` injectées par le socle ne sont pas des paramètres lus par Tolgee, l'activation de ce groupe ne modifie donc en rien le comportement de Tolgee. Ce lab illustre uniquement le mécanisme du socle.
 
-#### Step 1 — Configure {#step-1--configure-13}
+#### Étape 1 — Configurer {#step-1--configure-13}
 
 ```hcl
 enable_redis = true
@@ -1397,11 +1397,11 @@ redis_port   = "6380"                     # changes only what is injected; it do
 redis_auth   = "lab-redis-secret"         # injected as a SECRET; REDIS_URL is withdrawn
 ```
 
-#### Step 2 — Apply {#step-2--apply-13}
+#### Étape 2 — Appliquer {#step-2--apply-13}
 
 **Mise à jour (Update)**. Crée le secret d'authentification Redis et une nouvelle révision (~2 min).
 
-#### Step 3 — Verify {#step-3--verify-13}
+#### Étape 3 — Vérifier {#step-3--verify-13}
 
 ```bash
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
@@ -1415,11 +1415,11 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 
 `REDIS_HOST` est égal à `NFS_SERVER_IP` lorsque `redis_host` est vide. *Vérifié sur `App_CloudRun` ; non réexécuté sur Tolgee.*
 
-#### Watch out for {#watch-out-for-13}
+#### Points de vigilance {#watch-out-for-13}
 
 - `redis_port` et `redis_auth` décrivent le serveur ; ils ne le modifient pas.
 
-#### Revert {#revert-13}
+#### Rétablir {#revert-13}
 
 ```hcl
 enable_redis = false
@@ -1431,14 +1431,14 @@ Le secret d'authentification est supprimé et les variables `REDIS_*` sont retir
 
 ---
 
-### Lab 22 — VPC Service Controls & Audit Logging (Group 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
+### Lab 22 — VPC Service Controls et journalisation d'audit (Groupe 22) {#lab-22--vpc-service-controls--audit-logging-group-22}
 
 > **Objectif :** activer la journalisation d'audit détaillée et demander un périmètre VPC-SC tout en vérifiant honnêtement si un périmètre a été créé.
 
 **Ce que vous allez faire :** activer les journaux d'audit DATA_READ/DATA_WRITE/ADMIN_READ et relire la configuration du projet · demander un périmètre VPC-SC en mode simulation (dry-run) · comparer ce que vous avez demandé avec les sorties du module.
 **Durée :** 20 à 30 min · **Coût :** oui — les journaux d'audit détaillés augmentent le volume Cloud Logging · **Prérequis / configuration externe :** **[Configuration externe requise]** pour VPC-SC : le projet doit appartenir à une **organisation** GCP, le déployeur a besoin de droits Access Context Manager au niveau de l'organisation, un projet imbriqué dans un dossier nécessite `organization_id`, et `admin_ip_ranges` ne doit pas être vide. La journalisation d'audit ne nécessite rien d'externe. Dans les projets gérés par RAD, les champs VPC-SC sont masqués.
 
-#### Settings in this group {#settings-in-this-group-14}
+#### Paramètres de ce groupe {#settings-in-this-group-14}
 
 | Variable | Valeur par défaut | Update-safe | Ce qu'elle fait |
 |---|---|---|---|
@@ -1448,7 +1448,7 @@ Le secret d'authentification est supprimé et les variables `REDIS_*` sont retir
 | `organization_id` | `""` | Oui | ID d'organisation GCP pour la politique Access Context Manager de VPC-SC. |
 | `enable_audit_logging` | `false` | **Non** | Active les journaux d'audit Cloud détaillés pour tous les services GCP pris en charge. |
 
-#### Step 1 — Configure {#step-1--configure-14}
+#### Étape 1 — Configurer {#step-1--configure-14}
 
 ```hcl
 enable_audit_logging = true
@@ -1459,11 +1459,11 @@ admin_ip_ranges      = ["<your-admin-cidr>"]   # Group 10 variable; VPC-SC skips
 # organization_id    = "<your-org-id>"   # required if the project sits under a folder
 ```
 
-#### Step 2 — Apply {#step-2--apply-14}
+#### Étape 2 — Appliquer {#step-2--apply-14}
 
 **Mise à jour (Update)** (~3–5 min). Dans un projet sans organisation, ou imbriqué dans un dossier sans `organization_id`, le journal affiche `WARNING: VPC Service Controls skipped — …` et aucun périmètre n'est créé ; le déploiement (apply) réussit tout de même.
 
-#### Step 3 — Verify {#step-3--verify-14}
+#### Étape 3 — Vérifier {#step-3--verify-14}
 
 ```bash
 # Audit logging is real
@@ -1486,16 +1486,16 @@ gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.clo
 
 *Vérifié sur `App_CloudRun`, la journalisation d'audit (audit logging) et le chemin d'évitement de VPC-SC ; non réexécuté sur Tolgee.*
 
-#### Explore further {#explore-further-13}
+#### Pour aller plus loin {#explore-further-13}
 
 - Lisez le secret administrateur (`gcloud secrets versions access latest --secret="$ADMIN_SECRET" --project="$PROJECT"`) et recherchez l'entrée DATA_READ correspondante dans l'explorateur de journaux (Logs Explorer) — elle n'existe que lorsque la journalisation d'audit est activée.
 
-#### Watch out for {#watch-out-for-14}
+#### Points de vigilance {#watch-out-for-14}
 
 - `vpc_sc_dry_run = false` lors de la première activation peut bloquer simultanément Cloud Build, les déploiements et l'application en cours d'exécution si une identité ou une adresse IP manque dans les niveaux d'accès.
 - Si `admin_ip_ranges` est vide, VPC-SC est ignoré pour éviter de bloquer l'accès aux administrateurs.
 
-#### Revert {#revert-14}
+#### Rétablir {#revert-14}
 
 ```hcl
 enable_vpc_sc        = false
@@ -1624,7 +1624,7 @@ Les labs de fonctionnalités peuvent laisser derrière eux des éléments que le
 
 Si la suppression échoue avec `resourceInUseByAnotherResource` sur le réseau peu de temps après la suppression du service, GCP est encore en train de libérer les réservations d'IP sans serveur du service — attendez 20 à 30 minutes et relancez **Delete**.
 
-## Appendix — Group 0 platform-wiring variables {#appendix--group-0-platform-wiring-variables}
+## Annexe — Variables de câblage de la plateforme du groupe 0 {#appendix--group-0-platform-wiring-variables}
 
 Ceux-ci ne sont jamais affichés sur le formulaire ; la plateforme les définit. Certains sont déclarés uniquement pour refléter le socle : `Tolgee_CloudRun/main.tf` ne les transmet pas, donc les modifier n'a aucun effet — ces lignes le signalent.
 

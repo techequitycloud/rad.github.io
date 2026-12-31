@@ -150,7 +150,7 @@ gcloud secrets list --project "$PROJECT" --filter="name~mongo-uri"
 gcloud secrets versions access latest --secret=<mongo-uri-secret> --project "$PROJECT"
 ```
 
-### C. Uploaded files {#c-uploaded-files}
+### C. Fichiers téléversés {#c-uploaded-files}
 
 Les images et les documents importés par les utilisateurs sont conservés sur le disque partagé, dans le dossier `librechat-files` (`enable_nfs = true`, par défaut). Ils survivent aux redémarrages et aux mises à jour. Avec `enable_nfs = false`, ils restent à l'intérieur du conteneur et sont perdus lors de son prochain redémarrage.
 
@@ -225,7 +225,7 @@ La sortie standard (stdout/stderr) des pods est acheminée vers Cloud Logging ; 
 
 ---
 
-## 3. LibreChat Application Behaviour {#3-librechat-application-behaviour}
+## 3. Comportement de l'application LibreChat {#3-librechat-application-behaviour}
 
 - **Aucun job de migration de base de données.** LibreChat migre automatiquement son schéma MongoDB au premier démarrage ; aucun job d'initialisation séparé n'est nécessaire.
 - **Helper in-namespace `mongo:7` par défaut, et non Firestore.** `mongodb_uri` utilise par défaut `""`,
@@ -385,7 +385,7 @@ Avec Cloud Deploy (`enable_cloud_deploy`), chaque étape possède sa propre base
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` | Mot de passe d'authentification Redis facultatif (sensible). |
 
-### Group 16 — Database / MongoDB {#group-16--database--mongodb}
+### Groupe 16 — Base de données / MongoDB {#group-16--database--mongodb}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|

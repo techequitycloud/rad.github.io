@@ -95,7 +95,7 @@ GKE maintient au moins un pod en cours d'exécution, de sorte que Forgejo ne se 
 - **Conserver les données au préalable.** Les sauvegardes nocturnes vont dans un seau à l'intérieur du déploiement et sont supprimées avec lui, copiez donc la dernière sauvegarde avant de supprimer si vous souhaitez la conserver.
 - **Noter vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur lance une session pour une classe. Chaque participant obtient Forgejo dans son propre projet Google Cloud pendant une durée de 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur construit un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour son compte. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le solde du portefeuille faibli, la facturation se met en pause et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -104,7 +104,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, dont le XAF, le XOF
 
 **Sources (8 octobre 2026) :** Prix publics Google Cloud issus de l'API Cloud Billing Catalog ; tarifs de RAD et estimation des crédits journaliers issus de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Suppression et restauration de projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour le mécanisme de pause/restauration. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Forgejo s'exécute sous la forme d'un unique binaire Go supervisé par `s6` au sein
 de l'image standard `codeberg.org/forgejo/forgejo`, enveloppé par un point d'entrée
@@ -177,7 +177,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont rapportés dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the Forgejo workload {#a-gke-autopilot--the-forgejo-workload}
+### A. GKE Autopilot — la charge de travail Forgejo {#a-gke-autopilot--the-forgejo-workload}
 
 Les pods Forgejo exécutent l'image `codeberg.org/forgejo/forgejo` derrière un build personnalisé
 léger qui installe un point d'entrée plate-forme (`/platform-entrypoint.sh`), puis exécute
@@ -197,7 +197,7 @@ défaut sur NFS, le Deployment utilise la stratégie `Recreate`.
 Consultez [App_GKE](App_GKE.md) pour savoir comment Autopilot, la mise à l'échelle et le type
 de charge de travail (Deployment ou StatefulSet) sont gérés.
 
-### B. Cloud SQL for PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
+### B. Cloud SQL pour PostgreSQL 15 {#b-cloud-sql-for-postgresql-15}
 
 Forgejo stocke toutes les métadonnées de l'application (utilisateurs, dépôts, tickets, pull
 requests, exécutions d'Actions) dans une instance Cloud SQL pour PostgreSQL 15 gérée. Les pods
@@ -260,7 +260,7 @@ plutôt que sous les noms `GITEA__` utilisés sur Cloud Run.
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation du pilote CSI Secret Store.
 
-### E. Networking & ingress {#e-networking--ingress}
+### E. Réseau et ingress {#e-networking--ingress}
 
 Par défaut, la charge de travail est exposée par une adresse IP externe Cloud Load Balancing
 (`service_type = LoadBalancer`, `reserve_static_ip = true` pour que l'adresse
@@ -281,7 +281,7 @@ supplémentaire ajoutée manuellement.
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des IP statiques.
 
-### F. Cloud Logging & Monitoring {#f-cloud-logging--monitoring}
+### F. Cloud Logging et Monitoring {#f-cloud-logging--monitoring}
 
 La sortie standard et les erreurs (stdout/stderr) des pods affluent vers Cloud Logging ; les métriques GKE et Cloud SQL affluent vers Cloud Monitoring. Des tests de disponibilité et des règles d'alerte optionnels sont disponibles.
 
@@ -294,7 +294,7 @@ La sortie standard et les erreurs (stdout/stderr) des pods affluent vers Cloud L
 
 ---
 
-## 3. Forgejo Application Behaviour {#3-forgejo-application-behaviour}
+## 3. Comportement de l'application Forgejo {#3-forgejo-application-behaviour}
 
 - **Configuration de la base de données au premier déploiement.** Le job `db-init` exécute `db-init.sh` en utilisant
   `postgres:15-alpine`. Il attend que Cloud SQL accepte les connexions, crée de manière
@@ -339,13 +339,13 @@ La sortie standard et les erreurs (stdout/stderr) des pods affluent vers Cloud L
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement telles qu'elles apparaissent sur la plate-forme de déploiement. Seuls
 les paramètres spécifiques ou notables pour Forgejo sont listés ; chaque autre entrée est
 héritée de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs par défaut.
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -353,7 +353,7 @@ héritée de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs
 | `application_version` | `11.0.16` | Version (release) Forgejo à exécuter, sous forme d'un tag exact de son image. `latest` désigne la version testée `11.0.16`, afin qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. Un tag mobile tel que `11` suit chaque nouvelle version sans test et n'est pas recommandé. |
 | `description` | `Forgejo - Self-hosted Git service and source-code hosting` | Remplit le champ de description de la charge de travail. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -363,7 +363,7 @@ héritée de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs
 | `cpu_limit` | `2000m` | 2 vCPU par pod (surcharge spécifique à Forgejo par rapport à la valeur par défaut générique `container_resources`). |
 | `memory_limit` | `2Gi` | 2 Go par pod (surcharge spécifique à Forgejo). |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -376,21 +376,21 @@ héritée de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs
 | `public_domain` | `localhost` | Nom d'hôte pour les URL de clone et les liens. Avec la valeur par défaut, l'adresse du déploiement est utilisée. |
 | `public_url` | `""` | Adresse complète, par exemple `https://git.example.com/`. Vide : `http://<public_domain>/`, ou l'adresse du déploiement tant que `public_domain` vaut `localhost`. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `startup_probe` | HTTP `/api/healthz`, `failure_threshold=10`, `period_seconds=30` | Sonde de démarrage spécifique à l'application (voir la [Section 3](#3-forgejo-application-behaviour)). |
 | `liveness_probe` | HTTP `/api/healthz`, `initial_delay_seconds=60`, `period_seconds=30`, `failure_threshold=3` | Sonde de vivacité (liveness) spécifique à l'application. |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `true` | NFS est activé par défaut afin que les dépôts, les objets LFS et les pièces jointes persistent et soient partagés entre les pods. |
 | `nfs_mount_path` | `/mnt/nfs` | Chemin monté, défini également comme `GITEA__server__APP_DATA_PATH`. Il s'agit de la valeur par défaut effective pour ce module — la valeur par défaut interne propre au module `Forgejo_Common` (`/data`) est remplacée par cette variante. |
 
-### Group 15 — Redis {#group-15--redis}
+### Groupe 15 — Redis {#group-15--redis}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -399,7 +399,7 @@ héritée de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs
 | `redis_port` | `6379` | Port Redis. |
 | `redis_auth` | `""` (sensible) | Mot de passe d'authentification (AUTH) Redis, si requis. |
 
-### Group 16 — Database Backend {#group-16--database-backend}
+### Groupe 16 — Backend de base de données {#group-16--database-backend}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -408,7 +408,7 @@ héritée de [App_GKE](App_GKE.md) avec son comportement standard et ses valeurs
 | `db_user` | `forgejo` | Utilisateur de la base de données, injecté sous la forme `GITEA__database__USER` ; mot de passe auto-généré dans Secret Manager et transmis via `GITEA__database__PASSWD__FILE`. Non affiché dans le formulaire : ce paramètre n'a aucun effet. Lorsque l'application dispose d'une base de données, celle-ci et son utilisateur portent le nom du déploiement. |
 | `enable_postgres_extensions` | `true` | `postgres_extensions` prend par défaut la valeur `["uuid-ossp"]`. Le propre schéma de Forgejo ne requiert aucune extension Postgres ; il s'agit d'une valeur par défaut de commodité au niveau du socle. |
 
-### Group 19 — Custom Domain, Static IP & Networking {#group-19--custom-domain-static-ip--networking}
+### Groupe 19 — Domaine personnalisé, adresse IP statique et réseau {#group-19--custom-domain-static-ip--networking}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -422,7 +422,7 @@ Toutes les autres entrées suivent le comportement standard de [App_GKE](App_GKE
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -455,7 +455,7 @@ Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moy
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 
@@ -484,7 +484,7 @@ Pour le comportement du socle mentionné tout au long de ce document — IAM et 
 
 <!-- related-guides -->
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Forgejo sur GKE Autopilot](../labs/Forgejo_GKE.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Forgejo sur Google Cloud Run](Forgejo_CloudRun.md) — la même application sur Cloud Run, lorsque vous avez besoin de l'autre cible de déploiement.

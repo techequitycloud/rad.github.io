@@ -184,7 +184,7 @@ pour les mécanismes et la fenêtre de pause/restauration.
 [Tarification Emby Premiere](https://emby.media/premiere.html) pour les chiffres
 de licence du module complémentaire ;
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 Emby s'exécute sous la forme d'un conteneur unique sur Cloud Run v2. Le déploiement relie un ensemble ciblé de services Google Cloud :
 
@@ -296,7 +296,7 @@ partagé, il reste vide : laissez-le tel quel. Le bucket est de classe
 
 Consultez [App_CloudRun](App_CloudRun.md) pour les options de montage GCS FUSE et CMEK.
 
-### D. First sign-in & the media library {#d-first-sign-in--the-media-library}
+### D. Première connexion et médiathèque {#d-first-sign-in--the-media-library}
 
 L'assistant de configuration est déjà terminé lorsqu'Emby s'ouvre. Connectez-vous à `/web` (ou `/`) en tant que
 `admin` avec le mot de passe provenant du secret nommé dans la sortie `admin_password_secret`, changez-le et ajoutez
@@ -313,7 +313,7 @@ préférez la variante GKE avec un stockage par blocs ou NFS.
   # open <url>/web in a browser (requires ingress=all or an LB/IAP path)
   ```
 
-### E. Secret Manager & the optional API key {#e-secret-manager--the-optional-api-key}
+### E. Secret Manager et la clé API facultative {#e-secret-manager--the-optional-api-key}
 
 Le module génère toujours un secret : le mot de passe du premier administrateur
 (`secret-<prefix>-<app>-admin-password`, sortie `admin_password_secret`). Il est lu
@@ -370,7 +370,7 @@ disponibilité et des politiques d'alerte facultatifs.
 
 ---
 
-## 3. Emby Application Behaviour {#3-emby-application-behaviour}
+## 3. Comportement de l'application Emby {#3-emby-application-behaviour}
 
 > **Un site qui conserve `/config` dans le bucket : des modifications récentes peuvent manquer après un crash ou dans une sauvegarde.** La base de
 > données active, avec sa bibliothèque, ses utilisateurs et son historique de lecture, réside alors dans un bucket Cloud Storage, et le bucket reçoit les modifications après que l'application les a
@@ -482,15 +482,15 @@ Emby sont listés ; toutes les autres entrées sont héritées de
 | `secret_propagation_delay` | `30` | Secondes à attendre après la création du secret avant de continuer. |
 | `secret_rotation_period` | `2592000s` | Fréquence de notification de rotation de Secret Manager. |
 
-### Group 7 — Backup & Restore {#group-7--backup--restore}
+### Groupe 7 — Sauvegarde et restauration {#group-7--backup--restore}
 
-| Variable | Default | Description |
+| Variable | Par défaut | Description |
 |---|---|---|
 | `backup_schedule` | `0 2 * * *` | Cron de sauvegarde automatisée (UTC) : lance le job `SERVICE-files-export`. Il écrit `/config` du disque partagé dans une archive, `backups/backup-<time>.tar.gz`, avec une copie vérifiée de chaque base de données SQLite. Sur un site qui conserve `/config` dans le bucket, il copie à la place les fichiers du bucket vers `files/storage/` du bucket de sauvegardes (pas d'archive). |
 | `backup_retention_days` | `7` | Conservation ; à augmenter pour la production. |
 | `enable_backup_import` / `backup_source` / `backup_uri` / `backup_format` | options de restauration | Restauration au déploiement, uniquement sur un site **neuf** : le job `SERVICE-files-import` replace l'archive sur le disque partagé, et uniquement dans un dossier ne contenant aucun fichier (sur un site en cours d'exécution, il s'arrête avec une erreur et ne modifie rien). La sauvegarde d'un site qui conservait `/config` dans le bucket n'a pas d'archive : copiez son dossier `files/` dans le nouveau bucket de sauvegardes, laissez le paramètre du fichier de sauvegarde sur sa valeur par défaut, et ses fichiers iront sur le disque partagé. Voir *A site that has only buckets* dans [App_CloudRun](App_CloudRun.md). *Lu à partir du code ; non exécuté en direct.* |
 
-### Group 8 — CI/CD & Binary Authorization {#group-8--cicd--binary-authorization}
+### Groupe 8 — CI/CD et Binary Authorization {#group-8--cicd--binary-authorization}
 
 Intégration standard Cloud Build / Cloud Deploy d'App_CloudRun — voir
 [App_CloudRun](App_CloudRun.md). Entrées clés : `enable_cicd_trigger`,
@@ -515,7 +515,7 @@ données SQL) ; conservé pour la compatibilité de la fondation. Héberge égal
 | `enable_cdn` | `false` | Activer Cloud CDN sur le backend du LB HTTPS. |
 | `max_images_to_retain` / `delete_untagged_images` / `image_retention_days` | `7` / `true` / `30` | Politique de nettoyage d'Artifact Registry. |
 
-### Group 11 — Storage & Filesystem {#group-11--storage--filesystem}
+### Groupe 11 — Stockage et système de fichiers {#group-11--storage--filesystem}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -563,7 +563,7 @@ données SQL) ; conservé pour la compatibilité de la fondation. Héberge égal
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localiser et d'explorer les ressources en cours d'exécution.
 
@@ -589,7 +589,7 @@ Renvoyés en cas de déploiement réussi — le moyen le plus rapide de localise
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) — **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).
 

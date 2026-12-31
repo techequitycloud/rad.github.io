@@ -79,7 +79,7 @@ GKE Autopilot maintient au moins un pod en cours d'exécution, il ne passe donc 
 - **Conservez d'abord vos données.** Les sauvegardes nocturnes sont écrites dans un bucket à l'intérieur du déploiement et sont supprimées avec lui ; par conséquent, copiez la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 - **Notez vos paramètres.** RAD ne recrée pas un déploiement supprimé pour vous ; vous saisissez à nouveau les paramètres lors du déploiement.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation.** Un formateur anime une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans le cadre d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits non utilisés sont restitués au formateur.
 - **Environnements gérés, pour les cabinets de conseil.** Un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation s'interrompt et les données sont conservées, de sorte que personne ne reçoit de frais inattendus. À la fin, le partenaire remet le projet au client et les déploiements deviennent ceux du client.
@@ -88,7 +88,7 @@ Les crédits peuvent être achetés dans plus de 20 devises, notamment le XAF, l
 
 **Sources (8 octobre 2026) :** Prix publics de Google Cloud provenant de l'API Cloud Billing Catalog ; propres frais de RAD et estimations des crédits journaliers provenant de [radmodules.dev/pricing](https://radmodules.dev/pricing) ; [Supprimer et restaurer des projets](https://cloud.google.com/resource-manager/docs/delete-restore-projects) pour la fenêtre de récupération de 30 jours et ce qu'elle indique concernant les objets Cloud Storage sans suppression logique. Les prix changent ; vérifiez chaque source avant de vous fier à un chiffre.
 
-## 1. Overview {#1-overview}
+## 1. Vue d'ensemble {#1-overview}
 
 CloudBeaver s'exécute en tant que charge de travail web JVM unique. Étant donné que CloudBeaver
 conserve l'ensemble de son propre état dans un espace de travail persistant et ne provisionne aucune base
@@ -135,7 +135,7 @@ Toutes les commandes supposent que vous avez exécuté
 et que `PROJECT`, `REGION` et `NAMESPACE` sont définis. L'espace de noms et les autres
 identifiants sont indiqués dans les [Sorties](#5-outputs) du déploiement.
 
-### A. GKE Autopilot — the CloudBeaver workload {#a-gke-autopilot--the-cloudbeaver-workload}
+### A. GKE Autopilot — la charge de travail CloudBeaver {#a-gke-autopilot--the-cloudbeaver-workload}
 
 Les pods CloudBeaver sont planifiés sur Autopilot, qui facture le processeur et la mémoire
 effectivement demandés par les pods. Lorsqu'un PVC de type bloc est activé, la charge de travail s'exécute en tant
@@ -216,7 +216,7 @@ l'espace de travail.
 
 Consultez [App_GKE](App_GKE.md) pour l'intégration et la rotation Secret Store CSI.
 
-### F. Networking & ingress {#f-networking--ingress}
+### F. Réseau et ingress {#f-networking--ingress}
 
 Par défaut, la charge de travail est exposée sous forme de service **`ClusterIP`** — accessible
 uniquement depuis l'intérieur du cluster, ce qui convient à une console d'administration de base de données. Pour un
@@ -233,7 +233,7 @@ et une adresse IP statique réservée).
 
 Consultez [App_GKE](App_GKE.md) pour les domaines personnalisés, Cloud CDN et les détails des adresses IP statiques.
 
-### G. Cloud Logging & Monitoring {#g-cloud-logging--monitoring}
+### G. Cloud Logging et Monitoring {#g-cloud-logging--monitoring}
 
 Les flux de sortie standard/erreur (stdout/stderr) des pods vont vers Cloud Logging ; les métriques GKE vont vers Cloud Monitoring. Des tests de disponibilité et des règles d'alerte facultatifs sont disponibles (les tests de disponibilité nécessitent un point de terminaison accessible publiquement, par exemple un service LoadBalancer).
 
@@ -246,7 +246,7 @@ Les flux de sortie standard/erreur (stdout/stderr) des pods vont vers Cloud Logg
 
 ---
 
-## 3. CloudBeaver Application Behaviour {#3-cloudbeaver-application-behaviour}
+## 3. Comportement de l'application CloudBeaver {#3-cloudbeaver-application-behaviour}
 
 - **Aucune configuration de base de données au premier déploiement.** Il n'y a pas de job db-init et pas de base de données applicative. CloudBeaver initialise son propre magasin de métadonnées intégré au sein de l'espace de travail lors du premier démarrage.
 - **L'état réside entièrement dans le volume de l'espace de travail.** La base de données H2 intégrée, les connexions enregistrées, les utilisateurs gérés et la configuration résident tous sous `/opt/cloudbeaver/workspace`, pris en charge par le PVC de type bloc. Le PVC survit aux redémarrages et au replanification des pods, c'est pourquoi un StatefulSet associé à un PVC de type bloc est fortement recommandé par rapport à GCS FUSE pour le magasin H2 intégré.
@@ -261,18 +261,18 @@ Les flux de sortie standard/erreur (stdout/stderr) des pods vont vers Cloud Logg
 
 ---
 
-## 4. Configuration Variables {#4-configuration-variables}
+## 4. Variables de configuration {#4-configuration-variables}
 
 Les variables sont regroupées exactement comme elles apparaissent sur la plateforme de déploiement. Seuls les paramètres spécifiques ou notables pour CloudBeaver sont répertoriés ; toutes les autres entrées sont héritées de [App_GKE](App_GKE.md) avec leur comportement et leurs valeurs par défaut standard.
 
-### Group 1 — Project & Identity {#group-1--project--identity}
+### Groupe 1 — Projet et identité {#group-1--project--identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `project_id` | _(requis)_ | Projet Google Cloud cible. |
 | `region` | `us-central1` | Région pour la charge de travail et les ressources régionales. |
 
-### Group 2 — Deployment Environment {#group-2--deployment-environment}
+### Groupe 2 — Environnement de déploiement {#group-2--deployment-environment}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -280,7 +280,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `support_users` | `[]` | Adresses e-mail disposant d'un accès au projet et recevant les alertes de surveillance. |
 | `resource_labels` | `{}` | Libellés appliqués à toutes les ressources. |
 
-### Group 3 — Application Identity {#group-3--application-identity}
+### Groupe 3 — Identité de l'application {#group-3--application-identity}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -288,7 +288,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `application_display_name` | `CloudBeaver` | Nom lisible par l'homme affiché dans la console. |
 | `application_version` | `latest` | Version de CloudBeaver à exécuter, sous forme de tag exact de son image. `latest` désigne la version testée `26.3.1`, de sorte qu'un site ne change pas de lui-même. Pour passer à une version plus récente, effectuez une sauvegarde, définissez le tag exact de cette version et appliquez. |
 
-### Group 4 — Runtime & Scaling {#group-4--runtime--scaling}
+### Groupe 4 — Exécution et mise à l'échelle {#group-4--runtime--scaling}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -298,7 +298,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `memory_limit` | `1Gi` | Mémoire par pod. CloudBeaver s'exécute sur la JVM — dimensionnez en conséquence. |
 | `container_port` | `8978` | Fixé par CloudBeaver_Common ; non transmis à App_GKE et sans effet ici. |
 
-### Group 6 — GKE Backend & Cluster {#group-6--gke-backend--cluster}
+### Groupe 6 — Backend GKE et cluster {#group-6--gke-backend--cluster}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -306,7 +306,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `workload_type` | `null` | Laisser non défini — avec `stateful_pvc_enabled = true`, il se résout automatiquement en `StatefulSet`. |
 | `session_affinity` | _(défini)_ | Routage persistant pour les sessions de l'interface utilisateur. |
 
-### Group 7 — StatefulSet {#group-7--statefulset}
+### Groupe 7 — StatefulSet {#group-7--statefulset}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -316,7 +316,7 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `stateful_pvc_storage_class` | _(défini)_ | StorageClass Kubernetes pour le PVC. |
 | `stateful_headless_service` | _(défini)_ | Service sans tête (Headless Service) pour des noms DNS de pods stables. |
 
-### Group 10 — Observability & Health {#group-10--observability--health}
+### Groupe 10 — Observabilité et santé {#group-10--observability--health}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -324,13 +324,13 @@ Les variables sont regroupées exactement comme elles apparaissent sur la platef
 | `liveness_probe` | HTTP `/` délai de 30 s | Sonde de vivacité ciblant l'interface utilisateur de CloudBeaver. |
 | `uptime_check_config` | _(défini)_ | Test de disponibilité Cloud Monitoring — nécessite un point de terminaison accessible publiquement (par exemple un service LoadBalancer). |
 
-### Group 13 — Filesystem (NFS) {#group-13--filesystem-nfs}
+### Groupe 13 — Système de fichiers (NFS) {#group-13--filesystem-nfs}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
 | `enable_nfs` | `false` | Le NFS est désactivé — l'espace de travail de CloudBeaver se trouve sur le PVC de type bloc, et non sur NFS. |
 
-### Group 14 — Cloud Storage & Artifact Registry {#group-14--cloud-storage--artifact-registry}
+### Groupe 14 — Cloud Storage et Artifact Registry {#group-14--cloud-storage--artifact-registry}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -344,7 +344,7 @@ Toutes les autres entrées suivent le comportement standard d'[App_GKE](App_GKE.
 
 ---
 
-## 5. Outputs {#5-outputs}
+## 5. Sorties {#5-outputs}
 
 Ces valeurs sont renvoyées lors d'un déploiement réussi et constituent le moyen le plus rapide de
 localiser et d'explorer les ressources en cours d'exécution.
@@ -375,7 +375,7 @@ localiser et d'explorer les ressources en cours d'exécution.
 
 ---
 
-## 6. Configuration Pitfalls & Sensible Defaults {#6-configuration-pitfalls--sensible-defaults}
+## 6. Pièges de configuration et valeurs par défaut judicieuses {#6-configuration-pitfalls--sensible-defaults}
 
 > Risque : **Critique** (perte de données / panne / sécurité) — **Élevé** (service dégradé) —
 > **Moyen** (coût ou dégradation partielle) — **Faible** (mineur).

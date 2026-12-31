@@ -223,7 +223,7 @@ Les flux stdout/stderr des pods vers Cloud Logging ; les métriques GKE et Cloud
 - **Chemin de santé.** Les sondes de démarrage et de vivacité ciblent `/status.php`, qui renvoie un HTTP 200 avec un objet d'état JSON quelle que soit l'état de configuration de Nextcloud — ce qui en fait le point de terminaison de santé canonique.
 - **Connexion administrateur.** Le nom d'utilisateur administrateur initial est configurable ; le mot de passe est récupéré de Secret Manager (voir §2.E).
 
-### Settings and apps {#settings-and-apps}
+### Paramètres et applications {#settings-and-apps}
 
 Avec le stockage partagé (`enable_nfs = true`, la valeur par défaut), ces éléments survivent aux redémarrages et aux mises à jour :
 

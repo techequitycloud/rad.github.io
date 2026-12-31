@@ -70,7 +70,7 @@ La majeure partie du coût de fonctionnement de Formbricks provient de la base d
 
 Conservez d'abord vos données : les sauvegardes nocturnes vont dans un compartiment à l'intérieur du déploiement et sont supprimées avec lui. Veillez donc à copier la dernière sauvegarde avant la suppression si vous souhaitez la conserver.
 
-### Lab sessions and Managed Environments {#lab-sessions-and-managed-environments}
+### Sessions de lab et environnements gérés {#lab-sessions-and-managed-environments}
 
 - **Sessions de lab, pour la formation :** un formateur lance une session pour une classe. Chaque participant obtient l'application dans son propre projet Google Cloud pendant 15 minutes à 24 heures, dans la limite d'un quota défini par le formateur. Alternativement, le formateur crée un environnement partagé unique pour toute la classe, et tout le monde utilise la même application et ses données. Soit le formateur finance chaque place, soit chaque participant paie pour la sienne. Tout est supprimé à la fin de la session et les crédits inutilisés sont reversés au formateur.
 - **Environnements gérés, pour les cabinets de conseil :** un partenaire exécute l'application pour un client à partir d'un portefeuille cloisonné qu'il finance, et règle directement avec le client. Si le portefeuille s'épuise, la facturation est mise en pause et les données sont conservées, de sorte que personne ne reçoit de débit inattendu. À la fin, le partenaire cède le projet et les déploiements deviennent ceux du client.
@@ -303,7 +303,7 @@ Le paramètre `ingress_settings = 'internal-and-cloud-load-balancing'` force tou
 
 Lorsque `enable_cdn = true` (nécessite `enable_cloud_armor = true`), Cloud CDN est associé au backend de l'équilibreur de charge HTTPS. Formbricks sert un mélange de pages rendues côté serveur Next.js et de composants statiques. Le CDN convient parfaitement aux composants statiques (bundles JS, CSS, images de sondage importées), mais les soumissions de sondages et les endpoints d'API ne doivent pas être mis en cache.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `enable_cdn` | 10 | `false` | Active Cloud CDN sur le backend de l'équilibreur de charge HTTPS. Efficace uniquement lorsque `enable_cloud_armor = true`. |
 | `max_images_to_retain` | 10 | `7` | Nombre maximal d'images de conteneur récentes à conserver dans Artifact Registry. |
@@ -316,7 +316,7 @@ Les domaines personnalisés sont associés à l'équilibreur de charge HTTPS mon
 
 Après avoir défini un domaine personnalisé, mettez à jour `webapp_url` pour qu'il corresponde — NextAuth.js utilise cette valeur pour les URI de redirection OAuth et les liens par e-mail.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `application_domains` | 10 | `[]` | Noms de domaine personnalisés pour l'équilibreur de charge HTTPS. Certificats SSL gérés par Google provisionnés par domaine. |
 
@@ -328,7 +328,7 @@ Après avoir défini un domaine personnalisé, mettez à jour `webapp_url` pour 
 
 Lorsque `enable_cicd_trigger = true`, une connexion Cloud Build GitHub et un trigger de push sont provisionnés. Le trigger compile et déploie une image Formbricks personnalisée lorsque du code est poussé sur la branche configurée.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `enable_cicd_trigger` | 8 | `false` | Provisionne un trigger Cloud Build GitHub. Nécessite `github_repository_url` et des identifiants. |
 | `github_repository_url` | 8 | `""` | URL HTTPS complète du dépôt GitHub. |
@@ -340,7 +340,7 @@ Lorsque `enable_cicd_trigger = true`, une connexion Cloud Build GitHub et un tri
 
 Lorsque `enable_cloud_deploy = true` (nécessite `enable_cicd_trigger = true`), le pipeline CI/CD est mis à niveau vers un pipeline de livraison Cloud Deploy géré avec des étapes de promotion séquentielles.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `enable_cloud_deploy` | 8 | `false` | Provisionne un pipeline Cloud Deploy. Nécessite `enable_cicd_trigger = true`. Chaque étape possède sa propre base de données, ses propres buckets et fichiers, et démarre vide : ce que le site contient jusqu'à présent reste là où il est et n'est pas copié. |
 | `cloud_deploy_stages` | 8 | `[dev, staging, prod(approval)]` | Étapes de promotion ordonnées. Chacune : `name`, `require_approval`, `auto_promote`. |
@@ -359,7 +359,7 @@ Lorsque Redis est activé (`enable_redis = true`), plusieurs instances Formbrick
 
 La répartition du trafic (traffic splitting) est prise en charge. Étant donné que Formbricks externalise l'état des sessions vers PostgreSQL et l'état du cache vers Redis, les déploiements canary sont sûrs : les requêtes sont acheminées de manière cohérente, quelle que soit l'instance qui les traite.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `traffic_split` | 4 | `[]` | Allocation du trafic basée sur un pourcentage entre des révisions nommées. Le total de toutes les entrées doit être égal à 100. |
 
@@ -370,7 +370,7 @@ Formbricks expose `/api/v2/health`, un endpoint de santé dédié qui renvoie `H
 - **`startup_probe` utilise TCP par défaut**, et non HTTP `/api/v2/health` : une sonde HTTP ciblant ce chemin ne réussit jamais tant que la disponibilité complète n'est pas atteinte. Par conséquent, la sonde de démarrage de Cloud Run ne réussirait jamais, même si Next.js écoute déjà sur le port du conteneur (« Ready » dans les journaux, mais le service ne devient jamais routable). Une sonde TCP réussit dès que l'application lie le port — c'est le mécanisme de contrôle approprié pour indiquer « router le trafic ici ».
 - **`liveness_probe` est désactivée par défaut** (`enabled = false`) : les sondes de vivacité de Cloud Run ne peuvent pas utiliser de socket TCP, et le chemin HTTP `/api/v2/health` entraînerait une boucle de redémarrage (restart-loop) sur un conteneur par ailleurs sain avant qu'il n'atteigne une disponibilité complète. La sonde de démarrage TCP contrôle déjà le routage du trafic, la vivacité est donc laissée désactivée.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `startup_probe` | 14 | `{ enabled=true, type="TCP", path="/api/v2/health", initial_delay_seconds=0, timeout_seconds=1, period_seconds=1, failure_threshold=230 }` | Sonde de disponibilité au démarrage (startup readiness). **TCP par conception** — voir l'explication ci-dessus. Le conteneur ne reçoit aucun trafic tant que cette sonde n'a pas réussi. |
 | `liveness_probe` | 14 | `{ enabled=false, type="HTTP", path="/api/v2/health", initial_delay_seconds=15, timeout_seconds=5, period_seconds=30, failure_threshold=3 }` | Sonde de vivacité (liveness). **Désactivée par défaut** — voir l'explication ci-dessus. À activer uniquement si vous comprenez le risque de boucle de redémarrage (restart-loop) sur `/api/v2/health` avant l'atteinte d'une disponibilité complète. |
@@ -388,7 +388,7 @@ Lorsque `enable_auto_password_rotation = true`, un pipeline de rotation de mot d
 3. Le job génère un nouveau mot de passe, met à jour l'utilisateur Cloud SQL PostgreSQL et écrit une nouvelle version du secret.
 4. Après `rotation_propagation_delay_sec` secondes, le job redémarre le service Formbricks.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `enable_auto_password_rotation` | 12 | `false` | Active la rotation automatisée des mots de passe. |
 | `rotation_propagation_delay_sec` | 12 | `90` | Nombre de secondes à attendre après l'écriture du nouveau secret avant de redémarrer le service. |
@@ -401,7 +401,7 @@ Lorsque `enable_auto_password_rotation = true`, un pipeline de rotation de mot d
 
 Redis est **activé par défaut** (`enable_redis = true`). Formbricks utilise Redis pour la mise en cache des réponses d'API, la limitation du taux de requêtes (rate limiting) et les files d'attente de jobs en arrière-plan. Lorsque Redis est activé et que `redis_host` n'est pas fourni, le module utilise par défaut l'IP du serveur NFS comme hôte Redis (une instance Redis légère co-implantée sur la machine virtuelle GCE NFS). Pour les déploiements de production, pointez `redis_host` vers une instance dédiée Google Cloud Memorystore for Redis.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `enable_redis` | 21 | `true` | Active Redis pour la mise en cache Formbricks et la limitation du taux de requêtes (rate limiting). Recommandé pour tous les déploiements. |
 | `redis_host` | 21 | `""` | Nom d'hôte ou adresse IP du serveur Redis. Laissez vide pour utiliser l'IP du serveur NFS. |
@@ -624,7 +624,7 @@ gcloud monitoring uptime list-configs \
 
 Toutes les variables configurables par l'utilisateur exposées par `Formbricks CloudRun`, triées par groupe d'UI puis par ordre.
 
-| Variable | Group | Default | Description |
+| Variable | Groupe | Par défaut | Description |
 |---|---|---|---|
 | `project_id` | 1 | — | ID de projet GCP. **Obligatoire.** |
 | `region` | 1 | `'us-central1'` | Région GCP pour le déploiement des ressources. |
@@ -752,7 +752,7 @@ Toutes les variables configurables par l'utilisateur exposées par `Formbricks C
 
 ---
 
-## Configuration Pitfalls & Sensible Defaults {#configuration-pitfalls--sensible-defaults}
+## Pièges de configuration et valeurs par défaut judicieuses {#configuration-pitfalls--sensible-defaults}
 
 > Niveaux de risque : **Critique** (perte de données, panne totale, faille de sécurité) — **Élevé** (service indisponible ou dégradation importante) — **Moyen** (fonctionnalité dégradée ou coût accru) — **Faible** (impact mineur).
 
@@ -777,9 +777,9 @@ Toutes les variables configurables par l'utilisateur exposées par `Formbricks C
 
 ---
 
-## Destroying Resources {#destroying-resources}
+## Supprimer les ressources {#destroying-resources}
 
-### Known Deletion Issue: Serverless IPv4 Address Release {#known-deletion-issue-serverless-ipv4-address-release}
+### Problème de suppression connu : libération de l'adresse IPv4 serverless {#known-deletion-issue-serverless-ipv4-address-release}
 
 Lors de la suppression d'un déploiement Cloud Run, vous pouvez rencontrer une erreur similaire à :
 
@@ -797,7 +797,7 @@ tofu destroy
 
 La seconde exécution réussira une fois que GCP aura libéré les adresses réservées.
 
-## Related guides {#related-guides}
+## Guides associés {#related-guides}
 
 - [Lab pratique : Formbricks sur Cloud Run](../labs/Formbricks_CloudRun.md) — déployez-le étape par étape, avec les écrans de la console et les commandes à chaque étape.
 - [Guide de configuration du module Formbricks GKE](Formbricks_GKE.md) — la même application sur Kubernetes, lorsque vous avez besoin de l'autre cible de déploiement.
