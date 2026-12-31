@@ -144,6 +144,43 @@ export function analyse(text) {
   return {frontmatter: parsed.data, headings, blocks, inlineCode, links, tableRows, words, numbers};
 }
 
+// Common words that belong to one of the two languages only ("on", "a" and the
+// like are both, so they are left out).
+const EN_WORDS = new Set('the and of to is are for with that this from your you it when which into by be not have can will its'.split(' '));
+const FR_WORDS = new Set("le la les des du et est sont pour avec que cette ce dans votre vous une un sur quand qui par pas être peut au aux en l d n s c qu".split(' '));
+
+/**
+ * Prose of a French page that is still English: paragraphs, list items, table
+ * rows and headings of at least 8 words with clearly more English than French
+ * words. A model sometimes hands a page back untranslated, and every
+ * structural check passes then, because an English copy has the right
+ * structure. Returns the words in such units, all words, and the units.
+ */
+export function leftInEnglish(text) {
+  const {prose} = splitFences(matter(text).content);
+  const clean = stripHtmlComments(prose)
+    .replace(/^(?:import|export)\s[\s\S]*?(?=\n\s*\n|$(?![\s\S]))/gm, ' ') // MDX: code, not prose
+    .replace(INLINE_CODE, ' ')
+    .replace(/\]\([^)]*\)/g, ']')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\{#[^}]*\}/g, ' ');
+  let english = 0;
+  let total = 0;
+  const units = [];
+  for (const unit of clean.split(/\n\s*\n|\n(?=\s*(?:[-*|#]|\d+\.))/)) {
+    const words = unit.toLowerCase().match(/\p{L}+/gu) ?? [];
+    if (words.length < 8) continue;
+    total += words.length;
+    const en = words.filter((w) => EN_WORDS.has(w)).length;
+    const fr = words.filter((w) => FR_WORDS.has(w)).length;
+    if (en >= 2 && en > 2 * fr) {
+      english += words.length;
+      units.push(unit.trim().replace(/\s+/g, ' '));
+    }
+  }
+  return {english, total, units};
+}
+
 /** Docusaurus/github-slugger ids for the English headings, in page order. */
 export function englishIds(headings) {
   const slugger = new GithubSlugger();
