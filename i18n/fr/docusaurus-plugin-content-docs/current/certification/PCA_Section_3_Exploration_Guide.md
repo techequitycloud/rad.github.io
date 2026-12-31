@@ -113,7 +113,8 @@ gcloud logging read \
 <details>
 <summary>Q1 : Un auditeur demande la preuve de chaque lecture de secrets de données de patients au cours des 30 derniers jours. La journalisation de projet par défaut ne peut pas le fournir — pourquoi, et que modifie cette plateforme ?</summary>
 
-A : Les lectures sont des événements Data Access (`DATA_READ`), que Google désactive par défaut pour des raisons de coût ; seule l'activité administrative (Admin Activity) est toujours active. `enable_audit_logging = true` active tous les services pour `ADMIN_READ`/`DATA_READ`/`DATA_WRITE`, avec une couverture explicite de Secret Manager — rendant la piste de lecture interrogueable dans Logs Explorer (et exportable vers BigQuery pour une conservation à long terme).</details>
+A : Les lectures sont des événements Data Access (`DATA_READ`), que Google désactive par défaut pour des raisons de coût ; seule l'activité administrative (Admin Activity) est toujours active. `enable_audit_logging = true` active tous les services pour `ADMIN_READ`/`DATA_READ`/`DATA_WRITE`, avec une couverture explicite de Secret Manager — rendant la piste de lecture interrogueable dans Logs Explorer (et exportable vers BigQuery pour une conservation à long terme).
+</details>
 
 <details>
 <summary>Q2 : Pourquoi la fonctionnalité de notification SCC « s'ignore-t-elle silencieusement avec un avertissement » au lieu d'échouer, et quel est le principe de conception sous-jacent ?</summary>
