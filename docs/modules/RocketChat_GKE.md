@@ -141,8 +141,9 @@ the same pod. The deployment wires together a focused set of Google Cloud servic
 - **LoadBalancer by default.** Rocket.Chat is a public-facing chat app, so the Service
   gets an external IP out of the box; a custom domain + Gateway (and optional IAP) is
   available for a stable hostname and managed certificate.
-- **First run is a 4-step setup wizard.** No admin is pre-seeded — the first browser
-  visit walks through creating the admin account and organization.
+- **The first administrator is created at the first start.** The outputs `admin_username`
+  and `admin_password_secret` say how to sign in. The setup wizard is switched off, so a
+  visitor cannot make themselves administrator.
 
 ---
 
@@ -262,11 +263,10 @@ GKE metrics flow to Cloud Monitoring. An optional uptime check targets `/api/inf
   `mongod --replSet rs0`, initiates the replica set once (idempotent), waits until the
   node is `PRIMARY`, then exports `MONGO_URL` / `MONGO_OPLOG_URL` and starts
   Rocket.Chat. The oplog URL enables Meteor's real-time updates.
-- **First-run setup wizard.** The first browser visit opens a 4-step wizard:
-  (1) **Admin Info** — create the admin account (name, username, email, password);
-  (2) **Organization Info** — name, type, industry, size, country; (3) **Register
-  Server** — register with Rocket.Chat Cloud or keep the server standalone;
-  (4) **Complete**. No admin is pre-seeded.
+- **First administrator.** At its first start Rocket.Chat creates the user named by the
+  output `admin_username`, only while no administrator exists. The password is in the
+  Secret Manager secret named by the output `admin_password_secret`. The setup wizard
+  does not open.
 - **Data persistence.** All state (messages, users, settings) lives in the embedded
   MongoDB on the PVC at `/data/db`. Deleting the PVC deletes the workspace.
 - **`ROOT_URL` correctness.** The entrypoint defaults `ROOT_URL` to the computed
@@ -394,7 +394,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see [App_GKE](App_GK
 Key inputs: `enable_cicd_trigger`, `github_repository_url`, `github_token`,
 `enable_cloud_deploy`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — Filesystem (NFS)
 

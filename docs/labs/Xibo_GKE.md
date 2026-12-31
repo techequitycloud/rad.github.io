@@ -66,8 +66,8 @@ export REGION="us-central1"           # the region you deploy into
    documents every input by group, with defaults. The media library is on the
    tenant's shared disk by default. For a disk of its own, set
    `stateful_pvc_enabled = true`, `stateful_pvc_mount_path = "/var/www/cms/library"`
-   and a `stateful_pvc_size` that fits your media now, because these cannot be changed
-   in place later. Set `max_instance_count = 1` (these may only be reachable in
+   and a `stateful_pvc_size` that fits your media now: the size can grow later, but not shrink,
+   and the other two cannot be changed in place. Set `max_instance_count = 1` (these may only be reachable in
    Advanced mode; see Prerequisites). Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform builds the Xibo image (a thin wrapper over

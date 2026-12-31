@@ -568,7 +568,7 @@ Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$P
 |---|---|---|---|
 | `gke_cluster_name` | `""` | **No** | Target cluster; empty = discover the Services_GCP cluster. |
 | `gke_cluster_selection_mode` | `"primary"` | Yes | `primary`, `round-robin`, or `explicit` (requires `gke_cluster_name`; plan-time check). Not shown in the form: this setting has no effect; the platform finds the cluster by itself. |
-| `namespace_name` | `""` | **No** | Explicit namespace; empty = `SERVICE`. Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. Treat it as create-time. |
+| `namespace_name` | `""` | **No** | Explicit namespace; empty = `SERVICE`. An installed site keeps its namespace: an update that changes it is refused, because it would delete the site with its disks. To move, make a new deployment and restore a backup into it. Treat it as create-time. |
 | `workload_type` | `null` (Deployment) | **No** | `Deployment` or `StatefulSet`. See Lab 7. |
 | `service_type` | `"LoadBalancer"` | **No** | `LoadBalancer` (external L4 IP), `ClusterIP` (internal), `NodePort`. While a Gateway is in use (Lab 19, CDN or Cloud Armor), `LoadBalancer` is created as `ClusterIP`, so the Gateway is the only public entry. |
 | `service_port` | `80` | Yes | Port clients connect to on the Service. |
@@ -1087,7 +1087,7 @@ additional_services = []
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation (preferred for organisations). |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Yes | `branch_pattern`, `included_files`, `ignored_files`, `trigger_name`, `description`, `substitutions`. |
 | `enable_cloud_deploy` | `false` | **No** | Replaces direct deploys with a Cloud Deploy pipeline. Requires `enable_cicd_trigger` (plan-time check). |
-| `cloud_deploy_stages` | `dev`, `staging`, `prod` (prod requires approval) | **No** | Stages: `name`, `target_name`, `namespace` (default `<SERVICE>-<stage>`), `cluster`, `project_id`, `region`, `require_approval`, `auto_promote`. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | `dev`, `staging`, `prod` (prod requires approval) | **No** | Stages: `name`, `target_name`, `namespace` (default `<SERVICE>-<stage>`), `cluster`, `project_id`, `region`, `require_approval`, `auto_promote`. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 | `binauthz_evaluation_mode` | `"ALWAYS_ALLOW"` | Yes | `ALWAYS_ALLOW` (every image runs), `REQUIRE_ATTESTATION` (only signed images run) or `ALWAYS_DENY`. The policy counts for the whole project; a strict policy that already exists is kept. |
 

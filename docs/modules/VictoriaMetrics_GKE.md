@@ -433,7 +433,7 @@ Standard App_GKE Cloud Build / Cloud Deploy integration — see
 `github_repository_url`, `github_token`, `enable_cloud_deploy`,
 `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ### Group 13 — NFS
 
@@ -557,7 +557,7 @@ to locate and explore the running resources.
 | `max_instance_count` | `1` (fixed) | Critical | Single-node VictoriaMetrics has no clustering or replication — a second replica writing the same PVC corrupts the data files. There is no supported way to scale this module horizontally; use the separate VictoriaMetrics cluster edition (not what this module deploys) if you need that. |
 | `-retentionPeriod` (image-baked) | `12` months (default) | High | Not a Terraform variable — changing retention requires editing `VictoriaMetrics_Common/scripts/Dockerfile` and forcing an image rebuild. Data older than the retention window is deleted by VictoriaMetrics itself on its own schedule; there is no soft-delete or trash. |
 | `environment_variables` | inert for VictoriaMetrics config | Medium | VictoriaMetrics reads no environment variables for its own configuration — only CLI flags baked into the image. Don't expect a `VICTORIA_METRICS_*`-style env var to change behaviour; it won't, unless the upstream binary happens to read that exact name (it does not by default). |
-| `stateful_pvc_size` | generous (20 Gi+, scale to retention × ingestion rate) | High | An undersized PVC fills as the retention window's data accumulates; a full disk halts ingestion/merges. PVC capacity cannot be decreased after creation, and growing it requires a StatefulSet-aware resize. |
+| `stateful_pvc_size` | generous (20 Gi+, scale to retention × ingestion rate) | High | An undersized PVC fills as the retention window's data accumulates; a full disk halts ingestion/merges. An update with a larger value grows the disk; it cannot shrink. |
 | `stateful_pvc_storage_class` | `rad-hdd-rwo` (HDD, default) | Medium | Cannot be changed after PVC creation without data migration. HDD is the sane default (VictoriaMetrics is IOPS-tolerant) — switching to `standard-rwo`/SSD only matters for very high query concurrency and draws from the tight `SSD_TOTAL_GB` quota. |
 | `application_version` | pin to a specific tag for production | Medium | `latest` maps to a fixed pinned release (`v1.148.0`) at build time in this module — so unlike some other apps, "latest" here does not silently drift on rebuild. Still, pin explicitly if you need strict reproducibility across environments. |
 | `min_instance_count` | `1` | Medium | Scale-to-zero leaves nothing to serve queries or accept ingestion; there is no cold-start reload behaviour worth relying on for a metrics backend that other systems depend on being always-up. |

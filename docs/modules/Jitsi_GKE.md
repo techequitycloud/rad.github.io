@@ -333,7 +333,7 @@ Each runs one replica. jicofo joins the `jvbbrewery` MUC on the internal MUC dom
 
 Identical to `App_GKE`. See [App_GKE](./App_GKE.md#group-12--cicd). Variables: `enable_cicd_trigger`, `github_repository_url`, `github_token`, `github_app_installation_id`, `cicd_trigger_config`, `enable_cloud_deploy`, `cloud_deploy_stages`, `enable_binary_authorization`.
 
-Do not switch `enable_cloud_deploy` on for a site with data yet: in many applications the stages work on the data of the main site.
+With Cloud Deploy (`enable_cloud_deploy`), each stage has its own database, buckets and files, and starts empty: what the site holds so far stays where it is and is not copied.
 
 ---
 

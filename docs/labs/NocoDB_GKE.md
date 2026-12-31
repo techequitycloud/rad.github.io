@@ -603,7 +603,7 @@ Then delete the lab secret: `gcloud secrets delete lab-gke-api-key --project="$P
 | `termination_grace_period_seconds` | `30` | Yes | Number of seconds Kubernetes waits after sending SIGTERM before forcibly terminating the container. Valid range: 0–3600. (e.g., 60) |
 | `enable_network_segmentation` | `false` | **No** | Creates Kubernetes NetworkPolicy resources to restrict ingress and egress traffic between pods. |
 | `gke_cluster_name` | `""` | **No** | Name of the GKE cluster to deploy the application into. Leave empty to auto-discover. (e.g., 'gke-cluster-1') |
-| `namespace_name` | `""` | **No** | Kubernetes namespace in which to deploy the application resources. Leave empty to auto-generate. (e.g., 'nocodb-prod'). Changing it on an existing deployment deletes the old namespace with everything in it, also the disks with the application's data. |
+| `namespace_name` | `""` | **No** | Kubernetes namespace in which to deploy the application resources. Leave empty to auto-generate. (e.g., 'nocodb-prod'). An installed site keeps its namespace: an update that changes it is refused, because it would delete the site with its disks. To move, make a new deployment and restore a backup into it. |
 | `session_affinity` | `"ClientIP"` | Yes | Session affinity mode for the Kubernetes Service. Use 'ClientIP' for stateful applications. (e.g., 'None' or 'ClientIP') |
 | `deployment_timeout` | `1800` | Yes | Maximum number of seconds Terraform waits for the Kubernetes rollout to complete. (e.g., 1800) |
 | `deployment_strategy` | `null` | **No** | Kubernetes Deployment update strategy: 'RollingUpdate' (zero-downtime, two Pods briefly overlap) or 'Recreate' (stop the old Pod fully before starting the new one). Leave null to infer: Recreate for NFS-backed apps, RollingUpdate otherwise. Not referenced — setting this variable has no effect on deployment in this application module. |
@@ -1112,7 +1112,7 @@ additional_services = []
 | `github_app_installation_id` | `""` | Yes | Installation ID of the Cloud Build GitHub App. Preferred for organisation-level repositories. |
 | `cicd_trigger_config` | see `variables.tf` | Yes | Advanced Trigger Config. Branches, files, etc. Example: &#123; branch_pattern = "^main$", included_files = [], ignored_files = [], trigger_name = null, description = "Build trigger", substitutions = &#123; } }. |
 | `enable_cloud_deploy` | `false` | **No** | Switches the CI/CD pipeline to a managed Google Cloud Deploy pipeline. Requires enable_cicd_trigger to be true. |
-| `cloud_deploy_stages` | see `variables.tf` | **No** | Cloud Deploy Stages. Defines promotion pipeline. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | see `variables.tf` | **No** | Cloud Deploy Stages. Defines promotion pipeline. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | **No** | Signs the container image for Binary Authorization. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the cluster checks them and the project's policy requires attestations. Both are set in Services_GCP (enable_binary_authorization, binauthz_evaluation_mode). |
 
 #### Step 1 — Configure

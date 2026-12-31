@@ -878,7 +878,7 @@ personal access token or a Cloud Build GitHub App installation ID.
 | `github_app_installation_id` | `""` | Yes | Cloud Build GitHub App installation ID |
 | `cicd_trigger_config` | `{ branch_pattern = "^main$" }` | Yes | Branch/file filters, trigger name, substitutions |
 | `enable_cloud_deploy` | `false` | **No** | Route releases through a Cloud Deploy pipeline (requires the trigger) |
-| `cloud_deploy_stages` | dev → staging → prod (prod approval) | **No** | Promotion stages; each gets its own service. Removing a stage from the list deletes the database of that stage. |
+| `cloud_deploy_stages` | dev → staging → prod (prod approval) | **No** | Promotion stages; each gets its own service. Removing a stage from the list deletes the database and the buckets of that stage. |
 | `enable_binary_authorization` | `false` | No | Signs the container image and lets Cloud Run check images against the project's Binary Authorization policy. This blocks nothing by itself: the default policy (ALWAYS_ALLOW) lets every image run. Images are refused only when the policy requires attestations. The policy belongs to the whole project and is set in Services_GCP (binauthz_evaluation_mode). |
 
 #### Step 1 — Configure

@@ -46,6 +46,11 @@ By the end of this lab you will be able to:
 - **Elasticsearch_GKE deployed** and its `elasticsearch_endpoint` output available —
   this is a hard deployment prerequisite; the plan is rejected if `elasticsearch_hosts`
   is empty when `deploy_application = true`.
+- An **external S3-compatible object storage** with an access key. RAGFlow keeps every uploaded
+  document there, in one bucket per knowledge base. The module has no built-in storage for a new
+  site, so the plan is rejected without `minio_host`, `minio_user` and `minio_password_secret` (the
+  name of a Secret Manager secret that holds the key's password). Write the address as
+  `https://host` for any storage outside your VPC network.
 - A Google Cloud project with **billing enabled**.
 - **gcloud CLI** authenticated: `gcloud auth login` and `gcloud auth application-default login`.
 - **Project Owner** (or equivalent) IAM on the project.
@@ -66,15 +71,17 @@ export REGION="us-central1"          # the region you deploy into
 
 1. In the RAD platform, open **Solutions → Solution Catalog → RAD modules**, then open **RAGFlow (Cloud Run)** from the **Platform Modules** list, choose **Configuration Form** under *How would you like to configure this deployment?* (the form opens on the **Conversational Assistant** if you hold purchased credits or are a partner or administrator), set `project_id` and
    `elasticsearch_hosts` (the `elasticsearch_endpoint` output from your
-   `Elasticsearch_GKE` deployment), and review the remaining inputs. Configure only
+   `Elasticsearch_GKE` deployment; if it still shows a name ending in `.svc.cluster.local`, update
+   `Elasticsearch_GKE` once so that it shows the internal IP address, which Cloud Run needs),
+   `minio_host`, `minio_user` and `minio_password_secret` (your object storage), and review the remaining inputs. Configure only
    what you need — the
    [Configuration Guide](https://docs.radmodules.dev/docs/modules/RAGFlow_CloudRun)
    documents every input by group, with defaults. Click **Deploy Module**, review the estimated cost in the **Deployment Confirmation** dialog when it appears and click **Submit** (if the dialog then adds a confirmation step, such as verifying a project you bring, complete it and click **Confirm**), which opens the deployment status page with real-time logs.
 
 2. The platform provisions the Cloud Run service, a Cloud SQL (MySQL 8.0) database
-   with its Secret Manager secrets, a Cloud Storage bucket for document artifacts,
-   optional NFS/Redis wiring, builds the container image, and runs a one-shot
-   database-initialisation job. First deploys take roughly **20–35 minutes** (Cloud
+   with its Secret Manager secrets, a `documents` Cloud Storage bucket (which RAGFlow does
+   not use), the NFS/Redis wiring, builds the container image, and runs two one-shot jobs:
+   `db-init` creates the database and `ragflow-first-admin` creates the administrator. First deploys take roughly **20–35 minutes** (Cloud
    SQL creation dominates).
 
 3. When it completes, discover the resources with name-agnostic filters:
@@ -95,16 +102,26 @@ export REGION="us-central1"          # the region you deploy into
 1. Confirm the service is healthy and connected to its dependencies:
 
    ```bash
-   curl -s "$SERVICE_URL/v1/health"   # expect HTTP 200 with {"code":0}
+   curl -s -o /dev/null -w "%{http_code}\n" "$SERVICE_URL/v1/system/version"   # expect 200 (the startup probe's path)
    ```
 
    RAGFlow loads embedding models on first boot; if you see a 502 or connection
    refused, wait a few minutes for the startup probe to complete.
 
-2. Open `$SERVICE_URL` in a browser. On first visit RAGFlow presents a registration
-   page — create an admin account with an email and password of your choice and sign
-   in. There is no pre-provisioned admin credential in Secret Manager; the database
-   password secret is for the MySQL backend only.
+2. Open `$SERVICE_URL` in a browser. Sign-up is
+   closed, and there is no setup wizard. Sign in as the administrator that the job
+   `ragflow-first-admin` made before the site opened: the address is
+   `admin_email` (`admin@example.com` unless you set it) and the password is in the
+   secret `secret-<prefix>-ragflow-admin-password`, which the output
+   `admin_password_secret` names:
+
+   ```bash
+   ADMIN_SECRET=$(gcloud secrets list --project="$PROJECT" \
+     --filter="name~ragflow-admin-password" --format="value(name)" --limit=1)
+   gcloud secrets versions access latest --project="$PROJECT" --secret="$ADMIN_SECRET"
+   ```
+
+   To let people register themselves, set `registration_open = true` via **Update**.
 
 ---
 
@@ -136,17 +153,24 @@ export REGION="us-central1"          # the region you deploy into
    ```bash
    gcloud secrets list --project="$PROJECT" --filter="name~ragflow"
    gcloud storage buckets list --project="$PROJECT"
-   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init and any cron jobs
+   gcloud run jobs list --project="$PROJECT" --region="$REGION"   # db-init, ragflow-first-admin and any cron jobs
    ```
 
 5. **Open a database session** for inspection or maintenance:
 
    ```bash
-   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --limit=1)
+   # If the project has several database servers, this takes the first: compare it with
+   # the site's output database_instance_name.
+   INSTANCE=$(gcloud sql instances list --project="$PROJECT" --format="value(name)" --filter="databaseVersion~MYSQL" | head -1)
    # Role and database are tenant-prefixed (e.g. ragflowdemo426161cf) — not the bare app name.
    DB_USER=$(gcloud sql users list --instance="$INSTANCE" --project="$PROJECT" \
      --format="value(name)" --filter="name~^ragflow" --limit=1)
-   gcloud sql connect "$INSTANCE" --user="$DB_USER" --project="$PROJECT"
+   DB_SECRET=$(gcloud secrets list --project="$PROJECT" --format="value(name)" \
+     --filter="name~cloudsql.*-${DB_USER//_/-}$" | head -1)
+   gcloud secrets versions access latest --secret="$DB_SECRET" --project="$PROJECT"; echo   # the password
+   echo "Instance $INSTANCE, database and user $DB_USER"
+   # Sign in with these in the console: Cloud SQL → the instance → Cloud SQL Studio.
+   # The database has no public address, so "gcloud sql connect" cannot reach it.
    ```
 
 ---
@@ -189,8 +213,10 @@ platform-level diagnostics and do not change with RAGFlow releases.
   gcloud run jobs executions list --job="${SERVICE}-db-init" \
     --project="$PROJECT" --region="$REGION"
   ```
-- **Documents not processing (stuck in queue):** confirm Redis is reachable and
-  `redis_host` is set — without Redis, RAGFlow's document workers never start.
+- **Documents not processing (stuck in queue):** confirm Redis is reachable —
+  without Redis, RAGFlow's document workers never start. An empty `redis_host` uses the
+  Redis on the NFS server. Check the object storage too (`minio_host`), and that an instance
+  stays warm (Task 3, step 2).
 - **Elasticsearch errors / failed indexing:** verify `elasticsearch_hosts` points to
   the correct Elasticsearch endpoint and the cluster health is green.
 - **Image build failed:** review Cloud Build history for the failed build's log.
@@ -215,8 +241,8 @@ deployment must also be torn down separately.
 
 | Task | Type | Outcome |
 |---|---|---|
-| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL), Storage, secrets, and runs DB init |
-| 2 — Access & verify | Manual | Health check passes; register admin account and sign in |
+| 1 — Deploy | Automated | Module provisions Cloud Run, Cloud SQL (MySQL), Storage, secrets, and runs the database and administrator jobs |
+| 2 — Access & verify | Manual | Health check passes; sign in as the administrator |
 | 3 — Operate | Manual | Inspect revisions, scale, update version, manage secrets/storage/jobs, DB access |
 | 4 — Observe | Manual | Query Cloud Logging; review Cloud Monitoring metrics and uptime check |
 | 5 — Troubleshoot | Manual | Diagnose revision, database, init-job, Redis/Elasticsearch, build, and IAM issues |
