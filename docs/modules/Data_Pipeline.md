@@ -110,7 +110,7 @@ bq query --project_id="$PROJECT" --location="$LOCATION" --use_legacy_sql=false \
 
 **Event delivery.** Pub/Sub can deliver an event more than once. The `live_order_events` view keeps one row for each `event_id`. Query the view, not the raw table.
 
-**Who can read what.** The pipeline service account can read the bucket and write all three datasets. The Pub/Sub service agent can write `raw` only. People in `analyst_emails` can read `analytics` only; its views are authorised to read the other two datasets for them. Analysts also need the **BigQuery Job User** role to run queries, which the module does not grant.
+**Who can read what.** The pipeline service account can read the bucket and write all three datasets. The BigQuery Data Transfer service agent runs the scheduled query as that account. The Pub/Sub service agent can write `raw` only. People in `analyst_emails` can read `analytics` only; its views are authorised to read the other two datasets for them. Analysts also need the **BigQuery Job User** role to run queries, which the module does not grant.
 
 **No leakage in the model.** Features use orders up to 30 September 2026, and the label says whether the customer bought again after that date. The sample data is fixed, so the results are similar on every run.
 
