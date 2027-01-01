@@ -3,11 +3,11 @@ title: "PCA Section 6 Prep: Solution & Operations Excellence"
 description: "Préparez la section 6 de l'examen Professional Cloud Architect (PCA) — garantir l'excellence des solutions et des opérations — avec des labs RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCA_Section_6_Exploration_Guide.md @ 2ea88681 sha256:fa9d842085d0 -->
+<!-- translated-from: docs/certification/PCA_Section_6_Exploration_Guide.md @ ab01ef0f sha256:24d6d2d8aa3f -->
 
 # Guide de préparation à la certification PCA : Section 6 — Garantir l'excellence des solutions et des opérations (~12,5 % de l'examen) {#pca-certification-preparation-guide-section-6--ensuring-solution-and-operations-excellence-125-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section6.png" alt="Guide de préparation à la certification PCA : Section 6 — Garantir l'excellence des solutions et des opérations (~12,5 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section6.png" alt="PCA Certification Preparation Guide: Section 6 — Ensuring solution and operations excellence (~12.5% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Architect](https://cloud.google.com/learn/certification/cloud-architect) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -89,7 +89,7 @@ A : Un test de disponibilité synthétique sondant le point de terminaison de l'
 A : `alert_cpu_threshold`, `alert_memory_threshold`, `alert_disk_threshold` (chacun défini par défaut à `80` %) sur l'instance Cloud SQL. Des seuils plus bas permettent d'anticiper les problèmes mais augmentent la charge de faux positifs (fatigue liée aux alertes) ; des seuils plus élevés réduisent le bruit mais diminuent le temps de réaction. Les durées (`duration_seconds`) permettent d'ignorer les pics transitoires — la conception des alertes est un compromis entre précision et rappel (precision/recall), et non un nombre magique unique.
 </details>
 
-**Au-delà des modules** — Non configurés : les récepteurs/exportations de logs vers BigQuery, les métriques basées sur les logs, la surveillance des SLO avec alertes sur le taux de consommation (burn-rate), Cloud Trace et Cloud Profiler. Exercez-vous à créer une métrique basée sur les logs et un SLO sur un service Cloud Run dans la console Monitoring — les questions sur les SLO et les budgets d'erreur sont fréquentes.
+**Au-delà des modules** — Non configurés : récepteurs/exportations de logs vers BigQuery, métriques basées sur les logs, surveillance des SLO avec alertes de taux de consommation (burn-rate), Cloud Trace et Cloud Profiler. Le guide d'examen associe le profilage au **benchmarking** : enregistrez une référence (baseline) sous une charge de test répétable, modifiez un seul paramètre et comparez les mêmes percentils, afin qu'un profil vous indique *où* va le temps d'exécution et qu'un benchmark vous dise si la modification a été bénéfique. Exercez-vous à créer une métrique basée sur les logs et un SLO sur un service Cloud Run dans la console Monitoring — les questions sur les SLO et les budgets d'erreur sont fréquentes.
 
 **⚠️ Piège d'examen** — Les tests de disponibilité nécessitent un point de terminaison accessible de l'extérieur. Si un scénario restreint les accès entrants (par exemple, un service strictement interne), un test de disponibilité public échouera par conception — la bonne réponse est d'utiliser des tests de disponibilité privés ou des sondes synthétiques internes, et non de conclure que « le service est en panne ». RAD intègre ce principe : les modules socle (foundation) ignorent complètement la création de tests de disponibilité lorsque le déploiement n'est pas accessible publiquement.
 

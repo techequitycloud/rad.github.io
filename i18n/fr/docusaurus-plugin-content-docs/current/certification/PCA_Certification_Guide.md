@@ -2,7 +2,8 @@
 title: "Carte des labs de la certification Professional Cloud Architect (PCA)"
 description: "Associez chaque domaine de l'examen Professional Cloud Architect (PCA) à des labs pratiques de déploiement RAD sur Google Cloud — un parcours d'étude concret, aligné sur l'examen."
 ---
-<!-- translated-from: docs/certification/PCA_Certification_Guide.md @ d8297b62 sha256:7848174b6f2d -->
+
+<!-- translated-from: docs/certification/PCA_Certification_Guide.md @ ab01ef0f sha256:e5a8ad99edd6 -->
 
 # Carte des labs de la certification Professional Cloud Architect (PCA) {#professional-cloud-architect-pca-certification-lab-map}
 
@@ -14,7 +15,7 @@ La certification Professional Cloud Architect valide votre capacité à concevoi
 - **Les paramètres d'un profil s'appliquent par une mise à jour (Update).** À la création, le formulaire de déploiement ne demande que la première page des entrées d'un module (dans un projet que RAD crée pour vous, guère plus que le nom du tenant et la région). Déployez d'abord le module, puis définissez les variables du profil avec **Update** sur la page du déploiement, après avoir coché **Enable advanced mode** (activer le mode avancé), ouvert à tous les comptes tant que les builds sont inclus dans le prix (sur un environnement de lab, seul un administrateur peut l'utiliser).
 - **Certains paramètres nécessitent un projet que vous apportez.** Lorsqu'un déploiement est placé dans un projet géré par RAD (un projet que RAD crée pour vous), le formulaire de déploiement omet tous les paramètres qu'un module marque comme indisponibles dans ce cas — des paramètres qui dépassent le projet pour atteindre l'organisation de RAD, ou qui nécessitent une API que les paliers gérés par RAD n'autorisent pas. Dans ce guide, cela concerne `enable_vpc_sc` et ses paramètres associés (`vpc_sc_dry_run`, `admin_ip_ranges`) ; déployez les profils qui les définissent dans votre propre projet Google Cloud.
 - Chaque guide de section associe des critères de décision (« pourquoi l'examen s'y intéresse ») aux variables exactes qui mettent en œuvre le concept, à des étapes pratiques et à des questions d'auto-évaluation.
-- Utilisez la légende de couverture en toute honnêteté : les sujets 📘 (connectivité hybride, planification de migration, Gemini Enterprise Agent Platform et les API d'IA de Google, Gemini Cloud Assist, hiérarchie de l'organisation) doivent être étudiés en dehors de la plateforme — les encadrés « Au-delà des modules » vous indiquent quoi étudier et où.
+- Utilisez la légende de couverture en toute honnêteté : les sujets 📘 (connectivité hybride, flux de travail ML Agent Platform, les API Google AI, Gemini Cloud Assist, hiérarchie des organisations) doivent être étudiés en dehors de la plateforme — les blocs « Au-delà des modules » vous indiquent quoi étudier et où.
 - **Well-Architected Framework (📘) :** le guide d'examen actuel cite la connaissance du Google Cloud Well-Architected Framework comme une exigence clé, et ses piliers — excellence opérationnelle, sécurité, fiabilité, optimisation des performances, optimisation des coûts et durabilité — traversent toutes les sections. Les modules illustrent des principes particuliers (voir 1.2 et 6.1), mais lisez le framework lui-même de bout en bout.
 - **Études de cas (📘) :** certaines questions d'examen font référence à une étude de cas décrivant une entreprise fictive, et le guide actuel en liste quatre : **Altostrat Media**, **Cymbal Retail**, **EHR Healthcare** et **KnightMotives Automotive**. Plusieurs de ces entreprises utilisent les solutions d'IA générative de Google Cloud ; attendez-vous donc à des exigences d'IA aux côtés des exigences d'infrastructure classiques. Les modules sont un excellent terrain de répétition : lisez les exigences d'une étude de cas, puis notez quelles variables du portail satisferaient chacune d'elles (par exemple, les exigences de chiffrement et d'audit d'EHR Healthcare correspondent à `enable_cmek`, `enable_audit_logging` et `enable_vpc_sc` ; une plateforme client conteneurisée et à mise à l'échelle automatique correspond à GKE Autopilot ou Cloud Run derrière un équilibreur de charge global avec Cloud Armor). Lorsqu'une exigence n'a *aucune* variable correspondante — Interconnect hybride, agents Gemini Enterprise Agent Platform, modèles Model Garden —, vous avez trouvé une lacune à combler. Lisez les documents officiels des études de cas ; ce guide ne les reproduit pas.
 - **Examen de renouvellement :** l'examen Professional Cloud Architect Renewal possède son propre guide en **quatre** sections — Conception et planification d'une architecture de solution cloud (Designing and planning a cloud solution architecture, ~30 %), Gestion et provisionnement d'une infrastructure de solution (Managing and provisioning a solution infrastructure, ~40 %), Conception pour la sécurité et la conformité (Designing for security and compliance, ~20 %) et Gestion de la mise en œuvre (Managing implementation, ~10 %) — et s'appuie sur l'une de deux études de cas (Cymbal Retail ou Altostrat Media). Ses objectifs forment en grande partie un sous-ensemble de ceux présentés ci-dessous : l'objectif 2.4 du renouvellement (surveillance, journalisation, profilage et alertes) est couvert par la [Section 6.2](PCA_Section_6_Exploration_Guide.md#62-familiarity-with-google-cloud-observability-solutions), et les points propres au renouvellement (Gemini in Security, Gemini Code Assist, « enablement and advocacy ») sont signalés dans les guides des sections 1, 3 et 5.
@@ -34,13 +35,13 @@ La certification Professional Cloud Architect valide votre capacité à concevoi
 *Modules :* Services_GCP, puis App_CloudRun.
 | Variable | Valeur |
 |---|---|
-| `create_postgres` | `true` (par défaut) |
+| `create_postgres` | `true` |
 | `postgres_database_availability_type` | `ZONAL` (par défaut) |
 | `create_network_filesystem` | `true` (par défaut — VM NFS/Redis e2-small) |
 | `min_instance_count` | `0` (par défaut, App_CloudRun) |
 | `max_instance_count` | `1` (par défaut, App_CloudRun) |
 
-*Coût supplémentaire estimé :* faible — l'instance Cloud SQL zonale `db-custom-1-3840` et la VM NFS e2-small dominent ; Cloud Run descend à zéro.
+*Coût incrémentiel estimé :* faible — l’instance Cloud SQL zonale `db-g1-small` et la machine virtuelle NFS e2-small dominent ; Cloud Run se réduit à zéro.
 
 ### Profil : Niveau de données résilient {#profile-resilient-data-tier}
 *Objectif :* faire passer le socle en haute disponibilité afin de comparer côte à côte Cloud SQL ZONAL et REGIONAL, Redis BASIC et STANDARD_HA, et NFS sur VM et Filestore géré.
@@ -88,6 +89,17 @@ La certification Professional Cloud Architect valide votre capacité à concevoi
 
 *Coût supplémentaire estimé :* modéré — les clés KMS, la règle de transfert de l'équilibreur de charge global et le stockage des journaux d'audit sont les principaux postes ; VPC-SC et Binary Authorization sont gratuits.
 
+## Labs optionnels {#optional-labs}
+
+Les profils ci-dessus constituent le parcours principal. Les labs ci-dessous proviennent d'autres modules RAD et couvrent des objectifs que les modules du socle ne traitent pas. Chacun s'adapte à un petit projet personnel ; déployez-les un par un et supprimez-les une fois terminés.
+
+| Lab | Objectifs | Ce qu'il ajoute | Prérequis |
+|---|---|---|---|
+| [Data Analyst Agent](https://docs.radmodules.dev/docs/modules/DataAnalyst_CloudRun) | 1.3, 2.5 | Une application qui appelle un modèle Gemini avec son compte de service et exécute du code généré dans un bac à sable | un projet où Vertex AI est autorisé |
+| [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) | 1.3, 2.5, 3.1 | Une application Gemini Enterprise avec un magasin de données, un agent sur Agent Runtime et un modèle Model Armor | votre propre projet, une connexion Google Workspace et un essai Gemini Enterprise |
+| [Migration Center](https://docs.radmodules.dev/docs/labs/Migration_Center) | 1.4 | Découverte de serveurs d'exemple et rapport de coût pour le déplacement | votre propre projet |
+| [Migrate to Containers on GKE](https://docs.radmodules.dev/docs/labs/Container_Migration) | 1.4 | Une VM Linux transformée en conteneur et exécutée sur GKE | votre propre projet ; un cluster GKE et une VM facturés pendant leur exécution |
+
 ## Section 1 : Conception et planification d'une architecture de solution cloud (Designing and planning a cloud solution architecture) (~25 % de l'examen) {#section-1-designing-and-planning-a-cloud-solution-architecture-25-of-the-exam}
 
 Le cœur de l'examen PCA : choisir des architectures qui satisfont les exigences métier et techniques. Les modules incarnent les compromis canoniques — calcul serverless ou orchestré, base de données zonale ou régionale, stockage de fichiers géré ou autogéré —, mais l'analyse métier, la planification de migration et la réflexion prospective se situent en dehors de tout module Terraform.
@@ -98,8 +110,8 @@ Le cœur de l'examen PCA : choisir des architectures qui satisfont les exigences
 | 1.2 Exigences techniques (HA, évolutivité, fiabilité, sauvegarde et restauration) | ✅ | `postgres_database_availability_type`, `redis_tier`, `create_postgres_read_replica`, HPA/PDB dans App_GKE | [Guide de la section 1](PCA_Section_1_Exploration_Guide.md#12-designing-a-cloud-solution-infrastructure-that-meets-technical-requirements) |
 | 1.2 Exigences techniques — Well-Architected Framework, Gemini Cloud Assist | 📘 | non mis en œuvre | [Guide de la section 1](PCA_Section_1_Exploration_Guide.md#12-designing-a-cloud-solution-infrastructure-that-meets-technical-requirements) |
 | 1.3 Conception du réseau, du stockage et du calcul | ✅ | VPC + Cloud NAT + accès aux services privés, Filestore ou NFS autogéré, App_CloudRun ou App_GKE | [Guide de la section 1](PCA_Section_1_Exploration_Guide.md#13-designing-network-storage-and-compute-resources) |
-| 1.3 Solutions d'IA et de ML de Google Cloud (Gemini, Agent Builder, Model Garden, AI Hypercomputer) | 📘 | le plus proche : le module d'application `DataAnalyst_CloudRun` appelle un modèle Gemini via Vertex AI (`agent_model`, `vertex_region`) | [Guide de la section 1](PCA_Section_1_Exploration_Guide.md#13-designing-network-storage-and-compute-resources) |
-| 1.4 Élaboration d'un plan de migration | 📘 | le plus proche : les jobs d'import de données `enable_backup_import` | [Guide de la section 1](PCA_Section_1_Exploration_Guide.md#14-creating-a-migration-plan) |
+| 1.3 Google Cloud AI and ML solutions (Gemini, Agent Builder, Model Garden, AI Hypercomputer) | 🟡 | labs optionnels : `DataAnalyst_CloudRun` (`agent_model`, `vertex_region`) et `Gemini_Enterprise` ; Model Garden et AI Hypercomputer 📘 | [Guide de la section 1](PCA_Section_1_Exploration_Guide.md#13-designing-network-storage-and-compute-resources) |
+| 1.4 Creating a migration plan | 🟡 | jobs d'importation de données `enable_backup_import` ; labs optionnels : `Migration_Center` et `Container_Migration` | [Guide de la section 1](PCA_Section_1_Exploration_Guide.md#14-creating-a-migration-plan) |
 | 1.5 Anticipation des améliorations futures de la solution | 📘 | le plus proche : architecture de modules en couches, modèle découverte ou création en ligne | [Guide de la section 1](PCA_Section_1_Exploration_Guide.md#15-envisioning-future-solution-improvements) |
 
 ## Section 2 : Gestion et provisionnement d'une infrastructure de solution cloud (Managing and provisioning a cloud solution infrastructure) (~17,5 % de l'examen) {#section-2-managing-and-provisioning-a-cloud-solution-infrastructure-175-of-the-exam}
@@ -112,7 +124,7 @@ Le provisionnement est le métier même des modules : un VPC en mode personnalis
 | 2.2 Configuration des systèmes de stockage individuels | ✅ | `storage_buckets`, `backup_schedule`, `create_filestore_nfs`, PITR Cloud SQL | [Guide de la section 2](PCA_Section_2_Exploration_Guide.md#22-configuring-individual-storage-systems) |
 | 2.3 Configuration des systèmes de calcul | ✅ | `gke_cluster_mode`, `gke_autoscaling_profile`, `container_resources`, `execution_environment` | [Guide de la section 2](PCA_Section_2_Exploration_Guide.md#23-configuring-compute-systems) |
 | 2.4 Exploitation de Gemini Enterprise Agent Platform pour des workflows de ML de bout en bout | 📘 | non mis en œuvre | [Guide de la section 2](PCA_Section_2_Exploration_Guide.md#24-leveraging-gemini-enterprise-agent-platform-for-end-to-end-ml-workflows) |
-| 2.5 Configuration de solutions ou d'API prédéfinies avec Agent Platform | 📘 | le plus proche : `secret_environment_variables` pour les clés d'API ; appels Gemini sans clé dans `DataAnalyst_CloudRun` | [Guide de la section 2](PCA_Section_2_Exploration_Guide.md#25-configuring-prebuilt-solutions-or-apis-with-agent-platform) |
+| 2.5 Configuring prebuilt solutions or APIs with Agent Platform | 🟡 | `secret_environment_variables` pour les clés d'API ; labs optionnels : appels Gemini sans clé dans `DataAnalyst_CloudRun`, agents et connecteurs dans `Gemini_Enterprise` ; API Google AI 📘 | [Guide de la section 2](PCA_Section_2_Exploration_Guide.md#25-configuring-prebuilt-solutions-or-apis-with-agent-platform) |
 
 ## Section 3 : Conception pour la sécurité et la conformité (Designing for security and compliance) (~17,5 % de l'examen) {#section-3-designing-for-security-and-compliance-175-of-the-exam}
 
@@ -123,7 +135,7 @@ Le profil Sécurité et livraison active l'essentiel de ce que cette section év
 | 3.1 Sécurité — IAM, secrets, chiffrement, chaîne d'approvisionnement, périmètres | ✅ | `enable_cmek`, `enable_binary_authorization`, `enable_vpc_sc`, `enable_iap`, les couches secrets et IAM de la plateforme | [Guide de la section 3](PCA_Section_3_Exploration_Guide.md#31-designing-for-security) |
 | 3.1 Sécurité — hiérarchie des ressources, règles d'administration, stratégies de pare-feu hiérarchiques, Chrome Enterprise Premium | 📘 | non mis en œuvre | [Guide de la section 3](PCA_Section_3_Exploration_Guide.md#31-designing-for-security) |
 | 3.1 Sécurité — Workload Identity Federation (CI sans clé) | ✅ | `enable_workload_identity_federation`, `wif_provider_type` (Services_GCP) | [Guide de la section 3](PCA_Section_3_Exploration_Guide.md#31-designing-for-security) |
-| 3.1 Sécurité — sécurisation de l'IA (Model Armor, Sensitive Data Protection, déploiement sécurisé de modèles) | 📘 | non mis en œuvre | [Guide de la section 3](PCA_Section_3_Exploration_Guide.md#31-designing-for-security) |
+| 3.1 Security — securing AI (Model Armor, Sensitive Data Protection, secure model deployment) | 🟡 | lab optionnel : le modèle Model Armor dans `Gemini_Enterprise` ; Sensitive Data Protection 📘 | [Guide de la section 3](PCA_Section_3_Exploration_Guide.md#31-designing-for-security) |
 | 3.2 Conformité — auditabilité, contrôles de type ITAR/HIPAA | 🟡 | `enable_audit_logging`, `enable_security_command_center`, `vpc_sc_dry_run` | [Guide de la section 3](PCA_Section_3_Exploration_Guide.md#32-designing-for-compliance) |
 
 ## Section 4 : Analyse et optimisation des processus techniques et métier (Analyzing and optimizing technical and business processes) (~15 % de l'examen) {#section-4-analyzing-and-optimizing-technical-and-business-processes-15-of-the-exam}
@@ -160,4 +172,4 @@ Les opérations du « jour 2 » : chaque déploiement est livré avec un tableau
 
 ---
 
-*Des modules d'encapsulation d'applications (Django, WordPress et d'autres) existent sur la plateforme, mais ils sortent du cadre de ces guides — tout ce qui figure ici est démontré avec les quatre seuls modules de fondation. La seule exception est `DataAnalyst_CloudRun`, cité comme l'exemple le plus proche d'une charge de travail appelant un modèle Gemini via Vertex AI pour les objectifs d'IA de l'examen.*
+*Les modules de wrapper d'application (Django, WordPress et autres) existent sur la plateforme, mais sortent du cadre de ces guides. Le parcours principal utilise uniquement les quatre modules socles ; les seuls autres modules cités sont ceux de la section [Labs optionnels](#optional-labs).*

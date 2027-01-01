@@ -3,11 +3,11 @@ title: "Préparation à la section 3 du PDE : Ingénierie de la fiabilité des s
 description: "Préparez la section 3 de l'examen PDE — application des pratiques d'ingénierie de la fiabilité des sites (SRE) — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PDE_Section_3_Exploration_Guide.md @ 12d6f1a9 sha256:f62f0a2bea95 -->
+<!-- translated-from: docs/certification/PDE_Section_3_Exploration_Guide.md @ ab01ef0f sha256:079df909fe5f -->
 
 # Guide de préparation à la certification PDE : Section 3 — Appliquer les pratiques d'ingénierie de la fiabilité des sites (~18 % de l'examen) {#pde-certification-preparation-guide-section-3--applying-site-reliability-engineering-practices-18-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section3.png" alt="Guide de préparation à la certification PDE : Section 3 — Appliquer les pratiques d'ingénierie de la fiabilité des sites (~18 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section3.png" alt="PDE Certification Preparation Guide: Section 3 — Applying site reliability engineering practices (~18% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud DevOps Engineer](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -21,7 +21,7 @@ Ce guide couvre la section 3 de l'examen à l'aide des modules socles RAD. La *t
 
 **Pourquoi l'examen s'y intéresse** — C'est le cœur du SRE : les SLI mesurent le comportement, les SLO fixent des objectifs internes, les SLA sont des engagements externes (toujours moins stricts que le SLO), et le budget d'erreur (1 − SLO) est la monnaie objective qui arbitre entre la livraison de fonctionnalités et le renforcement de la fiabilité. L'examen teste la couche *décisionnelle* : ce qui se passe lorsque le budget est épuisé, quel taux de consommation doit déclencher une alerte d'astreinte, et qui est responsable de la politique de budget d'erreur.
 
-**Comment RAD le met en œuvre** — Pas sous forme de SLO : aucun objet SLO ou service Cloud Monitoring n'existe dans les modules. La capacité la plus proche est la matière première des SLI et les alertes à seuil : la couche de surveillance crée des alertes fixes d'utilisation du CPU et de la mémoire à 0,9 (90 %) par plateforme, la variable `alert_policies` vous permet d'alerter sur n'importe quelle métrique (par ex. `run.googleapis.com/request_count` ou `request_latencies`), et les tableaux de bord générés automatiquement représentent le nombre de requêtes et la latence p95 — exactement les signaux que vous choisiriez comme SLI de disponibilité et de latence.
+**Comment RAD l’implémente** — Ne s’implémente pas sous forme de SLO dans les modules socles : ils ne créent aucun objet de service ou SLO Cloud Monitoring. La capacité la plus proche se compose des données brutes de SLI et des alertes de seuil : la couche de surveillance crée des alertes fixes d’utilisation du processeur et de la mémoire à 0,9 (90 %) par plateforme, la variable `alert_policies` vous permet de configurer une alerte sur n’importe quelle métrique (par exemple, `run.googleapis.com/request_count` ou `request_latencies`), et les tableaux de bord générés automatiquement affichent le nombre de requêtes et la latence p95, soit les signaux exacts que vous choisiriez comme SLI de disponibilité et de latence. Le guide d’examen mentionne Cloud Run et Cloud Monitoring, aux côtés de Cloud Service Mesh, comme des emplacements où définir des budgets d’erreur ; l’exercice ci-dessous le fait pour un service Cloud Run.
 
 **À vous de jouer**
 1. Avec un service Cloud Run déployé et recevant un peu de trafic, créez manuellement un véritable SLO sur le service du module : **Console > Monitoring > Services > Define service**, choisissez le service Cloud Run, puis **Create SLO** → type de SLI **Availability** (fondé sur les requêtes) → objectif **99,9 %** sur 30 jours glissants.
@@ -36,6 +36,8 @@ gcloud alpha monitoring policies list \
 
 4. Générez du trafic (par ex. `for i in $(seq 1 200); do curl -s -o /dev/null <service-url>; done`) et observez la jauge du budget d'erreur évoluer sur la page du SLO.
 5. Vous savez que cela a fonctionné lorsque la page du SLO affiche le pourcentage de conformité, le budget d'erreur restant et les graphiques de taux de consommation pour le service déployé par le module.
+
+**Lab optionnel** — [Bank of Anthos on GKE](https://docs.radmodules.dev/docs/labs/Bank_GKE) crée un service surveillé et un SLO d’utilisation du processeur pour chaque microservice. Ouvrez **Monitoring > Services** et consultez le SLI, le budget d’erreur restant et le taux de consommation de deux services. Demandez-vous ensuite si l’utilisation du processeur constitue un bon SLI pour un utilisateur : un SLO de disponibilité ou de latence en dit plus sur ce que voient les clients, alors ajoutez-en un à `frontend`.
 
 **Testez-vous**
 <details>
@@ -116,7 +118,7 @@ R : Au VPA (ou à l'augmentation manuelle de la mémoire dans `container_resourc
 R : Il limite le rayon d'impact dans les deux sens : coûts incontrôlés lors d'un pic de trafic ou d'une tempête de nouvelles tentatives, et protection contre la surcharge des dépendances en aval à capacité fixe (le `max_connections` de Cloud SQL vaut 200 par défaut dans `Services_GCP`), qu'un scaling illimité de Cloud Run épuiserait.
 </details>
 
-**Au-delà des modules** — Le réglage de la concurrence de Cloud Run (requêtes par instance) n'est pas exposé sous forme de variable de module ; étudiez la façon dont la concurrence interagit avec l'allocation du CPU et le nombre d'instances (`gcloud run services update --concurrency=...` dans un projet de test). Étudiez aussi les concepts d'autoscaling au niveau du cluster GKE (provisionnement automatique des nœuds), même si Autopilot les masque. La liste du point 3.2 cite également l'autoscaling des groupes d'instances gérés (le serveur NFS de `Services_GCP` s'exécute dans un MIG régional, mais de taille fixe et sans autoscaler), les réservations Compute Engine, Dynamic Workload Scheduler pour obtenir des accélérateurs rares, la demande d'augmentation de quotas en amont d'un lancement, ainsi que les étapes de planification et de retrait du cycle de vie d'un service, dont aucun n'est configuré par les modules.
+**Au-delà des modules** — Le réglage de la concurrence de Cloud Run (requêtes par instance) n’est pas exposé en tant que variable de module ; étudiez comment la concurrence interagit avec l’allocation de processeur et le nombre d’instances (`gcloud run services update --concurrency=...` dans un projet bac à sable). Étudiez également les concepts de mise à l’échelle au niveau du cluster GKE (provisionnement automatique de nœuds) même si Autopilot les abstrait. La liste 3.2 mentionne également la mise à l’échelle des groupes d’instances gérés (le serveur NFS de `Services_GCP` s’exécute dans un MIG régional, mais à taille fixe sans autoscaler), les réservoirs Compute Engine, Dynamic Workload Scheduler pour obtenir des accélérateurs rares, la demande d’augmentations de quota en amont d’un lancement, ainsi que les étapes de planification et de mise hors service du cycle de vie d’un service, dont aucun n’est configuré par les modules. Le guide d’examen ajoute également des **boucles de rétroaction pour l’amélioration continue** : transformez les actions post-mortem, les revues de budget d’erreur, les tickets de support et les recommandations Active Assist en éléments de backlog avec un responsable, puis vérifiez lors de la prochaine revue que la modification a fait bouger le SLI visé.
 
 **⚠️ Piège d'examen** — Les cibles en pourcentage du HPA sont relatives à la *demande* (request), pas à la limite. Un pod avec une faible demande de CPU atteint presque immédiatement « 70 % d'utilisation » ; des demandes incorrectes donnent l'impression que le HPA est défaillant.
 
@@ -130,6 +132,7 @@ R : Il limite le rayon d'impact dans les deux sens : coûts incontrôlés lors d
 
 **Comment RAD le met en œuvre**
 
+- **Drainage et redirection du trafic** : `traffic_split` déplace les requêtes hors d’une révision défectueuse, et sur GKE, la sonde de disponibilité (readiness) retire un Pod non sain du Service tandis que les autres continuent de desservir le trafic.
 - **Retour arrière instantané de révision (Cloud Run)** : chaque révision conservée (`max_revisions_to_retain`, par défaut `7`) est une cible de retour arrière ; redirigez `traffic_split` (ou utilisez le gestionnaire de trafic de la console) — quelques secondes, aucun build.
 - **Retour arrière de pipeline (Cloud Deploy)** : chaque cible conserve l'historique de ses releases ; `gcloud deploy targets rollback` redéploie les condensés figés de la release précédente.
 - **Retour arrière de charge de travail (GKE)** : `kubectl rollout undo` revient au ReplicaSet précédent ; le chemin CI/CD direct (`kubectl set image`) préserve l'historique des déploiements.

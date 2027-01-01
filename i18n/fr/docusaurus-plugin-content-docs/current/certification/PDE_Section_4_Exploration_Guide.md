@@ -3,15 +3,15 @@ title: "Préparation à la section 4 du PDE : observabilité et résolution des 
 description: "Préparez la section 4 de l'examen PDE — mise en œuvre de pratiques d'observabilité et résolution des problèmes — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PDE_Section_4_Exploration_Guide.md @ 12d6f1a9 sha256:aa49d307b067 -->
+<!-- translated-from: docs/certification/PDE_Section_4_Exploration_Guide.md @ ab01ef0f sha256:510ea685a4db -->
 
-# PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~25% of the exam) {#pde-certification-preparation-guide-section-4--implementing-observability-practices-and-troubleshooting-issues-25-of-the-exam}
+# Guide de préparation à la certification PDE : Section 4 — Implémentation de pratiques d'observabilité et résolution des problèmes (~22 % de l'examen) {#pde-certification-preparation-guide-section-4--implementing-observability-practices-and-troubleshooting-issues-22-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section4.png" alt="PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~25% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section4.png" alt="PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~22% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud DevOps Engineer](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
-Ce guide couvre la section 4 de l'examen — à égalité avec la section 2 comme le domaine le plus important — en utilisant les modules socles de RAD. La surface d'observabilité est construite à partir de la couche de surveillance (canaux de notification + stratégies d'alerte), de tableaux de bord générés automatiquement par plateforme, de la journalisation d'audit Data Access dans chaque module, et de la configuration de journalisation et de surveillance du cluster GKE. Déployez le profil **Observability baseline** depuis la [carte des labs](PDE_Certification_Guide.md) ; les parties GKE nécessitent également le profil **GKE release engineer**.
+Ce guide couvre la section 4 de l'examen — le deuxième domaine le plus important, après la section 2 — en utilisant les modules socles RAD. La surface d'observabilité est construite à partir de la couche de surveillance (canaux de notification + règles d'alerte), de tableaux de bord générés automatiquement par plateforme, de l'audit logging des accès aux données (Data Access) dans chaque module, et de la configuration de journalisation/surveillance du cluster GKE. Déployez le profil **Observability baseline** depuis la [carte des labs](PDE_Certification_Guide.md) ; les parties GKE nécessitent également le profil **GKE release engineer**.
 
 Une note de cadrage préalable : les moteurs d'application créent un véritable test de disponibilité synthétique à partir de `uptime_check_config` (par défaut `{ enabled = false, path = "/" }` — vous devez y souscrire) — et ce **uniquement lorsque l'endpoint est publiquement accessible**. Cloud Run sonde la première entrée `application_domains`, sinon l'hôte LB nip.io, sinon l'URL run.app lorsque `ingress_settings = "all"` ; GKE sonde le domaine personnalisé via la passerelle (Gateway) (HTTPS:443) ou l'IP d'entrée du service LoadBalancer via HTTP sur `service_port`. Les déploiements purement internes ne bénéficient d'aucun test, et la sortie `uptime_check_names` renvoie le nom du test créé (vide s'il est omis).
 
@@ -71,13 +71,15 @@ R : Les métriques de plateforme sont automatiques, mais les métriques applicat
 R : L'utilisation du CPU (`compute.googleapis.com/instance/cpu/utilization`) est mesurée par l'hyperviseur ; l'utilisation de la mémoire invitée n'est pas visible depuis l'extérieur du système d'exploitation, elle nécessite donc l'agent Ops installé dans l'invité, qui remonte `agent.googleapis.com/memory/percent_used`. Une distinction classique à l'examen entre métriques de l'hyperviseur et métriques de l'agent.
 </details>
 
-**Au-delà des modules** — Les moniteurs synthétiques scriptés (des tests synthétiques fondés sur Cloud Functions qui sondent un parcours en plusieurs étapes, au-delà des simples tests de disponibilité), les tests de disponibilité privés sur des points de terminaison internes, les métriques basées sur les journaux et autres métriques personnalisées, les journaux de flux VPC, l'OpenTelemetry Collector et l'agent Ops comme voies de collecte (y compris pour les charges de travail hybrides et multicloud), la télémétrie de Cloud Service Mesh et Cloud Profiler (profilage continu du CPU et du tas) ne sont pas abordés par les modules. Il en va de même de l'*optimisation* des journaux : aucun filtre d'exclusion, échantillonnage ni contrôle des coûts n'est configuré (voir 4.2). Dans un projet de test : `gcloud monitoring uptime create` sur un point de terminaison privé et `gcloud logging metrics create` sont rapides à essayer et fréquemment évalués. Le traçage est traité au point 4.4.
+**Au-delà des modules** — Les moniteurs synthétiques scriptés (synthétiques basés sur Cloud Functions qui sondent un workflow en plusieurs étapes, au-delà des simples tests de disponibilité), les tests de disponibilité privés ciblant des points de terminaison internes, les métriques basées sur les logs et autres métriques personnalisées, les logs de flux VPC (VPC Flow Logs), l'OpenTelemetry Collector et l'agent Ops (Ops Agent) comme chemins de collecte (y compris pour les charges de travail hybrides et multicloud), la télémétrie Cloud Service Mesh et Cloud Profiler (profilage continu du processeur et de la mémoire heap) ne sont pas touchés par les modules. Il en va de même pour l'*optimisation* des logs : aucun filtre d'exclusion, d'échantillonnage ou de contrôle des coûts n'est configuré (voir 4.2). Dans un projet vierge : `gcloud monitoring uptime create` vers un point de terminaison privé et `gcloud logging metrics create` sont rapides à tester et fréquemment examinés. Le tracing est abordé dans la section [4.2](#capturing-and-analyzing-distributed-traces).
+
+La **télémétrie des agents** est une nouveauté de l'examen de novembre 2026 : émission de métriques et de logs à partir de services *et d'agents* (Gemini Enterprise Agent Platform, Agent Development Kit, Antigravity). L'ADK utilise OpenTelemetry, de sorte qu'une exécution d'agent devient une trace dont les spans (`invoke_agent`, `call_llm`, `execute_tool`) indiquent quel modèle ou quel appel d'outil a pris du temps. Un agent déployé sur Agent Runtime avec `adk deploy agent_engine --otel_to_cloud` les envoie à Cloud Trace. Les prompts et les réponses sont exclus des spans sauf si vous configurez `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS`, ce qui importe car ils peuvent contenir des données personnelles. Les modules socles ne déployant aucun agent, entraînez-vous sur ce point dans un projet vierge.
 
 **⚠️ Piège d'examen** — « La surveillance est activée » recouvre de nombreuses couches : une variable qui *accepte* une configuration de surveillance n'est pas en soi la preuve que le signal est collecté (des versions antérieures de la plateforme acceptaient `uptime_check_config` sans créer aucun test ; vérifiez dans la console — aujourd'hui, elle en provisionne un, mais uniquement pour les points de terminaison publics). À l'examen, associez chaque signal à son producteur : agent, plateforme, configuration de collecte ou configuration d'audit.
 
 ---
 
-## 4.2 Gérer et analyser les journaux (Managing and analyzing logs) {#42-managing-and-analyzing-logs}
+## 4.2 Gérer et analyser les journaux et les traces (Managing and analyzing logs and traces) {#42-managing-and-analyzing-logs-and-traces}
 
 > ⏱ ~45 min · 💰 faible (ingestion des journaux ; les récepteurs sont facturés à la destination) · ⚙️ Prérequis : n'importe quelle application déployée ; `enable_audit_logging = true` pour les requêtes d'audit
 
@@ -127,6 +129,37 @@ R : Les supprimer avant l'ingestion : corriger la journalisation de l'applicatio
 **Au-delà des modules** — Les récepteurs de journaux (récepteurs de projet, de dossier et récepteurs agrégés d'organisation), les buckets de journaux avec conservation personnalisée et Log Analytics (SQL sur les journaux), les filtres d'exclusion, Sensitive Data Protection pour les PII et les PHI, ainsi que l'explication et la synthèse des journaux par Gemini Cloud Assist dans Logs Explorer. Aucun n'est configuré par les modules RAD.
 
 **⚠️ Piège d'examen** — Les filtres d'exclusion empêchent le *stockage* des journaux dans un bucket, ce qui réduit le coût d'ingestion ; ils n'empêchent pas le routage des journaux par d'autres récepteurs, et les entrées exclues ne peuvent pas être récupérées ultérieurement. Vérifiez qu'aucun récepteur ni aucune exigence d'audit ne dépend de ces journaux avant de les exclure.
+
+### Capturer et analyser des traces distribuées (Capturing and analyzing distributed traces) {#capturing-and-analyzing-distributed-traces}
+
+> ⏱ ~45 min (étude plus un exercice dans un projet de test) · 💰 faible · ⚙️ Prérequis : un projet de test pour l'exercice de traçage
+
+**Pourquoi l'examen s'y intéresse** — Lorsqu'une requête traverse plusieurs services, les journaux et les métriques montrent *qu'elle* a été lente, mais pas *où*. L'examen teste l'instrumentation avec OpenTelemetry, la lecture d'une cascade de trace (une trace est un arbre de spans, chacun doté d'un début, d'une durée et d'attributs), l'identification du span qui concentre la latence, la corrélation d'une trace avec ses entrées de journal via l'ID de trace, et le recours à Gemini Cloud Assist pour analyser une trace.
+
+**Comment RAD le met en œuvre** — Non implémenté : aucun module n'instrumente une application pour le traçage ni ne configure Cloud Trace. Deux faits connexes sont utiles. Cloud Run ajoute un contexte de trace aux requêtes entrantes (l'en-tête `traceparent`, et l'ancien `X-Cloud-Trace-Context`) et écrit des journaux de requêtes qui portent l'ID de trace ; une application instrumentée déployée via RAD n'a donc besoin d'aucune modification d'infrastructure pour envoyer des traces. Et Cloud Service Mesh, facultatif dans `Services_GCP` (`configure_cloud_service_mesh`, disponible uniquement dans un projet que vous apportez vous-même), est l'option de plateforme qui ajoute une télémétrie de service à service sans code applicatif.
+
+**À vous de jouer**
+1. Dans un projet de test, déployez un petit service instrumenté avec le SDK OpenTelemetry et l'exportateur de traces Google Cloud (ou l'OpenTelemetry Collector), et envoyez-lui quelques requêtes.
+2. Ouvrez **Console > Trace > Trace explorer**, sélectionnez une requête lente et lisez la cascade : identifiez le span racine et le span enfant qui représente l'essentiel de sa durée.
+3. Depuis la trace, ouvrez les journaux associés. Pour que cela fonctionne, l'application doit écrire des journaux structurés incluant `logging.googleapis.com/trace` (et `logging.googleapis.com/spanId`) avec l'ID de trace courant.
+4. Vous savez que cela a fonctionné lorsque vous pouvez nommer le span le plus lent d'une requête et passer de celui-ci aux entrées de journal écrites pendant ce span.
+
+**Testez-vous**
+<details>
+<summary>Q1 : Des traces apparaissent dans Cloud Trace, mais le lien « View logs » d'un span ne trouve rien, alors que l'application journalise chaque requête. Pourquoi ?</summary>
+
+R : Les entrées de journal ne sont pas corrélées à la trace. L'application doit écrire l'ID de trace (et idéalement l'ID de span) dans ses entrées de journal structurées, dans le champ `logging.googleapis.com/trace`, sous la forme `projects/PROJECT_ID/traces/TRACE_ID`. Sans cela, journaux et traces forment deux ensembles de données sans lien.
+</details>
+
+<details>
+<summary>Q2 : Une requête de paiement prend 3 secondes. La trace montre un span de 2,8 secondes pour un appel à la base de données, exécuté après un span de 50 ms pour le service de tarification. Par où commencez-vous ?</summary>
+
+R : Par le span de la base de données : il concentre l'essentiel de la latence sur le chemin critique. Vérifiez s'il s'agit d'une seule requête lente ou de nombreux appels séquentiels (de nombreux spans courts côte à côte suggèrent un schéma N+1), puis utilisez les outils d'analyse des requêtes propres à la base de données pour l'expliquer.
+</details>
+
+**Au-delà des modules** — Les concepts d'OpenTelemetry (traces, spans, propagation du contexte, échantillonnage), l'explorateur Cloud Trace et sa carte de chaleur de latence, les taux d'échantillonnage des traces et leur coût, et l'analyse de traces par Gemini Cloud Assist. Tous relèvent de l'étude et d'exercices dans un projet de test.
+
+**⚠️ Piège d'examen** — Le contexte de trace doit être *propagé* à chaque appel sortant. Si un service de la chaîne abandonne l'en-tête `traceparent`, la trace se fragmente en traces distinctes et plus courtes, et la cascade donne l'impression que le travail en aval n'a jamais eu lieu.
 
 ---
 
@@ -188,46 +221,13 @@ R : Il s'agit d'une condition d'*absence* de métrique sur `compute.googleapis.c
 
 **Alertes de maîtrise des coûts** — `create_billing_budget` (par défaut `false`) dans `Services_GCP` crée un budget Cloud Billing de `budget_amount` (par défaut `100`, dans la devise du compte de facturation) qui envoie un e-mail à `budget_alert_emails` et `support_users` aux fractions `budget_alert_thresholds` (par défaut `[0.5, 0.9, 1.0]`). Il est omis lorsque l'identité qui déploie ne peut pas lire le compte de facturation du projet. Une alerte de budget notifie ; elle n'arrête pas les dépenses.
 
-**Au-delà des modules** — Les alertes fondées sur les SLO (taux de consommation), les conditions d'alerte par correspondance de journaux, les règles à conditions multiples avec combinateurs AND/OR, les canaux de notification webhook, PagerDuty et Slack, et les outils de gestion d'incidents comme Rootly qui reçoivent les alertes par leur intermédiaire (seul `email` est créé ici), les requêtes d'alerte MQL/PromQL, les widgets de tableau de bord en PromQL, le partage de tableaux de bord et les playbooks associés (documentation des alertes), ainsi que les usages de `Compare to past` dans les tableaux de bord. Chacun représente un exercice de 10 minutes dans la console, en plus du lab déployé. Essayez aussi Gemini Cloud Assist sur un graphique d'un tableau de bord du module pour lui faire interpréter le comportement d'une métrique.
+**Au-delà des modules** — Les alertes basées sur les SLO (taux de consommation / burn-rate), les conditions d'alerte par correspondance de logs, les règles à conditions multiples avec des combinateurs ET/OU, les canaux de notification webhook, PagerDuty et Slack, ainsi que les outils ne disposant pas de leur propre type de canal, comme Discord, qui reçoivent des alertes via un webhook et généralement un petit adaptateur qui reformate la charge utile (seul `email` est créé ici), les requêtes d'alerte MQL/PromQL, les widgets de tableau de bord PromQL, le partage de tableaux de bord et les playbooks liés (documentation des alertes), et les workflows de `Compare to past` de tableau de bord. Chacun de ces éléments représente un exercice de 10 minutes dans la console en plus du lab déployé. Essayez également Gemini Cloud Assist sur un graphique de tableau de bord de module pour lui faire interpréter le comportement d'une métrique.
 
 **⚠️ Piège d'examen** — La nouvelle notification (toutes les 1800s ici) gère les rappels pour un incident *encore ouvert* ; elle ne réévalue pas et ne redéclenche pas la condition. Confondre nouvelle notification et nouvelle alerte conduit à de mauvaises réponses sur le réglage du bruit des alertes.
 
 ---
 
-## 4.4 Capturer et analyser des traces distribuées (Capturing and analyzing distributed traces) {#44-capturing-and-analyzing-distributed-traces}
-
-> ⏱ ~45 min (étude plus un exercice dans un projet de test) · 💰 faible · ⚙️ Prérequis : un projet de test pour l'exercice de traçage
-
-**Pourquoi l'examen s'y intéresse** — Lorsqu'une requête traverse plusieurs services, les journaux et les métriques montrent *qu'elle* a été lente, mais pas *où*. L'examen teste l'instrumentation avec OpenTelemetry, la lecture d'une cascade de trace (une trace est un arbre de spans, chacun doté d'un début, d'une durée et d'attributs), l'identification du span qui concentre la latence, la corrélation d'une trace avec ses entrées de journal via l'ID de trace, et le recours à Gemini Cloud Assist pour analyser une trace.
-
-**Comment RAD le met en œuvre** — Non implémenté : aucun module n'instrumente une application pour le traçage ni ne configure Cloud Trace. Deux faits connexes sont utiles. Cloud Run ajoute un contexte de trace aux requêtes entrantes (l'en-tête `traceparent`, et l'ancien `X-Cloud-Trace-Context`) et écrit des journaux de requêtes qui portent l'ID de trace ; une application instrumentée déployée via RAD n'a donc besoin d'aucune modification d'infrastructure pour envoyer des traces. Et Cloud Service Mesh, facultatif dans `Services_GCP` (`configure_cloud_service_mesh`, disponible uniquement dans un projet que vous apportez vous-même), est l'option de plateforme qui ajoute une télémétrie de service à service sans code applicatif.
-
-**À vous de jouer**
-1. Dans un projet de test, déployez un petit service instrumenté avec le SDK OpenTelemetry et l'exportateur de traces Google Cloud (ou l'OpenTelemetry Collector), et envoyez-lui quelques requêtes.
-2. Ouvrez **Console > Trace > Trace explorer**, sélectionnez une requête lente et lisez la cascade : identifiez le span racine et le span enfant qui représente l'essentiel de sa durée.
-3. Depuis la trace, ouvrez les journaux associés. Pour que cela fonctionne, l'application doit écrire des journaux structurés incluant `logging.googleapis.com/trace` (et `logging.googleapis.com/spanId`) avec l'ID de trace courant.
-4. Vous savez que cela a fonctionné lorsque vous pouvez nommer le span le plus lent d'une requête et passer de celui-ci aux entrées de journal écrites pendant ce span.
-
-**Testez-vous**
-<details>
-<summary>Q1 : Des traces apparaissent dans Cloud Trace, mais le lien « View logs » d'un span ne trouve rien, alors que l'application journalise chaque requête. Pourquoi ?</summary>
-
-R : Les entrées de journal ne sont pas corrélées à la trace. L'application doit écrire l'ID de trace (et idéalement l'ID de span) dans ses entrées de journal structurées, dans le champ `logging.googleapis.com/trace`, sous la forme `projects/PROJECT_ID/traces/TRACE_ID`. Sans cela, journaux et traces forment deux ensembles de données sans lien.
-</details>
-
-<details>
-<summary>Q2 : Une requête de paiement prend 3 secondes. La trace montre un span de 2,8 secondes pour un appel à la base de données, exécuté après un span de 50 ms pour le service de tarification. Par où commencez-vous ?</summary>
-
-R : Par le span de la base de données : il concentre l'essentiel de la latence sur le chemin critique. Vérifiez s'il s'agit d'une seule requête lente ou de nombreux appels séquentiels (de nombreux spans courts côte à côte suggèrent un schéma N+1), puis utilisez les outils d'analyse des requêtes propres à la base de données pour l'expliquer.
-</details>
-
-**Au-delà des modules** — Les concepts d'OpenTelemetry (traces, spans, propagation du contexte, échantillonnage), l'explorateur Cloud Trace et sa carte de chaleur de latence, les taux d'échantillonnage des traces et leur coût, et l'analyse de traces par Gemini Cloud Assist. Tous relèvent de l'étude et d'exercices dans un projet de test.
-
-**⚠️ Piège d'examen** — Le contexte de trace doit être *propagé* à chaque appel sortant. Si un service de la chaîne abandonne l'en-tête `traceparent`, la trace se fragmente en traces distinctes et plus courtes, et la cascade donne l'impression que le travail en aval n'a jamais eu lieu.
-
----
-
-## 4.5 Résoudre les problèmes (Troubleshooting issues) {#45-troubleshooting-issues}
+## 4.4 Résoudre les problèmes (Troubleshooting issues) {#44-troubleshooting-issues}
 
 > ⏱ ~75 min · 💰 aucun coût supplémentaire · ⚙️ Prérequis : n'importe quelle application déployée ; profil GKE pour les chemins Kubernetes
 
@@ -281,6 +281,6 @@ R : `kubectl logs <pod> --previous` (la sortie du conteneur *qui a planté* — 
 R : L'absence de journaux à l'heure prévue signifie que le job ne s'est jamais exécuté — vérifiez la couche de déclenchement, pas l'application : l'état et l'indicateur `suspend` du CronJob ainsi que ses événements sur GKE (`kubectl get cronjob -n <ns>`), ou l'historique d'exécution du job Cloud Run. Consultez ensuite les journaux d'audit pour savoir qui l'a modifié.
 </details>
 
-**Au-delà des modules** — Error Reporting (regroupement automatique des exceptions), Log Analytics (SQL sur les journaux), les vues de journaux corrélées aux traces (voir 4.4) et `gcloud builds log <id> --stream` pour déboguer un build en direct. Pour les autres types de problèmes : les déploiements Cloud Deploy en échec (`gcloud deploy rollouts describe`), les erreurs de quota sur la page Quotas, les refus IAM dans les journaux d'audit et Policy Troubleshooter, l'accessibilité réseau avec Connectivity Tests, la télémétrie manquante (vérifiez l'agent, la configuration de collecte ou le filtre d'exclusion avant l'application), et la latence avec les traces et Cloud Profiler. Le guide de l'examen cite aussi Gemini Cloud Assist pour l'investigation assistée par IA des journaux, des métriques et des traces. Entraînez-vous sérieusement au langage de requête de Logs Explorer — `resource.type`, `severity>=`, `jsonPayload.field=` et les bornes d'horodatage apparaissent mot pour mot dans les réponses de l'examen.
+**Au-delà des modules** — Error Reporting (regroupement automatique des exceptions), Log Analytics (SQL sur les logs), les vues de logs corrélées aux traces (voir 4.2), et `gcloud builds log <id> --stream` pour le débogage de build en direct. Pour les autres types de problèmes : échecs de déploiement Cloud Deploy (`gcloud deploy rollouts describe`), erreurs de quota dans la page Quotas, refus IAM dans les logs d'audit et Policy Troubleshooter, test de la connectivité réseau avec Connectivity Tests, télémétrie manquante (vérifiez l'agent, la configuration de scraping ou le filtre d'exclusion avant l'application), et latence avec les traces et Cloud Profiler. Le guide d'examen mentionne également Gemini Cloud Assist pour l'investigation assistée par IA des logs, des métriques et des traces. Pratiquez sérieusement le langage de requêtes de l'explorateur de logs (Logs Explorer) — `resource.type`, `severity>=`, `jsonPayload.field=` et les limites de temps (timestamp bounds) apparaissent mot pour mot dans les réponses de l'examen.
 
 **⚠️ Piège d'examen** — `kubectl logs` sans `--previous` affiche l'instance *actuelle* du conteneur. Dans une boucle de plantage, l'instance actuelle n'a souvent que quelques secondes et est vide ; les éléments de preuve se trouvent dans les journaux de l'instance précédente.

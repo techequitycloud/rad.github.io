@@ -3,11 +3,11 @@ title: "Préparation PCDE - Section 1 : Conception de solutions de bases de donn
 description: "Préparez-vous à la section 1 de l'examen PCDE (Conception de solutions de bases de données évolutives) grâce aux labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCDE_Section_1_Exploration_Guide.md @ 2ea88681 sha256:3bfaa1a2b574 -->
+<!-- translated-from: docs/certification/PCDE_Section_1_Exploration_Guide.md @ ab01ef0f sha256:a05c066a81ab -->
 
 # Guide de préparation à la certification PCDE : Section 1 — Concevoir des solutions de bases de données cloud innovantes, évolutives et hautement disponibles (~32 % de l'examen) {#pcde-certification-preparation-guide-section-1--design-innovative-scalable-and-highly-available-cloud-database-solutions-32-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcde_section1.png" alt="Guide de préparation à la certification PCDE : Section 1 — Concevoir des solutions de bases de données cloud innovantes, évolutives et hautement disponibles (~32 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcde_section1.png" alt="PCDE Certification Preparation Guide: Section 1 — Design innovative, scalable, and highly available cloud database solutions (~32% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Database Engineer](https://cloud.google.com/learn/certification/cloud-database-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -25,7 +25,7 @@ Ce guide couvre la section 1 de l'examen Professional Cloud Database Engineer (P
 
 | Variable | Valeur par défaut | Ce qu'elle dimensionne |
 |---|---|---|
-| `postgres_tier` / `mysql_tier` | `db-custom-1-3840` | Machine Cloud SQL : `db-custom-<vCPUs>-<RAM MiB>` — la valeur par défaut est de 1 vCPU / 3,75 Go |
+| `postgres_tier` / `mysql_tier` | `db-g1-small` / `db-custom-1-3840` | Machine Cloud SQL : un palier à cœur partagé, ou `db-custom-<vCPUs>-<RAM MiB>`. Les profils définissent `postgres_tier` sur `db-custom-1-3840` (1 vCPU / 3,75 Go) |
 | `postgres_database_flags` | `[{ name = "max_connections", value = "200" }]` | Capacité de connexion, ajustable par charge de travail |
 | `alloydb_cpu_count` | `2` (validé : 2, 4, 8, 16, 32, 64) | Taille des nœuds principaux *et* du pool de lecture AlloyDB (projet personnel uniquement) |
 | `redis_memory_size_gb` | `1` (validé de 1 à 300) | Capacité de l'ensemble de travail Memorystore |
@@ -188,7 +188,7 @@ A : Le proxy ajoute un protocole TLS vérifié par IAM et basé sur des certific
 
 | Moteur | Bascule (valeur par défaut) | Ce qu'il faut étudier à son sujet |
 |---|---|---|
-| Cloud SQL PostgreSQL 17 | `create_postgres` (`true`) | Moteur relationnel géré par défaut ; structuré / transactionnel |
+| Cloud SQL PostgreSQL 17 | `create_postgres` (`false`) | Valeur par défaut pour les bases relationnelles gérées ; structuré / transactionnel |
 | Cloud SQL MySQL 8.4 | `create_mysql` (`false`) | Choix du moteur guidé par la compatibilité applicative (ex. applications de type WordPress) |
 | AlloyDB pour PostgreSQL (projet personnel uniquement) | `enable_alloydb` (`false`) | Compatible PostgreSQL, conçu pour les charges mixtes OLTP/analytiques et l'IA — il fournit un moteur orienté colonnes et prend en charge pgvector avec ScaNN ; pool de lecture via `enable_alloydb_read_pool` |
 | Firestore Enterprise | `create_firestore` (`false`) | NoSQL de type document / semi-structuré ; la plateforme crée une base de données Firestore Native nommée en édition Enterprise, puis active l'accès aux données compatible MongoDB via l'API REST — compatibilité du protocole réseau MongoDB pour les applications documentaires migrées en lift-and-shift |

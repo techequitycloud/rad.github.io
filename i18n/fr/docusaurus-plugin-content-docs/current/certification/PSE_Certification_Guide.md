@@ -2,7 +2,8 @@
 title: "Carte des labs de la certification Professional Cloud Security Engineer (PSE)"
 description: "Associez chaque domaine de l'examen Professional Cloud Security Engineer (PSE) à des labs de déploiement RAD pratiques sur Google Cloud — un parcours d'étude concret, aligné sur l'examen."
 ---
-<!-- translated-from: docs/certification/PSE_Certification_Guide.md @ d8297b62 sha256:3a294d1c6589 -->
+
+<!-- translated-from: docs/certification/PSE_Certification_Guide.md @ ab01ef0f sha256:e86bda9c1613 -->
 
 # Carte des labs de la certification Professional Cloud Security Engineer (PSE) {#professional-cloud-security-engineer-pse-certification-lab-map}
 
@@ -33,7 +34,7 @@ La certification PSE valide votre capacité à concevoir et à mettre en œuvre 
 *Modules :* `Services_GCP`. Les deux paramètres SCC ne sont proposés que dans un projet que vous apportez ; dans un projet géré par RAD, déployez le reste du profil sans eux.
 | Variable | Valeur |
 |---|---|
-| `create_postgres` | `true` (par défaut) |
+| `create_postgres` | `true` |
 | `enable_cmek` | `true` |
 | `cmek_key_rotation_period` | `7776000s` (par défaut, 90 jours) |
 | `enable_audit_logging` | `true` |
@@ -82,6 +83,14 @@ La certification PSE valide votre capacité à concevoir et à mettre en œuvre 
 | `organization_id` (App_CloudRun / App_GKE uniquement) | à définir uniquement si le projet est imbriqué dans un dossier |
 *Coût supplémentaire estimé :* aucun — VPC-SC, les niveaux d'accès et Access Context Manager sont gratuits.
 
+## Labs optionnels {#optional-labs}
+
+Les profils ci-dessus constituent le parcours principal. Les labs ci-dessous proviennent d'autres modules RAD et couvrent des objectifs que les modules du socle ne traitent pas. Chacun s'adapte à un petit projet personnel ; déployez-les un par un et supprimez-les une fois terminés.
+
+| Lab | Objectifs | Ce qu'il ajoute | Prérequis |
+|---|---|---|---|
+| [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) | 3.3 | Un modèle Model Armor qui filtre les prompts et les réponses, ainsi qu'un agent disposant de sa propre IAM | votre propre projet, une connexion Google Workspace et un essai Gemini Enterprise |
+
 ## Section 1 : Configuration de l'accès (Configuring access) (~25 % de l'examen) {#section-1-configuring-access-25-of-the-exam}
 
 L'identité et l'autorisation constituent le domaine où les modules sont les plus solides côté « identité des charges de travail » (comptes de service dédiés, Workload Identity, IAM par ressource) et les plus faibles côté « identité humaine » (Cloud Identity, SSO, règles d'administration), que vous devez étudier séparément.
@@ -112,7 +121,7 @@ Secret Manager avec rotation automatisée à double version et CMEK avec récup�
 |---|---|---|---|
 | 3.1 Protection des données sensibles et prévention de la perte de données (Protecting sensitive data and preventing data loss) | 🟡 | pipeline de rotation Secret Manager, `enable_auto_password_rotation` ; OS Login + Shielded VM sur le modèle d'instance du serveur NFS ; Sensitive Data Protection est 📘 | [Guide de la section 3](PSE_Section_3_Exploration_Guide.md#31-protecting-sensitive-data-and-preventing-data-loss) |
 | 3.2 Gestion du chiffrement au repos, en transit et en cours d'utilisation (Managing encryption at rest, in transit, and in use) | ✅ | `enable_cmek`, TLS au niveau de l'équilibreur de charge, règles de cycle de vie Cloud Storage (`backup_retention_days`, `storage_buckets`) ; EKM/HSM/importation de clés/Confidential Computing sont 📘 | [Guide de la section 3](PSE_Section_3_Exploration_Guide.md#32-managing-encryption-at-rest-in-transit-and-in-use) |
-| 3.3 Sécurisation des charges de travail d'IA (Securing AI workloads) | 📘 | aucun contrôle propre à l'IA dans les modules ; les applications d'IA auto-hébergées (par ex. `Ollama_GKE`, `LiteLLM_CloudRun`) héritent des contrôles génériques | [Guide de la section 3](PSE_Section_3_Exploration_Guide.md#33-securing-ai-workloads) |
+| 3.3 Sécurisation des charges de travail d'IA | 🟡 | lab optionnel : le modèle Model Armor dans `Gemini_Enterprise` ; les modules du socle ne comportent aucun contrôle spécifique à l'IA, et les applications d'IA auto-hébergées (par ex. `Ollama_GKE`, `LiteLLM_CloudRun`) héritent des contrôles génériques | [Guide de la section 3](PSE_Section_3_Exploration_Guide.md#33-securing-ai-workloads) |
 
 ## Section 4 : Gestion des opérations (Managing operations) (~19 % de l'examen) {#section-4-managing-operations-19-of-the-exam}
 

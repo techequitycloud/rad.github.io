@@ -3,7 +3,7 @@ title: "Préparation à la section 1 du PCD : conception d'applications cloud-na
 description: "Préparez-vous à la section 1 de l'examen PCD (conception d'applications cloud-native scalables) avec des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCD_Section_1_Exploration_Guide.md @ 2ea88681 sha256:dab5eea0e296 -->
+<!-- translated-from: docs/certification/PCD_Section_1_Exploration_Guide.md @ ab01ef0f sha256:2f811c4235ed -->
 
 # Guide de préparation à la certification PCD : Section 1 — Conception d'applications cloud-native hautement scalables, sécurisées et fiables (~32 % de l'examen) {#pcd-certification-preparation-guide-section-1--designing-highly-scalable-secure-and-reliable-cloud-native-applications-32-of-the-exam}
 
@@ -75,7 +75,7 @@ A : Définissez `min_instance_count >= 1` pour conserver une instance chaude (ce
 <details>
 <summary>Q2 : Vous devez déployer une modification risquée auprès de 5 % des utilisateurs avec un retour arrière immédiat (rollback). Comment procédez-vous sur Cloud Run sans équilibreur de charge ?</summary>
 
-A : Déployez la modification sous forme de nouvelle révision et utilisez la répartition du trafic basée sur les révisions (`traffic_split` / `gcloud run services update-traffic`) pour y acheminer 5 % du trafic, éventuellement avec une adresse `tag` pour obtenir une URL de test directe. Le retour arrière consiste à acheminer 100 % du trafic vers la révision précédente — aucun nouveau build ni redéploiement n'est nécessaire, car les révisions sont immutables.
+R : Déployez la modification en tant que nouvelle révision et utilisez la répartition du trafic basée sur les révisions (`traffic_split` / `gcloud run services update-traffic`) pour y acheminer 5 %, éventuellement avec un `tag` pour obtenir une URL de test directe. Le retour arrière (rollback) consiste à acheminer 100 % du trafic vers la révision précédente — aucun build ni redéploiement n'est nécessaire, car les révisions sont immuables. La même répartition peut servir à un test A/B, mais l'objectif diffère : un déploiement canari (canary) cherche à savoir si la nouvelle version est sûre, un test A/B cherche à déterminer quelle version offre de meilleures performances. Cloud Run attribue les requêtes par pourcentage. Par conséquent, activez l'affinité de session (session affinity) ou effectuez le routage par en-tête ou cookie au niveau d'un équilibreur de charge lorsqu'un utilisateur doit continuer à voir la même variante.
 </details>
 
 <details>
@@ -159,7 +159,7 @@ La validation qui exigeait auparavant un domaine à cet endroit a été **suppri
 La contrainte qui *existe* s'exerce dans l'autre sens : **`enable_cdn = true` requiert `enable_cloud_armor = true`** (précondition 26). Cloud CDN se rattache à l'équilibreur de charge HTTPS mondial que provisionne Cloud Armor ; sans celui-ci, il n'y a aucun backend auquel rattacher le CDN.
 </details>
 
-**Au-delà des modules** — Étudiez Identity Platform (authentification des utilisateurs finaux / CIAM — les modules se contentent d'implémenter l'IAP pour les identités Google), les flux de jetons OAuth 2.0/OIDC, la validation des jetons JWT, la différence entre les jetons d'accès et les jetons d'ID, le proxy d'authentification AlloyDB (les modules ne connectent Cloud SQL qu'au moyen d'un proxy d'authentification), les politiques de rétention des buckets Cloud Storage et le verrouillage de la rétention, les URL signées par rapport à IAM pour l'accès aux objets, ainsi que Web Security Scanner. Les contrôles de services VPC (VPC Service Controls) sont présents dans les modules (`enable_vpc_sc`, en mode simulation (dry-run) par défaut, avec des contournements gracieux des sondes de permissions), mais les questions portant sur la conception de périmètres vont plus loin — lisez la documentation sur les règles d'entrée (ingress) et de sortie (egress) de VPC-SC.
+**Au-delà des modules** — Étudiez Identity Platform (authentification des utilisateurs finaux / CIAM — les modules ne gèrent que l'IAP pour les identités Google), les flux de tokens OAuth 2.0/OIDC, la validation des JWT et la différence entre les jetons d'accès (access tokens) et les jetons d'identité (ID tokens), Workload Identity Federation (du code exécuté en dehors de Google Cloud échange son propre token OIDC ou SAML contre des identifiants de courte durée, de sorte qu'aucune clé de compte de service n'est stockée), l'AlloyDB Auth Proxy (les modules connectent uniquement Cloud SQL via un proxy d'authentification), les politiques de conservation des buckets Cloud Storage et le verrouillage de conservation (retention lock), les URL signées par rapport à IAM pour l'accès aux objets, ainsi que Web Security Scanner. Les contrôles de service VPC (VPC Service Controls) existent dans les modules (`enable_vpc_sc`, en mode simulation (dry-run) par défaut, avec des exclusions de sondes de permissions gracieuses), mais les questions de conception de périmètre vont plus loin — lisez la documentation sur les règles d'entrée/sortie (ingress/egress) de VPC-SC.
 
 **⚠️ Piège d'examen** — `secret_rotation_period` seul ne fait pivoter absolument rien. Il programme uniquement une *notification* Pub/Sub. Quelque chose doit consommer cette notification et écrire une nouvelle version — dans RAD, il s'agit de `enable_auto_password_rotation` ; à l'examen, il s'agit d'« une fonction/un job de rotation que vous implémentez ».
 
@@ -167,7 +167,7 @@ La contrainte qui *existe* s'exerce dans l'autre sens : **`enable_cdn = true` re
 
 ## 1.3 Stockage et accès aux données {#13-storing-and-accessing-data}
 
-> ⏱ ~60 min · 💰 modéré — Cloud SQL `db-custom-1-3840` représente le coût de base dominant ; REGIONAL double approximativement ce coût ; Filestore `BASIC_HDD` 1 Tio est un coût non négligeable · ⚙️ Nécessite : Serverless baseline (Postgres est activé par défaut)
+> ⏱ ~60 min · 💰 modéré — Cloud SQL `db-g1-small` constitue le coût de base dominant ; REGIONAL le double approximativement ; Filestore `BASIC_HDD` 1 TiB est significatif · ⚙️ Requiert : Base serverless (définit `create_postgres = true`)
 
 **Pourquoi l'examen s'y intéresse** — Les questions de sélection de stockage vous fournissent des exigences relatives à la structure des données (data shape), à la cohérence et à l'échelle, et attendent le produit adéquat : OLTP relationnel → Cloud SQL/AlloyDB, documents avec synchronisation mobile → Firestore, colonnes larges / séries temporelles à l'échelle du pétaoctet → Bigtable, relationnel mondial → Spanner, objets binaires (blobs) → Cloud Storage, stockage éphémère rapide → Memorystore. Le PCD y ajoute l'angle développeur : comment le code se *connecte* à chacun d'eux (abordé en 4.1), et quelle cohérence il observe.
 
@@ -175,7 +175,7 @@ La contrainte qui *existe* s'exerce dans l'autre sens : **`enable_cdn = true` re
 
 | Variable (Services_GCP) | Valeur par défaut | Ce que vous obtenez |
 |---|---|---|
-| `create_postgres` | `true` | Cloud SQL Postgres (`postgres_database_version` par défaut `POSTGRES_17`), IP privée uniquement, SSL `ENCRYPTED_ONLY`, PITR avec conservation des journaux pendant 7 jours, 7 sauvegardes quotidiennes |
+| `create_postgres` | `false` (les profils définissent `true`) | Cloud SQL Postgres (`postgres_database_version` par défaut `POSTGRES_17`), IP privée uniquement, SSL `ENCRYPTED_ONLY`, PITR avec 7 jours de rétention des journaux, 7 sauvegardes quotidiennes |
 | `postgres_database_availability_type` | `ZONAL` | définissez `REGIONAL` pour obtenir un réplica de haute disponibilité (HA) avec basculement automatique |
 | `create_postgres_read_replica` | `false` | réplica(s) de lecture (`postgres_read_replica_count` par défaut `1`) pour la mise à l'échelle des lectures |
 | `create_mysql` | `false` | MySQL (`MYSQL_8_4`), récupération basée sur les journaux binaires (binlog, pas de configuration PITR) |

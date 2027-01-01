@@ -2,7 +2,8 @@
 title: "Carte des labs de la certification Professional Cloud Database Engineer (PCDE)"
 description: "Associez chaque domaine de l'examen Professional Cloud Database Engineer (PCDE) à des labs pratiques de déploiement RAD sur Google Cloud : un parcours de révision concret, aligné sur l'examen."
 ---
-<!-- translated-from: docs/certification/PCDE_Certification_Guide.md @ d8297b62 sha256:f8f47c667d3e -->
+
+<!-- translated-from: docs/certification/PCDE_Certification_Guide.md @ ab01ef0f sha256:eaa79271f59a -->
 
 # Carte des labs de la certification Professional Cloud Database Engineer (PCDE) {#professional-cloud-database-engineer-pcde-certification-lab-map}
 
@@ -37,9 +38,9 @@ La certification Professional Cloud Database Engineer valide votre capacité à 
 
 | Variable | Valeur |
 |---|---|
-| `create_postgres` | `true` (par défaut) |
+| `create_postgres` | `true` |
 | `postgres_database_availability_type` | `ZONAL` (par défaut) |
-| `postgres_tier` | `db-custom-1-3840` (par défaut) |
+| `postgres_tier` | `db-custom-1-3840` |
 | `database_type` (App_CloudRun) | `POSTGRES` (par défaut) |
 | `enable_cloudsql_volume` (App_CloudRun) | `true` (par défaut) |
 
@@ -52,7 +53,7 @@ La certification Professional Cloud Database Engineer valide votre capacité à 
 | Variable | Valeur |
 |---|---|
 | `availability_regions` | `["us-central1", "us-east1"]` |
-| `subnet_cidr_range` | un CIDR par région, par ex. `["10.0.0.0/24", "10.0.1.0/24"]` |
+| `subnet_cidr_range` | un bloc CIDR par région, par ex. `["10.0.0.0/22", "10.0.4.0/22"]` |
 | `postgres_database_availability_type` | `REGIONAL` |
 | `create_postgres_read_replica` | `true` |
 | `postgres_read_replica_count` | `1` |
@@ -69,7 +70,7 @@ La certification Professional Cloud Database Engineer valide votre capacité à 
 
 | Variable | Valeur |
 |---|---|
-| `create_postgres` | `true` (par défaut) |
+| `create_postgres` | `true` |
 | `create_mysql` | `true` |
 | `create_redis` | `true` |
 | `redis_tier` | `STANDARD_HA` |

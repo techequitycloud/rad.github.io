@@ -3,11 +3,11 @@ title: "Préparation PCD Section 4 : Intégration des services Google Cloud"
 description: "Préparez-vous à la section 4 de l'examen PCD — intégration d'applications avec les services Google Cloud — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCD_Section_4_Exploration_Guide.md @ 2ea88681 sha256:58f86432039a -->
+<!-- translated-from: docs/certification/PCD_Section_4_Exploration_Guide.md @ ab01ef0f sha256:24d6a10766aa -->
 
 # Guide de préparation à la certification PCD : Section 4 — Intégration d'applications avec les services Google Cloud (~21 % de l'examen) {#pcd-certification-preparation-guide-section-4--integrating-applications-with-google-cloud-services-21-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section4.png" alt="Guide de préparation à la certification PCD : Section 4 — Intégration d'applications avec les services Google Cloud (~21 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcd_section4.png" alt="PCD Certification Preparation Guide: Section 4 — Integrating applications with Google Cloud services (~21% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Developer](https://cloud.google.com/learn/certification/cloud-developer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -198,6 +198,8 @@ A : L'un des trois volets de Workload Identity : le pool de charges de travail d
 
 4. Forcez une erreur (par exemple, en pointant temporairement `health_check_config.path` vers un chemin inexistant) et observez les redémarrages de vivacité dans **Cloud Run > service > Logs** ainsi que les graphiques de CPU/mémoire sur le tableau de bord créé par le module.
 5. Vous savez que cela a fonctionné lorsque la règle d'alerte apparaît avec votre canal de messagerie attaché, et que le test de disponibilité créé par le module s'affiche en vert depuis plusieurs régions dans **Monitoring > Uptime checks**.
+
+**Lab optionnel** — Dans [Bank of Anthos on GKE](https://docs.radmodules.dev/docs/labs/Bank_GKE), connectez-vous et effectuez un virement, puis ouvrez **Trace** et recherchez la requête. Suivez-la depuis `frontend` jusqu'aux services sous-jacents et nommez le span le plus lent.
 
 **Vérifiez vos connaissances**
 <details>
