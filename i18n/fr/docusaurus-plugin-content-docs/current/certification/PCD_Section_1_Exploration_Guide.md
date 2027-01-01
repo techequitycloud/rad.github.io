@@ -76,6 +76,7 @@ A : Définissez `min_instance_count >= 1` pour conserver une instance chaude (ce
 <summary>Q2 : Vous devez déployer une modification risquée auprès de 5 % des utilisateurs avec un retour arrière immédiat (rollback). Comment procédez-vous sur Cloud Run sans équilibreur de charge ?</summary>
 
 R : Déployez la modification en tant que nouvelle révision et utilisez la répartition du trafic basée sur les révisions (`traffic_split` / `gcloud run services update-traffic`) pour y acheminer 5 %, éventuellement avec un `tag` pour obtenir une URL de test directe. Le retour arrière (rollback) consiste à acheminer 100 % du trafic vers la révision précédente — aucun build ni redéploiement n'est nécessaire, car les révisions sont immuables. La même répartition peut servir à un test A/B, mais l'objectif diffère : un déploiement canari (canary) cherche à savoir si la nouvelle version est sûre, un test A/B cherche à déterminer quelle version offre de meilleures performances. Cloud Run attribue les requêtes par pourcentage. Par conséquent, activez l'affinité de session (session affinity) ou effectuez le routage par en-tête ou cookie au niveau d'un équilibreur de charge lorsqu'un utilisateur doit continuer à voir la même variante.
+</details>
 
 <details>
 <summary>Q3 : Dans quel cas choisiriez-vous App_GKE plutôt qu'App_CloudRun pour le même conteneur ?</summary>

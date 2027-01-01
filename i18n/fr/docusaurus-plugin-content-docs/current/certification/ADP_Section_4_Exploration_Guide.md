@@ -1,5 +1,5 @@
 ---
-title: "ADP Section 4 Prep: Data Management"
+title: "Préparation à la section 4 de l'ADP : gestion des données"
 description: "Préparez la section 4 de l'examen Associate Data Practitioner (ADP) sur l'accès, le cycle de vie, la reprise et le chiffrement, avec des labs RAD pratiques sur Google Cloud."
 ---
 

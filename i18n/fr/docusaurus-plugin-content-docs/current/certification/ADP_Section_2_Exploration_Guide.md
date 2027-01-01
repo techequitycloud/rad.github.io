@@ -1,5 +1,5 @@
 ---
-title: "ADP Section 2 Prep: Data Analysis and Presentation"
+title: "Préparation à la section 2 de l'ADP : analyse et présentation des données"
 description: "Préparez la section 2 de l'examen Associate Data Practitioner (ADP), consacrée à l'analyse, aux tableaux de bord et à BigQuery ML, grâce aux labs pratiques RAD sur Google Cloud."
 ---
 
@@ -23,7 +23,7 @@ Ce guide couvre la section 2 de l'examen Associate Data Practitioner (ADP). L'an
 
 **Essayez par vous-même**
 
-1. Find the best month for each channel:
+1. Trouvez le meilleur mois pour chaque canal :
 
 ```bash
 q "SELECT channel, DATE_TRUNC(order_date, MONTH) AS month, ROUND(SUM(revenue), 2) AS total

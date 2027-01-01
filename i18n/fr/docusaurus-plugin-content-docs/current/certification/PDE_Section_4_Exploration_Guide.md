@@ -79,7 +79,7 @@ La **télémétrie des agents** est une nouveauté de l'examen de novembre 2026 
 
 ---
 
-## 4.2 Managing and analyzing logs and traces {#42-managing-and-analyzing-logs-and-traces}
+## 4.2 Gérer et analyser les journaux et les traces (Managing and analyzing logs and traces) {#42-managing-and-analyzing-logs-and-traces}
 
 > ⏱ ~45 min · 💰 faible (ingestion des journaux ; les récepteurs sont facturés à la destination) · ⚙️ Prérequis : n'importe quelle application déployée ; `enable_audit_logging = true` pour les requêtes d'audit
 
@@ -130,7 +130,7 @@ R : Les supprimer avant l'ingestion : corriger la journalisation de l'applicatio
 
 **⚠️ Piège d'examen** — Les filtres d'exclusion empêchent le *stockage* des journaux dans un bucket, ce qui réduit le coût d'ingestion ; ils n'empêchent pas le routage des journaux par d'autres récepteurs, et les entrées exclues ne peuvent pas être récupérées ultérieurement. Vérifiez qu'aucun récepteur ni aucune exigence d'audit ne dépend de ces journaux avant de les exclure.
 
-### Capturing and analyzing distributed traces {#capturing-and-analyzing-distributed-traces}
+### Capturer et analyser des traces distribuées (Capturing and analyzing distributed traces) {#capturing-and-analyzing-distributed-traces}
 
 > ⏱ ~45 min (étude plus un exercice dans un projet de test) · 💰 faible · ⚙️ Prérequis : un projet de test pour l'exercice de traçage
 
@@ -227,7 +227,7 @@ R : Il s'agit d'une condition d'*absence* de métrique sur `compute.googleapis.c
 
 ---
 
-## 4.4 Troubleshooting issues {#44-troubleshooting-issues}
+## 4.4 Résoudre les problèmes (Troubleshooting issues) {#44-troubleshooting-issues}
 
 > ⏱ ~75 min · 💰 aucun coût supplémentaire · ⚙️ Prérequis : n'importe quelle application déployée ; profil GKE pour les chemins Kubernetes
 

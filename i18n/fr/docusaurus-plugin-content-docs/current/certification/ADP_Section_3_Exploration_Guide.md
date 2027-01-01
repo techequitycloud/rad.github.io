@@ -1,6 +1,6 @@
 ---
-title: "ADP Section 3 Prep: Data Pipeline Orchestration"
-description: "Prepare for the Associate Data Practitioner (ADP) exam Section 3, scheduling and monitoring data pipelines, with hands-on RAD labs on Google Cloud."
+title: "Préparation à la section 3 de l'ADP : orchestration de pipelines de données"
+description: "Préparez la section 3 de l'examen Associate Data Practitioner (ADP), planification et surveillance des pipelines de données, avec des labs RAD pratiques sur Google Cloud."
 ---
 
 <!-- translated-from: docs/certification/ADP_Section_3_Exploration_Guide.md @ ab01ef0f sha256:986f98f8ff29 -->
@@ -13,7 +13,7 @@ Ce guide couvre la section 3 de l'examen Associate Data Practitioner (ADP). Le p
 
 ---
 
-## 3.1 Design and implement simple data pipelines {#31-design-and-implement-simple-data-pipelines}
+## 3.1 Concevoir et mettre en œuvre des pipelines de données simples {#31-design-and-implement-simple-data-pipelines}
 
 > ⏱ ~40 min · 💰 très faible · ⚙️ Prérequis : profil Data pipeline
 
@@ -55,7 +55,7 @@ A : Pour pouvoir reconstruire les données. Si une règle de nettoyage est erron
 
 ---
 
-## 3.2 Schedule, automate, and monitor basic data processing tasks {#32-schedule-automate-and-monitor-basic-data-processing-tasks}
+## 3.2 Planifier, automatiser et surveiller les tâches de traitement de données de base {#32-schedule-automate-and-monitor-basic-data-processing-tasks}
 
 > ⏱ ~50 min · 💰 très faible ; quelques minutes d'un worker pour Dataflow · ⚙️ Requiert : Profil de pipeline de données, avec `enable_dataflow = true` pour l'étape 4
 

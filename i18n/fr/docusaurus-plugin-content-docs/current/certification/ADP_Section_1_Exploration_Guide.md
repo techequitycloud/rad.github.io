@@ -1,6 +1,6 @@
 ---
-title: "ADP Section 1 Prep: Data Preparation and Ingestion"
-description: "Prepare for the Associate Data Practitioner (ADP) exam Section 1, data preparation and ingestion, with hands-on RAD labs on Google Cloud."
+title: "Préparation à la section 1 de l'ADP : préparation et ingestion des données"
+description: "Préparez la section 1 de l'examen Associate Data Practitioner (ADP), préparation et ingestion des données, avec des labs RAD pratiques sur Google Cloud."
 ---
 
 <!-- translated-from: docs/certification/ADP_Section_1_Exploration_Guide.md @ ab01ef0f sha256:fbcef9e558f2 -->
@@ -13,7 +13,7 @@ Ce guide couvre la section 1 de l'examen Associate Data Practitioner (ADP), la p
 
 ---
 
-## 1.1 Prepare and process data {#11-prepare-and-process-data}
+## 1.1 Préparer et traiter les données {#11-prepare-and-process-data}
 
 > ⏱ ~45 min · 💰 très faible · ⚙️ Nécessite : le profil Data pipeline
 
@@ -23,9 +23,9 @@ Ce guide couvre la section 1 de l'examen Associate Data Practitioner (ADP), la p
 
 | Étape | Ce qu'elle fait | Pourquoi |
 |---|---|---|
-| Load | `LOAD DATA` copie les fichiers dans `cymbal_raw_<id>` avec toutes les colonnes des clients et des commandes au format texte | Une seule valeur erronée ne peut pas bloquer le chargement |
-| Check | Compte les lignes qui enfreignent chaque règle et ajoute le résultat à `data_quality` | Vous pouvez voir l'évolution de la qualité d'une exécution à l'autre |
-| Clean | `SAFE_CAST` convertit les types, `QUALIFY ROW_NUMBER()` conserve une seule ligne par clé et `WHERE` supprime les lignes inutilisables | Le résultat est `cymbal_curated_<id>` |
+| Charger | `LOAD DATA` copie les fichiers dans `cymbal_raw_<id>` avec toutes les colonnes des clients et des commandes au format texte | Une seule valeur erronée ne peut pas bloquer le chargement |
+| Vérifier | Compte les lignes qui enfreignent chaque règle et ajoute le résultat à `data_quality` | Vous pouvez voir l'évolution de la qualité d'une exécution à l'autre |
+| Nettoyer | `SAFE_CAST` convertit les types, `QUALIFY ROW_NUMBER()` conserve une seule ligne par clé et `WHERE` supprime les lignes inutilisables | Le résultat est `cymbal_curated_<id>` |
 
 Chaque règle de `data_quality` possède une dimension, telle que l'exhaustivité, l'unicité ou la validité. Les fichiers d'exemple contiennent volontairement environ 2 % de lignes erronées.
 

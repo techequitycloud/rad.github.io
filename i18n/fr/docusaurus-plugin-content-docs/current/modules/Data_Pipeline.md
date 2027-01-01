@@ -1,11 +1,11 @@
 ---
-title: "Data Pipeline on BigQuery"
+title: "Pipeline de données sur BigQuery"
 description: "Référence de configuration pour le module RAD Data Pipeline sur Google Cloud : jeux de données BigQuery, requête planifiée, streaming Pub/Sub, BigQuery ML, variables et sorties."
 ---
 
 <!-- translated-from: docs/modules/Data_Pipeline.md @ ab01ef0f sha256:88e6a019bde0 -->
 
-# Data Pipeline on BigQuery {#data-pipeline-on-bigquery}
+# Pipeline de données sur BigQuery {#data-pipeline-on-bigquery}
 
 Ce module déploie un petit pipeline de données complet pour le revendeur fictif **Cymbal Coffee** : des fichiers et des événements en direct arrivent, BigQuery les nettoie et les modélise, et un modèle de machine learning prédit quels clients achèteront à nouveau. Il est conçu pour l'apprentissage de l'ingénierie des données sur Google Cloud et pour la préparation à l'examen Associate Data Practitioner.
 
@@ -21,15 +21,15 @@ Les noms de ressources comportent le suffixe de déploiement `<id>`, par exemple
 
 | Capacité | Service Google Cloud | Notes |
 |---|---|---|
-| Landing files | Cloud Storage | `landing/` stocke les fichiers CSV et JSON d'exemple ; ils sont déplacés vers Nearline après 30 jours |
-| Warehouse | BigQuery | Trois jeux de données : `raw` (tels qu'ils sont arrivés), `curated` (typés et nettoyés), `analytics` (vues, caractéristiques (features), modèle, prédictions) |
-| Batch pipeline | BigQuery scheduled query | Un script SQL : chargement, vérification, nettoyage, modélisation, entraînement. S'exécute une fois lors du déploiement, puis toutes les 24 heures |
-| Data quality | BigQuery | Chaque exécution ajoute le nombre de lignes en échec pour chaque règle à `curated.data_quality` |
-| Streaming | Pub/Sub BigQuery subscription | Les événements vont du topic à la table partitionnée `raw.order_events` sans aucun serveur |
-| Rejected events | Pub/Sub dead-letter topic | Conserve pendant 7 jours les événements qui ne correspondent pas à la table |
+| Fichiers d'arrivée | Cloud Storage | `landing/` stocke les fichiers CSV et JSON d'exemple ; ils sont déplacés vers Nearline après 30 jours |
+| Entrepôt de données | BigQuery | Trois jeux de données : `raw` (tels qu'ils sont arrivés), `curated` (typés et nettoyés), `analytics` (vues, caractéristiques (features), modèle, prédictions) |
+| Pipeline par lots | Requête planifiée BigQuery | Un script SQL : chargement, vérification, nettoyage, modélisation, entraînement. S'exécute une fois lors du déploiement, puis toutes les 24 heures |
+| Qualité des données | BigQuery | Chaque exécution ajoute le nombre de lignes en échec pour chaque règle à `curated.data_quality` |
+| Streaming | Abonnement BigQuery de Pub/Sub | Les événements vont du topic à la table partitionnée `raw.order_events` sans aucun serveur |
+| Événements rejetés | Topic de lettres mortes Pub/Sub | Conserve pendant 7 jours les événements qui ne correspondent pas à la table |
 | Machine learning | BigQuery ML | Modèle de régression logistique `repeat_customer_model` |
-| Access control | IAM and BigQuery dataset access | Un compte de service pour le pipeline ; les analystes peuvent uniquement lire `analytics` |
-| Batch Dataflow (optional) | Dataflow | `enable_dataflow = true` ajoute l'API, un réseau privé et une identité de worker pour un exercice |
+| Contrôle d'accès | IAM et accès aux jeux de données BigQuery | Un compte de service pour le pipeline ; les analystes peuvent uniquement lire `analytics` |
+| Dataflow par lots (optionnel) | Dataflow | `enable_dataflow = true` ajoute l'API, un réseau privé et une identité de worker pour un exercice |
 
 **À savoir au préalable :**
 
@@ -50,7 +50,7 @@ export ID="<deployment_id>"
 export BUCKET="<data_bucket>"
 ```
 
-### A. Cloud Storage — landing files {#a-cloud-storage--landing-files}
+### A. Cloud Storage — fichiers d'arrivée {#a-cloud-storage--landing-files}
 
 - **Console :** Cloud Storage → Buckets → la sortie `data_bucket`.
 - **CLI :**
@@ -61,7 +61,7 @@ export BUCKET="<data_bucket>"
 
 Tout fichier CSV que vous ajoutez à `landing/orders/` ou `landing/customers/` est pris en compte lors de la prochaine exécution.
 
-### B. BigQuery — the three datasets {#b-bigquery--the-three-datasets}
+### B. BigQuery — les trois jeux de données {#b-bigquery--the-three-datasets}
 
 - **Console :** BigQuery → Studio → développez le projet.
 - **CLI :**
@@ -72,13 +72,13 @@ Tout fichier CSV que vous ajoutez à `landing/orders/` ou `landing/customers/` e
      FROM cymbal_curated_$ID.data_quality ORDER BY run_ts DESC LIMIT 5"
   ```
 
-| Dataset | Main objects |
+| Jeu de données | Objets principaux |
 |---|---|
 | `cymbal_raw_<id>` | `customers`, `orders`, `products`, `order_events` |
-| `cymbal_curated_<id>` | `customers`, `orders` (partitioned by `order_date`, clustered by `channel` and `product_id`), `data_quality` |
-| `cymbal_analytics_<id>` | `daily_sales` and `live_order_events` (views), `customer_features`, `repeat_customer_model`, `repeat_customer_predictions` |
+| `cymbal_curated_<id>` | `customers`, `orders` (partitionnée par `order_date`, clusterisée par `channel` et `product_id`), `data_quality` |
+| `cymbal_analytics_<id>` | `daily_sales` et `live_order_events` (vues), `customer_features`, `repeat_customer_model`, `repeat_customer_predictions` |
 
-### C. Scheduled query {#c-scheduled-query}
+### C. Requête planifiée {#c-scheduled-query}
 
 - **Console :** BigQuery → Scheduled queries → `data-pipeline-<id>`. Ouvrez **Run history** pour consulter chaque exécution et ses messages.
 - **CLI :**
@@ -122,7 +122,7 @@ bq query --project_id="$PROJECT" --location="$LOCATION" --use_legacy_sql=false \
 
 ## 4. Variables de configuration {#4-configuration-variables}
 
-### Group 1 — Main {#group-1--main}
+### Groupe 1 — Principal {#group-1--main}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -130,7 +130,7 @@ bq query --project_id="$PROJECT" --location="$LOCATION" --use_legacy_sql=false \
 | `region` | `us-central1` | Région pour le réseau Dataflow optionnel |
 | `data_location` | `us-central1` | Emplacement du bucket et des datasets : une région, `US` ou `EU`. Les stratégies d'organisation refusent souvent `US` et `EU`. **Toute modification entraîne la suppression et la recréation des données** |
 
-### Group 2 — Batch pipeline {#group-2--batch-pipeline}
+### Groupe 2 — Pipeline par lots {#group-2--batch-pipeline}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -139,7 +139,7 @@ bq query --project_id="$PROJECT" --location="$LOCATION" --use_legacy_sql=false \
 | `nearline_after_days` | `30` | Nombre de jours avant le déplacement des fichiers d'arrivée (landing) vers Nearline |
 | `analyst_emails` | `[]` | Utilisateurs autorisés à lire le dataset `analytics` |
 
-### Group 3 — Streaming and Dataflow {#group-3--streaming-and-dataflow}
+### Groupe 3 — Streaming et Dataflow {#group-3--streaming-and-dataflow}
 
 | Variable | Valeur par défaut | Description |
 |---|---|---|
@@ -164,7 +164,7 @@ bq query --project_id="$PROJECT" --location="$LOCATION" --use_legacy_sql=false \
 
 ---
 
-## 6. Configuration Pitfalls {#6-configuration-pitfalls}
+## 6. Pièges de configuration {#6-configuration-pitfalls}
 
 | Paramètre | Recommandé | Risque | Ce qui pose problème |
 |---|---|---|---|

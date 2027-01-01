@@ -1,11 +1,11 @@
 ---
-title: "Data Pipeline on BigQuery — Lab Guide"
-description: "Hands-on lab: load, check and clean data in BigQuery, stream events from Pub/Sub, run a Dataflow job, train a BigQuery ML model and secure the results."
+title: "Pipeline de données sur BigQuery — Guide de lab"
+description: "Lab pratique : charger, vérifier et nettoyer des données dans BigQuery, diffuser des événements depuis Pub/Sub, exécuter un job Dataflow, entraîner un modèle BigQuery ML et sécuriser les résultats."
 ---
 
 <!-- translated-from: docs/labs/Data_Pipeline.md @ ab01ef0f sha256:f462da1ca37a -->
 
-# Data Pipeline on BigQuery — Lab Guide {#data-pipeline-on-bigquery--lab-guide}
+# Pipeline de données sur BigQuery — Guide de lab {#data-pipeline-on-bigquery--lab-guide}
 
 📖 **[Configuration Guide](https://docs.radmodules.dev/docs/modules/Data_Pipeline)**
 
@@ -37,7 +37,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
 
 ---
 
-## Tâche 1 — Déployer le module [Automated] {#task-1--deploy-the-module-automated}
+## Tâche 1 — Déployer le module [Automatisé] {#task-1--deploy-the-module-automated}
 
 1. Dans RAD, ouvrez **Solutions → Solution Catalog → RAD modules**, ouvrez **Data Pipeline**, définissez `project_id`, et cliquez sur **Deploy Module**. Pour réaliser l'exercice Dataflow optionnel de la tâche 4, définissez également `enable_dataflow` sur `true`.
 2. Copiez les valeurs de la section **Sorties** et définissez-les une seule fois :
@@ -54,7 +54,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
 
 ---
 
-## Tâche 2 — Accéder et vérifier [Manual] {#task-2--access--verify-manual}
+## Tâche 2 — Accéder et vérifier [Manuel] {#task-2--access--verify-manual}
 
 1. La première exécution démarre à la fin du déploiement. Dans **BigQuery → Scheduled queries**, ouvrez `data-pipeline-<id>` et attendez que la dernière exécution ait réussi.
 2. Vérifiez que chaque couche contient des données :
@@ -68,7 +68,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
 
 ---
 
-## Task 3 — Load, check and clean batch data [Manual] {#task-3--load-check-and-clean-batch-data-manual}
+## Tâche 3 — Charger, vérifier et nettoyer les données par lots [Manuel] {#task-3--load-check-and-clean-batch-data-manual}
 
 1. Examinez les fichiers sources. Les clients et les commandes sont structurés (CSV) ; les produits sont semi-structurés (JSON avec des champs imbriqués et répétés).
 
@@ -102,7 +102,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
 
 ---
 
-## Task 4 — Stream events, and run a Dataflow job [Manual] {#task-4--stream-events-and-run-a-dataflow-job-manual}
+## Tâche 4 — Diffuser des événements et exécuter un job Dataflow [Manuel] {#task-4--stream-events-and-run-a-dataflow-job-manual}
 
 1. Publiez un événement valide, le même événement à nouveau, et un événement erroné :
 
@@ -133,7 +133,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
      --project="$PROJECT" --limit=5 --format=json
    ```
 
-4. **Optionnel : un job Dataflow par lots (batch).** Cela nécessite `enable_dataflow = true`. Le job lit un fichier texte séparé par des caractères pipe, transforme chaque ligne en une ligne à l'aide d'une petite fonction JavaScript et écrit une table BigQuery. Il s'agit d'**ETL** : transformer d'abord, puis charger. Les workers sont facturés pendant l'exécution du job, généralement pendant quelques minutes.
+4. **Optionnel : un job Dataflow par lots (batch).** Cela nécessite `enable_dataflow = true`. Le job lit un fichier texte séparé par des barres verticales, transforme chaque ligne de texte en ligne de table à l'aide d'une petite fonction JavaScript et écrit une table BigQuery. Il s'agit d'**ETL** : transformer d'abord, puis charger. Les workers sont facturés pendant l'exécution du job, généralement pendant quelques minutes.
 
    ```bash
    T="gs://$BUCKET/dataflow"
@@ -150,7 +150,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
 
 ---
 
-## Task 5 — Analyse, visualise and predict [Manual] {#task-5--analyse-visualise-and-predict-manual}
+## Tâche 5 — Analyser, visualiser et prédire [Manuel] {#task-5--analyse-visualise-and-predict-manual}
 
 1. Répondez à deux questions métier :
 
@@ -185,7 +185,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
 
 ---
 
-## Task 6 — Operate and secure [Manual] {#task-6--operate-and-secure-manual}
+## Tâche 6 — Exploiter et sécuriser [Manuel] {#task-6--operate-and-secure-manual}
 
 1. **Lancer une exécution manuellement.** Dans **Scheduled queries**, ouvrez la requête, choisissez **Schedule backfill**, puis **Run one-time scheduled query**.
 2. **Lire les logs.** Dans **Logging → Logs Explorer**, utilisez :
@@ -220,7 +220,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
 
 ---
 
-## Task 7 — Troubleshoot & debug [Manual] {#task-7--troubleshoot--debug-manual}
+## Tâche 7 — Dépanner et déboguer [Manuel] {#task-7--troubleshoot--debug-manual}
 
 - **Les jeux de données sont vides :** la première exécution est toujours en cours ou a échoué. Ouvrez l'exécution dans **Scheduled queries** et lisez son message.
 - **La première exécution a échoué en raison d'une erreur de permission :** la prise en compte de nouveaux accès peut prendre quelques minutes partout. Lancez une exécution manuellement.
@@ -231,7 +231,7 @@ Vous allez exécuter un petit pipeline de données pour **Cymbal Coffee**, un di
 
 ---
 
-## Task 8 — Tear down [Automated] {#task-8--tear-down-automated}
+## Tâche 8 — Supprimer [Automatisé] {#task-8--tear-down-automated}
 
 Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez sur l'icône **Trash** (Corbeille) (**Delete** (Supprimer)). Cela supprime le bucket, les trois jeux de données avec toutes leurs tables (y compris celles que vous avez créées), les topics et les comptes de service. Supprimez manuellement votre rapport Looker Studio et tout notebook. Les API activées le restent et ne coûtent rien.
 
@@ -241,11 +241,11 @@ Sur la page **Deployments** (Déploiements), ouvrez le déploiement et cliquez s
 
 | Tâche | Type | Résultat |
 |---|---|---|
-| 1 — Deploy | Automated | Bucket, datasets, scheduled query, topics and identities |
-| 2 — Verify | Manual | First run succeeded and each layer has data |
-| 3 — Batch data | Manual | Quality results explained; your own file loaded |
+| 1 — Déployer | Automatisé | Bucket, jeux de données, requête planifiée, topics et identités |
+| 2 — Vérifier | Manuel | La première exécution a réussi et chaque couche contient des données |
+| 3 — Données par lots | Manuel | Résultats de qualité expliqués ; votre propre fichier chargé |
 | 4 — Streaming et Dataflow | Manuel | Gestion des événements en double et rejetés ; exécution facultative d'un job ETL |
-| 5 — Analyse and predict | Manual | Questions answered, a dashboard shared, a model evaluated |
+| 5 — Analyser et prédire | Manuel | Questions résolues, un tableau de bord partagé, un modèle évalué |
 | 6 — Exploitation et sécurité | Manuel | Exécution lancée à la main, examen des logs et des accès, récupération des données |
-| 7 — Troubleshoot | Manual | Common failures recognised |
+| 7 — Dépanner | Manuel | Pannes courantes reconnues |
 | 8 — Suppression | Automatisé | Tout ce qui a été créé par le module est supprimé |
