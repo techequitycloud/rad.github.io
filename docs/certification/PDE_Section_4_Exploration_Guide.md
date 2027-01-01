@@ -3,13 +3,13 @@ title: "PDE Section 4 Prep: Observability & Troubleshooting"
 description: "Prepare for the PDE exam Section 4 — implementing observability practices and troubleshooting issues — with hands-on RAD deployment labs on Google Cloud."
 ---
 
-# PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~25% of the exam)
+# PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~22% of the exam)
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section4.png" alt="PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~25% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section4.png" alt="PDE Certification Preparation Guide: Section 4 — Implementing observability practices and troubleshooting issues (~22% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Official exam guide:** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — always confirm section weightings against the current Google Cloud exam guide.
 
-This guide covers exam Section 4 — tied with Section 2 as the heaviest domain — using the RAD foundation modules. The observability surface is built from the monitoring layer (notification channels + alert policies), auto-generated per-platform dashboards, Data Access audit logging in every module, and the GKE cluster's logging/monitoring configuration. Deploy the **Observability baseline** profile from the [Lab Map](PDE_Certification_Guide.md); the GKE parts also need the **GKE release engineer** profile.
+This guide covers exam Section 4 — the second-heaviest domain, after Section 2 — using the RAD foundation modules. The observability surface is built from the monitoring layer (notification channels + alert policies), auto-generated per-platform dashboards, Data Access audit logging in every module, and the GKE cluster's logging/monitoring configuration. Deploy the **Observability baseline** profile from the [Lab Map](PDE_Certification_Guide.md); the GKE parts also need the **GKE release engineer** profile.
 
 One scoping note up front: the application engines create a real synthetic uptime check from `uptime_check_config` (default `{ enabled = false, path = "/" }` — you must opt in) — and then **only when the endpoint is publicly reachable**. Cloud Run probes the first `application_domains` entry, else the nip.io LB host, else the run.app URL when `ingress_settings = "all"`; GKE probes the custom domain via the Gateway (HTTPS:443) or the LoadBalancer Service ingress IP over HTTP on `service_port`. Internal-only deployments get no check, and the `uptime_check_names` output returns the created check's name (empty when skipped).
 
@@ -69,13 +69,15 @@ A: Platform metrics are automatic, but Prometheus-format application metrics nee
 A: CPU utilization (`compute.googleapis.com/instance/cpu/utilization`) is measured by the hypervisor; guest memory usage is not visible from outside the OS, so it requires the in-guest Ops Agent reporting `agent.googleapis.com/memory/percent_used`. A standard exam distinction between hypervisor and agent metrics.
 </details>
 
-**Beyond the modules** — Scripted synthetic monitors (Cloud Functions-based synthetics that probe a multi-step workflow, beyond plain uptime checks), private uptime checks against internal endpoints, log-based metrics and other custom metrics, VPC Flow Logs, the OpenTelemetry Collector and Ops Agent as collection paths (including for hybrid and multi-cloud workloads), Cloud Service Mesh telemetry, and Cloud Profiler (continuous CPU/heap profiling) are all untouched by the modules. The same is true of log *optimization*: no exclusion filters, sampling or cost controls are configured (see 4.2). In a scratch project: `gcloud monitoring uptime create` against a private endpoint and `gcloud logging metrics create` are quick to try and frequently examined. Tracing is covered in 4.4.
+**Beyond the modules** — Scripted synthetic monitors (Cloud Functions-based synthetics that probe a multi-step workflow, beyond plain uptime checks), private uptime checks against internal endpoints, log-based metrics and other custom metrics, VPC Flow Logs, the OpenTelemetry Collector and Ops Agent as collection paths (including for hybrid and multicloud workloads), Cloud Service Mesh telemetry, and Cloud Profiler (continuous CPU/heap profiling) are all untouched by the modules. The same is true of log *optimization*: no exclusion filters, sampling or cost controls are configured (see 4.2). In a scratch project: `gcloud monitoring uptime create` against a private endpoint and `gcloud logging metrics create` are quick to try and frequently examined. Tracing is covered in [4.2](#capturing-and-analyzing-distributed-traces).
+
+**Telemetry from agents** is new in the November 2026 exam: emitting metrics and logs from services *and agents* (Gemini Enterprise Agent Platform, Agent Development Kit, Antigravity). ADK uses OpenTelemetry, so an agent run becomes a trace whose spans (`invoke_agent`, `call_llm`, `execute_tool`) show which model or tool call took the time. An agent deployed to Agent Runtime with `adk deploy agent_engine --otel_to_cloud` sends them to Cloud Trace. Prompts and responses are left out of the spans unless you set `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS`, which matters because they may hold personal data. The foundation modules deploy no agent, so practise this in a scratch project.
 
 **⚠️ Exam trap** — "Monitoring is enabled" has many layers: a variable that *accepts* monitoring config is not by itself evidence the signal is collected (earlier platform releases accepted `uptime_check_config` without creating any check; verify in the console — today it provisions one, but only for public endpoints). On the exam, match each signal to its producer: agent, platform, scrape config, or audit config.
 
 ---
 
-## 4.2 Managing and analyzing logs
+## 4.2 Managing and analyzing logs and traces
 
 > ⏱ ~45 min · 💰 low (log ingestion; sinks bill at the destination) · ⚙️ Requires: any deployed application; `enable_audit_logging = true` for the audit queries
 
@@ -125,6 +127,37 @@ A: Remove them before ingestion: fix the application's logging, or pass logs thr
 **Beyond the modules** — Log sinks (project, folder and aggregated organization sinks), log buckets with custom retention and Log Analytics (SQL over logs), exclusion filters, Sensitive Data Protection for PII and PHI, and Gemini Cloud Assist's log explanation and summarisation in the Logs Explorer. None are configured by the RAD modules.
 
 **⚠️ Exam trap** — Exclusion filters stop logs being *stored* in a bucket, which saves ingestion cost; they do not stop the logs being routed by other sinks, and excluded entries cannot be recovered later. Check that no sink or audit requirement depends on the logs before excluding them.
+
+### Capturing and analyzing distributed traces
+
+> ⏱ ~45 min (study plus a scratch-project exercise) · 💰 low · ⚙️ Requires: a scratch project for the tracing exercise
+
+**Why the exam cares** — When a request crosses several services, logs and metrics show *that* it was slow but not *where*. The exam tests instrumenting with OpenTelemetry, reading a trace waterfall (a trace is a tree of spans, each with a start, a duration and attributes), finding the span that holds the latency, correlating a trace with its log entries through the trace ID, and asking Gemini Cloud Assist to analyse a trace.
+
+**How RAD implements it** — Not implemented: no module instruments an application for tracing or configures Cloud Trace. Two adjacent facts are useful. Cloud Run adds trace context to incoming requests (the `traceparent` header, and the older `X-Cloud-Trace-Context`) and writes request logs that carry the trace ID, so an instrumented application deployed through RAD needs no infrastructure change to send traces. And `Services_GCP`'s optional Cloud Service Mesh (`configure_cloud_service_mesh`, available only in a project you bring yourself) is the platform option that adds service-to-service telemetry without application code.
+
+**Try it**
+1. In a scratch project, deploy a small service instrumented with the OpenTelemetry SDK and the Google Cloud trace exporter (or the OpenTelemetry Collector), and send it a few requests.
+2. Open **Console > Trace > Trace explorer**, select a slow request, and read the waterfall: identify the root span and the child span that accounts for most of its duration.
+3. From the trace, open the associated logs. For this to work, the application must write structured logs that include `logging.googleapis.com/trace` (and `logging.googleapis.com/spanId`) with the current trace ID.
+4. You know it worked when you can name the slowest span in a request and jump from it to the log entries written during that span.
+
+**Check yourself**
+<details>
+<summary>Q1: Traces appear in Cloud Trace, but the "View logs" link from a span finds nothing, although the application logs every request. Why?</summary>
+
+A: The log entries are not correlated with the trace. The application must write the trace ID (and ideally span ID) into its structured log entries, in the `logging.googleapis.com/trace` field in the form `projects/PROJECT_ID/traces/TRACE_ID`. Without it, logs and traces are two unconnected data sets.
+</details>
+
+<details>
+<summary>Q2: A checkout request takes 3 seconds. The trace shows a 2.8-second span for a database call that runs after a 50 ms span for the pricing service. Where do you start?</summary>
+
+A: The database span: it holds most of the latency on the critical path. Check whether it is one slow query or many sequential calls (many short spans side by side suggest an N+1 pattern), then use the database's own query insights to explain it.
+</details>
+
+**Beyond the modules** — OpenTelemetry concepts (traces, spans, context propagation, sampling), the Cloud Trace explorer and its latency heatmap, trace sampling rates and their cost, and Gemini Cloud Assist's trace analysis. All are study and scratch-project items.
+
+**⚠️ Exam trap** — Trace context must be *propagated* on every outgoing call. If one service in the chain drops the `traceparent` header, the trace breaks into separate, shorter traces, and the waterfall looks as though the downstream work never happened.
 
 ---
 
@@ -186,46 +219,13 @@ A: It's a metric-*absence* condition on `compute.googleapis.com/instance/cpu/uti
 
 **Cost-control alerting** — `Services_GCP`'s `create_billing_budget` (default `false`) creates a Cloud Billing budget of `budget_amount` (default `100`, in the billing account's currency) that emails `budget_alert_emails` and `support_users` at the `budget_alert_thresholds` fractions (default `[0.5, 0.9, 1.0]`). It is skipped when the deploying identity cannot read the project's billing account. A budget alert notifies; it does not stop spending.
 
-**Beyond the modules** — SLO-based (burn-rate) alerting, log-match alert conditions, multi-condition policies with AND/OR combiners, webhook, PagerDuty and Slack notification channels, and incident tools such as Rootly that receive alerts through them (only `email` is created here), MQL/PromQL alert queries, PromQL dashboard widgets, dashboard sharing and linked playbooks (alert documentation), and dashboard `Compare to past` workflows. Each is a 10-minute console exercise on top of the deployed lab. Also try Gemini Cloud Assist on a module dashboard chart to have it interpret a metric's behaviour.
+**Beyond the modules** — SLO-based (burn-rate) alerting, log-match alert conditions, multi-condition policies with AND/OR combiners, webhook, PagerDuty and Slack notification channels, and tools without a channel type of their own, such as Discord, which receive alerts through a webhook and usually a small adapter that reshapes the payload (only `email` is created here), MQL/PromQL alert queries, PromQL dashboard widgets, dashboard sharing and linked playbooks (alert documentation), and dashboard `Compare to past` workflows. Each is a 10-minute console exercise on top of the deployed lab. Also try Gemini Cloud Assist on a module dashboard chart to have it interpret a metric's behaviour.
 
 **⚠️ Exam trap** — Renotification (every 1800s here) controls reminders for a *still-open* incident; it does not re-evaluate or re-fire the condition. Confusing renotification with re-alerting leads to wrong answers about alert noise tuning.
 
 ---
 
-## 4.4 Capturing and analyzing distributed traces
-
-> ⏱ ~45 min (study plus a scratch-project exercise) · 💰 low · ⚙️ Requires: a scratch project for the tracing exercise
-
-**Why the exam cares** — When a request crosses several services, logs and metrics show *that* it was slow but not *where*. The exam tests instrumenting with OpenTelemetry, reading a trace waterfall (a trace is a tree of spans, each with a start, a duration and attributes), finding the span that holds the latency, correlating a trace with its log entries through the trace ID, and asking Gemini Cloud Assist to analyse a trace.
-
-**How RAD implements it** — Not implemented: no module instruments an application for tracing or configures Cloud Trace. Two adjacent facts are useful. Cloud Run adds trace context to incoming requests (the `traceparent` header, and the older `X-Cloud-Trace-Context`) and writes request logs that carry the trace ID, so an instrumented application deployed through RAD needs no infrastructure change to send traces. And `Services_GCP`'s optional Cloud Service Mesh (`configure_cloud_service_mesh`, available only in a project you bring yourself) is the platform option that adds service-to-service telemetry without application code.
-
-**Try it**
-1. In a scratch project, deploy a small service instrumented with the OpenTelemetry SDK and the Google Cloud trace exporter (or the OpenTelemetry Collector), and send it a few requests.
-2. Open **Console > Trace > Trace explorer**, select a slow request, and read the waterfall: identify the root span and the child span that accounts for most of its duration.
-3. From the trace, open the associated logs. For this to work, the application must write structured logs that include `logging.googleapis.com/trace` (and `logging.googleapis.com/spanId`) with the current trace ID.
-4. You know it worked when you can name the slowest span in a request and jump from it to the log entries written during that span.
-
-**Check yourself**
-<details>
-<summary>Q1: Traces appear in Cloud Trace, but the "View logs" link from a span finds nothing, although the application logs every request. Why?</summary>
-
-A: The log entries are not correlated with the trace. The application must write the trace ID (and ideally span ID) into its structured log entries, in the `logging.googleapis.com/trace` field in the form `projects/PROJECT_ID/traces/TRACE_ID`. Without it, logs and traces are two unconnected data sets.
-</details>
-
-<details>
-<summary>Q2: A checkout request takes 3 seconds. The trace shows a 2.8-second span for a database call that runs after a 50 ms span for the pricing service. Where do you start?</summary>
-
-A: The database span: it holds most of the latency on the critical path. Check whether it is one slow query or many sequential calls (many short spans side by side suggest an N+1 pattern), then use the database's own query insights to explain it.
-</details>
-
-**Beyond the modules** — OpenTelemetry concepts (traces, spans, context propagation, sampling), the Cloud Trace explorer and its latency heatmap, trace sampling rates and their cost, and Gemini Cloud Assist's trace analysis. All are study and scratch-project items.
-
-**⚠️ Exam trap** — Trace context must be *propagated* on every outgoing call. If one service in the chain drops the `traceparent` header, the trace breaks into separate, shorter traces, and the waterfall looks as though the downstream work never happened.
-
----
-
-## 4.5 Troubleshooting issues
+## 4.4 Troubleshooting issues
 
 > ⏱ ~75 min · 💰 no additional cost · ⚙️ Requires: any deployed application; GKE profile for the Kubernetes paths
 
@@ -279,6 +279,6 @@ A: `kubectl logs <pod> --previous` (the *crashed* container's output — the cur
 A: Absence of logs at the expected time means the job never ran — check the trigger layer, not the application: CronJob status/`suspend` flag and events on GKE (`kubectl get cronjob -n <ns>`), or the Cloud Run job execution history. Then check audit logs for who changed it.
 </details>
 
-**Beyond the modules** — Error Reporting (automatic exception grouping), Log Analytics (SQL over logs), trace-correlated log views (see 4.4), and `gcloud builds log <id> --stream` for live build debugging. For the other issue types: failed Cloud Deploy rollouts (`gcloud deploy rollouts describe`), quota errors in the Quotas page, IAM denials in audit logs and Policy Troubleshooter, network reachability with Connectivity Tests, missing telemetry (check the agent, the scrape configuration or the exclusion filter before the application), and latency with traces and Cloud Profiler. The exam guide also names Gemini Cloud Assist for AI-assisted investigation of logs, metrics and traces. Practice the Logs Explorer query language seriously — `resource.type`, `severity>=`, `jsonPayload.field=`, and timestamp bounds appear in exam answers verbatim.
+**Beyond the modules** — Error Reporting (automatic exception grouping), Log Analytics (SQL over logs), trace-correlated log views (see 4.2), and `gcloud builds log <id> --stream` for live build debugging. For the other issue types: failed Cloud Deploy rollouts (`gcloud deploy rollouts describe`), quota errors in the Quotas page, IAM denials in audit logs and Policy Troubleshooter, network reachability with Connectivity Tests, missing telemetry (check the agent, the scrape configuration or the exclusion filter before the application), and latency with traces and Cloud Profiler. The exam guide also names Gemini Cloud Assist for AI-assisted investigation of logs, metrics and traces. Practice the Logs Explorer query language seriously — `resource.type`, `severity>=`, `jsonPayload.field=`, and timestamp bounds appear in exam answers verbatim.
 
 **⚠️ Exam trap** — `kubectl logs` without `--previous` shows the *current* container instance. In a crash loop, the current instance is often seconds old and empty; the evidence is in the previous instance's logs.

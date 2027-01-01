@@ -1,11 +1,11 @@
 ---
-title: "PDE Section 1 Prep: Bootstrapping a Google Cloud Org"
-description: "Prepare for the PDE exam Section 1 — bootstrapping and maintaining a Google Cloud organization — with hands-on RAD deployment labs on Google Cloud."
+title: "PDE Section 1 Prep: Foundations & Org Governance"
+description: "Prepare for the PDE exam Section 1 — foundational infrastructure and organizational governance — with hands-on RAD deployment labs on Google Cloud."
 ---
 
-# PDE Certification Preparation Guide: Section 1 — Bootstrapping and maintaining a Google Cloud organization (~20% of the exam)
+# PDE Certification Preparation Guide: Section 1 — Establishing and bootstrapping foundational infrastructure and organizational governance (~18% of the exam)
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section1.png" alt="PDE Certification Preparation Guide: Section 1 — Bootstrapping and maintaining a Google Cloud organization (~20% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section1.png" alt="PDE Certification Preparation Guide: Section 1 — Establishing and bootstrapping foundational infrastructure and organizational governance (~18% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Official exam guide:** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — always confirm section weightings against the current Google Cloud exam guide.
 
@@ -13,7 +13,7 @@ This guide covers exam Section 1 using the RAD platform as a lab. The foundation
 
 ---
 
-## 1.1 Designing the overall resource hierarchy for an organization
+## 1.1 Designing the overall resource hierarchy for a Google Cloud organization
 
 > ⏱ ~30 min · 💰 no additional cost · ⚙️ Requires: default deployment
 
@@ -49,7 +49,7 @@ A: Attach a `constraints/gcp.resourceLocations` organization policy to a `non-pr
 A: Labels are queryable in billing exports, log filters, and asset inventory, while names are free-form strings. Labels give you cost showback and operational grouping across heterogeneous resource types — the same mechanism the exam expects for chargeback in a multi-team organization.
 </details>
 
-**Beyond the modules** — Study the resource hierarchy and organization policy docs directly: practice `gcloud resource-manager folders list --organization=<ORG_ID>`, `gcloud org-policies list --project=<PROJECT>`, and review the Cloud Foundation Fabric/FAST landing-zone blueprints for how enterprises bootstrap folders, billing, and IAM with Terraform. Also know that a billing account is linked to projects but lives outside the hierarchy. For the rest of the 1.1 list: Shared VPC (host and service projects) vs. VPC Network Peering vs. Private Service Connect; multi-project monitoring through a Cloud Monitoring metrics scope and aggregated log sinks or log buckets; service account hygiene (dedicated per-workload SAs, no user-managed keys, `iam.disableServiceAccountKeyCreation`); and data residency through the `gcp.resourceLocations` constraint and regional log buckets.
+**Beyond the modules** — Know the two ways to organize resources that the exam contrasts: by environment or team (folders and projects), and application-centric, where App Hub groups the services and workloads of one application even when they span projects. Study the resource hierarchy and organization policy docs directly: practice `gcloud resource-manager folders list --organization=<ORG_ID>`, `gcloud org-policies list --project=<PROJECT>`, and review the Cloud Foundation Fabric/FAST landing-zone blueprints for how enterprises bootstrap folders, billing, and IAM with Terraform. Also know that a billing account is linked to projects but lives outside the hierarchy. For the rest of the 1.1 list: Shared VPC (host and service projects) vs. VPC Network Peering vs. Network Connectivity Center (a hub that connects many VPCs and hybrid links without a full mesh of peerings) vs. Private Service Connect; multi-project monitoring through a Cloud Monitoring metrics scope and aggregated log sinks or log buckets; service account hygiene (dedicated per-workload SAs, no user-managed keys, `iam.disableServiceAccountKeyCreation`); and data residency through the `gcp.resourceLocations` constraint and regional log buckets.
 
 **⚠️ Exam trap** — Organization policies are *not* IAM: denying a permission in IAM and constraining a resource configuration (e.g., `disableServiceAccountKeyCreation`) are different control planes, and the exam likes answers that combine both.
 
@@ -93,13 +93,15 @@ A: Either route all image changes through the pipeline that Terraform delegates 
 A: Validation and unit tests run without credentials or a live project (`-backend=false`), so they catch syntax, type, and precondition violations cheaply on every commit. Plans against live state are slower, need secrets, and belong to the deployment pipeline, not the code-review gate.
 </details>
 
-**Beyond the modules** — The exam names more IaC tooling than this lab uses: Infrastructure Manager (Google's managed Terraform runner), Cloud Foundation Toolkit blueprints, Config Connector (Google Cloud resources as Kubernetes objects), Helm, and GitOps controllers. The GitOps pattern is partly visible here: in a project you bring yourself, `Services_GCP`'s `configure_config_management = true` registers the cluster in a fleet and enables Config Sync, but it syncs Google's public quickstart sample repository, not a repo you control, and the option is hidden for projects RAD creates for you. Also practise scripting against Google Cloud with the Python or Go client libraries, since "automation with scripting" is its own bullet.
+**Beyond the modules** — The exam names more IaC tooling than this lab uses: Infrastructure Manager (Google's managed Terraform runner), Application Design Center (approved application templates, published in a catalog, that teams deploy from; check its launch stage, as it was in preview when this guide was last reviewed), Terraform modules and blueprints, Config Connector (Google Cloud resources as Kubernetes objects), Helm, and GitOps controllers. The GitOps pattern is partly visible here: in a project you bring yourself, `Services_GCP`'s `configure_config_management = true` registers the cluster in a fleet and enables Config Sync, but it syncs Google's public quickstart sample repository, not a repo you control, and the option is hidden for projects RAD creates for you. Also practise scripting against Google Cloud with the Python or Go client libraries, since "automation with scripting" is its own bullet.
+
+The November 2026 exam also adds **Provisioned Throughput for agent reliability**. An agent that calls a Gemini model on pay-as-you-go shares capacity with other customers and can be refused with a `429` at peak. Provisioned Throughput is a fixed-cost, fixed-term subscription (from one week to one year) that reserves model throughput, measured in generative AI scale units (GSUs). By default, traffic above the reservation spills over to pay-as-you-go; the request header `X-Vertex-AI-LLM-Request-Type: dedicated` refuses it with a `429` instead. Treat it as capacity planning: reserve for the steady load of a production agent, and leave bursts and development to pay-as-you-go. No RAD module orders it.
 
 **⚠️ Exam trap** — `terraform plan` detects drift only for *attributes Terraform manages*. Resources created entirely outside Terraform are invisible to it; finding those requires Cloud Asset Inventory or config scanning, not a plan.
 
 ---
 
-## 1.3 Designing a CI/CD architecture stack in Google Cloud, hybrid, and multi-cloud environments
+## 1.3 Designing a CI/CD architecture stack in Google Cloud, hybrid, and multicloud environments
 
 > ⏱ ~45 min · 💰 low (Cloud Build minutes) · ⚙️ Requires: Pipeline engineer profile
 
@@ -148,13 +150,13 @@ A: Design — a plan-time precondition rejects `enable_cloud_deploy = true` with
 A: Kaniko builds OCI images entirely in userspace inside the build container — no privileged Docker daemon socket — which shrinks the attack surface of the build environment and is the recommended pattern in Cloud Build.
 </details>
 
-**Beyond the modules** — The lab is Google Cloud only. For the hybrid and multi-cloud half of the title, study how Cloud Deploy reaches GKE attached clusters and custom targets, and where widely used third-party tools fit: Jenkins or GitHub Actions as an alternative CI, Argo CD as a pull-based GitOps CD, Packer for VM images, and kpt for package-based Kubernetes configuration. The module-generated Skaffold configs deploy raw manifests (`rawYaml`); Kustomize, which Cloud Deploy also renders through Skaffold, is not used. For security of CI/CD tooling, know private pools for Cloud Build, least-privilege build service accounts, and Workload Identity Federation for external CI in place of service account keys.
+**Beyond the modules** — The lab is Google Cloud only. For the hybrid and multicloud half of the title, study how Cloud Deploy reaches GKE attached clusters and custom targets, and where the third-party tools the exam guide names fit: Git as the source of truth, Argo CD and Flux as pull-based GitOps controllers that run in the cluster and reconcile it to a repository, and kpt for package-based Kubernetes configuration. The module-generated Skaffold configs deploy raw manifests (`rawYaml`); Kustomize, which Cloud Deploy also renders through Skaffold, is not used. For security of CI/CD tooling, know private pools for Cloud Build, least-privilege build service accounts, and Workload Identity Federation for external CI in place of service account keys.
 
 **⚠️ Exam trap** — `binauthz_evaluation_mode = "ALWAYS_ALLOW"` (the default here) means Binary Authorization is *configured but not enforcing*. Attestations being created in the pipeline does nothing until the policy says `REQUIRE_ATTESTATION`.
 
 ---
 
-## 1.4 Managing multiple environments
+## 1.4 Managing multiple runtime environments
 
 > ⏱ ~45 min · 💰 low–moderate (one Cloud Run service or GKE namespace per stage) · ⚙️ Requires: Pipeline engineer profile with `enable_cloud_deploy = true`
 
@@ -176,6 +178,8 @@ The other 1.4 considerations, and where the lab touches them:
 
 - **Ephemeral environments**: every deployment is created and destroyed through the portal, so a short-lived test environment is a deploy followed by a delete. The modules do not expire one automatically.
 - **Safe patching and upgrading**: the `Services_GCP` GKE cluster is enrolled in the `REGULAR` release channel, so Google upgrades it automatically; Cloud SQL maintenance is scheduled with `sql_maintenance_window_day` (default `7`), `sql_maintenance_window_hour` (default `3`) and `sql_maintenance_update_track` (default `stable`; `canary` receives updates roughly a week earlier, which is how a pre-production project sees a maintenance problem before production does).
+- **Serverless environments**: on Cloud Run each stage is its own service, so an environment has its own scaling limits, secrets and traffic split, and there is no cluster to upgrade between them.
+- **Isolating agent execution**: only the identity half is here. `dedicated_service_account_id` (default empty) on `App_CloudRun` runs an application as its own service account instead of the one the tenant shares, so an agent that is tricked into running a command cannot read another application's secrets. That is not a sandbox for the code itself; see *Beyond the modules*.
 - **Fleets and policy**: in a project you bring yourself, `Services_GCP` registers its cluster in a GKE fleet when you set `configure_config_management`, `configure_policy_controller` (OPA Gatekeeper constraints), `configure_cloud_service_mesh`, or `gke_cluster_count` above `1`. These options are hidden for projects RAD creates for you.
 
 **Try it**
@@ -215,17 +219,19 @@ A: Set `auto_promote = true` on the dev stage — the module then creates a Clou
 
 **Beyond the modules** — The lab keeps all stages in one project. For exam completeness, study per-environment *project* isolation (separate IAM, quotas, VPCs per environment), Cloud Deploy deploy parameters and custom targets, and post-deployment verification (`verify` in Skaffold profiles), none of which the modules configure. Also study fleet-wide management at enterprise scale (fleet scopes, team namespaces, Config Sync from your own repository, fleet-level Policy Controller bundles), GKE maintenance windows and exclusions, and surge upgrades for node pools.
 
+**GKE Agent Sandbox** is new in the November 2026 exam. It runs each agent, or each piece of untrusted AI-generated code, in its own kernel-isolated Pod (GKE Sandbox with gVisor, or microVMs). Know its resources: a `SandboxTemplate` describes the environment, a `SandboxClaim` requests one, a `Sandbox` is the running instance, and a `SandboxWarmPool` keeps Pods ready so a sandbox starts in under a second. It can be used on Autopilot clusters. The modules do not install it.
+
 **⚠️ Exam trap** — `require_approval` gates the *rollout into the target*, not release creation. A release can exist and sit unpromoted forever; approval is per-target, which is why only prod's target carries the flag.
 
 ---
 
-## 1.5 Enabling secure cloud development environments
+## 1.5 Managing multiple cloud development environments
 
 > ⏱ ~45 min · 💰 low (one Cloud Run service while it runs) · ⚙️ Requires: a `CodeServer_CloudRun` deployment (optional)
 
-**Why the exam cares** — Developer environments are part of the delivery system: a laptop with long-lived credentials and hand-installed tools is both a security risk and a source of "works on my machine" drift. The exam tests managed alternatives (Cloud Workstations, Cloud Shell), how an environment is bootstrapped with the right tooling (custom images, IDE, Cloud SDK), and where AI assistance fits in development and operations: Gemini Code Assist in the IDE, Gemini Cloud Assist in the console, and the Gemini CLI in the terminal.
+**Why the exam cares** — Developer environments are part of the delivery system: a laptop with long-lived credentials and hand-installed tools is both a security risk and a source of "works on my machine" drift. The exam tests managed alternatives (Cloud Workstations, Cloud Shell), how an environment is bootstrapped with the right tooling (custom images, IDE, Google Cloud SDK), where AI assistance fits in development and operations (Google Antigravity for agentic coding, Gemini Cloud Assist in the console), and how Model Context Protocol (MCP) servers give those assistants controlled access to tools.
 
-**How RAD implements it** — Only by analogy. No module provisions Cloud Workstations or configures Gemini. The nearest adjacent capability is the `CodeServer_CloudRun` / `CodeServer_GKE` wrappers (and the `Coder_CloudRun` / `Coder_GKE` wrappers, which deploy the Coder workspace platform), which run a browser-based VS Code on the same foundation engines as any other application:
+**How RAD implements it** — Only by analogy. No module provisions Cloud Workstations, configures Gemini or Antigravity, or sets up an MCP server. The nearest adjacent capability is the `CodeServer_CloudRun` / `CodeServer_GKE` wrappers (and the `Coder_CloudRun` / `Coder_GKE` wrappers, which deploy the Coder workspace platform), which run a browser-based VS Code on the same foundation engines as any other application:
 
 - **Custom image**: the image is built from a one-line Dockerfile (`FROM codercom/code-server`). That is where a team would bake in the Cloud SDK and its own tooling; the module does not add any.
 - **Access control**: `enable_password` (default `true`) generates a random editor password and stores it in Secret Manager; `enable_iap` (default `false`) with `iap_authorized_users` puts Identity-Aware Proxy in front of the editor, so access requires a Google identity.
@@ -247,9 +253,15 @@ A: Cloud Workstations. Workstation configurations define a container image (pred
 <details>
 <summary>Q2: An on-call engineer wants a plain-language summary of why a Cloud Run service's error rate rose, without writing a log query first. Which AI tool is designed for that?</summary>
 
-A: Gemini Cloud Assist, which works inside the Google Cloud console on your project's resources, logs and metrics. Gemini Code Assist is aimed at writing code in the IDE, and the Gemini CLI brings the model to the terminal.
+A: Gemini Cloud Assist, which works inside the Google Cloud console on your project's resources, logs and metrics. Antigravity is an agentic development environment: it is for writing and changing code, not for reading a project's telemetry in the console.
 </details>
 
-**Beyond the modules** — Study Cloud Workstations configurations (predefined vs. custom images, idle and running timeouts, private clusters, persistent disks), Cloud Shell (5 GB persistent home, preinstalled Cloud SDK, ephemeral VM), and the three Gemini surfaces named in the exam guide: Gemini Code Assist, Gemini Cloud Assist, and the Gemini CLI. None are provisioned or configured by the RAD modules.
+<details>
+<summary>Q3: A developer connects a coding agent to Google Cloud's MCP server for Cloud Run so it can inspect services. Security asks what stops the agent from deleting one. What is your answer?</summary>
+
+A: IAM. Google Cloud's remote MCP servers authenticate the caller and apply IAM allow and deny policies to it, so the agent can do only what its identity may do. Give it a dedicated identity with read-only roles such as `roles/run.viewer`, plus the role to call MCP tools (`roles/mcp.toolUser`), rather than the developer's own broad credentials.
+</details>
+
+**Beyond the modules** — Study Cloud Workstations configurations (predefined vs. custom images, idle and running timeouts, private clusters, persistent disks), Cloud Shell (5 GB persistent home, preinstalled Cloud SDK, ephemeral VM), and the two AI tools the exam guide names: Google Antigravity (agentic development, where an agent plans and edits across a project) and Gemini Cloud Assist. For **MCP servers**, know the difference between a local server that runs beside the IDE with the developer's credentials and Google Cloud's managed remote servers (for example `https://run.googleapis.com/mcp` and `https://container.googleapis.com/mcp`), which are HTTP endpoints controlled by IAM. None are provisioned or configured by the RAD modules.
 
 **⚠️ Exam trap** — A self-hosted browser IDE is not a Cloud Workstations equivalent just because it runs on Google Cloud. The managed service is the answer when a question stresses centrally governed images, VPC-private access, or no source code on endpoints.

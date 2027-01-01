@@ -73,7 +73,7 @@ A: Set `min_instance_count >= 1` to keep a warm instance (eliminates cold starts
 <details>
 <summary>Q2: You must roll out a risky change to 5% of users with instant rollback. How do you do it on Cloud Run without a load balancer?</summary>
 
-A: Deploy the change as a new revision and use revision-based traffic splitting (`traffic_split` / `gcloud run services update-traffic`) to send 5% to it, optionally with a `tag` for a direct test URL. Rollback is routing 100% back to the previous revision — no rebuild or redeploy, because revisions are immutable.
+A: Deploy the change as a new revision and use revision-based traffic splitting (`traffic_split` / `gcloud run services update-traffic`) to send 5% to it, optionally with a `tag` for a direct test URL. Rollback is routing 100% back to the previous revision — no rebuild or redeploy, because revisions are immutable. The same split can serve an A/B test, but the goal differs: a canary asks whether the new version is safe, an A/B test asks which version performs better. Cloud Run assigns requests by percentage, so turn on session affinity, or route by header or cookie at a load balancer, when a user must keep seeing one variant.
 </details>
 
 <details>
@@ -157,7 +157,7 @@ The validation that once required a domain here was **removed** — `App_CloudRu
 The constraint that *does* exist runs the other way: **`enable_cdn = true` requires `enable_cloud_armor = true`** (precondition 26). Cloud CDN attaches to the Global HTTPS Load Balancer that Cloud Armor provisions; without it there is no backend to attach the CDN to.
 </details>
 
-**Beyond the modules** — Study Identity Platform (end-user/CIAM auth — the modules only do IAP for Google identities), OAuth 2.0/OIDC token flows, JWT validation, and the difference between access tokens and ID tokens, the AlloyDB Auth Proxy (the modules connect only Cloud SQL through an auth proxy), Cloud Storage bucket retention policies and retention lock, signed URLs vs IAM for object access, and Web Security Scanner. VPC Service Controls exist in the modules (`enable_vpc_sc`, dry-run by default, with graceful permission-probe skips) but perimeter design questions go deeper — read the VPC-SC ingress/egress rules documentation.
+**Beyond the modules** — Study Identity Platform (end-user/CIAM auth — the modules only do IAP for Google identities), OAuth 2.0/OIDC token flows, JWT validation, and the difference between access tokens and ID tokens, Workload Identity Federation (code running outside Google Cloud exchanges its own OIDC or SAML token for short-lived credentials, so no service account key is stored), the AlloyDB Auth Proxy (the modules connect only Cloud SQL through an auth proxy), Cloud Storage bucket retention policies and retention lock, signed URLs vs IAM for object access, and Web Security Scanner. VPC Service Controls exist in the modules (`enable_vpc_sc`, dry-run by default, with graceful permission-probe skips) but perimeter design questions go deeper — read the VPC-SC ingress/egress rules documentation.
 
 **⚠️ Exam trap** — `secret_rotation_period` alone rotates nothing. It only schedules a Pub/Sub *notification*. Something must consume that notification and write a new version — in RAD that's `enable_auto_password_rotation`; on the exam it's "a rotation function/job you implement".
 

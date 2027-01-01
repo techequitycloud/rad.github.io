@@ -3652,8 +3652,8 @@ const sidebars: SidebarsConfig = {
       collapsed: true,
       items: [
         {type: 'doc', id: 'certification/PDE_Certification_Guide', label: 'Overview'},
-        {type: 'doc', id: 'certification/PDE_Section_1_Exploration_Guide', label: 'Section 1 — Bootstrapping and maintaining a Google Cloud organization'},
-        {type: 'doc', id: 'certification/PDE_Section_2_Exploration_Guide', label: 'Section 2 — Building and implementing CI/CD pipelines'},
+        {type: 'doc', id: 'certification/PDE_Section_1_Exploration_Guide', label: 'Section 1 — Establishing and bootstrapping foundational infrastructure and organizational governance'},
+        {type: 'doc', id: 'certification/PDE_Section_2_Exploration_Guide', label: 'Section 2 — Building, implementing, and maintaining CI/CD pipelines'},
         {type: 'doc', id: 'certification/PDE_Section_3_Exploration_Guide', label: 'Section 3 — Applying site reliability engineering practices'},
         {type: 'doc', id: 'certification/PDE_Section_4_Exploration_Guide', label: 'Section 4 — Implementing observability practices and troubleshooting issues'},
         {type: 'doc', id: 'certification/PDE_Section_5_Exploration_Guide', label: 'Section 5 — Optimizing performance and cost'},

@@ -13,7 +13,7 @@ This guide covers exam Section 5 using the RAD foundation modules. Performance l
 
 ---
 
-## 5.1 Collecting performance information in Google Cloud
+## 5.1 Collecting performance and utilization information in Google Cloud
 
 > ⏱ ~60 min · 💰 low · ⚙️ Requires: Cost-lean serverless profile; GKE release engineer profile for Kubernetes metrics
 
@@ -59,7 +59,7 @@ A: `min_instance_count = 1` (warm instance — eliminates cold starts, constant 
 A: With CPU allocated only during requests, background threads (work continuing after the response is sent) are throttled to near-zero between requests. Anything asynchronous must either finish before the response, move to a Cloud Run job/queue, or the service needs always-allocated CPU.
 </details>
 
-**Beyond the modules** — Cloud Trace (where in the request path latency accrues), Cloud Profiler (which function burns CPU — add the language agent and read flame graphs), and load testing methodology are not provisioned. In a scratch project, instrument a Cloud Run service with OpenTelemetry and inspect a trace waterfall — exam questions name these tools explicitly (see the [Section 4 guide](PDE_Section_4_Exploration_Guide.md#44-capturing-and-analyzing-distributed-traces)). Also study Active Assist: the Recommendation Hub and the insights and recommendations it surfaces for idle resources, over-provisioned VMs and GKE workloads, and Cloud Run services.
+**Beyond the modules** — Cloud Trace (where in the request path latency accrues), Cloud Profiler (which function burns CPU — add the language agent and read flame graphs), and load testing methodology are not provisioned. In a scratch project, instrument a Cloud Run service with OpenTelemetry and inspect a trace waterfall — exam questions name these tools explicitly (see the [Section 4 guide](PDE_Section_4_Exploration_Guide.md#capturing-and-analyzing-distributed-traces)). Also study Active Assist: the Recommendation Hub and the insights and recommendations it surfaces for idle resources, over-provisioned VMs and GKE workloads, and Cloud Run services. The 5.1 bullet now covers *agent* performance too: for an agent, watch model latency (time to first token and total), tool-call latency and failures, the number of model calls per task (a rising count suggests a reasoning loop), and tokens per request.
 
 **⚠️ Exam trap** — "CPU always allocated" and `min_instance_count` are independent axes: a min-instances=1 service with request-only CPU still throttles between requests, and a scale-to-zero service with always-allocated CPU still pays nothing when no instance exists. Don't conflate warm instances with active CPU.
 
@@ -121,5 +121,10 @@ A: GKE cost allocation (enabled on Services_GCP clusters), which attributes clus
 </details>
 
 **Beyond the modules** — Billing export to BigQuery (the foundation of any FinOps practice — configure under **Billing > Billing export**), programmatic budget alerts via Pub/Sub (the module's budget only emails), Google Cloud recommenders across their categories (cost, security, performance, manageability, reliability) including rightsizing and idle-resource recommendations, committed use discounts (GKE Autopilot CUDs commit to vCPU/GB amounts, not machine types) and sustained use discounts (automatic, for eligible Compute Engine usage), Standard vs. Premium network tier, Spot VMs and Spot Pods for fault-tolerant batch work, and log exclusions and retention as observability cost controls. None are provisioned by the modules; all are inexpensive console exercises against the lab project.
+
+The November 2026 exam adds two cost topics for AI workloads, both 📘 here:
+
+- **Provisioned Throughput to control costs**: a fixed price for reserved model throughput makes the bill predictable, and pays off only while the reservation is well used. Size it to the steady load and let peaks spill over to pay-as-you-go (see [Section 1.2](PDE_Section_1_Exploration_Guide.md#12-managing-infrastructure)).
+- **Optimizing token consumption**: choose the smallest model that passes your evaluation, trim the prompt and the conversation history, cap output length, and keep repeated content at the start of the prompt so that context caching discounts it. Implicit caching is automatic; explicit caching also charges for storage. Measure tokens per request before and after each change. In the wider RAD catalogue, `LiteLLM_CloudRun` puts a gateway in front of model providers that records spend and enforces a budget per key, which is a practical way to see token cost by team.
 
 **⚠️ Exam trap** — Deleting old container *images* and old Cloud Run *revisions* are separate problems: a revision pins its image by digest, so an aggressive registry cleanup can break rollback to a retained revision whose image was deleted. The module's KEEP policy default (`max_images_to_retain = 7`) matches `max_revisions_to_retain` (7) — keep that coupling in mind when tuning either.

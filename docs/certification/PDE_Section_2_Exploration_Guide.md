@@ -1,19 +1,19 @@
 ---
 title: "PDE Section 2 Prep: CI/CD Pipelines"
-description: "Prepare for the Professional Cloud DevOps Engineer (PDE) exam Section 2 — building and implementing CI/CD pipelines — with hands-on RAD labs on Google Cloud."
+description: "Prepare for the Professional Cloud DevOps Engineer (PDE) exam Section 2 — building, implementing, and maintaining CI/CD pipelines — with hands-on RAD labs on Google Cloud."
 ---
 
-# PDE Certification Preparation Guide: Section 2 — Building and implementing CI/CD pipelines, including continuous testing, for application, infrastructure, and machine learning workloads (~25% of the exam)
+# PDE Certification Preparation Guide: Section 2 — Building, implementing, and maintaining CI/CD pipelines, including continuous testing, for application, infrastructure, and ML workloads (~30% of the exam)
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section2.png" alt="PDE Certification Preparation Guide: Section 2 — Building and implementing CI/CD pipelines, including continuous testing, for application, infrastructure, and machine learning workloads (~25% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section2.png" alt="PDE Certification Preparation Guide: Section 2 — Building, implementing, and maintaining CI/CD pipelines, including continuous testing, for application, infrastructure, and ML workloads (~30% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Official exam guide:** [Professional Cloud DevOps Engineer certification](https://cloud.google.com/learn/certification/cloud-devops-engineer) — always confirm section weightings against the current Google Cloud exam guide.
 
-This section shares the largest exam weighting with Section 4 and is the RAD platform's strongest lab. The pipeline is implemented in `App_CloudRun` and `App_GKE` (an inline Cloud Build definition: Kaniko build → optional Binary Authorization attestation → deploy), with the shared `App_Common` building blocks providing the Cloud Deploy pipeline and the GitHub connection. Deploy the **Pipeline engineer** profile from the [Lab Map](PDE_Certification_Guide.md) before starting; subsection 2.2 also uses the **GKE release engineer** profile for the Kubernetes path.
+This is the heaviest section of the exam and the RAD platform's strongest lab. The pipeline is implemented in `App_CloudRun` and `App_GKE` (an inline Cloud Build definition: Kaniko build → optional Binary Authorization attestation → deploy), with the shared `App_Common` building blocks providing the Cloud Deploy pipeline and the GitHub connection. Deploy the **Pipeline engineer** profile from the [Lab Map](PDE_Certification_Guide.md) before starting; subsection 2.2 also uses the **GKE release engineer** profile for the Kubernetes path.
 
 ---
 
-## 2.1 Designing pipelines
+## 2.1 Building pipelines
 
 > ⏱ ~60 min · 💰 low (Cloud Build minutes, AR storage) · ⚙️ Requires: Pipeline engineer profile
 
@@ -67,7 +67,7 @@ A: `latest` is a moving pointer — a concurrent or later build changes what it 
 A: As a step *before* the Kaniko step (or a test stage in the Dockerfile). Any step exiting non-zero fails the whole Cloud Build execution, so nothing is pushed or deployed — the standard fail-fast CI contract.
 </details>
 
-**Beyond the modules** — The section title now names continuous testing and three workload types. The RAD pipeline builds and deploys an application container; it runs no tests, and it does not build infrastructure or ML artifacts. Study test stages in Cloud Build (unit tests before the build step, integration tests against a deployed stage), CI/CD for infrastructure (a `tofu plan` on pull request, `apply` on merge, or Infrastructure Manager), and ML pipelines (Vertex AI Pipelines, with models and containers versioned in Artifact Registry and Vertex AI Model Registry). Trigger types beyond a branch push (pull request, tag, manual, Pub/Sub, webhook) and approval flows on the Cloud Build trigger itself (`approvalConfig`) are also examinable; Cloud Deploy approvals are covered in [Section 1.4](PDE_Section_1_Exploration_Guide.md#14-managing-multiple-environments).
+**Beyond the modules** — The section title now names continuous testing and three workload types. The RAD pipeline builds and deploys an application container; it runs no tests, and it does not build infrastructure or ML artifacts. Study test stages in Cloud Build (unit tests before the build step, integration tests against a deployed stage), CI/CD for infrastructure (a `tofu plan` on pull request, `apply` on merge, or Infrastructure Manager), and ML pipelines (Agent Platform Pipelines, formerly Vertex AI Pipelines, with containers versioned in Artifact Registry and models in Model Registry). Trigger types beyond a branch push (pull request, tag, manual, Pub/Sub, webhook) and approval flows on the Cloud Build trigger itself (`approvalConfig`) are also examinable; Cloud Deploy approvals are covered in [Section 1.4](PDE_Section_1_Exploration_Guide.md#14-managing-multiple-runtime-environments).
 
 **⚠️ Exam trap** — Artifact Registry KEEP policies beat DELETE policies: an image matched by the `most_recent_versions` KEEP rule is never deleted even if older than the age threshold. Reason about cleanup as "DELETE rules minus KEEP rules".
 
@@ -244,7 +244,7 @@ A: A managed secret-version resource stores the secret payload in state; anyone 
 A: Running instances may hold connections authenticated with the old password and may re-read the old version until propagation completes. The dual-version window lets old and new credentials coexist (the DB user is updated, the old version stays readable), achieving zero-downtime rotation; the old version is disabled only after the propagation delay.
 </details>
 
-**Beyond the modules** — Parameter Manager (versioned, non-secret configuration that can reference Secret Manager secrets) is not used by the modules. Also study Cloud KMS key hierarchy (key ring, key, version) and the difference between automatic key rotation and secret rotation.
+**Beyond the modules** — Parameter Manager (versioned, non-secret configuration that can reference Secret Manager secrets) is not used by the modules. **Managing short-lived credentials** is now its own bullet: prefer service account impersonation (`gcloud auth print-access-token --impersonate-service-account=<sa>`, one hour by default) and Workload Identity Federation token exchange over downloaded keys, and grant `roles/iam.serviceAccountTokenCreator` on the one service account rather than on the project. Also study Cloud KMS key hierarchy (key ring, key, version) and the difference between automatic key rotation and secret rotation.
 
 **⚠️ Exam trap** — Setting `secret_rotation_period` alone rotates *nothing*: Secret Manager rotation is a Pub/Sub notification schedule. Something must consume the notification and write a new version — here, that's the `enable_auto_password_rotation` machinery.
 
@@ -259,7 +259,7 @@ A: Running instances may hold connections authenticated with the old password an
 **How RAD implements it**
 
 - **Artifact Analysis and vulnerability scanning**: `enable_vulnerability_scanning` (default `false`) in `Services_GCP` turns on the Container Analysis and On-Demand Scanning APIs and sets the shared Artifact Registry repository's scanning to inherit the project setting, so each pushed image is scanned for known CVEs.
-- **Binary Authorization**: covered in [Section 1.3](PDE_Section_1_Exploration_Guide.md#13-designing-a-cicd-architecture-stack-in-google-cloud-hybrid-and-multi-cloud-environments). The pipeline signs the image *digest* with a Cloud KMS key held by the `pipeline-attestor` attestor, and `binauthz_evaluation_mode = "REQUIRE_ATTESTATION"` makes the policy refuse any image without that attestation. In `Services_GCP` the policy is escalate-only: a later apply can raise it to `REQUIRE_ATTESTATION` but will not lower it, because other tenants may depend on it.
+- **Binary Authorization**: covered in [Section 1.3](PDE_Section_1_Exploration_Guide.md#13-designing-a-cicd-architecture-stack-in-google-cloud-hybrid-and-multicloud-environments). The pipeline signs the image *digest* with a Cloud KMS key held by the `pipeline-attestor` attestor, and `binauthz_evaluation_mode = "REQUIRE_ATTESTATION"` makes the policy refuse any image without that attestation. In `Services_GCP` the policy is escalate-only: a later apply can raise it to `REQUIRE_ATTESTATION` but will not lower it, because other tenants may depend on it.
 - **Scanning does not gate signing.** The attestation step signs every image the build produces; it does not read the scan results first. Enabling both features therefore gives you scan findings *and* enforced provenance, but not "only vulnerability-free images may deploy". That gate is the pattern to know for the exam, and you would add it as a build step before signing.
 - **Least-privilege pipeline identity**: builds run as a dedicated Cloud Build SA granted only the roles it needs, such as `roles/clouddeploy.releaser` and signing rights on the one KMS key. The Cloud Deploy service agent holds the runtime deploy role (`roles/run.admin` or `roles/container.developer`).
 
