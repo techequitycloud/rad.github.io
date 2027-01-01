@@ -30,7 +30,7 @@ This is the heaviest-weighted PCA section, and it is about *choices*: which comp
 | Zero-trust access for internal apps | `enable_iap` (default `false`) + `iap_authorized_users` / `iap_authorized_groups` | App_CloudRun |
 | Stakeholder visibility | `support_users` — becomes Cloud Monitoring email notification channels | App_CloudRun / App_GKE |
 
-Cost-relevant platform choices also live in Services_GCP: the default database is a single zonal `db-custom-1-3840` PostgreSQL 17 instance (`postgres_tier`), and the default shared filesystem is a single `e2-small` VM (`create_network_filesystem`, default `true`) rather than managed Filestore — a deliberate cost-over-resilience default you will invert in 1.2.
+Cost-relevant platform choices also live in Services_GCP: the database in the profiles is a single zonal `db-g1-small` PostgreSQL 17 instance (`create_postgres = true`, `postgres_tier`), and the default shared filesystem is a single `e2-small` VM (`create_network_filesystem`, default `true`) rather than managed Filestore — a deliberate cost-over-resilience default you will invert in 1.2.
 
 **Try it**
 
@@ -138,13 +138,13 @@ A: A PDB with `minAvailable: 1` on a single-replica workload would make the one 
 
 **How RAD implements it**
 
-*Network*: a custom-mode VPC (subnets are not auto-created) with one subnet per entry in `availability_regions` (default `["us-central1"]`) sized by `subnet_cidr_range` (default `["10.0.0.0/24"]`); a Cloud Router and Cloud NAT per region (covering all subnets and IP ranges) so private workloads get outbound-only internet; and private services access (a global VPC-peering address range plus a service networking connection) carrying Cloud SQL and Memorystore traffic privately — the PostgreSQL instance has no public IP and uses encrypted-only SSL connections. GKE clusters are VPC-native (alias-IP), with pod/service secondary ranges derived per cluster from `gke_pod_base_cidr` (default `10.64.0.0/10`) and `gke_service_base_cidr` (default `10.8.0.0/16`).
+*Network*: a custom-mode VPC (subnets are not auto-created) with one subnet per entry in `availability_regions` (default `["us-central1"]`) sized by `subnet_cidr_range` (default `["10.0.0.0/22"]`); a Cloud Router and Cloud NAT per region (covering all subnets and IP ranges) so private workloads get outbound-only internet; and private services access (a global VPC-peering address range plus a service networking connection) carrying Cloud SQL and Memorystore traffic privately — the PostgreSQL instance has no public IP and uses encrypted-only SSL connections. GKE clusters are VPC-native (alias-IP), with pod/service secondary ranges derived per cluster from `gke_pod_base_cidr` (default `10.64.0.0/10`) and `gke_service_base_cidr` (default `10.8.0.0/16`).
 
 *Storage* — the module set is a storage-selection matrix:
 
 | Need | Service | Variable (default) |
 |---|---|---|
-| Relational, transactional | Cloud SQL PostgreSQL/MySQL, AlloyDB | `create_postgres` (default `true`), `create_mysql` (`false`), `enable_alloydb` (`false`) |
+| Relational, transactional | Cloud SQL PostgreSQL/MySQL, AlloyDB | `create_postgres` (default `false`), `create_mysql` (`false`), `enable_alloydb` (`false`) |
 | Document / NoSQL | Firestore (Native mode, Enterprise edition) | `create_firestore` (default `false`) |
 | Shared POSIX filesystem, managed | Filestore (`BASIC_HDD`/`BASIC_SSD`/`ENTERPRISE`) | `create_filestore_nfs` (default `false`), `filestore_capacity_gb` (default `1024`) |
 | Shared POSIX filesystem, cheap | Self-managed NFS on an `e2-small` MIG with a stateful pd-ssd data disk, auto-healing, daily snapshots | `create_network_filesystem` (default `true`), `network_filesystem_capacity` (default `10` GB) |
@@ -198,7 +198,7 @@ A: GKE with a StatefulSet — per-replica PVCs (`volumeClaimTemplates`) and stab
 
 The compute bullets reach past the modules too: Cloud Run functions (event-driven, single-purpose code — no module deploys them), and Compute Engine choices such as Spot VMs (deep discount, preemptible at any time — fit for fault-tolerant batch) and custom machine types (exact vCPU/memory ratios). The modules choose among predefined machine types only (`gke_node_machine_type` for Standard GKE nodes).
 
-The **Google Cloud AI and machine learning solutions** bullet (Gemini LLMs and models, Agent Builder, Model Garden, AI Hypercomputer) is 📘 as well. The nearest thing on the platform is the `DataAnalyst_CloudRun` application module, which calls a Gemini model through Vertex AI (`agent_model`, default `gemini-2.5-flash`; `vertex_region`) using its Cloud Run service account's `roles/aiplatform.user` grant rather than an API key — an example of *consuming* a managed model, not of designing an ML platform. Study when to call a Gemini model directly, when to build an agent with Agent Builder, when to deploy an open or third-party model from Model Garden, and when a training/serving workload needs AI Hypercomputer (GPUs/TPUs).
+The **Google Cloud AI and machine learning solutions** bullet (Gemini LLMs and models, Agent Builder, Model Garden, AI Hypercomputer) is not covered by the foundation modules. The nearest thing on the platform is the `DataAnalyst_CloudRun` application module, which calls a Gemini model through Vertex AI (`agent_model`, default `gemini-2.5-flash`; `vertex_region`) using its Cloud Run service account's `roles/aiplatform.user` grant rather than an API key — an example of *consuming* a managed model, not of designing an ML platform. The optional [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) lab adds an enterprise search app, a data store and an agent on Agent Runtime. Study when to call a Gemini model directly, when to build an agent with Agent Builder, when to deploy an open or third-party model from Model Garden, and when a training/serving workload needs AI Hypercomputer (GPUs/TPUs).
 
 **⚠️ Exam trap** — "NoSQL" is not one answer. Firestore (the only NoSQL engine deployable here) suits document data with mobile/web sync; Bigtable suits petabyte time series; Memorystore is a cache, not a system of record — especially with persistence `DISABLED`, the default.
 
@@ -210,7 +210,7 @@ The **Google Cloud AI and machine learning solutions** bullet (Gemini LLMs and m
 
 **Why the exam cares** — Migration scenarios test sequencing (assess → plan → migrate → optimize), choosing rehost/replatform/refactor per workload, and data-transfer mechanics: online vs offline, downtime windows, dependency order.
 
-**How RAD implements it** — The foundation modules deploy greenfield infrastructure; there is no migration tooling. The nearest adjacent capability is the data-import path in App_CloudRun/App_GKE: `enable_backup_import` (default `false`) with `backup_source` (`gcs` or `gdrive`), `backup_file`, and `backup_format` runs a containerized job that restores an existing database dump into the new Cloud SQL instance — a miniature "migrate the data, then cut over" exercise. Notice the real plan-time constraint: `backup_format = "auto"` is rejected when `backup_source = "gdrive"`.
+**How RAD implements it** — The foundation modules deploy greenfield infrastructure; there is no migration tooling in them. Two optional labs fill part of that gap (see below). Inside the foundation modules, the nearest capability is the data-import path in App_CloudRun/App_GKE: `enable_backup_import` (default `false`) with `backup_source` (`gcs` or `gdrive`), `backup_file`, and `backup_format` runs a containerized job that restores an existing database dump into the new Cloud SQL instance — a miniature "migrate the data, then cut over" exercise. Notice the real plan-time constraint: `backup_format = "auto"` is rejected when `backup_source = "gdrive"`.
 
 **Try it**
 
@@ -223,6 +223,8 @@ gcloud sql operations list --instance=<instance-name> --limit=5
 ```
 
 4. You know it worked when the import job execution succeeds and your tables exist in the application database.
+
+**Optional labs** — [Migration Center](https://docs.radmodules.dev/docs/labs/Migration_Center) covers *assess* and *plan*: it discovers sample servers, groups them and builds a cost report. [Migrate to Containers on GKE](https://docs.radmodules.dev/docs/labs/Container_Migration) covers *migrate* by replatforming: it turns a Linux VM into a container image and runs it on GKE. Do them in that order, and write down which workloads you would rehost, replatform or refactor. Both need a project of your own.
 
 **Check yourself**
 <details>
@@ -237,7 +239,7 @@ A: Transfer Appliance (offline hardware). At 100 Mbps, 400 TB takes roughly a ye
 A: Rehost (lift-and-shift) stateless, low-dependency workloads first for quick wins; refactor strategically valuable apps where cloud-native gains justify the effort; defer tightly coupled legacy systems until dependencies are mapped. The exam rewards "assess and map dependencies before moving anything."
 </details>
 
-**Beyond the modules** — Study Migration Center (discovery, assessment, and TCO), Migrate to Virtual Machines, Database Migration Service (continuous replication into Cloud SQL with minimal downtime), and Storage Transfer Service vs Transfer Appliance selection. Also review the network prerequisites for migration — HA VPN and Cloud Interconnect — none of which the modules provision. The objective also covers workload testing and dependency planning during migration, and determining software license implications (bring-your-own-license vs pay-as-you-go, sole-tenant nodes for licenses tied to physical cores) and their financial impact. Walk the **Migration Center** console flow in a scratch project.
+**Beyond the modules** — Study Migration Center (discovery, assessment, and TCO), Migrate to Virtual Machines, Database Migration Service (continuous replication into Cloud SQL with minimal downtime), and Storage Transfer Service vs Transfer Appliance selection. Also review the network prerequisites for migration — HA VPN and Cloud Interconnect — none of which the modules provision. The objective also covers workload testing and dependency planning during migration, and determining software license implications (bring-your-own-license vs pay-as-you-go, sole-tenant nodes for licenses tied to physical cores) and their financial impact.
 
 ---
 

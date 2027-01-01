@@ -23,7 +23,7 @@ This section tests whether you can actually stand infrastructure up — network 
 
 | Topology element | Implementation |
 |---|---|
-| Custom-mode VPC | one subnet per region in `availability_regions` (default `["us-central1"]`), CIDRs from `subnet_cidr_range` (default `["10.0.0.0/24"]`) |
+| Custom-mode VPC | one subnet per region in `availability_regions` (default `["us-central1"]`), CIDRs from `subnet_cidr_range` (default `["10.0.0.0/22"]`) |
 | Outbound-only internet | a Cloud Router and Cloud NAT per region, covering all subnets and IP ranges |
 | Private access to managed services | a global VPC-peering address plus a service networking connection (used by Cloud SQL and Memorystore private IP) |
 | Health-check ingress | firewall `fw-allow-lb-hc` allowing `130.211.0.0/22` and `35.191.0.0/16` |
@@ -214,6 +214,8 @@ gcloud run services describe <service-name> --region=us-central1 \
 ```
 
 3. You know it worked when the env entry shows `valueSource.secretKeyRef` rather than a literal value.
+
+**Optional lab** — [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) connects an app to data sources, registers an agent and turns on prebuilt agents. It practises the "integrate Gemini Enterprise features into business workflows" bullet. It needs your own project, a Google Workspace sign-in and a Gemini Enterprise trial.
 
 **Check yourself**
 <details>

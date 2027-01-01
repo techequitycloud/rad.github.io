@@ -197,6 +197,8 @@ A: One of the three Workload Identity legs: the cluster's workload pool, the KSA
 4. Force an error (e.g., temporarily point `health_check_config.path` at a nonexistent path) and watch the liveness restarts in **Cloud Run > service > Logs** and the CPU/memory charts on the module-created dashboard.
 5. You know it worked when the alert policy appears with your email channel attached, and the module-created uptime check shows green from multiple regions in **Monitoring > Uptime checks**.
 
+**Optional lab** — In [Bank of Anthos on GKE](https://docs.radmodules.dev/docs/labs/Bank_GKE), sign in and make a transfer, then open **Trace** and find the request. Follow it from `frontend` to the services behind it and name the slowest span.
+
 **Check yourself**
 <details>
 <summary>Q1: Users report intermittent 503s but your application logs show nothing at those timestamps. Where do you look next on Cloud Run?</summary>

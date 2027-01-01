@@ -33,11 +33,11 @@ The Professional Cloud Network Engineer certification validates the ability to d
 | Variable | Value |
 |---|---|
 | `availability_regions` | `["us-central1"]` (default) |
-| `subnet_cidr_range` | `["10.0.0.0/24"]` (default) |
-| `create_postgres` | `true` (default — forces the PSA peering to be exercised) |
+| `subnet_cidr_range` | `["10.0.0.0/22"]` (default) |
+| `create_postgres` | `true` (exercises the PSA peering) |
 | `create_network_filesystem` | `true` (default — tag-based firewall rules + TCP health checks) |
 | `vpc_egress_setting` (App_CloudRun) | `PRIVATE_RANGES_ONLY` (default) |
-*Estimated incremental cost:* Low — a `db-custom-1-3840` Cloud SQL instance and one e2-small NFS VM dominate; the VPC, NAT gateway, and firewall rules are cents per day.
+*Estimated incremental cost:* Low — a `db-g1-small` Cloud SQL instance and one e2-small NFS VM dominate; the VPC, NAT gateway, and firewall rules are cents per day.
 
 ### Profile: GKE Network Lab
 *Purpose:* VPC-native cluster with named secondary ranges, Dataplane V2, Kubernetes NetworkPolicy, and Workload Identity — Sections 1.4, 2.4, and 6.2.

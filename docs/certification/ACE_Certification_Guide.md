@@ -34,12 +34,12 @@ The Associate Cloud Engineer certification validates that you can deploy and sec
 |---|---|
 | `project_id` | your project ID |
 | `tenant_id` | `demo` (default) |
-| `create_postgres` | `true` (default) |
+| `create_postgres` | `true` |
 | `create_network_filesystem` | `true` (default) |
 | `support_users` | your email address |
 | `resource_labels` | `{ environment = "dev", cost-center = "lab" }` |
 
-*Estimated incremental cost:* low–moderate — the dominant drivers are the `db-custom-1-3840` Cloud SQL instance and the `e2-small` NFS VM running 24/7.
+*Estimated incremental cost:* low–moderate — the dominant drivers are the `db-g1-small` Cloud SQL instance and the `e2-small` NFS VM running 24/7.
 
 ### Profile: Serverless application
 *Purpose:* Cloud Run service with database, storage buckets, NFS mount, revisions, and scheduled backups — covers most of Sections 2 and 3.
@@ -85,6 +85,14 @@ The Associate Cloud Engineer certification validates that you can deploy and sec
 
 *Estimated incremental cost:* moderate — the global external load balancer (forwarding rule + Cloud Armor policy) is the dominant driver; audit logging adds Cloud Logging volume.
 
+## Optional labs
+
+The profiles above are the core path. The labs below come from other RAD modules and cover objectives that the foundation modules do not. Each one fits a small project of your own; deploy one at a time and delete it when you finish.
+
+| Lab | Objectives | What it adds | Needs |
+|---|---|---|---|
+| [Data Pipeline](https://docs.radmodules.dev/docs/labs/Data_Pipeline) | 2.2, 3.2 | BigQuery datasets, a Pub/Sub topic, a scheduled query and one short Dataflow job | your own project; no servers |
+
 ## Section 1: Setting up a cloud solution environment (~20% of the exam)
 
 The modules deploy into an existing project, enable ~45 APIs automatically, create dedicated service accounts, build the project's VPC, wire up monitoring, and can create a real billing budget — but project creation, resource hierarchy, organization policies, Cloud Identity, and billing-account administration remain console/`gcloud` exercises.
@@ -114,11 +122,11 @@ The strongest section for the lab: Cloud Run and GKE deployments are fully demon
 | 2.1 Compute Engine: instance template, MIG, OS Login, disk choice | 🟡 | the NFS VM MIG only | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#21-planning-and-implementing-compute-resources) |
 | 2.1 Serverless processing of Google Cloud events (Pub/Sub, Eventarc) | 🟡 | Eventarc trigger behind `enable_auto_password_rotation` | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#21-planning-and-implementing-compute-resources) |
 | 2.1 Cloud Run functions, Agent Runtime, VM Manager, Spot VMs, custom machine types, Hyperdisk, GPUs vs TPUs | 📘 | not implemented | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#21-planning-and-implementing-compute-resources) |
-| 2.2 Cloud SQL, GCS, Filestore, Memorystore | ✅ | `create_postgres` (default `true`), `storage_buckets`, `create_filestore_nfs`, `create_redis` | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
+| 2.2 Cloud SQL, GCS, Filestore, Memorystore | ✅ | `create_postgres` (default `false`), `storage_buckets`, `create_filestore_nfs`, `create_redis` | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
 | 2.2 AlloyDB, Firestore | ✅ | `enable_alloydb`, `create_firestore` (both default `false`) | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
 | 2.2 Loading data | 🟡 | `enable_backup_import` loads a database dump from GCS | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
 | 2.2 Multi-region redundancy | 🟡 | `storage_buckets[].location` (defaults to the deployment region; accepts a multi-region such as `US`); Cloud SQL `REGIONAL` HA spans zones, not regions | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
-| 2.2 BigQuery, Spanner, Bigtable, Dataflow, Pub/Sub, Managed Service for Apache Kafka, NetApp Volumes, Managed Lustre, Storage Transfer Service | 📘 | not implemented | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
+| 2.2 BigQuery, Spanner, Bigtable, Dataflow, Pub/Sub, Managed Service for Apache Kafka, NetApp Volumes, Managed Lustre, Storage Transfer Service | 🟡 | optional lab: BigQuery, Pub/Sub and Dataflow in `Data_Pipeline`; the others 📘 | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
 | 2.3 VPC, subnets, VPC firewall rules, Cloud NAT, PSA | ✅ | `availability_regions`, `subnet_cidr_range` | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#23-planning-and-implementing-networking-resources) |
 | 2.3 Choosing and deploying load balancers (with Cloud Armor, CDN) | ✅ | `enable_cloud_armor`, `application_domains`, `enable_cdn` | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#23-planning-and-implementing-networking-resources) |
 | 2.3 Cloud NGFW policies and secure Tags, Shared VPC, VPN/Interconnect, Network Service Tiers | 📘 | not implemented | [Section 2 guide](ACE_Section_2_Exploration_Guide.md#23-planning-and-implementing-networking-resources) |
@@ -140,7 +148,7 @@ Revision management, traffic splitting, CI/CD with Cloud Build and Cloud Deploy,
 | 3.2 Backing up and restoring Cloud SQL, running SQL | ✅ | `backup_schedule` (default `0 2 * * *`), `enable_backup_import`, `enable_custom_sql_scripts` | [Section 3 guide](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
 | 3.2 Managing and securing GCS objects, lifecycle policies | ✅ | `storage_buckets[].lifecycle_rules`, `public_access_prevention`, `backup_retention_days` | [Section 3 guide](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
 | 3.2 Customer-managed encryption keys (CMEK) | ✅ | `enable_cmek` (Services_GCP, default `false` — set at first deploy only) | [Section 3 guide](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
-| 3.2 Storage cost estimates, Dataflow/BigQuery job status, Database Center, non-Cloud-SQL backups | 📘 | not implemented | [Section 3 guide](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
+| 3.2 Storage cost estimates, Dataflow/BigQuery job status, Database Center, non-Cloud-SQL backups | 🟡 | optional lab: BigQuery and Dataflow job status in `Data_Pipeline`; the others 📘 | [Section 3 guide](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
 | 3.3 Static IPs, Cloud NAT, managing VPC firewall rules | 🟡 | `reserve_static_ip` (default `true`), `availability_regions` | [Section 3 guide](ACE_Section_3_Exploration_Guide.md#33-managing-networking-resources) |
 | 3.3 Resizing subnets, custom static routes, Cloud DNS, Cloud NGFW policies | 📘 | not implemented | [Section 3 guide](ACE_Section_3_Exploration_Guide.md#33-managing-networking-resources) |
 | 3.4 Alerts on resource metrics, uptime checks | ✅ | `support_users`, `alert_policies`, `alert_cpu_threshold` (default `80`), `uptime_check_config` | [Section 3 guide](ACE_Section_3_Exploration_Guide.md#34-monitoring-and-logging) |

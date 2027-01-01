@@ -7,10 +7,11 @@
 // best teaches — refine them here (one line per app) and both directions of
 // links update sitewide on the next build.
 
-export type CertCode = 'ACE' | 'PCA' | 'PCD' | 'PCDE' | 'PCNE' | 'PDE' | 'PSE';
+export type CertCode = 'ACE' | 'ADP' | 'PCA' | 'PCD' | 'PCDE' | 'PCNE' | 'PDE' | 'PSE';
 
 export const CERT_HUBS: Record<CertCode, {name: string; path: string}> = {
   ACE: {name: 'Associate Cloud Engineer', path: '/docs/certification/ACE_Certification_Guide'},
+  ADP: {name: 'Associate Data Practitioner', path: '/docs/certification/ADP_Certification_Guide'},
   PCA: {name: 'Professional Cloud Architect', path: '/docs/certification/PCA_Certification_Guide'},
   PCD: {name: 'Professional Cloud Developer', path: '/docs/certification/PCD_Certification_Guide'},
   PCDE: {name: 'Professional Cloud Database Engineer', path: '/docs/certification/PCDE_Certification_Guide'},
@@ -32,17 +33,18 @@ type AppTrack = {
 // Keyed by the permalink base name (filename minus _CloudRun/_GKE/_Common).
 // Sample_* template pages are intentionally absent (noindexed).
 export const APP_TRACKS: Record<string, AppTrack> = {
-  Services_GCP: {name: 'GCP Services', certs: ['ACE'], standalone: true},
+  Services_GCP: {name: 'GCP Services', certs: ['ACE', 'ADP'], standalone: true},
   App: {name: 'App (custom image)', certs: ['ACE', 'PCD']},
   Activepieces: {name: 'Activepieces', certs: ['PDE']},
   AKS: {name: 'Azure AKS fleet attach', certs: ['PCA', 'PCNE']},
   AnythingLLM: {name: 'AnythingLLM', certs: [], ai: true},
-  Bank: {name: 'Bank of Anthos', certs: ['PCD', 'PCA']},
+  Bank: {name: 'Bank of Anthos', certs: ['PCD', 'PCA', 'PDE']},
   CalDiy: {name: 'CalDiy', certs: ['ACE']},
   Chroma: {name: 'Chroma', certs: ['PCDE'], ai: true},
   Container_Migration: {name: 'Container Migration', certs: ['PCA'], standalone: true},
   Crawl4AI: {name: 'Crawl4AI', certs: [], ai: true},
   Cyclos: {name: 'Cyclos', certs: ['ACE']},
+  Data_Pipeline: {name: 'Data Pipeline', certs: ['ADP', 'ACE'], standalone: true},
   Dify: {name: 'Dify', certs: [], ai: true},
   Directus: {name: 'Directus', certs: ['PCD']},
   Django: {name: 'Django', certs: ['PCD']},
@@ -50,7 +52,7 @@ export const APP_TRACKS: Record<string, AppTrack> = {
   Elasticsearch: {name: 'Elasticsearch', certs: ['PCDE']},
   Flowise: {name: 'Flowise', certs: [], ai: true},
   Formbricks: {name: 'Formbricks', certs: ['ACE']},
-  Gemini_Enterprise: {name: 'Gemini Enterprise', certs: [], ai: true, standalone: true},
+  Gemini_Enterprise: {name: 'Gemini Enterprise', certs: ['PCA', 'PSE'], ai: true, standalone: true},
   Ghost: {name: 'Ghost', certs: ['ACE']},
   Grafana: {name: 'Grafana', certs: ['PDE']},
   InvoiceNinja: {name: 'Invoice Ninja', certs: ['ACE']},

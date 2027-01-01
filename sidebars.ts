@@ -71,6 +71,7 @@ const sidebars: SidebarsConfig = {
             {type: 'doc', id: 'modules/DataAnalyst_Common', label: 'Common'},
           ],
         },
+        {type: 'doc', id: 'modules/Data_Pipeline', label: 'Data Pipeline'},
         {
           type: 'category',
           label: 'Dify',
@@ -2000,6 +2001,7 @@ const sidebars: SidebarsConfig = {
             {type: 'doc', id: 'labs/Crawl4AI_GKE', label: 'GKE'},
           ],
         },
+        {type: 'doc', id: 'labs/Data_Pipeline', label: 'Data Pipeline'},
         {
           type: 'category',
           label: 'Dify',
@@ -3618,6 +3620,18 @@ const sidebars: SidebarsConfig = {
         {type: 'doc', id: 'certification/ACE_Section_2_Exploration_Guide', label: 'Section 2 — Planning and implementing a cloud solution'},
         {type: 'doc', id: 'certification/ACE_Section_3_Exploration_Guide', label: 'Section 3 — Ensuring successful operation of a cloud solution'},
         {type: 'doc', id: 'certification/ACE_Section_4_Exploration_Guide', label: 'Section 4 — Configuring access and security'},
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Associate Data Practitioner',
+      collapsed: true,
+      items: [
+        {type: 'doc', id: 'certification/ADP_Certification_Guide', label: 'Overview'},
+        {type: 'doc', id: 'certification/ADP_Section_1_Exploration_Guide', label: 'Section 1 — Data preparation and ingestion'},
+        {type: 'doc', id: 'certification/ADP_Section_2_Exploration_Guide', label: 'Section 2 — Data analysis and presentation'},
+        {type: 'doc', id: 'certification/ADP_Section_3_Exploration_Guide', label: 'Section 3 — Data pipeline orchestration'},
+        {type: 'doc', id: 'certification/ADP_Section_4_Exploration_Guide', label: 'Section 4 — Data management'},
       ],
     },
     {

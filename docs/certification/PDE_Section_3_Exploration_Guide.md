@@ -19,7 +19,7 @@ This guide covers exam Section 3 using the RAD foundation modules. SLO and error
 
 **Why the exam cares** — This is core SRE: SLIs measure behavior, SLOs set internal targets, SLAs are external contracts (always looser than the SLO), and the error budget (1 − SLO) is the objective currency that arbitrates between shipping features and hardening reliability. The exam tests the *decision* layer: what happens when the budget is exhausted, which burn rate should page, and who owns the error-budget policy.
 
-**How RAD implements it** — Not implemented as SLOs: no Cloud Monitoring SLO or service objects exist in the modules. The nearest adjacent capability is the raw SLI material and threshold alerting: the monitoring layer creates fixed CPU and memory utilization alerts at 0.9 (90%) per platform, the `alert_policies` variable lets you alert on any metric (e.g., `run.googleapis.com/request_count` or `request_latencies`), and the auto-generated dashboards chart request count and p95 latency — the exact signals you'd select as availability and latency SLIs. The exam guide names Cloud Run and Cloud Monitoring, beside Cloud Service Mesh, as places to define error budgets; the exercise below does it for a Cloud Run service.
+**How RAD implements it** — Not implemented as SLOs in the foundation modules: they create no Cloud Monitoring SLO or service objects. The nearest adjacent capability is the raw SLI material and threshold alerting: the monitoring layer creates fixed CPU and memory utilization alerts at 0.9 (90%) per platform, the `alert_policies` variable lets you alert on any metric (e.g., `run.googleapis.com/request_count` or `request_latencies`), and the auto-generated dashboards chart request count and p95 latency — the exact signals you'd select as availability and latency SLIs. The exam guide names Cloud Run and Cloud Monitoring, beside Cloud Service Mesh, as places to define error budgets; the exercise below does it for a Cloud Run service.
 
 **Try it**
 1. With a Cloud Run service deployed and receiving some traffic, create a real SLO manually on top of the module's service: **Console > Monitoring > Services > Define service**, pick the Cloud Run service, then **Create SLO** → SLI type **Availability** (request-based) → goal **99.9%** over a rolling 30 days.
@@ -34,6 +34,8 @@ gcloud alpha monitoring policies list \
 
 4. Generate traffic (e.g., `for i in $(seq 1 200); do curl -s -o /dev/null <service-url>; done`) and watch the error-budget gauge move on the SLO page.
 5. You know it worked when the SLO page shows compliance %, remaining error budget, and burn-rate charts for the module-deployed service.
+
+**Optional lab** — [Bank of Anthos on GKE](https://docs.radmodules.dev/docs/labs/Bank_GKE) creates a monitored service and a CPU-utilisation SLO for each microservice. Open **Monitoring > Services** and read the SLI, the error budget left and the burn rate of two services. Then ask whether CPU use is a good SLI for a user: an availability or latency SLO says more about what customers see, so add one to `frontend`.
 
 **Check yourself**
 <details>

@@ -123,11 +123,11 @@ A: The platform's plan-time `data "external"` probe restores `DESTROY_SCHEDULED`
 
 ## 3.3 Securing AI workloads
 
-> ⏱ ~30 min (reading) · 💰 n/a · ⚙️ Requires: nothing deployable — concept-only
+> ⏱ ~30 min (reading) · 💰 n/a · ⚙️ Requires: nothing for the core path; the optional lab needs its own module
 
 **Why the exam cares** — The current PSE exam includes securing AI/ML systems: threats unique to models (prompt injection, training-data poisoning, model inversion/extraction), guardrail services (Model Armor), de-identifying training data, the IaaS-vs-PaaS responsibility split for training infrastructure, and security controls for Gemini Enterprise Agent Platform.
 
-**How RAD implements it** — No AI-specific control (Model Armor, Gemini Enterprise Agent Platform, Vertex AI) is implemented by the modules. The catalogue does deploy self-hosted AI applications on the foundation modules — for example `Ollama_CloudRun` (CPU-only) and `Ollama_GKE` (optional NVIDIA L4 GPU node pool) for model serving, with model weights on a Cloud Storage bucket, and AI gateways and front-ends such as `LiteLLM_CloudRun`, `OpenWebUI_CloudRun` and `AnythingLLM_CloudRun` — and they inherit the generic controls below; the Cloud Run versus GKE choice is a small-scale version of the PaaS-versus-IaaS responsibility question. The nearest adjacency: every generic control here also protects an AI workload's serving path — Artifact Registry vulnerability scanning for model-server images, Binary Authorization for attested inference containers, VPC-SC around storage/APIs holding training data, CMEK on the buckets that would hold model artifacts, and IAP/Cloud Armor in front of inference endpoints.
+**How RAD implements it** — No AI-specific control (Model Armor, Gemini Enterprise Agent Platform, Vertex AI) is implemented by the foundation modules. The catalogue does deploy self-hosted AI applications on the foundation modules — for example `Ollama_CloudRun` (CPU-only) and `Ollama_GKE` (optional NVIDIA L4 GPU node pool) for model serving, with model weights on a Cloud Storage bucket, and AI gateways and front-ends such as `LiteLLM_CloudRun`, `OpenWebUI_CloudRun` and `AnythingLLM_CloudRun` — and they inherit the generic controls below; the Cloud Run versus GKE choice is a small-scale version of the PaaS-versus-IaaS responsibility question. The nearest adjacency: every generic control here also protects an AI workload's serving path — Artifact Registry vulnerability scanning for model-server images, Binary Authorization for attested inference containers, VPC-SC around storage/APIs holding training data, CMEK on the buckets that would hold model artifacts, and IAP/Cloud Armor in front of inference endpoints.
 
 **Try it**
 1. The modules add no AI-specific controls; instead, rehearse the perimeter pattern you would reuse (in a project of your own, since VPC-SC is not offered in a RAD-managed one): confirm `storage.googleapis.com` (training data) and `artifactregistry.googleapis.com` (model images) are in the deployed perimeter's restricted-services list.
@@ -137,6 +137,8 @@ gcloud access-context-manager perimeters dry-run describe vpcsc_<prefix>_perimet
   --policy=$POLICY --format="yaml(spec.restrictedServices)"
 ```
 2. You know you've internalized the mapping when you can state which deployed control would cover `aiplatform.googleapis.com` if it were added to a perimeter (the same access-level + restricted-service mechanism).
+
+**Optional lab** — [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) creates a Model Armor template. In Demo 4, switch it on for prompts and responses, then try a prompt with personal data, a harassing one and a prompt injection. Note which filter stops each. It needs your own project, a Google Workspace sign-in and a Gemini Enterprise trial.
 
 **Check yourself**
 <details>

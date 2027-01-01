@@ -165,7 +165,7 @@ The constraint that *does* exist runs the other way: **`enable_cdn = true` requi
 
 ## 1.3 Storing and accessing data
 
-> ⏱ ~60 min · 💰 moderate — Cloud SQL `db-custom-1-3840` is the dominant baseline cost; REGIONAL roughly doubles it; Filestore `BASIC_HDD` 1 TiB is significant · ⚙️ Requires: Serverless baseline (Postgres is on by default)
+> ⏱ ~60 min · 💰 moderate — Cloud SQL `db-g1-small` is the dominant baseline cost; REGIONAL roughly doubles it; Filestore `BASIC_HDD` 1 TiB is significant · ⚙️ Requires: Serverless baseline (it sets `create_postgres = true`)
 
 **Why the exam cares** — Storage-selection questions give you data shape, consistency, and scale requirements and expect the right product: relational OLTP → Cloud SQL/AlloyDB, documents with mobile sync → Firestore, petabyte wide-column/time-series → Bigtable, global relational → Spanner, blobs → Cloud Storage, hot ephemeral → Memorystore. PCD adds the developer angle: how does code *connect* to each (covered in 4.1), and what consistency does it observe.
 
@@ -173,7 +173,7 @@ The constraint that *does* exist runs the other way: **`enable_cdn = true` requi
 
 | Variable (Services_GCP) | Default | What you get |
 |---|---|---|
-| `create_postgres` | `true` | Cloud SQL Postgres (`postgres_database_version` default `POSTGRES_17`), private IP only, SSL `ENCRYPTED_ONLY`, PITR with 7-day log retention, 7 daily backups |
+| `create_postgres` | `false` (the profiles set `true`) | Cloud SQL Postgres (`postgres_database_version` default `POSTGRES_17`), private IP only, SSL `ENCRYPTED_ONLY`, PITR with 7-day log retention, 7 daily backups |
 | `postgres_database_availability_type` | `ZONAL` | set `REGIONAL` for an HA standby with automatic failover |
 | `create_postgres_read_replica` | `false` | read replica(s) (`postgres_read_replica_count` default `1`) for read scaling |
 | `create_mysql` | `false` | MySQL (`MYSQL_8_4`), binlog-based recovery (no PITR config) |

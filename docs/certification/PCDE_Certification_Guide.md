@@ -36,9 +36,9 @@ The Professional Cloud Database Engineer certification validates your ability to
 
 | Variable | Value |
 |---|---|
-| `create_postgres` | `true` (default) |
+| `create_postgres` | `true` |
 | `postgres_database_availability_type` | `ZONAL` (default) |
-| `postgres_tier` | `db-custom-1-3840` (default) |
+| `postgres_tier` | `db-custom-1-3840` |
 | `database_type` (App_CloudRun) | `POSTGRES` (default) |
 | `enable_cloudsql_volume` (App_CloudRun) | `true` (default) |
 
@@ -51,7 +51,7 @@ The Professional Cloud Database Engineer certification validates your ability to
 | Variable | Value |
 |---|---|
 | `availability_regions` | `["us-central1", "us-east1"]` |
-| `subnet_cidr_range` | one CIDR per region, e.g. `["10.0.0.0/24", "10.0.1.0/24"]` |
+| `subnet_cidr_range` | one CIDR per region, e.g. `["10.0.0.0/22", "10.0.4.0/22"]` |
 | `postgres_database_availability_type` | `REGIONAL` |
 | `create_postgres_read_replica` | `true` |
 | `postgres_read_replica_count` | `1` |
@@ -68,7 +68,7 @@ The Professional Cloud Database Engineer certification validates your ability to
 
 | Variable | Value |
 |---|---|
-| `create_postgres` | `true` (default) |
+| `create_postgres` | `true` |
 | `create_mysql` | `true` |
 | `create_redis` | `true` |
 | `redis_tier` | `STANDARD_HA` |

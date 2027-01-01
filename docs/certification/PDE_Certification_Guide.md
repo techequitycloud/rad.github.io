@@ -98,6 +98,14 @@ The Professional Cloud DevOps Engineer certification validates your ability to b
 
 *Estimated incremental cost:* minimal — the service scales to zero between requests; only storage and per-request compute accrue.
 
+## Optional labs
+
+The profiles above are the core path. The labs below come from other RAD modules and cover objectives that the foundation modules do not. Each one fits a small project of your own; deploy one at a time and delete it when you finish.
+
+| Lab | Objectives | What it adds | Needs |
+|---|---|---|---|
+| [Bank of Anthos on GKE](https://docs.radmodules.dev/docs/labs/Bank_GKE) | 3.1, 4.2 | A monitored service and an SLO for each microservice, with error budgets, and traces across services | your own project; one GKE cluster billed while it runs |
+
 ## Section 1: Establishing and bootstrapping foundational infrastructure and organizational governance (~18% of the exam)
 
 The exam opens with organization-level design: resource hierarchy, IaC discipline, CI/CD architecture choices, multiple runtime environments, and cloud development environments. The RAD modules are themselves the IaC artifact, and the Cloud Deploy stage model is the multi-environment lab.
@@ -127,7 +135,7 @@ SLO/error-budget theory is mostly 📘 — the modules emit the metrics SLIs are
 
 | Exam topic | Coverage | Where in RAD | Guide |
 |---|---|---|---|
-| 3.1 Balancing change, velocity, and reliability of the service | 📘 | threshold alerts as proto-SLIs; no SLO/error-budget objects | [Section 3 guide](PDE_Section_3_Exploration_Guide.md#31-balancing-change-velocity-and-reliability-of-the-service) |
+| 3.1 Balancing change, velocity, and reliability of the service | 🟡 | threshold alerts as proto-SLIs; optional lab: SLOs and error budgets in `Bank_GKE` | [Section 3 guide](PDE_Section_3_Exploration_Guide.md#31-balancing-change-velocity-and-reliability-of-the-service) |
 | 3.2 Managing service lifecycle | ✅ | `min_instance_count`/`max_instance_count`, GKE HPA (CPU 70% / memory 80%), `enable_vertical_pod_autoscaling` | [Section 3 guide](PDE_Section_3_Exploration_Guide.md#32-managing-service-lifecycle) |
 | 3.3 Mitigating incident impact on users | ✅ | `traffic_split` rollback, Cloud Deploy rollback, `enable_pod_disruption_budget`, probes, Cloud Armor rate limiting | [Section 3 guide](PDE_Section_3_Exploration_Guide.md#33-mitigating-incident-impact-on-users) |
 

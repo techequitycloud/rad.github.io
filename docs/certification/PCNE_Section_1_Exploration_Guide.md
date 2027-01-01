@@ -82,7 +82,7 @@ A: Global external Application Load Balancers with `EXTERNAL_MANAGED` scheme req
 |---|---|
 | VPC `vpc-network-{resource_prefix}` — custom-mode (subnets are not auto-created) | always |
 | `availability_regions` — one subnet per listed region | `["us-central1"]` |
-| `subnet_cidr_range` — one CIDR per region, validated 1–2 entries | `["10.0.0.0/24"]` |
+| `subnet_cidr_range` — one CIDR per region, validated 1–2 entries | `["10.0.0.0/22"]` |
 | Subnet description `managed-by=services-gcp` — the discovery contract used by app modules | always |
 
 The deterministic IPAM pattern is worth studying closely. When no Services_GCP VPC exists, `App_CloudRun` and `App_GKE` provision *inline* VPCs whose subnet CIDR is a deterministic /24 carved out of `192.168.0.0/16` — derived from a SHA-256 of the deployment suffix — so multiple standalone deployments never advertise the same CIDR into the shared PSA peering. The inline GKE path goes further: pod ranges from `10.0.0.0/8` and **service ranges from `100.64.0.0/10`** — RFC 6598 shared address space, a live example of non-RFC 1918 IP planning.
@@ -91,7 +91,7 @@ The discovery layer runs `gcloud compute networks subnets list --filter="descrip
 
 **Try it**
 
-1. In your deployment portal, redeploy Services_GCP with `availability_regions = ["us-central1", "us-west1"]` and `subnet_cidr_range = ["10.0.0.0/24", "10.0.1.0/24"]`.
+1. In your deployment portal, redeploy Services_GCP with `availability_regions = ["us-central1", "us-west1"]` and `subnet_cidr_range = ["10.0.0.0/22", "10.0.4.0/22"]`.
 2. Verify the subnet layout and that the VPC is custom mode:
 
    ```bash

@@ -32,7 +32,7 @@ The PSE certification validates your ability to design and implement secure work
 *Modules:* `Services_GCP`. The two SCC settings are offered only in a project you bring; in a RAD-managed project, deploy the rest of the profile without them.
 | Variable | Value |
 |---|---|
-| `create_postgres` | `true` (default) |
+| `create_postgres` | `true` |
 | `enable_cmek` | `true` |
 | `cmek_key_rotation_period` | `7776000s` (default, 90 days) |
 | `enable_audit_logging` | `true` |
@@ -81,6 +81,14 @@ The PSE certification validates your ability to design and implement secure work
 | `organization_id` (App_CloudRun / App_GKE only) | set only if the project is nested under a folder |
 *Estimated incremental cost:* none — VPC-SC, access levels, and Access Context Manager are free.
 
+## Optional labs
+
+The profiles above are the core path. The labs below come from other RAD modules and cover objectives that the foundation modules do not. Each one fits a small project of your own; deploy one at a time and delete it when you finish.
+
+| Lab | Objectives | What it adds | Needs |
+|---|---|---|---|
+| [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) | 3.3 | A Model Armor template that screens prompts and responses, and an agent with its own IAM | your own project, a Google Workspace sign-in and a Gemini Enterprise trial |
+
 ## Section 1: Configuring access (~25% of the exam)
 
 Identity and authorization is where the modules are strongest on the "workload identity" side (dedicated service accounts, Workload Identity, per-resource IAM) and weakest on the "human identity" side (Cloud Identity, SSO, org policy), which you must study separately.
@@ -111,7 +119,7 @@ Secret Manager with automated dual-version rotation and CMEK with plan-time key 
 |---|---|---|---|
 | 3.1 Protecting sensitive data and preventing data loss | 🟡 | Secret Manager rotation pipeline, `enable_auto_password_rotation`; OS Login + Shielded VM on the NFS server's instance template; Sensitive Data Protection is 📘 | [Section 3 guide](PSE_Section_3_Exploration_Guide.md#31-protecting-sensitive-data-and-preventing-data-loss) |
 | 3.2 Managing encryption at rest, in transit, and in use | ✅ | `enable_cmek`, TLS at the LB, Cloud Storage lifecycle rules (`backup_retention_days`, `storage_buckets`); EKM/HSM/key import/Confidential Computing are 📘 | [Section 3 guide](PSE_Section_3_Exploration_Guide.md#32-managing-encryption-at-rest-in-transit-and-in-use) |
-| 3.3 Securing AI workloads | 📘 | no AI-specific controls in the modules; self-hosted AI apps (e.g. `Ollama_GKE`, `LiteLLM_CloudRun`) inherit the generic controls | [Section 3 guide](PSE_Section_3_Exploration_Guide.md#33-securing-ai-workloads) |
+| 3.3 Securing AI workloads | 🟡 | optional lab: the Model Armor template in `Gemini_Enterprise`; the foundation modules have no AI-specific controls, and self-hosted AI apps (e.g. `Ollama_GKE`, `LiteLLM_CloudRun`) inherit the generic controls | [Section 3 guide](PSE_Section_3_Exploration_Guide.md#33-securing-ai-workloads) |
 
 ## Section 4: Managing operations (~19% of the exam)
 

@@ -6,6 +6,7 @@ RAD Platform documentation covers Google Cloud Professional and Associate certif
 
 ## Certification Guides
 - [Associate Cloud Engineer (ACE) Certification Lab Map](https://docs.radmodules.dev/docs/certification/ACE_Certification_Guide): Maps ACE exam domains to RAD deployment modules and hands-on labs; 4 section exploration guides.
+- [Associate Data Practitioner (ADP) Certification Lab Map](https://docs.radmodules.dev/docs/certification/ADP_Certification_Guide): Data ingestion, analysis, BigQuery ML, pipeline orchestration, and data management on a small BigQuery pipeline; 4 section guides.
 - [Professional Cloud Architect (PCA) Certification Lab Map](https://docs.radmodules.dev/docs/certification/PCA_Certification_Guide): Solution architecture, security/compliance design, and operations excellence mapped to deployable infrastructure; 6 section guides.
 - [Professional Cloud Developer (PCD) Certification Lab Map](https://docs.radmodules.dev/docs/certification/PCD_Certification_Guide): Cloud-native application design, build/test/deploy, and GCP service integration; 4 section guides.
 - [Professional Cloud Database Engineer (PCDE) Certification Lab Map](https://docs.radmodules.dev/docs/certification/PCDE_Certification_Guide): Database design, multi-engine management, migration, and HA deployment with MongoDB, Elasticsearch, Supabase and more; 4 section guides.
@@ -40,6 +41,6 @@ Each certification also has per-section exploration guides at `.../docs/certific
 - Full module reference index: https://docs.radmodules.dev/sitemap.xml (filter `/docs/modules/`, 520+ pages covering each supported application's Cloud Run, GKE, and Common-library configuration)
 
 ## Optional
-- [Full-text certification guides](https://docs.radmodules.dev/llms-full.txt): Single-fetch markdown export of all 7 certification lab maps and their 34 section exploration guides.
+- [Full-text certification guides](https://docs.radmodules.dev/llms-full.txt): Single-fetch markdown export of all 8 certification lab maps and their 38 section exploration guides.
 - [About the author](https://docs.radmodules.dev/author): Credentials and verification for the site's author.
 - [Sitemap](https://docs.radmodules.dev/sitemap.xml): Complete list of documentation URLs.

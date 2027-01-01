@@ -335,7 +335,7 @@
     "description": "Homepage meta description (Layout description prop)"
   },
   "homepage.hero.intro": {
-    "message": "Sept parcours de préparation aux certifications associent chaque domaine officiel de l'examen à des labs de déploiement pratiques, construits à partir de plus de 190 applications open source fonctionnant sur Cloud Run et GKE Autopilot. Chaque guide est rédigé par des formateurs agréés Google Cloud (Google Cloud Authorized Trainers), certifiés dans les domaines qu'ils enseignent : vous apprenez auprès de personnes qui ont construit et cassé la même infrastructure que celle que vous étudiez. Déployez-la, inspectez-la, cassez-la, réparez-la, puis passez l'examen en toute confiance.",
+    "message": "Huit parcours de préparation aux certifications associent chaque domaine officiel de l'examen à des labs de déploiement pratiques, construits à partir de plus de 190 applications open source fonctionnant sur Cloud Run et GKE Autopilot. Chaque guide est rédigé par des formateurs agréés Google Cloud (Google Cloud Authorized Trainers), certifiés dans les domaines qu'ils enseignent : vous apprenez auprès de personnes qui ont construit et cassé la même infrastructure que celle que vous étudiez. Déployez-la, inspectez-la, cassez-la, réparez-la, puis passez l'examen en toute confiance.",
     "description": "Homepage hero introduction paragraph"
   },
   "homepage.hero.getStarted": {
@@ -365,6 +365,9 @@
   "homepage.certifications.ace.blurb": {
     "message": "Déployer, superviser et exploiter des solutions sur Google Cloud.",
     "description": "Associate Cloud Engineer card blurb"
+  },
+  "homepage.certifications.adp.blurb": {
+    "message": "Charger, analyser et gérer des données, et exécuter des pipelines simples."
   },
   "homepage.certifications.pca.blurb": {
     "message": "Concevoir, planifier et gérer une architecture de solution cloud sécurisée.",

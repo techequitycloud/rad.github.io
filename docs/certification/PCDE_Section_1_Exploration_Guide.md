@@ -23,7 +23,7 @@ This guide covers Section 1 of the Professional Cloud Database Engineer (PCDE) e
 
 | Variable | Default | What it sizes |
 |---|---|---|
-| `postgres_tier` / `mysql_tier` | `db-custom-1-3840` | Cloud SQL machine: `db-custom-<vCPUs>-<RAM MiB>` — the default is 1 vCPU / 3.75 GB |
+| `postgres_tier` / `mysql_tier` | `db-g1-small` / `db-custom-1-3840` | Cloud SQL machine: a shared-core tier, or `db-custom-<vCPUs>-<RAM MiB>`. The profiles set `postgres_tier` to `db-custom-1-3840` (1 vCPU / 3.75 GB) |
 | `postgres_database_flags` | `[{ name = "max_connections", value = "200" }]` | Connection capacity, tunable per workload |
 | `alloydb_cpu_count` | `2` (validated: 2, 4, 8, 16, 32, 64) | AlloyDB primary *and* read-pool node size (project you bring only) |
 | `redis_memory_size_gb` | `1` (validated 1–300) | Memorystore working-set capacity |
@@ -186,7 +186,7 @@ A: The proxy adds IAM-checked, certificate-based TLS without managing client cer
 
 | Engine | Toggle (default) | What to study on it |
 |---|---|---|
-| Cloud SQL PostgreSQL 17 | `create_postgres` (`true`) | Managed relational default; structured/transactional |
+| Cloud SQL PostgreSQL 17 | `create_postgres` (`false`) | Managed relational default; structured/transactional |
 | Cloud SQL MySQL 8.4 | `create_mysql` (`false`) | Engine choice driven by app compatibility (e.g. WordPress-class apps) |
 | AlloyDB for PostgreSQL (project you bring only) | `enable_alloydb` (`false`) | PostgreSQL-compatible, built for mixed OLTP/analytics and AI — it provides a columnar engine and pgvector-with-ScaNN support; read pool via `enable_alloydb_read_pool` |
 | Firestore Enterprise | `create_firestore` (`false`) | Document/semi-structured NoSQL; the platform creates a named Firestore Native database in the Enterprise edition, then enables MongoDB-compatible data access via the REST API — MongoDB wire compatibility for lift-and-shift document apps |

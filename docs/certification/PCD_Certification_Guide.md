@@ -32,14 +32,14 @@ The Professional Cloud Developer certification validates your ability to design,
 
 | Variable | Value |
 |---|---|
-| `create_postgres` (Services_GCP) | `true` (default) |
+| `create_postgres` (Services_GCP) | `true` |
 | `deploy_application` | `true` (default) |
 | `min_instance_count` | `0` (default — scale to zero) |
 | `max_instance_count` | `3` (raise from default `1` to observe scale-out) |
 | `database_type` | `"POSTGRES"` (default) |
 | `startup_probe_config` / `health_check_config` | defaults (HTTP `/healthz`) |
 
-*Estimated incremental cost:* low — Cloud Run scales to zero; the dominant costs are the `db-custom-1-3840` Cloud SQL instance and the `e2-small` NFS VM that `Services_GCP` creates by default.
+*Estimated incremental cost:* low — Cloud Run scales to zero; the dominant costs are the `db-g1-small` Cloud SQL instance and the `e2-small` NFS VM in `Services_GCP`.
 
 ### Profile: Delivery pipeline
 *Purpose:* GitHub-triggered Cloud Build (Kaniko) → Artifact Registry → Cloud Deploy progressive delivery with Binary Authorization attestation. Sections 2 and 3.1.
@@ -89,6 +89,14 @@ The Professional Cloud Developer certification validates your ability to design,
 | `secret_rotation_period` | `"2592000s"` (default, 30 days) |
 
 *Estimated incremental cost:* moderate — the global external Application Load Balancer forwarding rule and the 1 GB Memorystore instance bill continuously even when the Cloud Run service is idle. IAP alone (without Cloud Armor) adds no LB cost.
+
+## Optional labs
+
+The profiles above are the core path. The labs below come from other RAD modules and cover objectives that the foundation modules do not. Each one fits a small project of your own; deploy one at a time and delete it when you finish.
+
+| Lab | Objectives | What it adds | Needs |
+|---|---|---|---|
+| [Bank of Anthos on GKE](https://docs.radmodules.dev/docs/labs/Bank_GKE) | 4.3 | Traces that follow one request through several services | your own project; one GKE cluster billed while it runs |
 
 ## Section 1: Designing highly scalable, secure, and reliable cloud-native applications (~32% of the exam)
 
@@ -154,5 +162,5 @@ Database connectivity (Cloud SQL Auth Proxy on both platforms), runtime configur
 | 4.2 Service-to-service auth (ID tokens) | 🟡 | `roles/run.invoker` bindings (IAP agent, allUsers); calling code is study-only | [Section 4 guide](PCD_Section_4_Exploration_Guide.md#42-consuming-google-cloud-apis) |
 | 4.3 Logging, metrics, alerting, dashboards | ✅ | `support_users`, `alert_policies` (the platform's monitoring and dashboard layers) | [Section 4 guide](PCD_Section_4_Exploration_Guide.md#43-troubleshooting-and-observability) |
 | 4.3 Uptime checks | ✅ | `uptime_check_config` creates a `<service>-uptime-check` + alert policy on publicly reachable endpoints | [Section 4 guide](PCD_Section_4_Exploration_Guide.md#43-troubleshooting-and-observability) |
-| 4.3 Instrumentation, trace IDs across services, Error Reporting | 📘 | not implemented — study-only |
+| 4.3 Instrumentation, trace IDs across services, Error Reporting | 🟡 | optional lab: distributed traces in `Bank_GKE`; instrumenting your own code and Error Reporting 📘 | [Section 4 guide](PCD_Section_4_Exploration_Guide.md#43-troubleshooting-and-observability) |
 | 4.3 AI-assisted observability (Gemini Cloud Assist) | 📘 | not implemented — study-only | [Section 4 guide](PCD_Section_4_Exploration_Guide.md#43-troubleshooting-and-observability) |

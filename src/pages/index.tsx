@@ -21,7 +21,7 @@ function HomepageHeader() {
           {translate({
             id: 'homepage.hero.intro',
             message:
-              "Seven certification study paths align every official exam domain with hands-on deployment labs, built from 190+ open-source applications running on Cloud Run and GKE Autopilot. Each guide is authored by Google Cloud Authorized Trainers who hold certifications in the domains they teach — so you're learning from people who've built and broken the same infrastructure you're studying. Deploy it, inspect it, break it, fix it — then sit the exam with confidence.",
+              "Eight certification study paths align every official exam domain with hands-on deployment labs, built from 190+ open-source applications running on Cloud Run and GKE Autopilot. Each guide is authored by Google Cloud Authorized Trainers who hold certifications in the domains they teach — so you're learning from people who've built and broken the same infrastructure you're studying. Deploy it, inspect it, break it, fix it — then sit the exam with confidence.",
           })}
         </p>
         <div className={styles.buttons}>
@@ -44,6 +44,15 @@ const CERTIFICATIONS = [
     blurb: translate({
       id: 'homepage.certifications.ace.blurb',
       message: 'Deploy, monitor, and operate solutions on Google Cloud.',
+    }),
+  },
+  {
+    code: 'ADP',
+    name: 'Associate Data Practitioner',
+    level: translate({id: 'homepage.certifications.level.associate', message: 'Associate'}),
+    blurb: translate({
+      id: 'homepage.certifications.adp.blurb',
+      message: 'Load, analyze, and manage data, and run simple pipelines.',
     }),
   },
   {

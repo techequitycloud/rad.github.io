@@ -24,7 +24,7 @@ Section 2 moves from design to `gcloud compute networks ...` muscle memory: crea
 | Resource | Key facts |
 |---|---|
 | VPC network | `vpc-network-{prefix}`, custom-mode (subnets are not auto-created) |
-| GCE subnetwork | one per `availability_regions` entry, CIDR from `subnet_cidr_range` (default `["10.0.0.0/24"]`), description `managed-by=services-gcp` |
+| GCE subnetwork | one per `availability_regions` entry, CIDR from `subnet_cidr_range` (default `["10.0.0.0/22"]`), description `managed-by=services-gcp` |
 | Firewall rules | `{net}-fw-allow-lb-hc` (sources `35.191.0.0/16`, `130.211.0.0/22`, tcp 80/2049/6379); `{net}-fw-allow-iap-ssh` (source `35.235.240.0/20`, tcp 22); intra-VPC allow tcp/udp/icmp from all internal CIDRs; tag-scoped rules (`nfsserver`, `redisserver`, `httpserver`, `webserver`) |
 | PSA | global address `{net}-psconnect-ip-range` reserved for VPC peering with prefix length 16, plus a Service Networking connection (peering abandoned, not deleted, on teardown) |
 
@@ -59,9 +59,9 @@ Private Google Access is enabled everywhere: the Services_GCP GCE and GKE subnet
 
 **Check yourself**
 <details>
-<summary>Q1: The 10.0.0.0/24 subnet is nearly full. Can you grow it without downtime, and what's the constraint?</summary>
+<summary>Q1: The 10.0.0.0/22 subnet is nearly full. Can you grow it without downtime, and what's the constraint?</summary>
 
-A: Yes — `gcloud compute networks subnets expand-ip-range vpc-network-<prefix>-subnet-us-central1 --region=us-central1 --prefix-length=23`. Expansion can only make the prefix *shorter* (larger range), must not overlap any other subnet or the PSA allocation, and cannot be reversed. RAD's Terraform would show drift afterward — in IaC environments, change `subnet_cidr_range` instead and let the plan handle it.
+A: Yes — `gcloud compute networks subnets expand-ip-range vpc-network-<prefix>-subnet-us-central1 --region=us-central1 --prefix-length=21`. Expansion can only make the prefix *shorter* (larger range), must not overlap any other subnet or the PSA allocation, and cannot be reversed. RAD's Terraform would show drift afterward — in IaC environments, change `subnet_cidr_range` instead and let the plan handle it.
 </details>
 
 <details>
