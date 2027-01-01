@@ -3,11 +3,11 @@ title: "Préparation PCNE Section 2 : Implémenter un réseau VPC"
 description: "Préparez la section 2 de l'examen Professional Cloud Network Engineer (PCNE) — implémenter un réseau VPC — avec des labs RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCNE_Section_2_Exploration_Guide.md @ 12d6f1a9 sha256:d71f1f4b5d2c -->
+<!-- translated-from: docs/certification/PCNE_Section_2_Exploration_Guide.md @ ab01ef0f sha256:ad7725249a0a -->
 
 # Guide de préparation à la certification PCNE : Section 2 — Implémenter un réseau VPC (~20 % de l'examen) {#pcne-certification-preparation-guide-section-2--implementing-a-vpc-network-20-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section2.png" alt="Guide de préparation à la certification PCNE : Section 2 — Implémenter un réseau VPC (~20 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section2.png" alt="PCNE Certification Preparation Guide: Section 2 — Implementing a VPC network (~20% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Network Engineer](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -26,7 +26,7 @@ La section 2 passe de la conception au réflexe pratique `gcloud compute network
 | Ressource | Points clés |
 |---|---|
 | Réseau VPC | `vpc-network-{prefix}`, en mode personnalisé (les sous-réseaux ne sont pas créés automatiquement) |
-| Sous-réseau GCE | un par entrée de `availability_regions`, CIDR issu de `subnet_cidr_range` (par défaut `["10.0.0.0/24"]`), description `managed-by=services-gcp` |
+| Sous-réseau GCE | un par entrée `availability_regions`, bloc CIDR issu de `subnet_cidr_range` (par défaut `["10.0.0.0/22"]`), description `managed-by=services-gcp` |
 | Règles de pare-feu | `{net}-fw-allow-lb-hc` (sources `35.191.0.0/16`, `130.211.0.0/22`, tcp 80/2049/6379) ; `{net}-fw-allow-iap-ssh` (source `35.235.240.0/20`, tcp 22) ; autorisation intra-VPC tcp/udp/icmp depuis tous les CIDR internes ; règles limitées par tag (`nfsserver`, `redisserver`, `httpserver`, `webserver`) |
 | PSA | adresse globale `{net}-psconnect-ip-range` réservée à l'appairage VPC avec une longueur de préfixe de 16, plus une connexion Service Networking (l'appairage est abandonné, et non supprimé, lors de la suppression) |
 
@@ -59,11 +59,11 @@ Private Google Access est activé partout : il est actif sur les sous-réseaux G
 4. Si vous avez déployé le profil Locked-Down Perimeter dans un projet rattaché à une organisation, affichez le périmètre : **Console > Security > VPC Service Controls** — il apparaît sous la stratégie d'accès de l'organisation, en mode simulation (dry-run).
 5. Vous savez que cela a fonctionné lorsque `privateIpGoogleAccess: True` s'affiche sur chaque sous-réseau des modules et que (pour VPC-SC) `gcloud access-context-manager perimeters list --policy=<policy-id>` affiche `vpcsc_<prefix>_perimeter`.
 
-**Vérifiez vos acquis**
+**Vérifiez vos connaissances**
 <details>
-<summary>Q1 : Le sous-réseau 10.0.0.0/24 est presque plein. Pouvez-vous l'agrandir sans interruption de service, et quelle est la contrainte ?</summary>
+<summary>Q1 : Le sous-réseau 10.0.0.0/22 est presque saturé. Pouvez-vous l'étendre sans interruption de service, et quelle est la contrainte ?</summary>
 
-R : Oui — `gcloud compute networks subnets expand-ip-range vpc-network-<prefix>-subnet-us-central1 --region=us-central1 --prefix-length=23`. L'extension ne peut que *raccourcir* le préfixe (plage plus grande), ne doit chevaucher aucun autre sous-réseau ni l'allocation PSA, et ne peut pas être annulée. Le Terraform de RAD afficherait ensuite une dérive — dans les environnements IaC, modifiez plutôt `subnet_cidr_range` et laissez le plan s'en charger.
+R : Oui — `gcloud compute networks subnets expand-ip-range vpc-network-<prefix>-subnet-us-central1 --region=us-central1 --prefix-length=21`. L'extension ne peut que *raccourcir* le préfixe (plage plus large), ne doit chevaucher aucun autre sous-réseau ni l'allocation PSA, et ne peut pas être annulée. Le Terraform de RAD afficherait une dérive (drift) par la suite — dans les environnements IaC, modifiez plutôt `subnet_cidr_range` et laissez le plan gérer la situation.
 </details>
 
 <details>

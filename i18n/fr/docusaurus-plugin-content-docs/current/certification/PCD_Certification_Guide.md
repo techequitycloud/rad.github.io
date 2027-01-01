@@ -2,7 +2,8 @@
 title: "Carte des labs de la certification Professional Cloud Developer (PCD)"
 description: "Associez chaque domaine de l'examen Professional Cloud Developer (PCD) à des labs pratiques de déploiement RAD sur Google Cloud — un parcours d'étude concret, aligné sur l'examen."
 ---
-<!-- translated-from: docs/certification/PCD_Certification_Guide.md @ d8297b62 sha256:9ffc84b44a13 -->
+
+<!-- translated-from: docs/certification/PCD_Certification_Guide.md @ ab01ef0f sha256:eb9f202e2b14 -->
 
 # Carte des labs de la certification Professional Cloud Developer (PCD) {#professional-cloud-developer-pcd-certification-lab-map}
 
@@ -33,14 +34,14 @@ La certification Professional Cloud Developer valide votre capacité à concevoi
 
 | Variable | Valeur |
 |---|---|
-| `create_postgres` (Services_GCP) | `true` (par défaut) |
+| `create_postgres` (Services_GCP) | `true` |
 | `deploy_application` | `true` (par défaut) |
 | `min_instance_count` | `0` (par défaut — mise à l'échelle jusqu'à zéro) |
 | `max_instance_count` | `3` (augmentez la valeur par défaut `1` pour observer la montée en charge horizontale) |
 | `database_type` | `"POSTGRES"` (par défaut) |
 | `startup_probe_config` / `health_check_config` | valeurs par défaut (HTTP `/healthz`) |
 
-*Coût supplémentaire estimé :* faible — Cloud Run descend jusqu'à zéro ; les coûts dominants sont l'instance Cloud SQL `db-custom-1-3840` et la VM NFS `e2-small` que `Services_GCP` crée par défaut.
+*Coût incrémental estimé :* faible — Cloud Run passe à l'échelle zéro ; les coûts principaux sont l'instance Cloud SQL `db-g1-small` et la VM NFS `e2-small` dans `Services_GCP`.
 
 ### Profil : Delivery pipeline (pipeline de livraison) {#profile-delivery-pipeline}
 *Objectif :* Cloud Build (Kaniko) déclenché par GitHub → Artifact Registry → livraison progressive Cloud Deploy avec attestation Binary Authorization. Sections 2 et 3.1.
@@ -90,6 +91,14 @@ La certification Professional Cloud Developer valide votre capacité à concevoi
 | `secret_rotation_period` | `"2592000s"` (par défaut, 30 jours) |
 
 *Coût supplémentaire estimé :* modéré — la règle de transfert de l'Application Load Balancer externe global et l'instance Memorystore de 1 GB sont facturées en continu, même lorsque le service Cloud Run est inactif. IAP seul (sans Cloud Armor) n'ajoute aucun coût d'équilibreur de charge.
+
+## Labs optionnels {#optional-labs}
+
+Les profils ci-dessus constituent le parcours principal. Les labs ci-dessous proviennent d'autres modules RAD et couvrent des objectifs que les modules du socle ne traitent pas. Chacun s'adapte à un petit projet personnel ; déployez-les un par un et supprimez-les une fois terminés.
+
+| Lab | Objectifs | Ce qu'il ajoute | Prérequis |
+|---|---|---|---|
+| [Bank of Anthos on GKE](https://docs.radmodules.dev/docs/labs/Bank_GKE) | 4.3 | Traces suivant une requête à travers plusieurs services | votre propre projet ; un cluster GKE facturé pendant son exécution |
 
 ## Section 1 : Conception d'applications cloud natives hautement évolutives, sécurisées et fiables (Designing highly scalable, secure, and reliable cloud-native applications) (~32 % de l'examen) {#section-1-designing-highly-scalable-secure-and-reliable-cloud-native-applications-32-of-the-exam}
 
@@ -155,5 +164,5 @@ La connectivité aux bases de données (Cloud SQL Auth Proxy sur les deux platef
 | 4.2 Authentification entre services (jetons d'identité) | 🟡 | liaisons `roles/run.invoker` (agent IAP, allUsers) ; le code d'appel relève de l'étude seule | [Guide de la section 4](PCD_Section_4_Exploration_Guide.md#42-consuming-google-cloud-apis) |
 | 4.3 Journalisation, métriques, alertes, tableaux de bord | ✅ | `support_users`, `alert_policies` (les couches de surveillance et de tableaux de bord de la plateforme) | [Guide de la section 4](PCD_Section_4_Exploration_Guide.md#43-troubleshooting-and-observability) |
 | 4.3 Tests de disponibilité | ✅ | `uptime_check_config` crée un `<service>-uptime-check` + une règle d'alerte sur les points de terminaison accessibles publiquement | [Guide de la section 4](PCD_Section_4_Exploration_Guide.md#43-troubleshooting-and-observability) |
-| 4.3 Instrumentation, ID de trace entre services, Error Reporting | 📘 | non implémenté — étude seule |
+| 4.3 Instrumentation, ID de trace entre les services, Error Reporting | 🟡 | lab optionnel : traces distribuées dans `Bank_GKE` ; instrumentation de votre propre code et Error Reporting 📘 | [Guide de la section 4](PCD_Section_4_Exploration_Guide.md#43-troubleshooting-and-observability) |
 | 4.3 Observabilité assistée par l'IA (Gemini Cloud Assist) | 📘 | non implémenté — étude seule | [Guide de la section 4](PCD_Section_4_Exploration_Guide.md#43-troubleshooting-and-observability) |

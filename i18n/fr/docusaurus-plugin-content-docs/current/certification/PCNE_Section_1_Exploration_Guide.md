@@ -3,11 +3,11 @@ title: "Préparation PCNE Section 1 : Conception et planification de réseaux VP
 description: "Préparez la section 1 de l'examen PCNE — conception et planification d'un réseau VPC Google Cloud — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCNE_Section_1_Exploration_Guide.md @ 12d6f1a9 sha256:28c2f38807d5 -->
+<!-- translated-from: docs/certification/PCNE_Section_1_Exploration_Guide.md @ ab01ef0f sha256:ffc5499372fd -->
 
 # Guide de préparation à la certification PCNE : Section 1 — Conception et planification d'un réseau VPC Google Cloud (~21 % de l'examen) {#pcne-certification-preparation-guide-section-1--designing-and-planning-a-google-cloud-vpc-network-21-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section1.png" alt="Guide de préparation à la certification PCNE : Section 1 — Conception et planification d'un réseau VPC Google Cloud (~21 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pcne_section1.png" alt="PCNE Certification Preparation Guide: Section 1 — Designing and planning a Google Cloud VPC network (~21% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Network Engineer](https://cloud.google.com/learn/certification/cloud-network-engineer) — vérifiez toujours les pondérations des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -84,7 +84,7 @@ R : Les équilibreurs de charge d'application externes globaux avec le schéma `
 |---|---|
 | VPC `vpc-network-{resource_prefix}` — en mode personnalisé (les sous-réseaux ne sont pas créés automatiquement) | toujours |
 | `availability_regions` — un sous-réseau par région listée | `["us-central1"]` |
-| `subnet_cidr_range` — un CIDR par région, validé pour 1 à 2 entrées | `["10.0.0.0/24"]` |
+| `subnet_cidr_range` — un bloc CIDR par région, validé 1 à 2 entrées | `["10.0.0.0/22"]` |
 | Description de sous-réseau `managed-by=services-gcp` — le contrat de découverte utilisé par les modules d'application | toujours |
 
 Le modèle IPAM déterministe mérite d'être étudié de près. Lorsqu'aucun VPC Services_GCP n'existe, `App_CloudRun` et `App_GKE` provisionnent des VPC *intégrés* dont le CIDR de sous-réseau est un /24 déterministe découpé dans `192.168.0.0/16` — dérivé d'un SHA-256 du suffixe du déploiement — afin que plusieurs déploiements autonomes n'annoncent jamais le même CIDR dans l'appairage PSA partagé. Le chemin GKE intégré va plus loin : des plages de pods issues de `10.0.0.0/8` et des **plages de services issues de `100.64.0.0/10`** — l'espace d'adressage partagé RFC 6598, un exemple concret de planification IP hors RFC 1918.
@@ -93,7 +93,7 @@ La couche de découverte exécute `gcloud compute networks subnets list --filter
 
 **Essayez**
 
-1. Dans votre portail de déploiement, redéployez Services_GCP avec `availability_regions = ["us-central1", "us-west1"]` et `subnet_cidr_range = ["10.0.0.0/24", "10.0.1.0/24"]`.
+1. Dans votre portail de déploiement, redéployez Services_GCP avec `availability_regions = ["us-central1", "us-west1"]` et `subnet_cidr_range = ["10.0.0.0/22", "10.0.4.0/22"]`.
 2. Vérifiez la disposition des sous-réseaux et que le VPC est en mode personnalisé :
 
    ```bash

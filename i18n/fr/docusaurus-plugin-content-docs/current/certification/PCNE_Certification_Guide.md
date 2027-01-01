@@ -2,7 +2,8 @@
 title: "Carte des labs de la certification Professional Cloud Network Engineer (PCNE)"
 description: "Associez chaque domaine de l'examen Professional Cloud Network Engineer (PCNE) à des labs pratiques de déploiement RAD sur Google Cloud — un parcours d'étude concret, aligné sur l'examen."
 ---
-<!-- translated-from: docs/certification/PCNE_Certification_Guide.md @ d8297b62 sha256:d1b97b319733 -->
+
+<!-- translated-from: docs/certification/PCNE_Certification_Guide.md @ ab01ef0f sha256:fda30b4bddaa -->
 
 # Carte des labs de la certification Professional Cloud Network Engineer (PCNE) {#professional-cloud-network-engineer-pcne-certification-lab-map}
 
@@ -34,11 +35,11 @@ La certification Professional Cloud Network Engineer valide la capacité à conc
 | Variable | Valeur |
 |---|---|
 | `availability_regions` | `["us-central1"]` (par défaut) |
-| `subnet_cidr_range` | `["10.0.0.0/24"]` (par défaut) |
-| `create_postgres` | `true` (par défaut — oblige à exercer l'appairage PSA) |
+| `subnet_cidr_range` | `["10.0.0.0/22"]` (par défaut) |
+| `create_postgres` | `true` (met à l'épreuve le peering PSA) |
 | `create_network_filesystem` | `true` (par défaut — règles de pare-feu basées sur des tags + vérifications d'état TCP) |
 | `vpc_egress_setting` (App_CloudRun) | `PRIVATE_RANGES_ONLY` (par défaut) |
-*Coût supplémentaire estimé :* Faible — une instance Cloud SQL `db-custom-1-3840` et une VM NFS e2-small dominent ; le VPC, la passerelle NAT et les règles de pare-feu coûtent quelques centimes par jour.
+*Coût incrémental estimé :* Faible — une instance Cloud SQL `db-g1-small` et une VM NFS e2-small constituent la majeure partie des coûts ; le VPC, la passerelle NAT et les règles de pare-feu reviennent à quelques centimes par jour.
 
 ### Profil : GKE Network Lab {#profile-gke-network-lab}
 *Objectif :* cluster de VPC natif avec plages secondaires nommées, Dataplane V2, Kubernetes NetworkPolicy et Workload Identity — sections 1.4, 2.4 et 6.2.

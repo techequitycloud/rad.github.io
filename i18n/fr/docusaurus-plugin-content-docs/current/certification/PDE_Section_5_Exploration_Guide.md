@@ -3,11 +3,11 @@ title: "Préparation à l'examen PDE - Section 5 : Optimisation des performances
 description: "Préparez la section 5 de l'examen Professional Cloud DevOps Engineer (PDE) — optimisation des performances et des coûts — grâce aux labs pratiques RAD sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PDE_Section_5_Exploration_Guide.md @ 2ea88681 sha256:9a0db28f77d2 -->
+<!-- translated-from: docs/certification/PDE_Section_5_Exploration_Guide.md @ ab01ef0f sha256:20f7fbc285cf -->
 
 # Guide de préparation à la certification PDE : Section 5 — Optimisation des performances et des coûts (~12 % de l'examen) {#pde-certification-preparation-guide-section-5--optimizing-performance-and-cost-12-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section5.png" alt="Guide de préparation à la certification PDE : Section 5 — Optimisation des performances et des coûts (~12 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pde_section5.png" alt="PDE Certification Preparation Guide: Section 5 — Optimizing performance and cost (~12% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud DevOps Engineer](https://cloud.google.com/learn/certification/cloud-devops-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -15,7 +15,7 @@ Ce guide couvre la section 5 de l'examen à l'aide des modules socles RAD. Les l
 
 ---
 
-## 5.1 Collecte des informations de performance dans Google Cloud {#51-collecting-performance-information-in-google-cloud}
+## 5.1 Collecte d'informations de performance et d'utilisation dans Google Cloud {#51-collecting-performance-and-utilization-information-in-google-cloud}
 
 > ⏱ ~60 min · 💰 faible · ⚙️ Nécessite : le profil Cost-lean serverless ; le profil GKE release engineer pour les métriques Kubernetes
 
@@ -61,7 +61,7 @@ A : `min_instance_count = 1` (instance chaude — élimine les démarrages à fr
 A : Avec un CPU alloué uniquement pendant les requêtes, les threads en arrière-plan (le travail se poursuivant après l'envoi de la réponse) sont limités à presque zéro entre les requêtes. Tout ce qui est asynchrone doit soit se terminer avant la réponse, soit être déplacé vers un job ou une file d'attente Cloud Run, soit le service doit disposer d'un CPU toujours alloué.
 </details>
 
-**Au-delà des modules** — Cloud Trace (où se cumule la latence dans le parcours de la requête), Cloud Profiler (quelle fonction consomme le CPU — ajoutez l'agent de langage et lisez les graphiques en flammes) et la méthodologie de test de charge ne sont pas provisionnés. Dans un projet de test (scratch project), instrumentez un service Cloud Run avec OpenTelemetry et examinez une cascade de traces (trace waterfall) — les questions d'examen nomment explicitement ces outils (consultez le [guide de la Section 4](PDE_Section_4_Exploration_Guide.md#44-capturing-and-analyzing-distributed-traces)). Étudiez également Active Assist : le centre de recommandations (Recommendation Hub) ainsi que les insights et recommandations qu'il met en avant pour les ressources inactives, les VM surprovisionnées, les charges de travail GKE et les services Cloud Run.
+**Au-delà des modules** — Cloud Trace (où se situe la latence dans le chemin de la requête), Cloud Profiler (quelle fonction consomme du CPU — ajoutez l'agent linguistique et lisez les graphiques de flammes) et la méthodologie de test de charge ne sont pas provisionnés. Dans un projet de départ, instrumentez un service Cloud Run avec OpenTelemetry et inspectez une cascade de traces — les questions d'examen nomment ces outils explicitement (consultez le [guide de la section 4](PDE_Section_4_Exploration_Guide.md#capturing-and-analyzing-distributed-traces)). Étudiez également Active Assist : le Recommendation Hub et les insights et recommandations qu'il fait remonter pour les ressources inactives, les VM surdimensionnées, les charges de travail GKE et les services Cloud Run. Le point 5.1 couvre désormais la performance des *agents* également : pour un agent, surveillez la latence du modèle (temps d'obtention du premier token et total), la latence et les échecs des appels d'outils, le nombre d'appels au modèle par tâche (un nombre croissant suggère une boucle de raisonnement) et le nombre de tokens par requête.
 
 **⚠️ Piège d'examen** — « CPU toujours alloué » et `min_instance_count` sont des axes indépendants : un service avec un nombre min. d'instances de 1 et un CPU alloué uniquement aux requêtes est tout de même bridé entre les requêtes, et un service à mise à l'échelle à zéro (scale-to-zero) avec un CPU toujours alloué ne coûte toujours rien lorsqu'aucune instance n'existe. Ne confondez pas instances chaudes et CPU actif.
 
@@ -123,5 +123,10 @@ A : L'imputation des coûts GKE (activée sur les clusters Services_GCP), qui as
 </details>
 
 **Au-delà des modules** — L'export de facturation vers BigQuery (la base de toute pratique FinOps — à configurer sous **Billing > Billing export**), les alertes de budget programmatiques via Pub/Sub (le budget du module envoie uniquement des e-mails), les Recommenders Google Cloud dans leurs différentes catégories (coût, sécurité, performance, gérabilité, fiabilité) incluant les recommandations de dimensionnement (rightsizing) et de ressources inactives, les remises sur engagement d'utilisation (CUD, les CUD GKE Autopilot s'engagent sur des montants de vCPU/Go et non sur des types de machines) et les remises pour utilisation soutenue (automatiques, pour l'utilisation éligible de Compute Engine), le niveau de réseau Standard par rapport au niveau Premium, les instances Spot (Spot VMs) et les pods Spot pour les travaux par lots tolérants aux pannes, ainsi que les exclusions de journaux et la rétention en tant que contrôles des coûts d'observabilité. Aucun de ces éléments n'est provisionné par les modules ; tous constituent des exercices de console peu coûteux à réaliser sur le projet de lab.
+
+L'examen de novembre 2026 ajoute deux sujets de coûts pour les charges de travail d'IA, tous deux abordés ici 📘 :
+
+- **Débit provisionné (Provisioned Throughput) pour maîtriser les coûts** : un prix fixe pour le débit de modèle réservé rend la facture prévisible et n'est rentable que tant que la réservation est bien utilisée. Dimensionnez-la pour la charge stable et laissez les pics s'étendre vers le modèle à l'usage (pay-as-you-go) (voir la [section 1.2](PDE_Section_1_Exploration_Guide.md#12-managing-infrastructure)).
+- **Optimisation de la consommation de tokens** : choisissez le plus petit modèle qui réussit votre évaluation, réduisez le prompt et l'historique de conversation, plafonnez la longueur de sortie et placez le contenu répété au début du prompt afin que la mise en cache du contexte offre une réduction. La mise en cache implicite est automatique ; la mise en cache explicite facture également le stockage. Mesurez les tokens par requête avant et après chaque modification. Dans le catalogue RAD plus large, `LiteLLM_CloudRun` place une passerelle devant les fournisseurs de modèles qui enregistre les dépenses et applique un budget par clé, ce qui constitue un moyen pratique de visualiser le coût des tokens par équipe.
 
 **⚠️ Piège d'examen** — La suppression d'anciennes *images* de conteneur et d'anciennes *révisions* Cloud Run sont deux problèmes distincts : une révision épingle son image par condensât (digest), de sorte qu'un nettoyage agressif du registre peut empêcher un retour arrière (rollback) vers une révision conservée dont l'image aurait été supprimée. La valeur par défaut de la politique KEEP du module (`max_images_to_retain = 7`) correspond à `max_revisions_to_retain` (7) — gardez cette correspondance à l'esprit lors du réglage de l'un ou l'autre.

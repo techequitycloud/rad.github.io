@@ -3,11 +3,11 @@ title: "PCA Section 2 Prep : Provisioning Infrastructure"
 description: "Preparez-vous à la section 2 de l'examen PCA — gérer et provisionner une infrastructure de solution cloud — avec des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCA_Section_2_Exploration_Guide.md @ 2ea88681 sha256:67ef5dc2937d -->
+<!-- translated-from: docs/certification/PCA_Section_2_Exploration_Guide.md @ ab01ef0f sha256:911b1454bbc5 -->
 
 # Guide de préparation à la certification PCA : Section 2 — Gérer et provisionner une infrastructure de solution cloud (~17,5 % de l'examen) {#pca-certification-preparation-guide-section-2--managing-and-provisioning-a-cloud-solution-infrastructure-175-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section2.png" alt="Guide de préparation à la certification PCA : Section 2 — Gérer et provisionner une infrastructure de solution cloud (~17,5 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section2.png" alt="PCA Certification Preparation Guide: Section 2 — Managing and provisioning a cloud solution infrastructure (~17.5% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Architect](https://cloud.google.com/learn/certification/cloud-architect) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -25,7 +25,7 @@ Cette section évalue votre capacité à réellement déployer une infrastructur
 
 | Élément de topologie | Implémentation |
 |---|---|
-| VPC en mode personnalisé | un sous-réseau par région dans `availability_regions` (par défaut `["us-central1"]`), blocs CIDR issus de `subnet_cidr_range` (par défaut `["10.0.0.0/24"]`) |
+| VPC en mode personnalisé | un sous-réseau par région dans `availability_regions` (par défaut `["us-central1"]`), blocs CIDR issus de `subnet_cidr_range` (par défaut `["10.0.0.0/22"]`) |
 | Internet sortant uniquement | un Cloud Router et un Cloud NAT par région, couvrant tous les sous-réseaux et plages IP |
 | Accès privé aux services gérés | une adresse de peering VPC globale ainsi qu'une connexion réseau de services (utilisée par les IP privées de Cloud SQL et Memorystore) |
 | Ingress pour les sondes de santé | pare-feu `fw-allow-lb-hc` autorisant `130.211.0.0/22` et `35.191.0.0/16` |
@@ -216,6 +216,8 @@ gcloud run services describe <service-name> --region=us-central1 \
 ```
 
 3. Vous saurez que cela fonctionne lorsque l'entrée d'environnement affiche `valueSource.secretKeyRef` plutôt qu'une valeur littérale.
+
+**Lab optionnel** — [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) connecte une application à des sources de données, enregistre un agent et active des agents préconstruits. Il permet de s'exercer sur le point du programme « intégrer des fonctionnalités de Gemini Enterprise dans les flux de travail métiers ». Il nécessite votre propre projet, une connexion Google Workspace et un essai Gemini Enterprise.
 
 **Vérifiez vos connaissances**
 <details>

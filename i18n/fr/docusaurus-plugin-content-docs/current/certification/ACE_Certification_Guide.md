@@ -2,7 +2,8 @@
 title: "Carte des labs de la certification Associate Cloud Engineer (ACE)"
 description: "Faites correspondre chaque domaine de l'examen Associate Cloud Engineer (ACE) à des labs de déploiement RAD pratiques sur Google Cloud — un parcours d'étude concret, aligné sur l'examen."
 ---
-<!-- translated-from: docs/certification/ACE_Certification_Guide.md @ d8297b62 sha256:5ff36cda89bb -->
+
+<!-- translated-from: docs/certification/ACE_Certification_Guide.md @ ab01ef0f sha256:82e1c0ba5bf5 -->
 
 # Carte des labs de la certification Associate Cloud Engineer (ACE) {#associate-cloud-engineer-ace-certification-lab-map}
 
@@ -35,12 +36,12 @@ La certification Associate Cloud Engineer atteste que vous savez déployer et s�
 |---|---|
 | `project_id` | l'ID de votre projet |
 | `tenant_id` | `demo` (par défaut) |
-| `create_postgres` | `true` (par défaut) |
+| `create_postgres` | `true` |
 | `create_network_filesystem` | `true` (par défaut) |
 | `support_users` | votre adresse e-mail |
 | `resource_labels` | `{ environment = "dev", cost-center = "lab" }` |
 
-*Coût supplémentaire estimé :* faible à modéré — les principaux postes sont l'instance Cloud SQL `db-custom-1-3840` et la VM NFS `e2-small`, qui tournent 24 h/24 et 7 j/7.
+*Coût incrémental estimé :* faible à modéré — les principaux moteurs sont l'instance Cloud SQL `db-g1-small` et la machine virtuelle NFS `e2-small` s'exécutant 24h/24 et 7j/7.
 
 ### Profil : application serverless {#profile-serverless-application}
 *Objectif :* un service Cloud Run avec base de données, buckets de stockage, montage NFS, révisions et sauvegardes planifiées — couvre l'essentiel des Sections 2 et 3.
@@ -86,6 +87,14 @@ La certification Associate Cloud Engineer atteste que vous savez déployer et s�
 
 *Coût supplémentaire estimé :* modéré — l'équilibreur de charge externe global (règle de transfert + stratégie Cloud Armor) est le principal poste ; la journalisation d'audit augmente le volume Cloud Logging.
 
+## Labs optionnels {#optional-labs}
+
+Les profils ci-dessus constituent le parcours principal. Les labs ci-dessous proviennent d'autres modules RAD et couvrent des objectifs que les modules du socle ne traitent pas. Chacun s'adapte à un petit projet personnel ; déployez-les un par un et supprimez-les une fois terminés.
+
+| Lab | Objectifs | Ce qu'il ajoute | Prérequis |
+|---|---|---|---|
+| [Data Pipeline](https://docs.radmodules.dev/docs/labs/Data_Pipeline) | 2.2, 3.2 | Datasets BigQuery, un topic Pub/Sub, une requête planifiée et un court job Dataflow | votre propre projet ; aucun serveur |
+
 ## Section 1 : Configuration d'un environnement de solution cloud (Setting up a cloud solution environment) (~20 % de l'examen) {#section-1-setting-up-a-cloud-solution-environment-20-of-the-exam}
 
 Les modules se déploient dans un projet existant, activent automatiquement ~45 API, créent des comptes de service dédiés, construisent le VPC du projet, mettent en place la surveillance et peuvent créer un véritable budget de facturation — mais la création de projets, la hiérarchie des ressources, les règles d'administration, Cloud Identity et l'administration des comptes de facturation restent des exercices à faire dans la console ou avec `gcloud`.
@@ -115,11 +124,11 @@ La section la mieux couverte par le lab : les déploiements Cloud Run et GKE son
 | 2.1 Compute Engine : modèle d'instance, MIG, OS Login, choix du disque | 🟡 | uniquement le MIG de la VM NFS | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#21-planning-and-implementing-compute-resources) |
 | 2.1 Traitement serverless des événements Google Cloud (Pub/Sub, Eventarc) | 🟡 | déclencheur Eventarc derrière `enable_auto_password_rotation` | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#21-planning-and-implementing-compute-resources) |
 | 2.1 Cloud Run functions, Agent Runtime, VM Manager, Spot VMs, types de machines personnalisés, Hyperdisk, GPU ou TPU | 📘 | non implémenté | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#21-planning-and-implementing-compute-resources) |
-| 2.2 Cloud SQL, GCS, Filestore, Memorystore | ✅ | `create_postgres` (par défaut `true`), `storage_buckets`, `create_filestore_nfs`, `create_redis` | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
+| 2.2 Cloud SQL, GCS, Filestore, Memorystore | ✅ | `create_postgres` (par défaut `false`), `storage_buckets`, `create_filestore_nfs`, `create_redis` | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
 | 2.2 AlloyDB, Firestore | ✅ | `enable_alloydb`, `create_firestore` (tous deux `false` par défaut) | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
 | 2.2 Chargement de données | 🟡 | `enable_backup_import` charge un dump de base de données depuis GCS | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
 | 2.2 Redondance multirégionale | 🟡 | `storage_buckets[].location` (par défaut la région du déploiement ; accepte une multirégion comme `US`) ; la haute disponibilité `REGIONAL` de Cloud SQL couvre plusieurs zones, pas plusieurs régions | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
-| 2.2 BigQuery, Spanner, Bigtable, Dataflow, Pub/Sub, Managed Service for Apache Kafka, NetApp Volumes, Managed Lustre, Storage Transfer Service | 📘 | non implémenté | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
+| 2.2 BigQuery, Spanner, Bigtable, Dataflow, Pub/Sub, Managed Service for Apache Kafka, NetApp Volumes, Managed Lustre, Storage Transfer Service | 🟡 | lab optionnel : BigQuery, Pub/Sub et Dataflow dans `Data_Pipeline` ; les autres 📘 | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#22-planning-and-implementing-storage-and-data-solutions) |
 | 2.3 VPC, sous-réseaux, règles de pare-feu VPC, Cloud NAT, PSA | ✅ | `availability_regions`, `subnet_cidr_range` | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#23-planning-and-implementing-networking-resources) |
 | 2.3 Choix et déploiement d'équilibreurs de charge (avec Cloud Armor, CDN) | ✅ | `enable_cloud_armor`, `application_domains`, `enable_cdn` | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#23-planning-and-implementing-networking-resources) |
 | 2.3 Stratégies Cloud NGFW et tags sécurisés, VPC partagé, VPN/Interconnect, niveaux de service réseau | 📘 | non implémenté | [Guide de la section 2](ACE_Section_2_Exploration_Guide.md#23-planning-and-implementing-networking-resources) |
@@ -141,7 +150,7 @@ La gestion des révisions, la répartition du trafic, la CI/CD avec Cloud Build 
 | 3.2 Sauvegarde et restauration de Cloud SQL, exécution de SQL | ✅ | `backup_schedule` (par défaut `0 2 * * *`), `enable_backup_import`, `enable_custom_sql_scripts` | [Guide de la section 3](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
 | 3.2 Gestion et sécurisation des objets GCS, règles de cycle de vie | ✅ | `storage_buckets[].lifecycle_rules`, `public_access_prevention`, `backup_retention_days` | [Guide de la section 3](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
 | 3.2 Clés de chiffrement gérées par le client (CMEK) | ✅ | `enable_cmek` (Services_GCP, par défaut `false` — à définir uniquement lors du premier déploiement) | [Guide de la section 3](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
-| 3.2 Estimations des coûts de stockage, état des jobs Dataflow/BigQuery, Database Center, sauvegardes hors Cloud SQL | 📘 | non implémenté | [Guide de la section 3](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
+| 3.2 Estimations des coûts de stockage, état des jobs Dataflow/BigQuery, Database Center, sauvegardes hors Cloud SQL | 🟡 | lab optionnel : état des jobs BigQuery et Dataflow dans `Data_Pipeline` ; les autres 📘 | [Guide de la section 3](ACE_Section_3_Exploration_Guide.md#32-managing-storage-and-data-solutions) |
 | 3.3 Adresses IP statiques, Cloud NAT, gestion des règles de pare-feu VPC | 🟡 | `reserve_static_ip` (par défaut `true`), `availability_regions` | [Guide de la section 3](ACE_Section_3_Exploration_Guide.md#33-managing-networking-resources) |
 | 3.3 Redimensionnement de sous-réseaux, routes statiques personnalisées, Cloud DNS, stratégies Cloud NGFW | 📘 | non implémenté | [Guide de la section 3](ACE_Section_3_Exploration_Guide.md#33-managing-networking-resources) |
 | 3.4 Alertes sur les métriques des ressources, tests de disponibilité | ✅ | `support_users`, `alert_policies`, `alert_cpu_threshold` (par défaut `80`), `uptime_check_config` | [Guide de la section 3](ACE_Section_3_Exploration_Guide.md#34-monitoring-and-logging) |

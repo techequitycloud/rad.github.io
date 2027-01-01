@@ -3,11 +3,11 @@ title: "Préparation à la section 3 du PSE : Protection des données"
 description: "Préparez-vous à la section 3 de l'examen Professional Cloud Security Engineer (PSE) — garantir la protection des données — grâce aux labs pratiques RAD sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PSE_Section_3_Exploration_Guide.md @ 2ea88681 sha256:facffe9de5f3 -->
+<!-- translated-from: docs/certification/PSE_Section_3_Exploration_Guide.md @ ab01ef0f sha256:dbca7953232f -->
 
 # Guide de préparation à la certification PSE : Section 3 — Garantir la protection des données (~23 % de l'examen) {#pse-certification-preparation-guide-section-3--ensuring-data-protection-23-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pse_section3.png" alt="Guide de préparation à la certification PSE : Section 3 — Garantir la protection des données (~23 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pse_section3.png" alt="PSE Certification Preparation Guide: Section 3 — Ensuring data protection (~23% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Security Engineer](https://cloud.google.com/learn/certification/cloud-security-engineer) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -125,11 +125,11 @@ A : La sonde de `data "external"` au moment du plan de la plateforme restaure le
 
 ## 3.3 Sécurisation des charges de travail IA {#33-securing-ai-workloads}
 
-> ⏱ ~30 min (lecture) · 💰 n/a · ⚙️ Nécessite : rien de déployable — uniquement conceptuel
+> ⏱ ~30 min (lecture) · 💰 n/a · ⚙️ Nécessite : rien pour le parcours principal ; le lab optionnel nécessite son propre module
 
 **Pourquoi l'examen aborde ce sujet** — L'examen PSE actuel inclut la sécurisation des systèmes d'IA/ML : menaces spécifiques aux modèles (injections de prompt, empoisonnement des données d'entraînement, inversion/extraction de modèle), services de barrières de sécurité (Model Armor), pseudonymisation des données d'entraînement, répartition des responsabilités IaaS vs PaaS pour l'infrastructure d'entraînement, et contrôles de sécurité pour Gemini Enterprise Agent Platform.
 
-**Comment RAD l'implémente** — Aucun contrôle spécifique à l'ia (Model Armor, Gemini Enterprise Agent Platform, Vertex AI) n'est implémenté par les modules. Le catalogue déploie toutefois des applications d'IA auto-hébergées sur les modules socles — par exemple `Ollama_CloudRun` (CPU uniquement) et `Ollama_GKE` (pool de nœuds GPU NVIDIA L4 optionnel) pour le service de modèles, avec les poids des modèles sur un bucket Cloud Storage, ainsi que des passerelles et interfaces d'IA telles que `LiteLLM_CloudRun`, `OpenWebUI_CloudRun` et `AnythingLLM_CloudRun` — et elles héritent des contrôles génériques ci-dessous ; le choix entre Cloud Run et GKE est une version à petite échelle de la question de la responsabilité PaaS versus IaaS. La proximité la plus proche : chaque contrôle générique ici protège également le chemin de service d'une charge de travail d'IA — analyse des vulnérabilités d'Artifact Registry pour les images de serveurs de modèles, Binary Authorization pour les conteneurs d'inférence attestés, VPC-SC autour du stockage/des API contenant les données d'entraînement, CMEK sur les buckets devant contenir les artefacts de modèles, et IAP/Cloud Armor en amont des points de terminaison d'inférence.
+**Comment RAD l'implémente** — Aucun contrôle spécifique à l'IA (Model Armor, Gemini Enterprise Agent Platform, Vertex AI) n'est implémenté par les modules socles. Le catalogue déploie toutefois des applications d'IA auto-hébergées sur les modules socles — par exemple `Ollama_CloudRun` (processeur uniquement) et `Ollama_GKE` (pool de nœuds GPU NVIDIA L4 optionnel) pour le serving de modèles, avec les poids des modèles sur un bucket Cloud Storage, ainsi que des passerelles d'IA et des front-ends tels que `LiteLLM_CloudRun`, `OpenWebUI_CloudRun` et `AnythingLLM_CloudRun` — et ils héritent des contrôles génériques ci-dessous ; le choix entre Cloud Run et GKE est une version à petite échelle de la question de la responsabilité PaaS versus IaaS. La proximité la plus évidente : chaque contrôle générique présent ici protège également le chemin de serving d'une charge de travail d'IA — analyse des vulnérabilités d'Artifact Registry pour les images de serveurs de modèles, Binary Authorization pour les conteneurs d'inférence attestés, VPC-SC autour du stockage/des API hébergeant les données d'entraînement, CMEK sur les buckets devant contenir les artefacts de modèles, et IAP/Cloud Armor devant les points de terminaison d'inférence.
 
 **À essayer**
 1. Les modules n'ajoutent aucun contrôle spécifique à l'ia ; répétez plutôt le modèle de périmètre que vous réutiliseriez (dans un projet qui vous appartient, VPC-SC n'étant pas proposé dans un projet géré par RAD) : confirmez que `storage.googleapis.com` (données d'entraînement) et `artifactregistry.googleapis.com` (images de modèles) figurent dans la liste des services restreints du périmètre déployé.
@@ -139,6 +139,8 @@ gcloud access-context-manager perimeters dry-run describe vpcsc_<prefix>_perimet
   --policy=$POLICY --format="yaml(spec.restrictedServices)"
 ```
 2. Vous savez que vous avez assimilé le mappage lorsque vous pouvez indiquer quel contrôle déployé couvrirait `aiplatform.googleapis.com` s'il était ajouté à un périmètre (le même mécanisme de niveau d'accès + service restreint).
+
+**Lab optionnel** — [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) crée un modèle Model Armor. Dans la démo 4, activez-le pour les prompts et les réponses, puis testez un prompt contenant des données personnelles, un prompt injurieux et une injection de prompt. Notez quel filtre bloque chacun d'eux. Cela nécessite votre propre projet, une connexion Google Workspace et un essai Gemini Enterprise.
 
 **Vérifiez vos connaissances**
 <details>

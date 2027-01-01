@@ -3,11 +3,11 @@ title: "Préparation à la section 4 du PCA : Analyse et optimisation des proces
 description: "Préparez-vous à la section 4 de l'examen PCA — analyse et optimisation des processus techniques et commerciaux — grâce à des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCA_Section_4_Exploration_Guide.md @ 12d6f1a9 sha256:048390407853 -->
+<!-- translated-from: docs/certification/PCA_Section_4_Exploration_Guide.md @ ab01ef0f sha256:1ee4517c2a0d -->
 
 # Guide de préparation à la certification PCA : Section 4 — Analyser et optimiser les processus techniques et commerciaux (~15 % de l'examen) {#pca-certification-preparation-guide-section-4--analyzing-and-optimizing-technical-and-business-processes-15-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section4.png" alt="Guide de préparation à la certification PCA : Section 4 — Analyser et optimiser les processus techniques et commerciaux (~15 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section4.png" alt="PCA Certification Preparation Guide: Section 4 — Analyzing and optimizing technical and business processes (~15% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Architect](https://cloud.google.com/learn/certification/cloud-architect) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -116,6 +116,6 @@ R : `cloud_deploy_stages` avec `require_approval = false` (éventuellement `auto
 R : La maturité des compétences de l'équipe est une donnée d'architecture de premier ordre. Sans capacité d'exploitation Kubernetes, le modèle géré de Cloud Run (pas de clusters, de quotas, de PDB ni de mises à niveau) réduit le risque opérationnel, même si GKE offre plus de contrôle ; choisir GKE exigerait de recruter ou de former (un facteur de coût et de délai). L'examen récompense constamment l'adéquation entre la complexité de la plateforme et les capacités de l'organisation, et non la flexibilité maximale.
 </details>
 
-**Au-delà des modules** — Étudiez ce qu'aucun module ne peut montrer : gestion des parties prenantes (influence et facilitation), évaluation de l'équipe et maturité des compétences, gestion de la réussite client, planification de la continuité des activités, budgets d'erreur SRE comme mécanisme de décision (vélocité des fonctionnalités ou fiabilité), définition des SLI/SLO avec les parties prenantes, communication en cas d'incident, et traduction des métriques techniques en KPI métier. Les chapitres « Embracing Risk » et « Service Level Objectives » du livre SRE de Google, disponible gratuitement, constituent la préparation de référence pour l'examen sur ce point.
+**Au-delà des modules** — Étudiez ce qu'aucun module ne peut montrer : la gestion des parties prenantes (influence et facilitation), l'évaluation des équipes et la préparation des compétences, la gestion de la réussite client (customer success), la planification de la continuité d'activité, les budgets d'erreur SRE comme mécanisme de décision (vélocité des fonctionnalités par rapport à la fiabilité), la définition des SLI/SLO avec les parties prenantes, la communication en cas d'incident et la traduction des métriques techniques en KPI métiers. Préparez-vous également à la question CapEx/OpEx : passer au cloud remplace les achats matériels initiaux par des coûts opérationnels basés sur l'usage, et les remises sur engagement d'utilisation (CUD) troquent un peu de cette flexibilité contre un prix inférieur, ce qui convient bien à une charge de base stable et bien comprise. Les chapitres « Embracing Risk » et « Service Level Objectives » du livre SRE de Google sont ici la référence incontournable pour la préparation à l'examen.
 
 **⚠️ Piège d'examen** — Une porte d'approbation relève de la *gestion* du changement, pas de la *validation* du changement. Si le scénario demande comment détecter automatiquement les mauvaises versions, la réponse est l'analyse canary/les tests dans le pipeline — un bouton d'approbation humaine ne vérifie pas l'exactitude, il attribue une responsabilité.

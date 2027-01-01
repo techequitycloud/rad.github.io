@@ -3,11 +3,11 @@ title: "PCA Section 1 Prep: Designing Cloud Architecture"
 description: "Préparez la section 1 de l'examen PCA — conception et planification d'une architecture de solution Cloud — à l'aide de labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCA_Section_1_Exploration_Guide.md @ 2ea88681 sha256:56f3be5c9a4e -->
+<!-- translated-from: docs/certification/PCA_Section_1_Exploration_Guide.md @ ab01ef0f sha256:21a4257c5ada -->
 
 # Guide de préparation à la certification PCA : Section 1 — Conception et planification d'une architecture de solution Cloud (~25 % de l'examen) {#pca-certification-preparation-guide-section-1--designing-and-planning-a-cloud-solution-architecture-25-of-the-exam}
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section1.png" alt="Guide de préparation à la certification PCA : Section 1 — Conception et planification d'une architecture de solution Cloud (~25 % de l'examen)" style={{maxWidth: "100%", borderRadius: "8px"}} />
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-training/certification/pca_section1.png" alt="PCA Certification Preparation Guide: Section 1 — Designing and planning a cloud solution architecture (~25% of the exam)" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 > 📚 **Guide d'examen officiel :** [Certification Professional Cloud Architect](https://cloud.google.com/learn/certification/cloud-architect) — vérifiez toujours la pondération des sections par rapport au guide d'examen Google Cloud actuel.
 
@@ -32,7 +32,7 @@ Il s'agit de la section du PCA qui a la plus forte pondération, et elle porte s
 | Accès Zero Trust pour les applications internes | `enable_iap` (par défaut `false`) + `iap_authorized_users` / `iap_authorized_groups` | App_CloudRun |
 | Visibilité pour les parties prenantes | `support_users` — devient les canaux de notification par e-mail Cloud Monitoring | App_CloudRun / App_GKE |
 
-Les choix de plateforme ayant un impact sur les coûts se trouvent également dans Services_GCP : la base de données par défaut est une unique instance PostgreSQL 17 zonale `db-custom-1-3840` (`postgres_tier`), et le système de fichiers partagé par défaut est une unique VM `e2-small` (`create_network_filesystem`, par défaut `true`) plutôt qu'un service Filestore géré — un choix délibéré privilégiant le coût au détriment de la résilience, que vous inverserez dans la section 1.2.
+Les choix de plateforme ayant un impact sur les coûts se trouvent également dans Services_GCP : la base de données des profils est une unique instance régionale (zonal) `db-g1-small` PostgreSQL 17 (`create_postgres = true`, `postgres_tier`), et le système de fichiers partagé par défaut est une unique VM `e2-small` (`create_network_filesystem`, valeur par défaut `true`) plutôt qu'un service Filestore géré — un choix délibéré privilégiant le coût au détriment de la résilience, que vous inverserez dans la section 1.2.
 
 **Essayez par vous-même**
 
@@ -140,13 +140,13 @@ A : Un PDB doté de `minAvailable: 1` sur une charge de travail à réplica uniq
 
 **Comment RAD l'implémente**
 
-*Réseau* : un VPC en mode personnalisé (les sous-réseaux ne sont pas créés automatiquement) avec un sous-réseau par entrée dans `availability_regions` (par défaut `["us-central1"]`) dimensionné selon `subnet_cidr_range` (par défaut `["10.0.0.0/24"]`) ; un Cloud Router et un Cloud NAT par région (couvrant tous les sous-réseaux et plages d'adresses IP) afin que les charges de travail privées bénéficient d'un accès Internet sortant uniquement ; et un accès aux services privés (private services access : une plage d'adresses globale de peering VPC associée à une connexion de mise en réseau de services) acheminant le trafic Cloud SQL et Memorystore de manière privée — l'instance PostgreSQL ne possède pas d'adresse IP publique et utilise exclusivement des connexions chiffrées par SSL. Les clusters GKE sont natifs pour le VPC (alias-IP), avec des plages secondaires de pods et de services dérivées par cluster de `gke_pod_base_cidr` (par défaut `10.64.0.0/10`) et `gke_service_base_cidr` (par défaut `10.8.0.0/16`).
+*Réseau* : un VPC en mode personnalisé (les sous-réseaux ne sont pas créés automatiquement) avec un sous-réseau par entrée dans `availability_regions` (par défaut `["us-central1"]`) dimensionné par `subnet_cidr_range` (par défaut `["10.0.0.0/22"]`) ; un Cloud Router et un Cloud NAT par région (couvrant tous les sous-réseaux et plages IP) afin que les charges de travail privées disposent d'un accès Internet sortant uniquement ; et un accès aux services privés (une plage d'adresses de peering VPC globale plus une connexion de mise en réseau de services) acheminant le trafic Cloud SQL et Memorystore de manière privée — l'instance PostgreSQL n'a pas d'adresse IP publique et utilise exclusivement des connexions SSL chiffrées. Les clusters GKE sont natifs VPC (alias-IP), avec des plages secondaires de pods/services dérivées par cluster de `gke_pod_base_cidr` (par défaut `10.64.0.0/10`) et `gke_service_base_cidr` (par défaut `10.8.0.0/16`).
 
 *Stockage* — l'ensemble des modules forme une matrice de sélection de stockage :
 
 | Besoins | Service | Variable (valeur par défaut) |
 |---|---|---|
-| Relationnel, transactionnel | Cloud SQL PostgreSQL/MySQL, AlloyDB | `create_postgres` (par défaut `true`), `create_mysql` (`false`), `enable_alloydb` (`false`) |
+| Relationnel, transactionnel | Cloud SQL PostgreSQL/MySQL, AlloyDB | `create_postgres` (par défaut `false`), `create_mysql` (`false`), `enable_alloydb` (`false`) |
 | Document / NoSQL | Firestore (mode Native, édition Enterprise) | `create_firestore` (par défaut `false`) |
 | Système de fichiers POSIX partagé, géré | Filestore (`BASIC_HDD`/`BASIC_SSD`/`ENTERPRISE`) | `create_filestore_nfs` (par défaut `false`), `filestore_capacity_gb` (par défaut `1024`) |
 | Système de fichiers POSIX partagé, économique | NFS autogéré sur un groupe d'instances géré (MIG) `e2-small` doté d'un disque de données pd-ssd persistant, auto-réparation (auto-healing), instantanés quotidiens | `create_network_filesystem` (par défaut `true`), `network_filesystem_capacity` (par défaut `10` Go) |
@@ -200,7 +200,7 @@ A : GKE avec un StatefulSet — les PVC par réplica (`volumeClaimTemplates`) et
 
 Les points relatifs au calcul vont également au-delà des modules : Cloud Run functions (code mono-tâche piloté par des événements — aucun module ne les déploie), et les options de Compute Engine telles que les instances Spot (réduction tarifaire importante, préemptibles à tout moment — adaptées aux traitements par lots tolérants aux pannes) et les types de machines personnalisés (ratios vCPU/mémoire exacts). Les modules ne sélectionnent que parmi des types de machines prédéfinis (`gke_node_machine_type` pour les nœuds GKE Standard).
 
-Le point concernant les **solutions d'IA et de machine learning Google Cloud** (modèles et LLM Gemini, Agent Builder, Model Garden, AI Hypercomputer) relève également de la théorie (📘). L'équivalent le plus proche sur la plateforme est le module d'application `DataAnalyst_CloudRun`, qui appelle un modèle Gemini via Vertex AI (`agent_model`, par défaut `gemini-2.5-flash` ; `vertex_region`) en utilisant l'autorisation `roles/aiplatform.user` du compte de service de son service Cloud Run plutôt qu'une clé API — un exemple de *consommation* d'un modèle géré, et non de conception d'une plateforme ML. Apprenez à déterminer quand appeler directement un modèle Gemini, quand créer un agent avec Agent Builder, quand déployer un modèle tiers ou open source depuis Model Garden, et quand une charge de travail d'entraînement ou d'inférence (serving) requiert une architecture AI Hypercomputer (GPU/TPU).
+Le point **Google Cloud AI and machine learning solutions** (modèles et LLM Gemini, Agent Builder, Model Garden, AI Hypercomputer) n'est pas couvert par les modules socles. L'élément le plus proche sur la plateforme est le module d'application `DataAnalyst_CloudRun`, qui appelle un modèle Gemini via Vertex AI (`agent_model`, par défaut `gemini-2.5-flash` ; `vertex_region`) en utilisant l'attribution `roles/aiplatform.user` du compte de service de son service Cloud Run plutôt qu'une clé API — un exemple de *consommation* d'un modèle géré, et non de conception d'une plateforme de ML. Le lab optionnel [Gemini Enterprise](https://docs.radmodules.dev/docs/labs/Gemini_Enterprise) ajoute une application de recherche d'entreprise, un magasin de données et un agent sur Agent Runtime. Étudiez quand appeler un modèle Gemini directement, quand créer un agent avec Agent Builder, quand déployer un modèle ouvert ou tiers depuis Model Garden, et quand une charge de travail d'entraînement/service nécessite AI Hypercomputer (GPU/TPU).
 
 **⚠️ Piège d'examen** — « NoSQL » n'a pas de réponse unique. Firestore (le seul moteur NoSQL déployable ici) convient aux données de type document nécessitant une synchronisation mobile/web ; Bigtable convient aux séries temporelles à l'échelle du pétaoctet ; Memorystore est un cache et non un système d'enregistrement (system of record) — en particulier avec la persistance `DISABLED`, qui est la valeur par défaut.
 
@@ -212,7 +212,7 @@ Le point concernant les **solutions d'IA et de machine learning Google Cloud** (
 
 **Pourquoi l'examen s'y intéresse** — Les scénarios de migration évaluent la capacité à séquencer les étapes (évaluer → planifier → migrer → optimiser), à choisir la stratégie appropriée par charge de travail (réhébergement, replatformage, refactorisation) et à maîtriser les mécanismes de transfert de données : en ligne vs hors ligne, fenêtres d'interruption (downtime), ordre de dépendance.
 
-**Comment RAD l'implémente** — Les modules socles déploient une infrastructure nouvelle (greenfield) ; ils ne contiennent pas d'outils de migration. La capacité connexe la plus proche réside dans le parcours d'importation de données d'App_CloudRun/App_GKE : `enable_backup_import` (par défaut `false`) avec `backup_source` (`gcs` ou `gdrive`), `backup_file` et `backup_format` exécute un job conteneurisé qui restaure un dump de base de données existant dans la nouvelle instance Cloud SQL — un exercice miniature de type « migrer les données, puis basculer ». Notez la contrainte réelle évaluée au moment du plan : `backup_format = "auto"` est rejeté lorsque `backup_source = "gdrive"`.
+**Comment RAD l'implémente** — Les modules socles délèguent le déploiement d'une infrastructure de départ (greenfield) ; ils ne contiennent aucun outil de migration. Deux labs optionnels comblent en partie cette lacune (voir ci-dessous). Au sein des modules socles, la capacité la plus proche est le parcours d'importation de données dans App_CloudRun/App_GKE : `enable_backup_import` (par défaut `false`) avec `backup_source` (`gcs` ou `gdrive`), `backup_file` et `backup_format` exécute un job conteneurisé qui restaure un dump de base de données existant dans la nouvelle instance Cloud SQL — un exercice miniature de type « migrer les données, puis basculer ». Notez la contrainte réelle au moment du plan : `backup_format = "auto"` est rejeté lorsque `backup_source = "gdrive"`.
 
 **Essayez par vous-même**
 
@@ -225,6 +225,8 @@ gcloud sql operations list --instance=<instance-name> --limit=5
 ```
 
 4. Vous savez que cela a fonctionné lorsque l'exécution du job d'importation réussit et que vos tables existent dans la base de données de l'application.
+
+**Labs optionnels** — [Migration Center](https://docs.radmodules.dev/docs/labs/Migration_Center) couvre les aspects *évaluer* (assess) et *planifier* (plan) : il découvre des serveurs d'exemple, les regroupe et établit un rapport de coût. [Migrate to Containers on GKE](https://docs.radmodules.dev/docs/labs/Container_Migration) couvre l'aspect *migrer* par la modification de plateforme (replatforming) : il transforme une machine virtuelle Linux en image de conteneur et l'exécute sur GKE. Réalisez-les dans cet ordre et notez quelles charges de travail vous réhébergeriez, réarchitectureriez ou changeriez de plateforme. Les deux nécessitent votre propre projet.
 
 **Vérifiez vos acquis**
 <details>
@@ -239,7 +241,7 @@ A : Transfer Appliance (matériel hors ligne). À 100 Mbit/s, le transfert de 40
 A : Réhébergez d'abord (lift-and-shift) les charges de travail sans état (stateless) et faiblement interdépendantes pour obtenir des résultats rapides ; refactorisez de manière stratégique les applications à forte valeur où les gains natifs Cloud justifient l'effort ; différez les systèmes historiques (legacy) fortement couplés jusqu'à ce que leurs dépendances soient cartographiées. L'examen valorise le principe « évaluer et cartographier les dépendances avant de déplacer quoi que ce soit ».
 </details>
 
-**Au-delà des modules** — Étudiez Migration Center (découverte, évaluation et TCO), Migrate to Virtual Machines, Database Migration Service (réplication continue vers Cloud SQL avec un temps d'interruption minimal) ainsi que les critères de choix entre Storage Transfer Service et Transfer Appliance. Revoyez également les prérequis réseau pour la migration — HA VPN et Cloud Interconnect —, aucun de ces éléments n'étant provisionné par les modules. L'objectif couvre également les tests de charges de travail et la planification des dépendances pendant la migration, ainsi que la détermination des implications en matière de licences logicielles (licence personnelle vs paiement à l'usage, nœuds dédiés — sole-tenant nodes — pour les licences liées à des cœurs physiques) et de leur impact financier. Parcourez le flux de la console **Migration Center** dans un projet de test.
+**Au-delà des modules** — Étudiez Migration Center (découverte, évaluation et TCO), Migrate to Virtual Machines, Database Migration Service (réplication continue dans Cloud SQL avec un temps d'indisponibilité minimal), ainsi que la sélection entre Storage Transfer Service et Transfer Appliance. Révisez également les prérequis réseau pour la migration — HA VPN et Cloud Interconnect —, qu'aucun module ne provisionne. L'objectif couvre également les tests de charges de travail et la planification des dépendances pendant la migration, ainsi que la détermination des implications en matière de licences logicielles (apporter sa propre licence [BYOL] ou paiement à l'utilisation [pay-as-you-go], nœuds à locataire unique [sole-tenant] pour les licences liées à des cœurs physiques) et de leur impact financier.
 
 ---
 
