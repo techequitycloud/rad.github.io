@@ -30,6 +30,7 @@ By the end of this lab you will be able to:
 - A Google Cloud project with **billing enabled**, and **Project Owner** or equivalent on it.
 - **gcloud CLI** with the `bq` tool; `gcloud auth login` completed. Cloud Shell has both.
 - **Your own project only.** This module hides the **GCP Project on RAD** option, so it deploys into a project you bring. Before the first deployment RAD asks you to run one set-up script in Cloud Shell.
+- **No organisation policy that blocks the services.** The project must allow BigQuery, BigQuery Data Transfer, BigQuery Storage, Pub/Sub and Cloud Storage, plus Dataflow and Compute Engine for the optional exercise, and the location in `data_location`.
 - **RAD platform access** with permission to deploy modules into the project.
 
 ---
@@ -41,7 +42,7 @@ By the end of this lab you will be able to:
 
    ```bash
    export PROJECT="<project_id>"
-   export LOCATION="US"
+   export LOCATION="us-central1"     # data_location
    export REGION="us-central1"
    export ID="<deployment_id>"
    export BUCKET="<data_bucket>"
@@ -207,13 +208,13 @@ By the end of this lab you will be able to:
 
    ```bash
    q "CREATE OR REPLACE TABLE $CURATED.orders_practice AS SELECT * FROM $CURATED.orders"
-   sleep 60
+   sleep 5; BEFORE=$(date -u +'%Y-%m-%d %H:%M:%S+00'); sleep 5
    q "DELETE FROM $CURATED.orders_practice WHERE channel = 'web'"
    q "SELECT COUNT(*) AS n FROM $CURATED.orders_practice
-      FOR SYSTEM_TIME AS OF TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 30 SECOND)"
+      FOR SYSTEM_TIME AS OF TIMESTAMP '$BEFORE'"
    ```
 
-   The last query counts the rows as they were 30 seconds ago. If you waited longer before running it, increase the interval.
+   The last query counts the rows as they were just before the delete. Time travel reaches back seven days by default.
 
 ---
 
@@ -221,9 +222,10 @@ By the end of this lab you will be able to:
 
 - **The datasets are empty:** the first run is still going or has failed. Open the run in **Scheduled queries** and read its message.
 - **The first run failed with a permission error:** new access can take a few minutes to work everywhere. Start a run by hand.
-- **Events do not arrive:** look in the dead-letter subscription first. Then check **Pub/Sub → Subscriptions → `data-pipeline-<id>-to-bigquery`** for its state.
+- **The deployment says a location or service "violates constraint" or is "disallowed by organization's constraints":** a policy on the project blocks it. Choose an allowed region in `data_location`, or use a project without that policy.
+- **Events do not arrive:** look in the dead-letter subscription first. The attribute `CloudPubSubDeadLetterSourceDeliveryErrorMessage` gives the reason. Then check **Pub/Sub → Subscriptions → `data-pipeline-<id>-to-bigquery`** for its state.
 - **The Dataflow job cannot start workers:** confirm that `enable_dataflow` is `true` and that you passed the subnetwork and `--disable-public-ips`.
-- **A query says the dataset was not found in location US:** pass the `data_location` you deployed with.
+- **A query says the dataset was not found in a location:** pass the `data_location` you deployed with.
 
 ---
 

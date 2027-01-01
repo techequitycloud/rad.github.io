@@ -32,7 +32,7 @@ The Associate Data Practitioner certification validates that you can secure and 
 *Modules:* Data_Pipeline.
 | Variable | Value |
 |---|---|
-| `data_location` | `US` (default) |
+| `data_location` | `us-central1` (default) |
 | `pipeline_schedule` | `every 24 hours` (default) |
 | `train_model` | `true` (default) |
 | `nearline_after_days` | `30` (default) |

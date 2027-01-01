@@ -131,7 +131,7 @@ A: It falls by about half. After 90 days without changes, a table or partition m
 | High availability | `postgres_database_availability_type = REGIONAL` adds a standby in a second zone |
 | Read scaling | `create_postgres_read_replica = true` adds a replica |
 
-For Cloud Storage, `data_location` in `Data_Pipeline` chooses a multi-region such as `US` or a single region.
+For Cloud Storage, `data_location` in `Data_Pipeline` chooses a single region (default `us-central1`) or a multi-region such as `US`.
 
 **Try it**
 

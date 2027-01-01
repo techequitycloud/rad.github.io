@@ -24,9 +24,9 @@ This guide covers Section 2 of the Associate Data Practitioner (ADP) exam. SQL a
 1. Find the best month for each channel:
 
 ```bash
-q "SELECT channel, DATE_TRUNC(order_date, MONTH) AS month, ROUND(SUM(revenue), 2) AS revenue
+q "SELECT channel, DATE_TRUNC(order_date, MONTH) AS month, ROUND(SUM(revenue), 2) AS total
    FROM $ANALYTICS.daily_sales GROUP BY channel, month
-   QUALIFY RANK() OVER (PARTITION BY channel ORDER BY SUM(revenue) DESC) = 1"
+   QUALIFY RANK() OVER (PARTITION BY channel ORDER BY total DESC) = 1"
 ```
 
 2. Run the two `--dry_run` queries in Task 5 of the lab and compare the bytes.

@@ -34,6 +34,7 @@ Resource names carry the deployment suffix `<id>`, for example the dataset `cymb
 - **The sample data has mistakes on purpose.** Duplicates, blank emails, impossible quantities and unknown customers are there for the checks to find.
 - **Give the first run a few minutes.** The deployment finishes before the first run of the scheduled query does. Until then the datasets hold only an empty `order_events` table.
 - **The pipeline rebuilds its tables on every run.** Changes you make by hand to tables in `curated` or `analytics` are overwritten. Save your own work under another name.
+- **Organisation policies can block it.** The project must allow the BigQuery, BigQuery Data Transfer, BigQuery Storage, Pub/Sub and Cloud Storage APIs, and the chosen location. Enabling an API can succeed even when a policy blocks its use.
 - **Nothing here is always on.** You pay for storage, queries and model training, which are very small at this data size. A Dataflow job costs money only while it runs.
 
 ---
@@ -42,7 +43,7 @@ Resource names carry the deployment suffix `<id>`, for example the dataset `cymb
 
 ```bash
 export PROJECT="<project_id>"
-export LOCATION="US"                 # data_location
+export LOCATION="us-central1"        # data_location
 export ID="<deployment_id>"
 export BUCKET="<data_bucket>"
 ```
@@ -125,7 +126,7 @@ bq query --project_id="$PROJECT" --location="$LOCATION" --use_legacy_sql=false \
 |---|---|---|
 | `project_id` | _(required)_ | Project to build the pipeline in |
 | `region` | `us-central1` | Region for the optional Dataflow network |
-| `data_location` | `US` | Location of the bucket and datasets: `US`, `EU` or one region. **Changing it deletes and recreates the data** |
+| `data_location` | `us-central1` | Location of the bucket and datasets: one region, `US` or `EU`. Organisation policies often refuse `US` and `EU`. **Changing it deletes and recreates the data** |
 
 ### Group 2 — Batch pipeline
 
