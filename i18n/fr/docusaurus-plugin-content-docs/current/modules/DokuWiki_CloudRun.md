@@ -3,7 +3,7 @@ title: "DokuWiki sur Google Cloud Run"
 description: "Référence de configuration pour déployer DokuWiki sur Google Cloud Run avec le module RAD : variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/DokuWiki_CloudRun.md @ 2ea88681 sha256:1989c898e564 -->
+<!-- translated-from: docs/modules/DokuWiki_CloudRun.md @ ab01ef0f sha256:56750d58ea49 -->
 
 # DokuWiki sur Google Cloud Run {#dokuwiki-on-google-cloud-run}
 
@@ -26,11 +26,11 @@ Si vous n'en avez besoin que de manière ponctuelle (études, démo, activité s
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 40 crédits (4 $ au prix de la recharge) | 36 crédits (10 % de réduction) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois civique UTC) gratuites puis 2 crédits chacune, et rien en cas de suppression ou de build échoué (jusqu'à 10 builds échoués par jour UTC). Les sessions de lab et les projets clients constituent l'exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **16,78 $ par mois** pour la configuration par défaut (tableau ci-dessous) | Facturé à l'heure en crédits ; RAD publie **16 crédits par jour**, soit environ 480 par mois (environ 48 $ au prix de la recharge) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes de budget ; vous obtenez l'accès à la console et un solde minimum acheté est maintenu en réserve |
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quels qu'ils soient : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : le premier qui réussit ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 10 crédits coûtent 1 $ lors d'une recharge ponctuelle, et moins sur une formule mensuelle. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par toutes les applications du projet, de sorte qu'une deuxième application n'ajoute pas de seconde base de données.
 

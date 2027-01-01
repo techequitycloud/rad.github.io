@@ -3,7 +3,7 @@ title: "Vaultwarden sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Vaultwarden sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Vaultwarden_GKE.md @ cd6b5825 sha256:8b9eaa66c61c -->
+<!-- translated-from: docs/modules/Vaultwarden_GKE.md @ ab01ef0f sha256:a217a4dd102b -->
 
 # Vaultwarden sur GKE Autopilot {#vaultwarden-on-gke-autopilot}
 
@@ -43,7 +43,7 @@ ci-dessous.
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 110 crédits | 99 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | 75,06 $ US/mois, facturé par Google au prix catalogue | ~108 crédits/jour (environ 3 240/mois, 324 $ US au prix de la recharge), mesuré au prix catalogue plus la marge de RAD |
 
 **Pourquoi les deux colonnes diffèrent.** Le chiffre géré par RAD inclut les
@@ -56,10 +56,7 @@ mesurer, de sorte que la confirmation de déploiement ne le cite pas. Une
 deuxième application GKE dans le même projet géré par RAD partage le cluster et
 n'ajoute que ses propres pods.
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que
-soit le frais : une fois par compte, pour un module que vous déployez et payez
-vous-même (dans une solution, les frais d'une application : la première à
-réussir ; jamais une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 10 crédits coûtent 1 $ US lors d'une recharge unique, et moins avec un plan
 mensuel.

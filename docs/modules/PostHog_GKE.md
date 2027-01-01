@@ -11,8 +11,6 @@ description: "Configuration reference for deploying PostHog on GKE Autopilot wit
 > process events, and the feature flags, into separate services, which this module does not
 > install. Do not use it for real analytics.
 
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PostHog_GKE.png" alt="PostHog on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
-
 PostHog is an open-source product-analytics platform — event analytics, session replay,
 feature flags, A/B testing, and funnels — released under a hybrid MIT/PostHog-commercial
 license. It runs as a Python/Django web application with a co-located Celery worker+beat
@@ -52,7 +50,7 @@ than repeating them here.
 | Item | Own project | RAD-managed project |
 |---|---|---|
 | Module fee | 300 credits (once) | 270 credits (once) |
-| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
+| Builds | Build time is included in the price. What updates and repeated failed builds cost is on the [pricing page](https://radmodules.dev/pricing). Lab sessions and client projects are the exception: they are charged for build time by the minute | The same |
 | Google Cloud running cost | ~$257.89/month, billed to your own billing account at Google's list price | ~206 credits/day, metered hourly at list price + RAD's margin |
 
 **Default running cost in your own project**

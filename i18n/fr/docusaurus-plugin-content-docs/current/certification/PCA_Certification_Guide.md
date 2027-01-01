@@ -76,7 +76,7 @@ La certification Professional Cloud Architect valide votre capacité à concevoi
 *Modules :* Services_GCP (mise à jour), App_CloudRun (mise à jour).
 | Variable | Valeur |
 |---|---|
-| `enable_cmek` | `true` (Services_GCP) |
+| `enable_cmek` | `true` (Services_GCP, premier déploiement uniquement) |
 | `enable_binary_authorization` | `true`, `binauthz_evaluation_mode = "REQUIRE_ATTESTATION"` (Services_GCP) |
 | `enable_vpc_sc` | `true`, `vpc_sc_dry_run = true` (Services_GCP ; nécessite une organisation + `admin_ip_ranges`) |
 | `enable_audit_logging` | `true` (Services_GCP) |
@@ -85,6 +85,8 @@ La certification Professional Cloud Architect valide votre capacité à concevoi
 | `enable_cicd_trigger` | `true`, plus `github_repository_url` (App_CloudRun) |
 | `enable_cloud_deploy` | `true` (App_CloudRun) |
 | `enable_auto_password_rotation` | `true` (App_CloudRun) |
+
+`enable_cmek` ne prend effet qu'au premier déploiement de `Services_GCP`. Activez-le dès le profil de base si vous comptez utiliser celui-ci, ou déployez un second locataire (tenant).
 
 *Coût supplémentaire estimé :* modéré — les clés KMS, la règle de transfert de l'équilibreur de charge global et le stockage des journaux d'audit sont les principaux postes ; VPC-SC et Binary Authorization sont gratuits.
 

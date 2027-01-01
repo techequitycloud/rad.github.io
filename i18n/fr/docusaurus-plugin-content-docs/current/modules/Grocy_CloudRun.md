@@ -3,7 +3,7 @@ title: "Grocy sur Google Cloud Run"
 description: "Référence de configuration pour déployer Grocy sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Grocy_CloudRun.md @ 3ab7d334 sha256:5f92b39f8694 -->
+<!-- translated-from: docs/modules/Grocy_CloudRun.md @ ab01ef0f sha256:38e7d5c7f233 -->
 
 # Grocy sur Google Cloud Run {#grocy-on-google-cloud-run}
 
@@ -24,10 +24,10 @@ Ce guide se concentre sur les services cloud utilisés par Grocy ainsi que sur l
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Redevance de module (unique) | 75 crédits | 67,5 crédits (10 % de moins) |
-| Builds | Compris dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (calendrier UTC) gratuites puis 2 crédits chacune, rien pour la suppression ou un build en échec, jusqu'à 10 builds en échec par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés pour le temps de build à la minute | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût de fonctionnement Google Cloud | 32,57 $/mois, facturé par Google au tarif public | ~23 crédits/jour, facturés au tarif public majoré de la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exonéré de la redevance de module, quel que soit son montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, la redevance d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût de fonctionnement par défaut dans votre propre projet**
 

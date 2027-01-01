@@ -3,7 +3,7 @@ title: "EspoCRM on Google Cloud Run"
 description: "Configuration de référence pour déployer EspoCRM sur Google Cloud Run avec le module RAD — variables, architecture, mise en réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/EspoCRM_CloudRun.md @ 2ea88681 sha256:582503ef3543 -->
+<!-- translated-from: docs/modules/EspoCRM_CloudRun.md @ ab01ef0f sha256:ad7aa683f36e -->
 
 # EspoCRM sur Google Cloud Run {#espocrm-on-google-cloud-run}
 
@@ -29,11 +29,11 @@ Si cette application s'exécute dans un projet géré par RAD, elle peut être s
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD |
 |---|---|---|
 | Frais de module, une seule fois par déploiement | 75 crédits (7,50 $ au prix de la recharge) | 67,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et aucun coût en cas de suppression ou d'échec de build (jusqu'à 10 échecs de build par jour UTC). Les sessions de lab et les projets clients constituent l'exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **84 $ par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **67 crédits par jour**, soit environ 2 010 par mois (environ 201 $ au prix de la recharge) |
 | Propriété | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes de budget ; vous obtenez un accès à la console, et un solde minimum acheté est maintenu en réserve |
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quels qu'ils soient : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 10 crédits coûtent 1 $ lors d'une recharge ponctuelle, et moins sur une formule mensuelle. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par toutes les applications du projet, de sorte qu'une deuxième application n'ajoute pas de seconde base de données.
 

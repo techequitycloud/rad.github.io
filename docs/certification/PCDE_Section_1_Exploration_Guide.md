@@ -56,7 +56,7 @@ A: Change `postgres_tier` to a custom shape with more RAM (e.g. `db-custom-2-133
 <details>
 <summary>Q2: Why does the module enable disk autoresize instead of provisioning a large disk up front, and what is the one-way street you must remember for the exam?</summary>
 
-A: Autoresize means you pay only for storage actually used while never hitting a disk-full outage. The trap: Cloud SQL storage can grow but **never shrink** — once autoresize (or a manual edit) enlarges the disk, the only way back to a smaller disk is to export and import into a new instance.
+A: Autoresize means you pay only for storage actually used while never hitting a disk-full outage. The trap: storage grows by itself but **never shrinks by itself** — and lowering the disk size in the settings is refused. Google now offers a separate [storage shrink](https://docs.cloud.google.com/sql/docs/postgres/shrink-instance-storage-capacity) operation, but it has to be started by hand and planned with downtime in mind. Before it existed, the only way back was to export and import into a new instance, and older questions still expect that answer.
 </details>
 
 **Beyond the modules** — The modules always use `PD_SSD`; the exam also tests when HDD storage is acceptable (rarely — archival/low-IOPS only) and how per-GB SSD pricing compares to instance pricing. They also fix the Cloud SQL edition to `ENTERPRISE`; study the Enterprise Plus edition (higher per-instance limits, data cache, near-zero-downtime maintenance) in the "Cloud SQL editions" docs page. Practice estimating with the official pricing calculator and `gcloud sql tiers list`.

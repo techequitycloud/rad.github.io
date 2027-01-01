@@ -3,7 +3,7 @@ title: "Radicale sur Google Cloud Run"
 description: "Référence de configuration pour déployer Radicale sur Google Cloud Run avec le module RAD — variables, architecture, mise en réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Radicale_CloudRun.md @ 2ea88681 sha256:e33560d99604 -->
+<!-- translated-from: docs/modules/Radicale_CloudRun.md @ ab01ef0f sha256:11761e228c21 -->
 
 # Radicale sur Google Cloud Run {#radicale-on-google-cloud-run}
 
@@ -37,10 +37,10 @@ que de les répéter ici.
 | Élément | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 40 crédits (une seule fois) | 36 crédits (une seule fois) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué (jusqu'à 10 builds échoués par jour UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | ~17,58 $/mois, facturé sur votre propre compte de facturation au tarif public de Google | ~16 crédits/jour, mesurés à l'heure au tarif public + marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exempt des frais de module, quel que soit leur montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

@@ -3,7 +3,7 @@ title: "Wallabag sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Wallabag sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Wallabag_CloudRun.md @ cd6b5825 sha256:e21af0c6e2bc -->
+<!-- translated-from: docs/modules/Wallabag_CloudRun.md @ ab01ef0f sha256:42ab813a7290 -->
 
 # Wallabag sur Google Cloud Run {#wallabag-on-google-cloud-run}
 
@@ -46,13 +46,10 @@ sur Kubernetes.
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (une seule fois) | 75 crédits | 67,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés pour le temps de build à la minute | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | 70,19 $ US/mois, facturé par Google au prix catalogue | ~61 crédits/jour (environ 1 830/mois, 183 $ US au prix de la recharge), mesuré au prix catalogue plus la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que
-soit le montant des frais : une fois par compte, pour un module que vous
-déployez et payez vous-même (dans une solution, les frais d'une application : la
-première à réussir ; jamais une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 10 crédits coûtent 1 $ US pour une recharge unique, et moins pour un abonnement
 mensuel.

@@ -3,7 +3,7 @@ title: "Formbricks on Google Cloud Run"
 description: "Configuration reference for deploying Formbricks on Google Cloud Run with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Formbricks_CloudRun.md @ 3ab7d334 sha256:6bcf19f30ba9 -->
+<!-- translated-from: docs/modules/Formbricks_CloudRun.md @ ab01ef0f sha256:51b26ca913f5 -->
 
 # Formbricks sur Google Cloud Run {#formbricks-on-google-cloud-run}
 
@@ -24,10 +24,10 @@ Ce document fournit une référence complète pour le module `modules/Formbricks
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | **110 crédits** (en une seule fois) | **99 crédits** (en une seule fois, 10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (calendrier UTC) gratuites puis 2 crédits chacune, aucun frais pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients constituent une exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | ~83,61 $/mois, facturé sur votre propre compte de facturation Google au tarif public | ~67 crédits/jour (~6,70 $/mois), comptabilisés à l'heure au tarif public majoré de la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quel que soit leur montant : une seule fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût de fonctionnement par défaut dans votre propre projet**
 

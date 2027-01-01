@@ -3,7 +3,7 @@ title: "Linkwarden sur GKE Autopilot"
 description: "Guide de référence pour le déploiement de Linkwarden sur GKE Autopilot avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Linkwarden_GKE.md @ 2ea88681 sha256:d6663da33b00 -->
+<!-- translated-from: docs/modules/Linkwarden_GKE.md @ ab01ef0f sha256:97ffabf85e85 -->
 
 # Linkwarden sur GKE Autopilot {#linkwarden-on-gke-autopilot}
 
@@ -24,13 +24,13 @@ Ce guide se concentre sur les services cloud utilisés par Linkwarden, ainsi que
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, par déploiement | 110 crédits (11,00 $ au tarif de recharge) | 99,0 crédits (10 % de réduction) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, aucun frais pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, soit environ **129 $ par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **131 crédits par jour**, soit environ 3 930 par mois (environ 393 $ au tarif de recharge ; estimé à partir des prix publics de Google, frais de cluster inclus) |
 | Propriété | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des garde-fous, des quotas et des alertes de budget ; vous disposez d'un accès à la console, et un solde minimal acheté est maintenu en réserve |
 
 **Pourquoi les deux colonnes diffèrent.** Le montant pour le projet géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ par mois) et le socle partagé du projet. Dans votre propre projet, le niveau gratuit (free tier) de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que suppose le chiffre du projet personnel. Ce montant est estimé à partir des prix publics de Google, car l'historique GKE géré par RAD est encore insuffisant pour le mesurer ; la confirmation du déploiement ne l'affiche donc pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quel que soit leur montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première qui réussit ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 10 crédits coûtent 1 $ lors d'une recharge ponctuelle, et moins avec un abonnement mensuel. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par toutes les applications du projet ; une deuxième application n'ajoute donc pas de seconde base de données.
 

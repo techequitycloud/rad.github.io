@@ -31,7 +31,7 @@ backups, and the deployment lifecycle — refer to the
 | | Own project | RAD-managed project |
 |---|---|---|
 | Module fee (one-off) | 300 credits | 270 credits (10% lower) |
-| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
+| Builds | Build time is included in the price. What updates and repeated failed builds cost is on the [pricing page](https://radmodules.dev/pricing). Lab sessions and client projects are the exception: they are charged for build time by the minute | The same |
 | Google Cloud running cost | US$180.87/month, billed by Google at list price | ~125 credits/day (about 3,750/month, US$375 at the top-up price), metered at list price plus RAD's margin |
 
 10 credits cost US$1 on a one-off top-up, and less on a monthly plan.

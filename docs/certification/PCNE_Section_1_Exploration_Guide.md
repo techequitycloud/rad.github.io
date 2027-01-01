@@ -128,7 +128,7 @@ A: Shared VPC. Peering does not scale administratively (full mesh, non-transitiv
 
 > ⏱ ~60 min study · 💰 no platform cost · ⚙️ Requires: nothing deployed — concept-only
 
-**Why the exam cares** — Choosing between Dedicated Interconnect (10/100 Gbps, your own colo presence), Partner Interconnect (50 Mbps–50 Gbps via a provider), Cross-Cloud Interconnect (to AWS/Azure), and HA VPN (encrypted, internet-transported, 99.99% with two tunnels per interface) is the single most repeated decision pattern on this exam, along with the 99.9% vs 99.99% Interconnect SLA topologies and hybrid DNS forwarding design.
+**Why the exam cares** — Choosing between Dedicated Interconnect (10/100/400 Gbps, your own colo presence), Partner Interconnect (50 Mbps–50 Gbps via a provider), Cross-Cloud Interconnect (to AWS/Azure), and HA VPN (encrypted, internet-transported, 99.99% with two tunnels per interface) is the single most repeated decision pattern on this exam, along with the 99.9% vs 99.99% Interconnect SLA topologies and hybrid DNS forwarding design.
 
 **How RAD implements it** — Not implemented by the foundation modules. The only adjacent artifacts: the Cloud Router (ASN `64514`, no BGP peers — it exists to anchor Cloud NAT), and the PSA peering's custom-route export, which is exactly the knob you would flip so an on-prem network could reach Cloud SQL private IPs over a future VPN/Interconnect.
 

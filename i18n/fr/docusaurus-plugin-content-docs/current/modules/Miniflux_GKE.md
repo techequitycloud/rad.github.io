@@ -3,7 +3,7 @@ title: "Miniflux sur GKE Autopilot"
 description: "Référence de configuration pour déployer Miniflux sur GKE Autopilot avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Miniflux_GKE.md @ 2ea88681 sha256:89e4eba56214 -->
+<!-- translated-from: docs/modules/Miniflux_GKE.md @ ab01ef0f sha256:c1710eabb7e0 -->
 
 # Miniflux sur GKE Autopilot {#miniflux-on-gke-autopilot}
 
@@ -25,7 +25,7 @@ Ou consultez le guide Cloud Run pour connaître l'autre cible de déploiement ; 
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 175 crédits, une seule fois | 157,5 crédits, une seule fois (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (calendrier UTC) offertes puis 2 crédits chacune, et rien à payer pour la suppression ou un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients constituent une exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | ~136,37 $/mois, facturé sur votre propre compte de facturation au tarif public de Google | ~135 crédits/jour, facturés à l'heure par RAD au tarif public majoré d'une marge |
 
 **Coût de fonctionnement par défaut dans votre propre projet**

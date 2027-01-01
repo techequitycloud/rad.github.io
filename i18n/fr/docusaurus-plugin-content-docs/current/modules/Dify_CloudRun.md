@@ -3,7 +3,7 @@ title: "Dify sur Google Cloud Run"
 description: "Référence de configuration pour déployer Dify sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Dify_CloudRun.md @ 3ab7d334 sha256:120156926b68 -->
+<!-- translated-from: docs/modules/Dify_CloudRun.md @ ab01ef0f sha256:48c1dbdd0846 -->
 
 # Dify sur Google Cloud Run {#dify-on-google-cloud-run}
 
@@ -43,7 +43,7 @@ Si Dify n'est nécessaire qu'occasionnellement — une démo, un essai, une char
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 175 crédits (17,50 $ US au prix de la recharge) | 157,5 crédits (10 % de réduction) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, aucun frais en cas de suppression ou de build en échec, jusqu'à 10 builds en échec par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés pour le temps de build à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **102 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Facturé à l'heure en crédits ; RAD publie **67 crédits par jour**, soit environ 2 010 par mois (environ 201 $ US au prix de la recharge) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet avec des garde-fous, des quotas et des alertes budgétaire ; vous obtenez l'accès à la console, et un solde minimum acheté est maintenu en réserve |
 

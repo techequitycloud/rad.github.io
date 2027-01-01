@@ -3,7 +3,7 @@ title: "Focalboard on GKE Autopilot"
 description: "Configuration reference for deploying Focalboard on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Focalboard_GKE.md @ 2ea88681 sha256:7491a027ff5e -->
+<!-- translated-from: docs/modules/Focalboard_GKE.md @ ab01ef0f sha256:1988732ca970 -->
 
 # Focalboard on GKE Autopilot {#focalboard-on-gke-autopilot}
 
@@ -26,7 +26,7 @@ Si cette application s'exécute dans un projet géré par RAD pour vous, elle pe
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 175 crédits (17,50 $ au prix de la recharge) | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, aucun frais en cas de suppression ou de build échoué (jusqu'à 10 builds échoués par jour UTC). Les sessions de lab et les projets clients font exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **150 $ par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD affiche **141 crédits par jour**, soit environ 4 230 par mois (environ 423 $ au prix de la recharge ; estimé d'après les tarifs publics de Google, frais de cluster inclus) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes de budget ; vous disposez d'un accès à la console et un solde minimum acheté est maintenu en réserve |
 

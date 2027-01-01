@@ -3,7 +3,7 @@ title: "Homepage sur Google Cloud Run"
 description: "Référence de configuration pour déployer Homepage sur Google Cloud Run avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Homepage_CloudRun.md @ 2ea88681 sha256:02bacd91fcc3 -->
+<!-- translated-from: docs/modules/Homepage_CloudRun.md @ ab01ef0f sha256:268f6779a2b2 -->
 
 # Homepage sur Google Cloud Run {#homepage-on-google-cloud-run}
 
@@ -24,10 +24,10 @@ Ce guide se concentre sur les services cloud utilisés par Homepage ainsi que su
 | | Projet personnel | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 40 crédits | 36 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, rien à supprimer en cas d'échec d'un build, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | 16,78 $/mois, facturé par Google au tarif public | ~16 crédits/jour, calculés au tarif public majoré de la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit leur montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

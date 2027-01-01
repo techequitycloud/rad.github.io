@@ -3,7 +3,7 @@ title: "Préparation PCNE, section 4 : Connectivité hybride et multicloud"
 description: "Préparez la section 4 de l'examen PCNE (Connectivité hybride et multicloud) avec des labs de déploiement RAD pratiques sur Google Cloud."
 ---
 
-<!-- translated-from: docs/certification/PCNE_Section_4_Exploration_Guide.md @ 2ea88681 sha256:1ea2795f6d54 -->
+<!-- translated-from: docs/certification/PCNE_Section_4_Exploration_Guide.md @ ab01ef0f sha256:4a927129ca26 -->
 
 # Guide de préparation à la certification PCNE : Section 4 — Configurer et implémenter l'interconnectivité réseau hybride et multicloud (~16 % de l'examen) {#pcne-certification-preparation-guide-section-4--configuring-and-implementing-hybrid-and-multicloud-network-interconnectivity-16-of-the-exam}
 
@@ -53,7 +53,7 @@ A : Partner Interconnect (l'absence de présence en colocation exclut Dedicated,
 A : Quatre attachements de VLAN sur au moins deux connexions Dedicated ou Partner dans **deux zones métropolitaines** (metros), des attachements répartis sur les deux domaines de disponibilité en périphérie de chaque zone métropolitaine, des Cloud Routers dans au moins deux régions, et le mode de routage dynamique **global** — en plus de la redondance sur site. Deux attachements dans une seule zone métropolitaine répartis sur les deux domaines de disponibilité n'atteignent que 99,9 %.
 </details>
 
-**Au-delà des modules** — Étudiez la "Vue d'ensemble de Cloud Interconnect", le "Provisionnement de Partner Interconnect", "Cross-Cloud Interconnect" (liens dédiés gérés par Google vers AWS/Azure, même modèle d'attachement de VLAN + Cloud Router), "HA VPN sur Cloud Interconnect" (passerelles VPN sur les attachements, sert également de réponse pour le chiffrement) et MACsec pour Cloud Interconnect. Mémorisez : Dedicated = physique 10/100 Gbit/s, votre colocation ; Partner = 50 Mbit/s à 50 Gbit/s via un fournisseur ; les attachements sont régionaux et se lient à un Cloud Router.
+**Au-delà des modules** — Étudiez la "Vue d'ensemble de Cloud Interconnect", le "Provisionnement de Partner Interconnect", "Cross-Cloud Interconnect" (liens dédiés gérés par Google vers AWS/Azure, même modèle d'attachement de VLAN + Cloud Router), "HA VPN sur Cloud Interconnect" (passerelles VPN sur les attachements, sert également de réponse pour le chiffrement) et MACsec pour Cloud Interconnect. Mémorisez : Dedicated = physique 10/100/400 Gbit/s, votre colocation ; Partner = 50 Mbit/s à 50 Gbit/s via un fournisseur ; les attachements sont régionaux et se lient à un Cloud Router.
 
 **⚠️ Piège d'examen** — Plan de données : une *connexion* Interconnect est physique et limitée à une zone métropolitaine ; l'*attachement de VLAN* est l'objet régional routé. Une connexion à Chicago peut desservir des attachements vers des routeurs de n'importe quelle région (les coûts de trafic sortant diffèrent), mais le calcul du SLA prend en compte les zones métropolitaines et les domaines de disponibilité, pas seulement les régions.
 

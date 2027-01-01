@@ -3,7 +3,7 @@ title: "Homebox sur GKE Autopilot"
 description: "Référence de configuration pour déployer Homebox sur GKE Autopilot avec le module RAD — variables, architecture, mise en réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Homebox_GKE.md @ 2ea88681 sha256:7013edafb347 -->
+<!-- translated-from: docs/modules/Homebox_GKE.md @ ab01ef0f sha256:785b17faf279 -->
 
 # Homebox sur GKE Autopilot {#homebox-on-gke-autopilot}
 
@@ -24,10 +24,10 @@ Ce guide se concentre sur les services cloud utilisés par Homebox ainsi que sur
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Redevance de module (unique) | 40 crédits | 36 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (calendrier UTC) gratuites puis 2 crédits chacune, aucun frais en cas de suppression ou d'échec de build (jusqu'à 10 échecs de build par jour en UTC). Les sessions de lab et les projets clients constituent l'exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | 91,31 $/mois, facturé par Google au tarif public | ~115 crédits/jour, facturés au tarif public majoré de la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exonéré de la redevance de module, quel que soit son montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, la redevance d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

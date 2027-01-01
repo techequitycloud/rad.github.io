@@ -3,7 +3,7 @@ title: "PostHog sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de PostHog sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/PostHog_GKE.md @ cd6b5825 sha256:d3f6a66990fa -->
+<!-- translated-from: docs/modules/PostHog_GKE.md @ ab01ef0f sha256:ba5340497ad0 -->
 
 # PostHog sur GKE Autopilot {#posthog-on-gke-autopilot}
 
@@ -11,8 +11,6 @@ description: "Référence de configuration pour le déploiement de PostHog sur G
 > et les requêtes s'exécutent, mais les événements envoyés au site sont perdus : chaque adresse répond `200` et rien
 > n'arrive dans PostHog (testé en direct le 25 décembre 2026). PostHog a déplacé les composants qui reçoivent et
 > traitent les événements, ainsi que les feature flags, dans des services distincts que ce module n'installe pas. Ne l'utilisez pas pour de la véritable analyse d'audience.
-
-<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/modules/PostHog_GKE.png" alt="PostHog on GKE Autopilot" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 PostHog est une plateforme open source d'analyse de produits — analyse d'événements, enregistrement de sessions (session replay), feature flags, tests A/B et entonnoirs de conversion — publiée sous une licence hybride MIT / commerciale PostHog. Elle s'exécute sous la forme d'une application web Python/Django dotée d'un planificateur Celery worker+beat colocalisé, et son pipeline d'événements s'articule autour de deux services stateful supplémentaires : **Kafka** comme dorsale d'ingestion et **ClickHouse** comme véritable magasin d'événements analytiques. Ce module déploie PostHog sur **GKE Autopilot** au-dessus du socle [App_GKE](App_GKE.md), qui provisionne et gère l'infrastructure partagée Google Cloud et Kubernetes.
 
@@ -37,7 +35,7 @@ Ce guide se concentre sur les services cloud utilisés par PostHog et sur la man
 | Élément | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 300 crédits (une fois) | 270 crédits (une fois) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | ~257,89 $US/mois, facturé sur votre propre compte de facturation aux tarifs publics de Google | ~206 crédits/jour, facturés à l'heure au tarif public + marge de RAD |
 
 **Coût d'exécution par défaut dans votre propre projet**

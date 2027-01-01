@@ -3,7 +3,7 @@ title: "Immich on GKE Autopilot"
 description: "Guide de configuration pour déployer Immich sur GKE Autopilot avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Immich_GKE.md @ 2ea88681 sha256:177632332a1e -->
+<!-- translated-from: docs/modules/Immich_GKE.md @ ab01ef0f sha256:7bf2405ce701 -->
 
 # Immich on GKE Autopilot {#immich-on-gke-autopilot}
 
@@ -26,7 +26,7 @@ Ce guide se concentre sur les services cloud utilisés par Immich ainsi que sur 
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
 | Frais de module, par déploiement | 300 crédits (30,00 $ US) | 270 crédits (10 % de réduction) |
-| Builds | Inclus dans le prix : aucuns frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : la durée des builds continue d'y être facturée à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **149,81 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé en crédits à l'heure ; RAD publie **182 crédits par jour**, soit environ 5 460 par mois (environ 546 $ US au prix de la recharge ; estimé à partir des prix publics de Google, frais de cluster inclus) |
 | Propriété | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet avec des garde-fous, des quotas et des alertes de budget ; vous disposez d'un accès à la console et un solde minimum acheté est maintenu en réserve |
 

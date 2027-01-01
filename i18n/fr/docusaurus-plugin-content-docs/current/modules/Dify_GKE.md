@@ -3,7 +3,7 @@ title: "Dify sur GKE Autopilot"
 description: "Référence de configuration pour déployer Dify sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Dify_GKE.md @ 3ab7d334 sha256:ab1191310032 -->
+<!-- translated-from: docs/modules/Dify_GKE.md @ ab01ef0f sha256:6fa49ab8a5a1 -->
 
 # Dify sur GKE Autopilot {#dify-on-gke-autopilot}
 
@@ -28,7 +28,7 @@ Si Dify n'est nécessaire que de temps en temps — une démo, un essai, une cha
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 300 crédits (30 $ US au prix de la recharge) | 270 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés pour le temps de build à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **149,81 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **180 crédits par jour**, soit environ 5 400 par mois (environ 540 $ US au prix de la recharge ; estimé à partir des prix publics de Google, et incluant les frais de cluster) |
 | Propriété | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des garde-fous, des quotas et des alertes de budget ; vous obtenez un accès à la console et un solde acheté minimal est maintenu en réserve |
 

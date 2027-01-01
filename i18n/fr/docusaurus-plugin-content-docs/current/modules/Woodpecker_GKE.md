@@ -3,7 +3,7 @@ title: "Woodpecker CI sur GKE Autopilot"
 description: "Guide de configuration pour le déploiement de Woodpecker CI sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Woodpecker_GKE.md @ 2ea88681 sha256:fe4975e578a4 -->
+<!-- translated-from: docs/modules/Woodpecker_GKE.md @ ab01ef0f sha256:e100d9be0e0f -->
 
 # Woodpecker CI sur GKE Autopilot {#woodpecker-ci-on-gke-autopilot}
 
@@ -26,7 +26,7 @@ Ce guide se concentre sur les services cloud utilisés par Woodpecker et sur la 
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 175 crédits | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, aucun frais pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients constituent l'exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | 136,37 $/mois, facturé par Google au tarif public | ~136 crédits/jour, décomptés au tarif public majoré de la marge de RAD |
 
 **Coût de fonctionnement par défaut dans votre propre projet**

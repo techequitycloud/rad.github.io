@@ -3,7 +3,7 @@ title: "FreshRSS sur Google Cloud Run"
 description: "Référence de configuration pour déployer FreshRSS sur Google Cloud Run avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/FreshRSS_CloudRun.md @ 2ea88681 sha256:6c9347000816 -->
+<!-- translated-from: docs/modules/FreshRSS_CloudRun.md @ ab01ef0f sha256:8e7037ebf76b -->
 
 # FreshRSS sur Google Cloud Run {#freshrss-on-google-cloud-run}
 
@@ -26,10 +26,10 @@ Ce guide se concentre sur les services cloud utilisés par FreshRSS et sur la ma
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | **75 crédits** (unique) | **67,5 crédits** (unique, 10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et rien en cas de suppression ou de build échoué (jusqu'à 10 builds échoués par jour en UTC). Les sessions de lab et les projets clients font exception : le temps de build y est toujours facturé à la minute | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | ~90,17 $ US/mois, facturé sur votre propre compte de facturation Google au tarif public | ~71 crédits/jour (~7,10 $ US/jour), comptabilisé à l'heure au tarif public majoré de la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quel que soit leur montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

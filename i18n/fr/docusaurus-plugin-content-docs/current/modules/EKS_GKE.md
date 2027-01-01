@@ -3,7 +3,7 @@ title: "AWS EKS attached to a Google Cloud Fleet"
 description: "Référence de configuration pour déployer EKS sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/EKS_GKE.md @ 2ea88681 sha256:451d762d9b49 -->
+<!-- translated-from: docs/modules/EKS_GKE.md @ ab01ef0f sha256:1311b53849fd -->
 
 # AWS EKS attached to a Google Cloud Fleet {#aws-eks-attached-to-a-google-cloud-fleet}
 
@@ -27,7 +27,7 @@ RAD ne facture aucun frais de module pour celui-ci.** L'empreinte GCP propre à 
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD |
 |---|---|---|
 | Frais de module, par déploiement | Aucun | Aucun |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, aucun frais pour la suppression ou un build en échec, jusqu'à 10 builds en échec par jour (UTC). Les sessions de lab et les projets clients constituent l'exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud (Connect Agent + Fleet) | Facturé par Google sur votre propre compte de facturation, environ **24,04 $ par mois** (tableau ci-dessous) | Comptabilisé en crédits à l'heure ; RAD publie **51 crédits par jour**, soit environ 1 530 par mois (environ 153 $ au tarif des recharges ; estimé à partir des prix publics de Google et incluant les frais de cluster) |
 | Coût de fonctionnement AWS (le cluster EKS lui-même) | Facturé par **Amazon**, sur votre compte AWS, séparément — non couvert par ce tableau | Identique — RAD ne comptabilise ni ne revend la consommation AWS |
 | Propriété | Vous êtes propriétaire du projet GCP et de sa facturation ; RAD déploie et met à jour l'enregistrement de la Fleet | RAD est propriétaire du projet GCP, avec des garde-fous, des quotas et des alertes de budget ; vous disposez d'un accès à la console |

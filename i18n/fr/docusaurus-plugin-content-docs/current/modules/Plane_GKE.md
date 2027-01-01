@@ -3,7 +3,7 @@ title: "Plane sur GKE Autopilot"
 description: "Documentation de configuration pour le déploiement de Plane sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Plane_GKE.md @ 2ea88681 sha256:e73420485d32 -->
+<!-- translated-from: docs/modules/Plane_GKE.md @ ab01ef0f sha256:97e135b19e59 -->
 
 # Plane sur GKE Autopilot {#plane-on-gke-autopilot}
 
@@ -24,7 +24,7 @@ Ce guide se concentre sur les services cloud utilisés par Plane ainsi que sur l
 | Élément | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 300 crédits (une fois) | 270 crédits (une fois) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Environ 149,81 $/mois, facturé sur votre propre compte de facturation au tarif public de Google | Environ 154 crédits/jour, comptabilisés à l'heure au tarif public + la marge de RAD |
 
 **Coût d'exécution par défaut dans votre propre projet**

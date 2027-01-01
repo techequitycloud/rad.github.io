@@ -3,7 +3,7 @@ title: "OnlyOffice on GKE Autopilot"
 description: "Configuration reference for deploying OnlyOffice on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/OnlyOffice_GKE.md @ 2ea88681 sha256:74ab0f7545ee -->
+<!-- translated-from: docs/modules/OnlyOffice_GKE.md @ ab01ef0f sha256:9a2c863f6ea9 -->
 
 # OnlyOffice on GKE Autopilot {#onlyoffice-on-gke-autopilot}
 
@@ -39,7 +39,7 @@ trois éléments :
 | | Dans un projet Google Cloud que vous possédez | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 300 crédits (30 $ US au prix de la recharge) | 270 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **150 $ US par mois** pour la configuration par défaut (tableau ci-dessous) — plus si ce n'est pas votre seul cluster Autopilot | Comptabilisé par heure en crédits ; RAD publie **142 crédits par jour**, soit environ 4 260 par mois (environ 426 $ US au prix de la recharge ; estimé à partir des prix publics de Google, et incluant les frais de cluster) |
 | Propriété | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes de budget ; vous avez accès à la console et un solde acheté minimal est maintenu en réserve |
 

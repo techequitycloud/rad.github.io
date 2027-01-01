@@ -29,7 +29,7 @@ des déploiements —, consultez le [guide du module socle App_GKE](App_GKE.md) 
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 175 crédits | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, et rien en cas de suppression ou de build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients constituent l'exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | 136,37 $/mois, facturé par Google au tarif public | ~135 crédits/jour, facturés au tarif public majoré de la marge de RAD |
 
 **Coût de fonctionnement par défaut dans votre propre projet**
@@ -512,7 +512,7 @@ title: Zitadel_GKE
 description: Déployer et configurer Zitadel sur Google Kubernetes Engine (GKE) avec ce module RAD.
 sidebar_label: Zitadel_GKE
 ---
-<!-- translated-from: docs/modules/Zitadel_GKE.md @ 2ea88681 sha256:1de8d0bc8eac -->
+<!-- translated-from: docs/modules/Zitadel_GKE.md @ ab01ef0f sha256:0b954afa986d -->
 
 ## 5. Sorties {#5-outputs}
 

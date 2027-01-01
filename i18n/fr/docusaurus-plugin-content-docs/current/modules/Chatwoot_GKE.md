@@ -3,7 +3,7 @@ title: "Chatwoot sur GKE Autopilot"
 description: "Guide de configuration pour le déploiement de Chatwoot sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Chatwoot_GKE.md @ 2ea88681 sha256:3f796ac4431a -->
+<!-- translated-from: docs/modules/Chatwoot_GKE.md @ ab01ef0f sha256:1962b2b85e66 -->
 
 # Chatwoot sur GKE Autopilot {#chatwoot-on-gke-autopilot}
 
@@ -26,7 +26,7 @@ Chatwoot étant open source, il n'y a pas de frais de licence. Vous payez pour t
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, par déploiement | 300 crédits (30 $ au prix de la recharge) | 270 crédits (10 % de réduction) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et rien en cas de suppression ou d'échec de build, jusqu'à 10 échecs de build par jour (UTC). Les sessions de lab et les projets clients constituent une exception : leur temps de build est toujours facturé à la minute | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, soit environ **150 $ par mois** pour la configuration par défaut (tableau ci-dessous) | Facturé en crédits à l'heure ; RAD affiche **141 crédits par jour**, soit environ 4 230 par mois (environ 423 $ au prix de la recharge ; estimé d'après les prix publics de Google et incluant les frais de cluster) |
 | Qui possède quoi | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous bénéficiez d'un accès à la console et un solde minimum de crédits achetés est conservé en réserve |
 
