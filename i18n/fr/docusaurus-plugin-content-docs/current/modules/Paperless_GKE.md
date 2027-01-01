@@ -3,7 +3,7 @@ title: "Paperless-ngx GKE Module \u2014 Configuration Guide"
 description: "Configuration reference for deploying Paperless on GKE Autopilot with the RAD module \u2014 variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Paperless_GKE.md @ cd6b5825 sha256:a9463e120604 -->
+<!-- translated-from: docs/modules/Paperless_GKE.md @ ab01ef0f sha256:6e2e2e4c63d5 -->
 
 # Paperless-ngx GKE Module — Configuration Guide {#paperless-ngx-gke-module--configuration-guide}
 
@@ -28,7 +28,7 @@ Si vous n'en avez besoin qu'occasionnellement — pour étudier en vue d'une cer
 | | Dans un projet Google Cloud que vous possédez | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 175 crédits (17,50 $ US au prix de la recharge) | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût de fonctionnement sur Google Cloud | Facturé par Google sur votre propre compte de facturation (tableau ci-dessous) | Facturé à l'heure en crédits ; RAD publie **143 crédits par jour**, soit environ 4 290 par mois (environ 429 $ au prix de la recharge ; estimé à partir des prix publics de Google et incluant les frais de cluster) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum acheté est conservé en réserve |
 

@@ -3,7 +3,7 @@ title: "ActualBudget sur Google Cloud Run"
 description: "Référence de configuration pour déployer ActualBudget sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/ActualBudget_CloudRun.md @ 11f6b7b5 sha256:8e710e9b8759 -->
+<!-- translated-from: docs/modules/ActualBudget_CloudRun.md @ ab01ef0f sha256:33d7613a027c -->
 
 # ActualBudget sur Google Cloud Run {#actualbudget-on-google-cloud-run}
 
@@ -28,11 +28,11 @@ Vous payez pour trois éléments :
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 40 crédits (4 $ au prix de la recharge) | 36 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et rien en cas de suppression ou de build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ 19 $ par mois pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **17 crédits par jour**, soit environ 510 par mois (environ 51 $ au prix de la recharge) |
 | Propriété | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des garde-fous, des quotas et des alertes de budget ; vous disposez d'un accès à la console, et un solde minimum de crédits achetés est maintenu en réserve |
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quel que soit leur montant : une seule fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 10 crédits coûtent 1 $ lors d'une recharge ponctuelle, et moins sur un abonnement mensuel.
 

@@ -3,7 +3,7 @@ title: "Twenty CRM on GKE Autopilot"
 description: "Configuration reference for deploying Twenty CRM on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Twenty_GKE.md @ cd6b5825 sha256:cb902a3c75af -->
+<!-- translated-from: docs/modules/Twenty_GKE.md @ ab01ef0f sha256:cf8b8d41aa90 -->
 
 # Twenty CRM on GKE Autopilot {#twenty-crm-on-gke-autopilot}
 
@@ -24,7 +24,7 @@ Ce guide se concentre sur les services cloud utilisés par Twenty, ainsi que sur
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 175 crédits | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | 106,53 $/mois, facturé par Google au tarif public | ~122 crédits/jour (environ 3 660/mois, 366 $ au prix de la recharge), facturé au tarif public majoré de la marge de RAD |
 
 10 crédits coûtent 1 US$ pour une recharge unique, et moins pour un plan mensuel.

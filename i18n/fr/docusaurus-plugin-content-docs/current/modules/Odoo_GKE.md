@@ -3,7 +3,7 @@ title: "Odoo sur GKE Autopilot"
 description: "Référence de configuration pour déployer Odoo sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/Odoo_GKE.md @ cd6b5825 sha256:8fc67e05ee6c -->
+<!-- translated-from: docs/modules/Odoo_GKE.md @ ab01ef0f sha256:26964fc1b226 -->
 
 # Odoo sur GKE Autopilot {#odoo-on-gke-autopilot}
 
@@ -43,7 +43,7 @@ par utilisateur. Vous payez pour trois choses :
 | | Dans votre propre projet Google Cloud | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, uniques par déploiement | 175 crédits (17,50 $ US au tarif de recharge) | 157.5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucuns frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **150 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Décompté à l'heure en crédits ; RAD annonce **129 crédits par jour**, soit environ 3 870 par mois (environ 387 $ US au tarif de recharge ; estimation basée sur les tarifs publics de Google, incluant les frais de cluster) |
 | Responsabilités | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum de crédits achetés est conservé en réserve |
 

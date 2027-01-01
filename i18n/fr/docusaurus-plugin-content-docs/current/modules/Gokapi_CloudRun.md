@@ -3,7 +3,7 @@ title: "Gokapi on Google Cloud Run"
 description: "Configuration reference for deploying Gokapi on Google Cloud Run with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Gokapi_CloudRun.md @ 3ab7d334 sha256:5626d221593f -->
+<!-- translated-from: docs/modules/Gokapi_CloudRun.md @ ab01ef0f sha256:58df7a622c68 -->
 
 # Gokapi sur Google Cloud Run {#gokapi-on-google-cloud-run}
 
@@ -38,10 +38,10 @@ informations ici.
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | **40 crédits** (unique) | **36 crédits** (unique, 10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (calendrier mensuel UTC) gratuites puis 2 crédits chacune, aucun frais en cas de suppression ou d'échec de build (jusqu'à 10 échecs de build par jour en UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | ~32,57 $/mois, facturé sur votre propre compte de facturation Google au tarif public | ~23 crédits/jour (~2,30 $/jour), mesurés à l'heure au tarif public majoré de la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quel que soit leur montant : une seule fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : le premier qui réussit ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

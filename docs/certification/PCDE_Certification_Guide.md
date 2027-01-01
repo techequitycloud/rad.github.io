@@ -45,7 +45,7 @@ The Professional Cloud Database Engineer certification validates your ability to
 *Estimated incremental cost:* low — one 1-vCPU Cloud SQL Enterprise instance with a 10 GB PD_SSD disk is the dominant cost.
 
 ### Profile: ha-production
-*Purpose:* Section 1.2 and Section 4 — REGIONAL high availability, a cross-region read replica, CMEK, IAM database authentication, and database alerting.
+*Purpose:* Section 1.2 and Section 4 — REGIONAL high availability, a cross-region read replica, IAM database authentication, and database alerting.
 *Modules:* `Services_GCP` (redeploy/update the baseline).
 
 | Variable | Value |
@@ -56,9 +56,10 @@ The Professional Cloud Database Engineer certification validates your ability to
 | `create_postgres_read_replica` | `true` |
 | `postgres_read_replica_count` | `1` |
 | `enable_cloudsql_iam_auth` | `true` |
-| `enable_cmek` | `true` |
 | `configure_email_notification` | `true` |
 | `notification_alert_emails` | `["you@example.com"]` |
+
+To study CMEK, set `enable_cmek` to `true` when you first deploy `Services_GCP`, under a tenant of its own. It cannot be switched on by an update.
 
 *Estimated incremental cost:* moderate-to-high — REGIONAL roughly doubles the primary's instance cost, and each read replica bills like another primary-sized instance.
 

@@ -3,7 +3,7 @@ title: "Zitadel sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Zitadel sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Zitadel_CloudRun.md @ cd6b5825 sha256:73540d119b54 -->
+<!-- translated-from: docs/modules/Zitadel_CloudRun.md @ ab01ef0f sha256:9ba9a36f4973 -->
 
 # Zitadel sur Google Cloud Run {#zitadel-on-google-cloud-run}
 
@@ -32,7 +32,7 @@ sauvegardes et cycle de vie du déploiement — reportez-vous au
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 300 crédits | 270 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | 167,44 $/mois, facturé par Google au prix catalogue | ~107 crédits/jour, mesuré au prix catalogue plus la marge de RAD |
 
 **Coût d'exécution par défaut dans votre propre projet**

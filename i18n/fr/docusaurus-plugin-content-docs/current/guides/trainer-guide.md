@@ -3,7 +3,7 @@ title: "Guide du formateur"
 description: "Guide du formateur sur la plateforme RAD – animation de sessions de lab : création d'une session, choix du payeur, intégration des participants, provisionnement et démarrage des environnements, et récupération des crédits non utilisés."
 ---
 
-<!-- translated-from: docs/guides/trainer-guide.md @ 2ea88681 sha256:4103c253b075 -->
+<!-- translated-from: docs/guides/trainer-guide.md @ ab01ef0f sha256:f38a8571cf7e -->
 
 # Guide du formateur {#trainer-guide}
 
@@ -127,7 +127,7 @@ Dans une session **Shared** (Partagée), l'action **Provision** (Provisionner) c
 
 ### Après le cours {#after-the-class}
 
-Le lendemain de la fin d'une session, chaque participant ayant conservé sa place reçoit par e-mail un lien pour configurer le même module ou la même solution dans son propre compte, avec la mention que son premier déploiement sur RAD est gratuit (une fois par compte) et qu'ensuite, ses crédits offerts pourront régler les frais de module. Le service financier peut désactiver l'envoi de cet e-mail.
+Le lendemain de la fin d'une session, chaque participant ayant conservé sa place reçoit par e-mail un lien pour configurer le même module ou la même solution dans son propre compte, avec un lien vers la page des tarifs, qui indique ce que l'offre gratuite de RAD couvre à ce moment-là. Le service financier peut désactiver l'envoi de cet e-mail.
 
 Chaque participant reçoit un e-mail unique indiquant que son lab est terminé et en expliquant la raison : son temps était écoulé, ses crédits étaient épuisés ou il a été clôturé de manière anticipée. La mention indiquant que **c'est vous** qui l'avez clôturé n'apparaît que si vous en êtes à l'origine ; lorsqu'un administrateur ou le service financier y a procédé, le message indique simplement que le lab a été clôturé de manière anticipée.
 

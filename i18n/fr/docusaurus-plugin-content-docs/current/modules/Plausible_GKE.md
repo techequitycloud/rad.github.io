@@ -3,7 +3,7 @@ title: "Plausible Analytics sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Plausible Analytics sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Plausible_GKE.md @ cd6b5825 sha256:f742e1a7fd62 -->
+<!-- translated-from: docs/modules/Plausible_GKE.md @ ab01ef0f sha256:35506487e187 -->
 
 # Plausible Analytics sur GKE Autopilot {#plausible-analytics-on-gke-autopilot}
 
@@ -26,10 +26,10 @@ Ce guide se concentre sur les services cloud que Plausible utilise et sur la fa�
 | Élément | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 110 crédits (une fois) | 99 crédits (une fois) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build. | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | ~104,74 $ US/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~122 crédits/jour, mesurés à l'heure au prix catalogue + marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant des frais : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût de fonctionnement par défaut dans votre propre projet**
 

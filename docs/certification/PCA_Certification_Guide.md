@@ -75,7 +75,7 @@ The Professional Cloud Architect certification validates your ability to design,
 *Modules:* Services_GCP (update), App_CloudRun (update).
 | Variable | Value |
 |---|---|
-| `enable_cmek` | `true` (Services_GCP) |
+| `enable_cmek` | `true` (Services_GCP, first deployment only) |
 | `enable_binary_authorization` | `true`, `binauthz_evaluation_mode = "REQUIRE_ATTESTATION"` (Services_GCP) |
 | `enable_vpc_sc` | `true`, `vpc_sc_dry_run = true` (Services_GCP; needs org + `admin_ip_ranges`) |
 | `enable_audit_logging` | `true` (Services_GCP) |
@@ -84,6 +84,8 @@ The Professional Cloud Architect certification validates your ability to design,
 | `enable_cicd_trigger` | `true`, plus `github_repository_url` (App_CloudRun) |
 | `enable_cloud_deploy` | `true` (App_CloudRun) |
 | `enable_auto_password_rotation` | `true` (App_CloudRun) |
+
+`enable_cmek` takes effect only on the first `Services_GCP` deployment. Set it in the Lean baseline profile if you plan to use this one, or deploy a second tenant.
 
 *Estimated incremental cost:* moderate — KMS keys, the global load balancer forwarding rule, and audit-log storage are the main drivers; VPC-SC and Binary Authorization are free.
 

@@ -3,7 +3,7 @@ title: "Docmost sur GKE Autopilot"
 description: "Référence de configuration pour déployer Docmost sur GKE Autopilot avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Docmost_GKE.md @ 2ea88681 sha256:7370d85460af -->
+<!-- translated-from: docs/modules/Docmost_GKE.md @ ab01ef0f sha256:67b8dda9b70c -->
 
 # Docmost sur GKE Autopilot {#docmost-on-gke-autopilot}
 
@@ -33,7 +33,7 @@ Si vous n'en avez besoin que de manière occasionnelle (études, démo, activit�
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 175 crédits (17,50 $ US au prix de la recharge) | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et aucun frais en cas de suppression ou de build en échec (jusqu'à 10 builds en échec par jour en UTC). Les sessions de lab et les projets clients font exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **110,13 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **125 crédits par jour**, soit environ 3 750 par mois (environ 375 $ US au prix de la recharge ; estimé à partir des prix publics de Google, frais de cluster inclus) |
 | Propriété | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des garde-fous, des quotas et des alertes de budget ; vous obtenez l'accès à la console, et un solde minimum de crédits achetés est maintenu en réserve |
 

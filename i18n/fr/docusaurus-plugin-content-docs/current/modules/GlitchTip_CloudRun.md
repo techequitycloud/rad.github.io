@@ -3,7 +3,7 @@ title: "GlitchTip sur Google Cloud Run"
 description: "Référence de configuration pour déployer GlitchTip sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/GlitchTip_CloudRun.md @ 3ab7d334 sha256:e32c298e9959 -->
+<!-- translated-from: docs/modules/GlitchTip_CloudRun.md @ ab01ef0f sha256:e0514f78ca19 -->
 
 # GlitchTip sur Google Cloud Run {#glitchtip-on-google-cloud-run}
 
@@ -37,7 +37,7 @@ plutôt que de les répéter ici.
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | **300 crédits** (une seule fois) | **270 crédits** (une seule fois, 10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites, puis 2 crédits chacune, et rien pour la suppression ou un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | ~180,87 $ US/mois, facturé à votre propre compte de facturation Google au prix catalogue | ~113 crédits/jour (~11,30 $ US/jour), mesuré à l'heure au prix catalogue plus la marge de RAD |
 
 **Coût d'exécution par défaut dans votre propre projet**

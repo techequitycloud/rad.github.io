@@ -3,7 +3,7 @@ title: "N8N AI sur GKE Autopilot"
 description: "Référence de configuration pour déployer N8N AI sur GKE Autopilot avec le module RAD — variables, architecture, réseau et exploitation."
 ---
 
-<!-- translated-from: docs/modules/N8N_AI_GKE.md @ cd6b5825 sha256:5c816c1bf073 -->
+<!-- translated-from: docs/modules/N8N_AI_GKE.md @ ab01ef0f sha256:650915a281f4 -->
 
 # N8N AI sur GKE Autopilot {#n8n-ai-on-gke-autopilot}
 
@@ -34,7 +34,7 @@ Si un coût d'exécution inférieur importe plus que la cible de déploiement, c
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 175 crédits, une fois | 157,5 crédits, une fois (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | ~149,81 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~146 crédits/jour, mesuré à l'heure par RAD au prix catalogue plus marge |
 
 **Coût d'exécution par défaut dans votre propre projet**

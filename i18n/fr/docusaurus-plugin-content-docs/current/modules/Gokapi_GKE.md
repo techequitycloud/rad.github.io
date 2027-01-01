@@ -3,7 +3,7 @@ title: "Gokapi sur GKE Autopilot"
 description: "Référence de configuration pour déployer Gokapi sur GKE Autopilot avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Gokapi_GKE.md @ 2ea88681 sha256:13d5b1dee57b -->
+<!-- translated-from: docs/modules/Gokapi_GKE.md @ ab01ef0f sha256:4722f3fbcd22 -->
 
 # Gokapi sur GKE Autopilot {#gokapi-on-gke-autopilot}
 
@@ -36,10 +36,10 @@ du déploiement — consultez le [guide du module socle App_GKE](App_GKE.md) plu
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | **75 crédits** (unique) | **67,5 crédits** (unique, 10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | ~42,08 US$/mois, facturé sur votre propre compte de facturation Google au tarif public | ~75 crédits/jour (~7,50 US$/jour), comptabilisés à l'heure au tarif public majoré de la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quel que soit leur montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

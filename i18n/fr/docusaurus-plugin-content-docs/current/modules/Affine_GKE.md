@@ -3,7 +3,7 @@ title: "AFFiNE sur GKE Autopilot"
 description: "Guide de configuration pour le déploiement d'AFFiNE sur GKE Autopilot avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Affine_GKE.md @ 2ea88681 sha256:148e20a320c7 -->
+<!-- translated-from: docs/modules/Affine_GKE.md @ ab01ef0f sha256:1a6d12425a7b -->
 
 # AFFiNE sur GKE Autopilot {#affine-on-gke-autopilot}
 
@@ -28,7 +28,7 @@ Vous payez pour trois éléments :
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 300 crédits (30 $ au prix de la recharge) | 270 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civils UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | Facturé par Google sur votre propre compte de facturation, environ 150 $ par mois pour la configuration par défaut (tableau ci-dessous) | Comptabilisé par heure en crédits ; RAD publie **141 crédits par jour**, soit environ 4 230 par mois (environ 423 $ au prix de la recharge ; estimé à partir des prix publics de Google et incluant les frais de cluster) |
 | Propriété | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des garde-fous, des quotas et des alertes de budget ; vous disposez d'un accès à la console et un solde minimum acheté est conservé en réserve |
 

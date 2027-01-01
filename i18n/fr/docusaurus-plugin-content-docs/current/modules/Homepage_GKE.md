@@ -3,7 +3,7 @@ title: "Homepage on GKE Autopilot"
 description: "Référence de configuration pour déployer Homepage sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Homepage_GKE.md @ 3ab7d334 sha256:9727385077cd -->
+<!-- translated-from: docs/modules/Homepage_GKE.md @ ab01ef0f sha256:37622ae499fe -->
 
 # Homepage on GKE Autopilot {#homepage-on-gke-autopilot}
 
@@ -24,10 +24,10 @@ Ce guide se concentre sur les services cloud utilisés par Homepage ainsi que su
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 40 crédits | 36 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | 40,29 $/mois, facturé par Google au prix catalogue | ~74 crédits/jour, mesuré au prix catalogue plus la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

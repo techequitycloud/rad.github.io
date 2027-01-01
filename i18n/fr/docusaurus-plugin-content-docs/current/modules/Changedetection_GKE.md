@@ -3,7 +3,7 @@ title: "Changedetection sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Changedetection sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Changedetection_GKE.md @ 3ab7d334 sha256:de7219f3187b -->
+<!-- translated-from: docs/modules/Changedetection_GKE.md @ ab01ef0f sha256:022e51c655e1 -->
 
 # Changedetection sur GKE Autopilot {#changedetection-on-gke-autopilot}
 
@@ -35,7 +35,7 @@ pour trois choses :
 | | Dans un projet Google Cloud que vous possédez | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 75 crédits (7,50 US$ au prix de la recharge) | 67,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | Facturé par Google à votre propre compte de facturation, environ **42 US$ par mois** pour la configuration par défaut (tableau ci-dessous) | Mesuré à l'heure en crédits ; RAD publie **75 crédits par jour**, environ 2 250 par mois (environ 225 US$ au prix de la recharge ; estimé à partir des prix catalogue de Google, et incluant les frais de cluster) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des garde-fous, des quotas et des alertes budgétaires ; vous avez accès à la console, et un solde minimum acheté est maintenu en réserve |
 
@@ -48,10 +48,7 @@ d'historique GKE géré par RAD pour le mesurer, de sorte que la confirmation de
 déploiement ne le cite pas. Une deuxième application GKE dans le même projet géré par
 RAD partage le cluster et n'ajoute que ses propres pods.
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit
-le montant des frais : une fois par compte, pour un module que vous déployez et payez
-vous-même (dans une solution, les frais d'une application : la première à réussir ;
-jamais une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 10 crédits coûtent 1 US$ pour une recharge ponctuelle, et moins avec un forfait
 mensuel. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le

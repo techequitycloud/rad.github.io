@@ -3,7 +3,7 @@ title: "Payload CMS on GKE Autopilot"
 description: "Configuration reference for deploying Payload CMS on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Payload_GKE.md @ 2ea88681 sha256:74497f085b9d -->
+<!-- translated-from: docs/modules/Payload_GKE.md @ ab01ef0f sha256:6100a5b37534 -->
 
 # Payload CMS on GKE Autopilot {#payload-cms-on-gke-autopilot}
 
@@ -36,7 +36,7 @@ Si vous n'en avez besoin que de manière occasionnelle — préparation d'une ce
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
 | Frais de module, une fois par déploiement | 175 crédits (17,50 $ au prix de la recharge) | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et aucun frais en cas de suppression ou de build en échec, jusqu'à 10 builds en échec par jour (UTC). Les sessions de lab et les projets clients font exception : les temps de build y sont toujours facturés à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | Facturé par Google sur votre propre compte de facturation (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD affiche **122 crédits par jour**, soit environ 3 660 par mois (environ 366 $ au prix de la recharge ; estimé à partir des prix publics de Google, incluant les frais de cluster) |
 | Qui possède quoi | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet avec des garde-fous, des quotas et des alertes de budget ; vous disposez d'un accès à la console et un solde minimum de crédits achetés est conservé en réserve |
 

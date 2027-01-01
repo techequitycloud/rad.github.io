@@ -2,7 +2,7 @@
 title: "Forgejo on Google Cloud Run"
 description: "Référence de configuration pour déployer Forgejo sur Google Cloud Run avec le module RAD — variables, architecture, mise en réseau et opérations."
 ---
-<!-- translated-from: docs/modules/Forgejo_CloudRun.md @ 3ab7d334 sha256:5bd529225a78 -->
+<!-- translated-from: docs/modules/Forgejo_CloudRun.md @ ab01ef0f sha256:3883fc523f08 -->
 
 # Forgejo on Google Cloud Run {#forgejo-on-google-cloud-run}
 
@@ -34,11 +34,11 @@ Si cette application s'exécute dans un projet géré par RAD pour vous, elle pe
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 110 crédits (11 $ au prix de la recharge) | 99 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, aucun frais en cas de suppression ou d'échec de build, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **84 $ par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé en crédits chaque heure ; RAD publie **67 crédits par jour**, soit environ 2 010 par mois (environ 201 $ au prix de la recharge) |
 | Propriété | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des barrières de sécurité, des quotas et des alertes de budget ; vous disposez d'un accès à la console, et un solde minimal acheté est maintenu en réserve |
 
-Votre premier déploiement réussi sur RAD est exempt des frais de module, quels qu'ils soient : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 10 crédits coûtent 1 $ lors d'une recharge ponctuelle, et moins dans le cadre d'un abonnement mensuel. Dans un projet géré par RAD, la base de données, le serveur de fichiers et le réseau sont partagés par toutes les applications du projet ; une seconde application n'ajoute donc pas de seconde base de données.
 

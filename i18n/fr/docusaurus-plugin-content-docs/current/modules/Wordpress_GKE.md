@@ -3,7 +3,7 @@ title: "WordPress on GKE Autopilot"
 description: "Configuration reference for deploying WordPress on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Wordpress_GKE.md @ cd6b5825 sha256:9f5f2ae4b3ee -->
+<!-- translated-from: docs/modules/Wordpress_GKE.md @ ab01ef0f sha256:dc985dfeb4ae -->
 
 # WordPress sur GKE Autopilot {#wordpress-on-gke-autopilot}
 
@@ -24,7 +24,7 @@ Ce guide se concentre sur les services cloud utilisés par WordPress et sur la m
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 175 crédits | 157,5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | 110,13 $/mois, facturé par Google au prix catalogue | ~129 crédits/jour, mesuré au prix catalogue plus la marge de RAD |
 
 **Coût d'exécution par défaut dans votre propre projet**

@@ -32,12 +32,12 @@ If a lower running cost matters more than the deployment target, see the Cloud R
 | | Your own project | RAD-managed project |
 |---|---|---|
 | Module fee | 75 credits, once | 67.5 credits, once (10% lower) |
-| Builds | Included in the price: no build charge to create, 5 updates a month (UTC calendar month) free and then 2 credits each, and nothing to delete or for a failed build, up to 10 failed builds a day (UTC). Lab sessions and client projects are the exception: they are still charged for build time by the minute | The same |
+| Builds | Build time is included in the price. What updates and repeated failed builds cost is on the [pricing page](https://radmodules.dev/pricing). Lab sessions and client projects are the exception: they are charged for build time by the minute | The same |
 | Google Cloud running cost | ~$104.74/month, billed to your own billing account at Google's list price | ~122 credits/day, metered hourly by RAD at list price plus margin |
 
 **Why the two columns differ.** The RAD-managed figure includes the GKE cluster's management fee (about US$73 a month) and the project's shared foundation. In your own project, Google's free tier covers the management fee of one cluster per billing account, which the own-project figure assumes. It is estimated from Google's list prices, because there is not yet enough RAD-managed GKE history to measure it, so the deploy confirmation does not quote it. A second GKE application in the same RAD-managed project shares the cluster and adds only its own pods.
 
-Your first successful deployment on RAD is free of the module fee, whatever the fee: once per account, for a module you deploy and pay for yourself (in a solution, one application's fee: the first to succeed; never a lab session or a client project).
+RAD's free plan may cover a deployment like this one. What is free, and for how many deployments, can change: see the [pricing page](https://radmodules.dev/pricing).
 
 **Default running cost in your own project**
 

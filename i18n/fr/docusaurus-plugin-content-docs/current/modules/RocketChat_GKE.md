@@ -3,7 +3,7 @@ title: "Rocket.Chat sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Rocket.Chat sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/RocketChat_GKE.md @ cd6b5825 sha256:92550645d301 -->
+<!-- translated-from: docs/modules/RocketChat_GKE.md @ ab01ef0f sha256:e4147ba99bd9 -->
 
 # Rocket.Chat sur GKE Autopilot {#rocketchat-on-gke-autopilot}
 
@@ -34,12 +34,12 @@ Si vous déployez dans un projet géré par RAD, vous pouvez tout mettre en paus
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 110 crédits, une fois | 99 crédits, une fois (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés pour le temps de build à la minute | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût d'exécution Google Cloud | ~52,86 $/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~80 crédits/jour, mesuré à l'heure par RAD au prix catalogue plus marge |
 
 **Pourquoi les deux colonnes diffèrent.** Le chiffre du projet géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ US par mois) et la fondation partagée du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que le chiffre du propre projet suppose. Il est estimé à partir des prix catalogue de Google, car il n'y a pas encore suffisamment d'historique GKE géré par RAD pour le mesurer, donc la confirmation de déploiement ne le cite pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

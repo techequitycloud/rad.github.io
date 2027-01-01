@@ -3,7 +3,7 @@ title: "Fider on GKE Autopilot"
 description: "Configuration reference for deploying Fider on GKE Autopilot with the RAD module — variables, architecture, networking, and operations."
 ---
 
-<!-- translated-from: docs/modules/Fider_GKE.md @ 2ea88681 sha256:b8dd81cd3ca8 -->
+<!-- translated-from: docs/modules/Fider_GKE.md @ ab01ef0f sha256:28f82eddc993 -->
 
 # Fider on GKE Autopilot {#fider-on-gke-autopilot}
 
@@ -26,7 +26,7 @@ Si cette application s'exécute dans un projet géré par RAD, elle peut être s
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD |
 |---|---|---|
 | Frais de module, une fois par déploiement | 175 crédits (17,50 $ au prix de la recharge) | 157,5 crédits (10 % de réduction) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, aucun frais pour la suppression ou un build en échec (jusqu'à 10 builds en échec par jour UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **136 $ par mois** pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **135 crédits par jour**, soit environ 4 050 par mois (environ 405 $ au prix de la recharge ; estimé d'après les prix publics de Google, frais de cluster inclus) |
 | Propriété | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des garde-fous, des quotas et des alertes de budget ; vous disposez d'un accès à la console et un solde minimum acheté est maintenu en réserve |
 

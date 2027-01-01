@@ -3,7 +3,7 @@ title: "Module Invoice Ninja GKE — Guide de configuration"
 description: "Référence de configuration pour déployer InvoiceNinja sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/InvoiceNinja_GKE.md @ 3ab7d334 sha256:d82135356e10 -->
+<!-- translated-from: docs/modules/InvoiceNinja_GKE.md @ ab01ef0f sha256:7563a1570e6e -->
 
 # Module Invoice Ninja GKE — Guide de configuration {#invoice-ninja-gke-module--configuration-guide}
 
@@ -28,7 +28,7 @@ La plupart des options de configuration dans `InvoiceNinja GKE` correspondent di
 | | Dans un projet Google Cloud dont vous êtes propriétaire | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, une fois par déploiement | 175 crédits (17,50 $ US) | 157,5 crédits (10 % de réduction) |
-| Builds | Inclus dans le prix : aucuns frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites, puis 2 crédits chacune, et rien à payer pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients constituent l'exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | Facturé par Google sur votre propre compte de facturation, environ **142,62 $ US par mois** pour la configuration par défaut (tableau ci-dessous) | Facturé à l'heure en crédits ; RAD publie **142 crédits par jour**, soit environ 4 260 par mois (environ 426 $ au prix de la recharge ; estimé d'après les prix publics de Google, et incluant les frais de cluster) |
 | Qui possède quoi | Vous êtes propriétaire du projet et de sa facturation ; RAD le déploie et le met à jour | RAD est propriétaire du projet, avec des garde-fous, des quotas et des alertes de budget ; vous obtenez un accès à la console et un solde minimal acheté est maintenu en réserve |
 

@@ -3,7 +3,7 @@ title: "N8N AI on Cloud Run"
 description: "Référence de configuration pour déployer N8N AI sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/N8N_AI_CloudRun.md @ cd6b5825 sha256:fcb29c9343ec -->
+<!-- translated-from: docs/modules/N8N_AI_CloudRun.md @ ab01ef0f sha256:fbf86c2a1e9a -->
 
 # N8N AI on Cloud Run {#n8n-ai-on-cloud-run}
 
@@ -25,7 +25,7 @@ Ou consultez le guide GKE pour l'autre cible de déploiement ; dans les deux cas
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 175 crédits, une fois | 157,5 crédits, une fois (10 % de moins) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : ils sont toujours facturés à la minute pour le temps de build | Idem |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Idem |
 | Coût de fonctionnement Google Cloud | ~$101,98/mois si n8n est en veille lorsqu'il est inactif, environ 186/mois avec la valeur par défaut "always-on" ; facturé sur votre propre compte de facturation au tarif public de Google | ~67 crédits/jour si n8n est en veille lorsqu'il est inactif, plus avec la valeur par défaut ; facturé à l'heure par RAD au tarif public majoré d'une marge |
 
 **Coût d'exécution dans votre propre projet, pour un site qui se met en veille en cas d'inactivité**

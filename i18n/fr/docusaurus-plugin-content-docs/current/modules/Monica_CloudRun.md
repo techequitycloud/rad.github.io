@@ -3,7 +3,7 @@ title: "Monica sur Google Cloud Run"
 description: "Référence de configuration pour le déploiement de Monica sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Monica_CloudRun.md @ 2ea88681 sha256:d7357dd5d281 -->
+<!-- translated-from: docs/modules/Monica_CloudRun.md @ ab01ef0f sha256:2c855a569f75 -->
 
 # Monica sur Google Cloud Run {#monica-on-google-cloud-run}
 
@@ -25,10 +25,10 @@ Ou consultez le guide GKE pour l'autre cible de déploiement alternative ; dans 
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 75 crédits, une seule fois | 67,5 crédits, une seule fois (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou en cas d'échec de build, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | ~83,61 $/mois, facturé sur votre propre compte de facturation au tarif public de Google | ~67 crédits/jour, comptabilisés heure par heure par RAD au tarif public majoré d'une marge |
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant de ces frais : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première qui réussit ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

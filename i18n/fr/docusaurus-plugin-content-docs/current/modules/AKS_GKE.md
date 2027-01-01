@@ -3,7 +3,7 @@ title: "Azure AKS rattaché à une flotte Google Cloud"
 description: "Référence de configuration pour déployer AKS sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/AKS_GKE.md @ 2ea88681 sha256:159cc8abb171 -->
+<!-- translated-from: docs/modules/AKS_GKE.md @ ab01ef0f sha256:7e75db7fc38e -->
 
 # Azure AKS rattaché à une flotte Google Cloud {#azure-aks-attached-to-a-google-cloud-fleet}
 
@@ -28,7 +28,7 @@ Vous payez pour trois choses :
 | | Dans un projet Google Cloud qui vous appartient | Dans un projet géré par RAD pour vous |
 |---|---|---|
 | Frais de module, par déploiement | 0 crédit — gratuit dans un projet détenu ou géré par RAD | 0 crédit — gratuit |
-| Builds | Inclus dans le prix : aucuns frais de build pour la création, 5 mises à jour par mois (mois civil UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients constituent l'exception : le temps de build y est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | Facturé par Google sur votre propre compte de facturation, environ 24 $ par mois pour la configuration par défaut (tableau ci-dessous) | Comptabilisé à l'heure en crédits ; RAD publie **51 crédits par jour**, soit environ 1 530 par mois (environ 153 $ au prix des recharges ; estimé à partir des prix publics de Google, et incluant les frais de cluster) |
 | Qui possède quoi | Vous possédez le projet et sa facturation ; RAD le déploie et le met à jour | RAD possède le projet, avec des barrières de sécurité, des quotas et des alertes de budget ; vous obtenez l'accès à la console et un solde minimum acheté est maintenu en réserve |
 

@@ -46,7 +46,7 @@ La certification Professional Cloud Database Engineer valide votre capacité à 
 *Coût supplémentaire estimé :* faible — une instance Cloud SQL Enterprise à 1 vCPU avec un disque PD_SSD de 10 Go représente l'essentiel du coût.
 
 ### Profil : ha-production {#profile-ha-production}
-*Objectif :* section 1.2 et section 4 — haute disponibilité REGIONAL, réplique en lecture interrégionale, CMEK, authentification IAM à la base de données et alertes sur la base de données.
+*Objectif :* section 1.2 et section 4 — haute disponibilité REGIONAL, réplique en lecture interrégionale, authentification IAM à la base de données et alertes sur la base de données.
 *Modules :* `Services_GCP` (redéployez/mettez à jour la base relational-baseline).
 
 | Variable | Valeur |
@@ -57,9 +57,10 @@ La certification Professional Cloud Database Engineer valide votre capacité à 
 | `create_postgres_read_replica` | `true` |
 | `postgres_read_replica_count` | `1` |
 | `enable_cloudsql_iam_auth` | `true` |
-| `enable_cmek` | `true` |
 | `configure_email_notification` | `true` |
 | `notification_alert_emails` | `["you@example.com"]` |
+
+Pour étudier CMEK, réglez `enable_cmek` sur `true` lors du premier déploiement de `Services_GCP`, dans un locataire (tenant) à part. Une mise à jour ne peut pas l'activer.
 
 *Coût supplémentaire estimé :* modéré à élevé — REGIONAL double à peu près le coût de l'instance principale, et chaque réplique en lecture est facturée comme une autre instance de la taille de l'instance principale.
 

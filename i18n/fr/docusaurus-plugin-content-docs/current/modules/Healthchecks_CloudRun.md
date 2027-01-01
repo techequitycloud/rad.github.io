@@ -3,7 +3,7 @@ title: "Healthchecks on Google Cloud Run"
 description: "Référence de configuration pour déployer Healthchecks sur Google Cloud Run avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Healthchecks_CloudRun.md @ 2ea88681 sha256:efd43614e2ec -->
+<!-- translated-from: docs/modules/Healthchecks_CloudRun.md @ ab01ef0f sha256:fae4f67571b8 -->
 
 # Healthchecks sur Google Cloud Run {#healthchecks-on-google-cloud-run}
 
@@ -24,10 +24,10 @@ Ce guide se concentre sur les services cloud utilisés par Healthchecks et sur l
 | | Propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module (unique) | 75 crédits | 67.5 crédits (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build à la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien en cas de suppression ou de build échoué (jusqu'à 10 builds échoués par jour UTC). Les sessions de lab et les projets clients font exception : le temps de build leur est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | 115,17 $/mois, facturé par Google au tarif public | ~84 crédits/jour, facturés au tarif public majoré de la marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quels qu'ils soient : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première qui réussit ; jamais pour une session de lab ni un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût de fonctionnement par défaut dans votre propre projet**
 

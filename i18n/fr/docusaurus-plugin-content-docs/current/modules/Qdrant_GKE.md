@@ -3,7 +3,7 @@ title: "Qdrant sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Qdrant sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Qdrant_GKE.md @ cd6b5825 sha256:b6128203b76b -->
+<!-- translated-from: docs/modules/Qdrant_GKE.md @ ab01ef0f sha256:16dd35b8747e -->
 
 # Qdrant sur GKE Autopilot {#qdrant-on-gke-autopilot}
 
@@ -35,10 +35,10 @@ répéter ici.
 | Élément | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 75 crédits (une fois) | 67,50 crédits (une fois) |
-| Builds | Inclus dans le prix : pas de frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, et rien pour la suppression ou pour un build échoué, dans la limite de 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients sont l'exception : le temps de build est toujours facturé à la minute | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût d'exécution Google Cloud | ~42,08 $ US/mois, facturé à votre propre compte de facturation au prix catalogue de Google | ~64 crédits/jour, mesuré à l'heure au prix catalogue + marge de RAD |
 
-Votre premier déploiement réussi sur RAD est exempt de frais de module, quel que soit le montant des frais : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une application : la première à réussir ; jamais une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût d'exécution par défaut dans votre propre projet**
 

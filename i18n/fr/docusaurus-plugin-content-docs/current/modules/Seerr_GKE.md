@@ -3,7 +3,7 @@ title: "Seerr sur GKE Autopilot"
 description: "Référence de configuration pour le déploiement de Seerr sur GKE Autopilot avec le module RAD — variables, architecture, réseau et opérations."
 ---
 
-<!-- translated-from: docs/modules/Seerr_GKE.md @ 2ea88681 sha256:8bb6db947cca -->
+<!-- translated-from: docs/modules/Seerr_GKE.md @ ab01ef0f sha256:c2b15675e2c7 -->
 
 # Seerr sur GKE Autopilot {#seerr-on-gke-autopilot}
 
@@ -35,12 +35,12 @@ Ou consultez le guide Cloud Run pour l'autre cible de déploiement ; dans les de
 | | Votre propre projet | Projet géré par RAD |
 |---|---|---|
 | Frais de module | 110 crédits, une seule fois | 99 crédits, une seule fois (10 % de moins) |
-| Builds | Inclus dans le prix : aucun frais de build pour la création, 5 mises à jour par mois (mois calendaire UTC) gratuites puis 2 crédits chacune, rien pour la suppression ou un build échoué, jusqu'à 10 builds échoués par jour (UTC). Les sessions de lab et les projets clients font exception : ils sont toujours facturés à la minute pour le temps de build | Identique |
+| Builds | Le temps de build est inclus dans le prix. Le coût des mises à jour et des builds échoués répétés figure sur la [page des tarifs](https://radmodules.dev/pricing). Les sessions de lab et les projets clients font exception : le temps de build y est facturé à la minute | Identique |
 | Coût de fonctionnement Google Cloud | ~149,81 $/mois, facturé sur votre propre compte de facturation au tarif public de Google | ~141 crédits/jour, facturés au prorata horaire par RAD au tarif public majoré d'une marge |
 
 **Pourquoi les deux colonnes diffèrent.** Le montant pour le projet géré par RAD inclut les frais de gestion du cluster GKE (environ 73 $ par mois) et le socle partagé du projet. Dans votre propre projet, le niveau gratuit de Google couvre les frais de gestion d'un cluster par compte de facturation, ce que suppose le chiffre de votre propre projet. Il est estimé à partir des tarifs publics de Google, car l'historique GKE géré par RAD est encore insuffisant pour le mesurer ; la confirmation de déploiement ne l'affiche donc pas. Une deuxième application GKE dans le même projet géré par RAD partage le cluster et n'ajoute que ses propres pods.
 
-Votre premier déploiement réussi sur RAD est exonéré des frais de module, quel que soit leur montant : une fois par compte, pour un module que vous déployez et payez vous-même (dans une solution, les frais d'une seule application : la première à réussir ; jamais pour une session de lab ou un projet client).
+L'offre gratuite de RAD peut couvrir un déploiement comme celui-ci. Ce qui est gratuit, et pour combien de déploiements, peut changer : consultez la [page des tarifs](https://radmodules.dev/pricing).
 
 **Coût de fonctionnement par défaut dans votre propre projet**
 
