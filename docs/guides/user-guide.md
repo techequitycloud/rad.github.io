@@ -319,7 +319,7 @@ When the platform offers it, client projects live on **Solutions → Managed Env
 - If their balance runs low, the project may be paused (nothing is deleted) and you're emailed. If it isn't topped up in time it's deleted, and you're told.
 - At the end, they can **hand it over** to you. It then runs on your own credits, like anything you deploy yourself, and they no longer have access. You'll need enough purchased credits to keep a production project running.
 
-**If you run projects for your clients**, see the [Client Projects Guide](client-projects-guide.md). Starting one needs purchased credits; managing one you already run does not.
+**If you run projects for your clients**, see the [Project Guide](client-projects-guide.md). Starting one needs purchased credits; managing one you already run does not.
 
 ## Getting help
 

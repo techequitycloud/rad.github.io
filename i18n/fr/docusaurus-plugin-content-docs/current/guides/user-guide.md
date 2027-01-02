@@ -3,7 +3,7 @@ title: "Guide de l'utilisateur"
 description: "Guide de l'utilisateur de la plateforme RAD — création d'une solution à partir d'une description simple, déploiement de modules et de solutions sur Google Cloud, gestion de vos déploiements, crédits et abonnements."
 ---
 
-<!-- translated-from: docs/guides/user-guide.md @ ab01ef0f sha256:8b72904e4133 -->
+<!-- translated-from: docs/guides/user-guide.md @ a6580601 sha256:a87ed754768a -->
 
 # User Guide {#user-guide}
 
@@ -321,7 +321,7 @@ Lorsque la plateforme le propose, les projets clients se trouvent sur **Solution
 - Si leur solde devient faible, le projet peut être mis en pause (rien n'est supprimé) et vous recevez un e-mail. S'il n'est pas rechargé à temps, il est supprimé, et vous en êtes informé.
 - À la fin, ils peuvent vous le **transférer**. Il fonctionne alors avec vos propres crédits, comme tout ce que vous déployez vous-même, et ils n'y ont plus accès. Vous aurez besoin de suffisamment de crédits achetés pour maintenir un projet de production en fonctionnement.
 
-**Si vous gérez des projets pour vos clients**, consultez le [Guide des projets clients](client-projects-guide.md). En démarrer un nécessite des crédits achetés ; gérer un projet que vous gérez déjà ne le nécessite pas.
+**Si vous gérez des projets pour vos clients**, consultez le [Guide des projets](client-projects-guide.md). En démarrer un nécessite des crédits achetés ; gérer un projet que vous gérez déjà ne le nécessite pas.
 
 ## Obtenir de l'aide {#getting-help}
 

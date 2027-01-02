@@ -3,7 +3,7 @@ title: "Guide de l'administrateur"
 description: "Guide de l'administrateur de la plateforme RAD — gestion des utilisateurs et des rôles, paramètres de la plateforme, catalogue des modules, demandes d'installation et tickets de support, ainsi que supervision des revenus, des coûts, des factures et des versements."
 ---
 
-<!-- translated-from: docs/guides/admin-guide.md @ 2ea88681 sha256:fbf51c2e7554 -->
+<!-- translated-from: docs/guides/admin-guide.md @ a6580601 sha256:491ddadb22df -->
 
 # Guide de l'administrateur {#administrator-guide}
 
@@ -116,7 +116,7 @@ Parmi les principaux contrôles à votre disposition figure l'activation ou la d
 
 Activez cette option lorsque la reconstruction accidentelle d'une ressource s'avère coûteuse : environnements partagés, déploiements orientés client, cohortes de formation. Laissez-la désactivée lorsque les utilisateurs sont amenés à remodeler leurs propres déploiements.
 
-**Enable Client Projects** (activer les projets clients) (désactivé par défaut) permet aux abonnés de financer, déployer et exécuter des déploiements gérés par RAD pour leurs propres clients à partir d'un portefeuille cloisonné (ring-fenced wallet) ; tant que cette option est désactivée, la fonction est masquée. **Client Project Pause Period (days)** (période de suspension des projets clients en jours) définit la durée pendant laquelle un projet client reste en suspens (sa facturation étant coupée et ses données conservées) après l'épuisement de son portefeuille et avant sa suppression (7 jours par défaut, de 1 à 30). Consultez le [Guide des projets clients](client-projects-guide.md).
+**Enable Client Projects** (activer les projets clients) (désactivé par défaut) permet aux abonnés de financer, déployer et exécuter des déploiements gérés par RAD pour leurs propres clients à partir d'un portefeuille cloisonné (ring-fenced wallet) ; tant que cette option est désactivée, la fonction est masquée. **Client Project Pause Period (days)** (période de suspension des projets clients en jours) définit la durée pendant laquelle un projet client reste en suspens (sa facturation étant coupée et ses données conservées) après l'épuisement de son portefeuille et avant sa suppression (7 jours par défaut, de 1 à 30). Consultez le [Guide des projets](client-projects-guide.md).
 
 ## Gestion des modules {#managing-modules}
 

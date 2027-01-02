@@ -20,6 +20,7 @@ Each certification also has per-section exploration guides at `.../docs/certific
 - [Platform Capabilities](https://docs.radmodules.dev/docs/design/platform_capabilities): Overview of compute, data, networking, observability, resilience, multi-tenancy, AI/LLM, and portability capabilities RAD provisions on Google Cloud.
 - [Engineering Excellence](https://docs.radmodules.dev/docs/design/engineering_excellence): The quality bar every module meets — security posture, operability, and release standards.
 - [Engineering Practices](https://docs.radmodules.dev/docs/design/engineering_practices): How modules are built: IaC conventions, testing, and deployment pipeline design.
+- [Security & Trust](https://docs.radmodules.dev/docs/design/security_and_trust): What access RAD needs to your Google Cloud project, what it stores, how secrets are handled, and how to check and remove its access.
 
 ## User & Role Guides
 - [Using RAD](https://docs.radmodules.dev/docs/guides/using-rad): Shared overview for all users — signing in, navigation, roles, modules, deployments, credits, billing.
@@ -30,7 +31,7 @@ Each certification also has per-section exploration guides at `.../docs/certific
 - [Partner Guide](https://docs.radmodules.dev/docs/guides/partner-guide): Connecting a GitHub repository, publishing and syncing your own modules, and earning a revenue share when others deploy them.
 - [Support Guide](https://docs.radmodules.dev/docs/guides/support-guide): Handling support tickets raised through the Help page.
 - [Trainer Guide](https://docs.radmodules.dev/docs/guides/trainer-guide): Running lab sessions from Solutions → Managed Environments — an environment per participant or one shared class environment, who pays, provisioning, clocks and settlement.
-- [Client Projects Guide](https://docs.radmodules.dev/docs/guides/client-projects-guide): For subscribers running applications for their own clients — funding each project's wallet, inviting the client, deploying for them, pausing and handover.
+- [Project Guide](https://docs.radmodules.dev/docs/guides/client-projects-guide): For subscribers running applications for their own clients — funding each project's wallet, inviting the client, deploying for them, pausing and handover.
 - [User Guide](https://docs.radmodules.dev/docs/guides/user-guide): Day-to-day tasks for regular users — building a solution from a plain description, deploying modules and solutions, managing deployments, and credits and subscriptions.
 
 ## Lab Guides (deployment modules, Cloud Run & GKE variants)

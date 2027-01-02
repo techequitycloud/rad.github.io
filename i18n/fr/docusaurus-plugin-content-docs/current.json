@@ -40,8 +40,8 @@
     "description": "The label for the doc item 'Trainer Guide' in sidebar 'guidesSidebar', linking to the doc guides/trainer-guide"
   },
   "sidebar.guidesSidebar.doc.guides/client-projects-guide": {
-    "message": "Guide des projets clients",
-    "description": "The label for the doc item 'Client Projects Guide' in sidebar 'guidesSidebar', linking to the doc guides/client-projects-guide"
+    "message": "Guide des projets",
+    "description": "The label for the doc item 'Project Guide' in sidebar 'guidesSidebar', linking to the doc guides/client-projects-guide"
   },
   "sidebar.modulesSidebar.category.Foundation Services": {
     "message": "Services de base",
@@ -5262,6 +5262,10 @@
   "sidebar.designSidebar.doc.design/engineering_excellence": {
     "message": "L'excellence d'ingénierie",
     "description": "The label for the doc item 'Engineering Excellence' in sidebar 'designSidebar', linking to the doc design/engineering_excellence"
+  },
+  "sidebar.designSidebar.doc.design/security_and_trust": {
+    "message": "Sécurité et confiance",
+    "description": "The label for the doc item 'Security & Trust' in sidebar 'designSidebar', linking to the doc design/security_and_trust"
   },
   "sidebar.modulesSidebar.doc.modules/index": {
     "message": "Vue d’ensemble",

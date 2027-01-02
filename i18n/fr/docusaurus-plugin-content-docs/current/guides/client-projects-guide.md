@@ -1,11 +1,13 @@
 ---
-title: "Guide des projets client"
-description: "Guide des projets client de la plateforme RAD — exécuter des applications pour vos propres clients en tant que service géré : financer le portefeuille de chaque projet, inviter votre client, déployer pour lui, mettre en pause et supprimer, et transférer."
+title: "Guide des projets"
+description: "Guide des projets de la plateforme RAD — exécuter des applications pour vos propres clients en tant que service géré : financer le portefeuille de chaque projet, inviter votre client, déployer pour lui, mettre en pause et supprimer, et transférer."
 ---
 
-<!-- translated-from: docs/guides/client-projects-guide.md @ f38ac9d2 sha256:29fabdf44579 -->
+<!-- translated-from: docs/guides/client-projects-guide.md @ a6580601 sha256:b50bd82d0b0e -->
 
-# Guide des projets client {#client-projects-guide}
+# Guide des projets {#project-guide}
+
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Project_Guide.png" alt="Project Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 Pour les partenaires et les utilisateurs ayant acheté des crédits qui exécutent des applications sur RAD **pour leurs propres clients**, en tant que service géré. Nouveau sur RAD ? Commencez par [Utiliser RAD](using-rad.md).
 

@@ -114,7 +114,7 @@ Key controls available to you include turning credits on or off for the whole pl
 
 Turn it on where an accidental rebuild is expensive — shared environments, customer-facing deployments, training cohorts. Leave it off where users are expected to reshape their own deployments.
 
-**Enable Client Projects** (off by default) lets subscribers fund, deploy and run RAD-managed deployments for their own clients from a ring-fenced wallet; while it is off the feature is hidden. **Client Project Pause Period (days)** sets how long a client project stays paused, with its billing off and its data kept, after its wallet runs low and before it is deleted (7 days by default, 1 to 30). See the [Client Projects Guide](client-projects-guide.md).
+**Enable Client Projects** (off by default) lets subscribers fund, deploy and run RAD-managed deployments for their own clients from a ring-fenced wallet; while it is off the feature is hidden. **Client Project Pause Period (days)** sets how long a client project stays paused, with its billing off and its data kept, after its wallet runs low and before it is deleted (7 days by default, 1 to 30). See the [Project Guide](client-projects-guide.md).
 
 ## Managing modules
 

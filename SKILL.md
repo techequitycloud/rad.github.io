@@ -12,7 +12,7 @@ This document captures the accumulated engineering knowledge for the RAD Platfor
 - Hands-on lab guides (one per deployable variant; Common pages have none)
 - Role-based guides (Using RAD, AI Tooling, User/Partner/Agent/Support/Admin/Finance)
 - GCP certification prep (ACE, PCA, PCD, PCDE, PCNE, PDE, PSE — 34 per-section exploration guides plus one guide per certification)
-- Platform design docs: Platform Capabilities, Engineering Practices, Engineering Excellence
+- Platform design docs: Platform Capabilities, Engineering Practices, Engineering Excellence, Security & Trust
 
 **Live site**: https://docs.radmodules.dev  
 **Tech stack**: Docusaurus 3.9.2, React 19, TypeScript 5.6, GitHub Pages (gh-pages branch)
@@ -235,7 +235,7 @@ description: "RAD Platform administrator guide — managing users, roles, organi
 - **Topic** — description
 ```
 
-The 8 guides (`using-rad.md`, `ai-tooling-gcp.md`, `user-guide.md`, `partner-guide.md`, `agent-guide.md`, `support-guide.md`, `admin-guide.md`, `finance-guide.md`) each get an infographic `<img>` after the H1, sourced from `{GCS_BASE}/guides/<Guide_Name>.png` (§7).
+The 9 guides (`using-rad.md`, `ai-tooling-gcp.md`, `user-guide.md`, `partner-guide.md`, `agent-guide.md`, `support-guide.md`, `admin-guide.md`, `finance-guide.md`, `client-projects-guide.md` — titled "Project Guide", image `Project_Guide.png`) each get an infographic `<img>` after the H1, sourced from `{GCS_BASE}/guides/<Guide_Name>.png` (§7).
 
 ### 5.4 Platform Design Docs Structure (`docs/design/`)
 

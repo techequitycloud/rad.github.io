@@ -11,7 +11,7 @@ const sidebars: SidebarsConfig = {
     {type: 'doc', id: 'guides/admin-guide', label: 'Admin Guide'},
     {type: 'doc', id: 'guides/finance-guide', label: 'Finance Guide'},
     {type: 'doc', id: 'guides/trainer-guide', label: 'Trainer Guide'},
-    {type: 'doc', id: 'guides/client-projects-guide', label: 'Client Projects Guide'},
+    {type: 'doc', id: 'guides/client-projects-guide', label: 'Project Guide'},
   ],
   modulesSidebar: [
     {type: 'doc', id: 'modules/index', label: 'Overview'},
@@ -3717,6 +3717,7 @@ const sidebars: SidebarsConfig = {
     {type: 'doc', id: 'design/platform_capabilities', label: 'Platform Capabilities'},
     {type: 'doc', id: 'design/engineering_practices', label: 'Engineering Practices'},
     {type: 'doc', id: 'design/engineering_excellence', label: 'Engineering Excellence'},
+    {type: 'doc', id: 'design/security_and_trust', label: 'Security & Trust'},
   ],
 };
 

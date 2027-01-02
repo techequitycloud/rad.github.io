@@ -1,9 +1,11 @@
 ---
-title: "Client Projects Guide"
-description: "RAD Platform client projects guide — running applications for your own clients as a managed service: funding each project's wallet, inviting your client, deploying for them, pausing and deletion, and handing over."
+title: "Project Guide"
+description: "RAD Platform project guide — running applications for your own clients as a managed service: funding each project's wallet, inviting your client, deploying for them, pausing and deletion, and handing over."
 ---
 
-# Client Projects Guide
+# Project Guide
+
+<img src="https://storage.googleapis.com/rad-public-2b65/rad-modules/guides/Project_Guide.png" alt="Project Guide" style={{maxWidth: "100%", borderRadius: "8px"}} />
 
 For partners and users with purchased credits who run applications on RAD **for their own clients**, as a managed service. New to RAD? Start with [Using RAD](using-rad.md).
 
