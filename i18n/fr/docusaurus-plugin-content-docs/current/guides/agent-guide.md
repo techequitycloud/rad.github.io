@@ -56,7 +56,7 @@ Vous touchez une part des **frais de module** que vos utilisateurs parrainés pa
 - **Durée.** Chaque client vous rapporte une commission pendant **12 mois**, comptés à partir de ses premiers frais ayant généré une commission.
 - **Devise.** La commission est calculée en dollars américains à partir du prix tarifaire des crédits. Elle est calculée sur ce que le client paie, après une éventuelle remise. Par exemple, des frais de 100 crédits payés avec des crédits achetés, à raison de 10 crédits par dollar et de 15 %, rapportent **1,50 $**.
 - **TVA.** Lorsqu'un utilisateur se voit facturer la TVA, la commission est calculée sur le montant **hors TVA**.
-- **Chronologie.** Seuls les frais facturés **après** le parrainage de la personne et **pendant que vous déteniez le rôle d'agent** sont pris en compte. Si votre rôle est retiré, vous conservez ce que vous avez gagné pendant que vous l'aviez.
+- **Chronologie.** Seuls les frais facturés **après** le parrainage de la personne et **pendant que vous déteniez le rôle d'agent** sont pris en compte, et seulement une fois que vous avez accepté les conditions des agents. Si votre rôle est retiré, vous conservez ce que vous avez gagné pendant que vous l'aviez.
 - **Les comptes désactivés ne rapportent rien.** Si votre compte est désactivé, aucune nouvelle commission n'est enregistrée pour vous, et les commissions déjà enregistrées sont **retenues sur les versements**. Elles restent sur votre relevé et ne sont payées que si le compte est réactivé.
 
 ## Suivi de vos commissions : Crédits → Mes commissions {#tracking-your-commission-credits--my-commission}
@@ -94,7 +94,7 @@ Si vous enfreignez ces règles, RAD peut suspendre vos paiements, annuler la com
 Les versements sont effectués par les services financiers par **lots**, en argent, **en dehors de RAD** (par virement bancaire ou équivalent) :
 
 1. Les finances choisissent une date de clôture et créent un lot. Elles regroupent tous les montants payables jusqu'à cette date et déduisent les éventuelles annulations.
-2. Vous êtes inclus dès que votre total payable atteint le **minimum de 50 $** et que vos informations sont vérifiées. Tout montant inférieur est reporté au lot suivant ; rien n'est perdu. Le minimum s'applique aussi si vous quittez le rôle.
+2. Vous êtes inclus dès que votre total payable atteint le **minimum de 50 $** et que vos informations sont vérifiées. Tout montant inférieur est reporté au lot suivant ; rien n'est perdu. Si vous quittez le rôle, il n'y a plus de minimum : vous êtes payé de ce qui reste, quel que soit le montant.
 3. L'équipe financière vous paie et marque le lot comme payé avec une référence de paiement. Votre relevé affiche alors ces commissions comme **Paid** (payées), et vous recevez un e-mail avec le montant et la référence.
 4. RAD établit votre **facture** (invoice) pour vous, avec la TVA si vous y êtes assujetti et si elle s'applique. Retrouvez toutes vos factures sous **Payment details** et imprimez-les ou enregistrez-les au format PDF. Vous n'avez rien à envoyer.
 

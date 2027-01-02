@@ -23,7 +23,7 @@ Ce document résume les résultats obtenus par RAD à travers six dimensions —
 
 La plupart des équipes savent *à quoi* ressemble une bonne ingénierie : sécurité Zero Trust, moindre privilège, défense en profondeur, intégrité de la chaîne d'approvisionnement, ressources élastiques et dimensionnées au plus juste, observabilité complète, modifications auditables et expérience développeur en libre-service. Rares sont celles qui ont le temps de tout implémenter correctement pour chaque application, à chaque fois.
 
-RAD le fait une fois, selon des normes exigeantes, et l'applique à **chaque** déploiement. Les pratiques ci-dessous sont activées par défaut ; les plus importantes sont exposées sous forme de commutateurs simples et d'options de dimensionnement que vous contrôlez via la configuration de chaque solution. Le travail d'ingénierie complexe est déjà réalisé, selon les meilleures pratiques de l'industrie.
+RAD le fait une fois, selon des normes exigeantes, et l'applique à **chaque** déploiement. Les pratiques ci-dessous sont prêtes dans chaque module : beaucoup sont actives dès le départ, et d'autres, comme la connexion Google, le pare-feu web, les images signées et la rotation des mots de passe, sont des options que vous activez dans la configuration de chaque solution. Le travail d'ingénierie complexe est déjà réalisé, selon les meilleures pratiques de l'industrie.
 
 ---
 
@@ -39,7 +39,7 @@ RAD le fait une fois, selon des normes exigeantes, et l'applique à **chaque** d
 - **Une chaîne d'approvisionnement logicielle de confiance.** Seules les images de conteneurs portant une signature cryptographique valide sont autorisées à s'exécuter ; les images non signées, non analysées ou altérées sont rejetées avant leur démarrage. *Configurez avec* `enable_binary_authorization`.
 - **Certificats de charge de travail à courte durée de vie.** Lorsqu'un service mesh est activé, le certificat mTLS (mutual-TLS) de chaque charge de travail est émis et renouvelé automatiquement sur une courte période de validité, et une autorité de certification racine gérée par le client peut prendre en charge le mesh pour les environnements nécessitant leur propre PKI.
 - **Prévention de l'exfiltration de données.** Un périmètre de sécurité autour de vos API cloud empêche la copie des données en dehors du projet — même par un identifiant compromis — et isole les données de chaque tenant. Un mode d'observation sécurisé vous permet de valider le périmètre avant son application effective. Disponible dans un projet que vous apportez vous-même ; il n'est pas proposé dans un projet géré par RAD, où le périmètre résiderait dans la propre organisation de RAD. *Configurez avec* `enable_vpc_sc`, `vpc_sc_dry_run`.
-- **Le moindre privilège par défaut.** Chaque déploiement s'exécute sous une identité dédiée et strictement limitée plutôt que sous une identité par défaut aux privilèges étendus, utilise l'identité de charge de travail sans clé (pas de fichiers de clés à longue durée de vie susceptibles d'être compromis) et chiffre les données au repos avec des clés gérées par le client. Les erreurs de configuration sont détectées et bloquées avant toute mise en service.
+- **Le moindre privilège comme ligne directrice.** Les déploiements s'exécutent sous des comptes de service créés pour cet usage plutôt que sous le compte par défaut de Google, aux droits étendus. Ils utilisent l'identité de charge de travail sans clé (pas de fichiers de clés à longue durée de vie susceptibles d'être compromis) et peuvent chiffrer les données au repos avec des clés gérées par le client. Les applications Cloud Run partagent un même compte, sauf si vous en indiquez un pour l'application. De nombreuses erreurs de configuration sont détectées et bloquées avant toute mise en service.
 - **Visibilité continue sur la posture de sécurité.** Des alertes de sécurité centralisées et une journalisation d'audit à l'échelle du projet vous offrent une vue unique et pérenne de votre état de sécurité.
 
 ---
@@ -111,7 +111,7 @@ RAD le fait une fois, selon des normes exigeantes, et l'applique à **chaque** d
   | VPN pour l'accès administrateur | Accès tenant compte de l'identité |
 
 - **Refactoring vers le serverless** pour éliminer les dernières ressources de calcul pré-provisionnées, ne payant que pour ce qui s'exécute.
-- **Amélioration automatique de la sécurité.** Les déploiements modernisés héritent automatiquement d'un réseau privé, de l'accès tenant compte de l'identité, de l'attestation d'images, de la protection en périphérie et du chiffrement géré par le client.
+- **Une meilleure sécurité à portée de main.** Les déploiements modernisés utilisent dès le départ des secrets gérés et des connexions privées aux bases de données gérées. La connexion Google, l'attestation d'images, la protection en périphérie et le chiffrement géré par le client sont des options à activer, et non des projets à part entière.
 - **Les outils de migration** gèrent le basculement des données (exportation, import et initialisation de la base de données) de sorte que le déplacement de données en direct devient une opération courante.
 
 ---
@@ -120,7 +120,7 @@ RAD le fait une fois, selon des normes exigeantes, et l'applique à **chaque** d
 
 > **Pratiques appliquées :** Apprentissage lié à des systèmes réels en cours d'exécution.
 
-- **Apprentissage aligné sur les certifications.** Sept parcours de certification Google Cloud — Associate Cloud Engineer, Professional Cloud Architect, Professional Cloud Developer, Professional Cloud Database Engineer, Professional Cloud Network Engineer, Professional Cloud DevOps Engineer et Professional Cloud Security Engineer — sont directement liés à des solutions opérationnelles, permettant aux apprenants d'explorer les concepts de manière pratique plutôt qu'abstraite.
+- **Apprentissage aligné sur les certifications.** Des parcours de certification Google Cloud — Associate Cloud Engineer, Associate Data Practitioner, Professional Cloud Architect, Professional Cloud Developer, Professional Cloud Database Engineer, Professional Cloud Network Engineer, Professional Cloud DevOps Engineer et Professional Cloud Security Engineer — sont directement liés à des solutions opérationnelles, permettant aux apprenants d'explorer les concepts de manière pratique plutôt qu'abstraite.
 - **Des labs pratiques** guident les professionnels dans le déploiement, l'exploitation, l'observation et le dépannage de chaque solution sur la plateforme.
 - **Des guides opérationnels par rôle** pour les administrateurs, utilisateurs, partenaires, agents, services financiers, support et formateurs clarifient les responsabilités et les procédures.
 - **Intégration rapide (onboarding).** Des guides structurés et des solutions de référence rendent un nouveau contributeur opérationnel en quelques heures au lieu de plusieurs jours.
@@ -137,7 +137,7 @@ RAD le fait une fois, selon des normes exigeantes, et l'applique à **chaque** d
 
 | Dimension | Pratique éprouvée | Ce que vous obtenez | Résultat phare |
 |---|---|---|---|
-| Sécurité & Zero Trust | Zero trust, moindre privilège, défense en profondeur | Accès sans VPN, WAF/DDoS, secrets chiffrés, images signées | Des catégories entières d'attaques éliminées par défaut |
+| Sécurité & Zero Trust | Zero trust, moindre privilège, défense en profondeur | Accès sans VPN, WAF/DDoS, secrets chiffrés, images signées | Une protection solide à portée de main, à activer pour l'essentiel d'un simple réglage |
 | Conformité & Gouvernance | Modifications auditables, séparation des tâches | Preuve sous forme de configuration pour SOC 2 / ISO 27001 / HIPAA / RGPD | Une cartographie pré-assemblée des contrôles et des preuves |
 | Optimisation des coûts | FinOps — élasticité, dimensionnement au juste besoin | Mise à l'échelle à zéro, automatisation du cycle de vie, déchargement en périphérie, refacturation | Les applications inactives ne coûtent rien ; les coûts de stockage n'augmentent pas |
 | Productivité des développeurs | Ingénierie de plateforme, libre-service | Un catalogue de solutions sécurisées et prêtes à l'emploi | Déployer une solution éprouvée au lieu d'en construire une |
@@ -160,4 +160,4 @@ Les bonnes pratiques sont appliquées par défaut, mais vous restez libre de les
 
 ## En résumé {#in-summary}
 
-La discipline d'ingénierie étant déjà intégrée, chaque déploiement RAD est **sécurisé, conforme, rentable et prêt pour la production dès le premier jour** — et non après des mois de durcissement. Vous obtenez les résultats recherchés par les plus grandes entreprises technologiques mondiales, fournis via une expérience simple et guidée, et adaptés à vos besoins par la simple configuration.
+La discipline d'ingénierie étant déjà intégrée, chaque déploiement RAD est **un solide point de départ, dès le premier jour, pour un service de production sûr et aux coûts maîtrisés**. Les contrôles facilitent le travail de conformité ; à eux seuls, ils ne vous rendent pas conforme. Vous obtenez les résultats recherchés par les plus grandes entreprises technologiques mondiales, fournis via une expérience simple et guidée, et adaptés à vos besoins par la simple configuration.

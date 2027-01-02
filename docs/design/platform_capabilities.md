@@ -31,8 +31,8 @@ write, or maintain. For the business value these capabilities deliver, see
   identity-aware access with no load balancer required.
 - **GKE Autopilot (for stateful and specialised workloads).** Workloads that need
   persistent volumes, stable identities, or custom controllers run on Autopilot,
-  billed per pod for the resources actually requested. Vertical Pod Autoscaling
-  continuously right-sizes requests; StatefulSets, CronJobs, and Jobs are supported.
+  billed per pod for the resources actually requested. Vertical Pod Autoscaling can right-size requests
+  for you (`enable_vertical_pod_autoscaling`); StatefulSets, CronJobs, and Jobs are supported.
 - **Runtime choice per deployment.** Most applications ship in both a Cloud Run and
   a GKE variant from a shared core (a few are offered on one runtime only), so the
   runtime is usually a deployment-time decision — stateless apps default to Cloud
@@ -103,7 +103,8 @@ write, or maintain. For the business value these capabilities deliver, see
 ## 4. Observability & operations
 
 - **Per-application dashboards** covering request rate, latency (p50/p95/p99), error
-  rate, instance count, and CPU/memory utilisation.
+  rate, instance count, and CPU/memory utilisation. They are created once you name who
+  gets the alerts (`support_users`), add an alert policy, or switch on the uptime check.
 - **Alerting** on error rate, latency objectives, resource saturation, and failed
   deployments, with configurable notification channels.
 - **Centralised logging.** Every application, job, and build streams logs to Cloud

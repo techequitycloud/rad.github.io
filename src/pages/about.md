@@ -20,8 +20,8 @@ cloud resource you deployed yourself.
   190+ open-source and cloud-native applications on Cloud Run and GKE Autopilot
 - **345+ hands-on labs** — guided deploy → verify → operate → observe → tear-down
   walkthroughs in your own GCP project
-- **Certification lab maps and section guides** for eight Google Cloud
-  certifications: Associate Cloud Engineer (ACE), Professional Cloud Architect
+- **Certification lab maps and section guides** for Google Cloud
+  certifications: Associate Cloud Engineer (ACE), Associate Data Practitioner (ADP), Professional Cloud Architect
   (PCA), Professional Cloud Developer (PCD), Professional Cloud Database
   Engineer (PCDE), Professional Cloud Network Engineer (PCNE), Professional
   Cloud DevOps Engineer (PDE), and Professional Cloud Security Engineer (PSE)

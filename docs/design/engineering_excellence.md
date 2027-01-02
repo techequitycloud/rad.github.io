@@ -35,9 +35,9 @@ experience. Few have the time to implement all of it correctly for every
 application, every time.
 
 RAD does it once, to a high standard, and applies it to **every** deployment. The
-practices below are enabled by default; the most consequential ones are exposed as
-simple switches and sizing options you control through each solution's
-configuration. The hard engineering is already done — the way the best in the
+practices below are ready in every module: many are on from the start, and others, such
+as Google sign-in, the web firewall, signed images and password rotation, are switches
+you turn on through each solution's configuration. The hard engineering is already done — the way the best in the
 industry do it.
 
 ---
@@ -74,10 +74,11 @@ industry do it.
   perimeter before enforcing it. Available in a project you bring yourself; it is
   not offered in a RAD-managed project, where the perimeter would sit in RAD's own
   organisation. *Configure with* `enable_vpc_sc`, `vpc_sc_dry_run`.
-- **Least privilege as standard.** Each deployment runs under a dedicated,
-  narrowly-scoped identity rather than a broad default, uses keyless workload
-  identity (no long-lived key files to leak), and encrypts data at rest with
-  customer-controlled keys. Misconfigurations are caught and blocked before anything
+- **Least privilege in mind.** Deployments run under service accounts made for the
+  purpose rather than Google's broad default one, use keyless workload identity (no
+  long-lived key files to leak), and can encrypt data at rest with customer-controlled
+  keys. Cloud Run applications share one such account unless you name one for the
+  application. Many misconfigurations are caught and blocked before anything
   is provisioned.
 - **Continuous posture visibility.** Centralised security findings and project-wide
   audit logging give you a single, durable view of your security state.
@@ -197,9 +198,10 @@ industry do it.
 
 - **Refactor to serverless** to remove the last pre-provisioned compute, paying only
   for what runs.
-- **Security uplift comes for free.** Modernised deployments inherit private
-  networking, identity-aware access, image attestation, edge
-  protection, and customer-managed encryption automatically.
+- **Security uplift within reach.** Modernised deployments use managed secrets and
+  private connections to managed databases from the start. Google sign-in, image
+  attestation, edge protection, and customer-managed encryption are options you switch
+  on, rather than projects of their own.
 - **Migration tooling** handles the data cutover (export, import, and database
   initialisation) so moving live data is routine.
 
@@ -209,8 +211,8 @@ industry do it.
 
 > **Practices applied:** learning tied to real, running systems.
 
-- **Certification-aligned learning.** Seven Google Cloud certification tracks —
-  Associate Cloud Engineer, Professional Cloud Architect, Professional Cloud
+- **Certification-aligned learning.** Google Cloud certification tracks —
+  Associate Cloud Engineer, Associate Data Practitioner, Professional Cloud Architect, Professional Cloud
   Developer, Professional Cloud Database Engineer, Professional Cloud Network
   Engineer, Professional Cloud DevOps Engineer, and Professional Cloud Security
   Engineer — are tied directly to working solutions, so learners explore concepts hands-on
@@ -234,7 +236,7 @@ industry do it.
 
 | Dimension | Proven practice | What you get | Headline result |
 |---|---|---|---|
-| Security & Zero Trust | Zero trust, least privilege, defence in depth | VPN-free access, WAF/DDoS, encrypted secrets, signed images | Whole classes of attack eliminated by default |
+| Security & Zero Trust | Zero trust, least privilege, defence in depth | VPN-free access, WAF/DDoS, encrypted secrets, signed images | Strong protection within reach, most of it one switch away |
 | Compliance & Governance | Auditable change, segregation of duties | Evidence-as-configuration for SOC 2 / ISO 27001 / HIPAA / GDPR | A pre-assembled control-evidence map |
 | Cost Optimisation | FinOps — elasticity, right-sizing | Scale-to-zero, lifecycle automation, edge offload, chargeback | Idle applications cost nothing; storage cost does not creep |
 | Developer Productivity | Platform engineering, self-service | A catalogue of secure, ready-to-run solutions | Deploy a proven solution instead of building one |
@@ -261,7 +263,7 @@ maintain. A few of the levers you control:
 ## In summary
 
 Because the engineering discipline is already built in, every RAD deployment is
-**secure, compliant, cost-efficient, and production-ready from the first day** — not
-after months of hardening. You get the outcomes the world's leading technology
+**a strong starting point for a secure, cost-aware production service from the first day**.
+The controls support compliance work; they do not make you compliant on their own. You get the outcomes the world's leading technology
 companies engineer for, delivered through a simple, guided experience, and tuned to
 your needs with nothing more than configuration.

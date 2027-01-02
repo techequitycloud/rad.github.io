@@ -168,7 +168,7 @@ The tab has two parts.
 **Agent payouts.**
 
 1. Choose a **Cut-off date** and click **Create payout batch**. The batch takes every commission payable by the cut-off and nets any reversals.
-2. Agents owed less than the **$50 minimum** carry forward to a later batch; nothing is lost. The minimum also applies to an agent who has left the role. Anyone left out is listed with the reason.
+2. Agents owed less than the **$50 minimum** carry forward to a later batch; nothing is lost. There is no minimum for an agent who has left the role: they are paid what is left, whatever the amount. Anyone left out is listed with the reason.
 3. **A deactivated agent is left out.** Their commission stays recorded and on hold, and is paid in a later batch only if the account is reactivated. A deactivated account also earns no new commission. If an agent is deactivated **after** a batch was created, that batch cannot be marked paid. The same goes for an agent put on hold, or whose new details are not checked yet. Either put that right and mark it paid (if you have already paid them), or use **Remove these agents from this payout** — only if you have **not** paid them — which puts their commission back on hold.
 4. Pay each agent the **To pay** figure, which includes any VAT, outside RAD. Then enter the **Payment reference** and mark the batch paid. RAD makes one numbered invoice an agent, emails it to them, and shows those commissions as **Paid**. If an email could not be sent you are told who to contact.
 5. For the accountant, choose two dates and **Download tax list (CSV)**: one line an invoice, with the agent's name, address, country, VAT number, amounts and payment reference.

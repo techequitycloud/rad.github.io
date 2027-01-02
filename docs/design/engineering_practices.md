@@ -11,9 +11,10 @@ description: "Engineering practices used across RAD Platform modules — infrast
 
 The platform does more than deploy applications — it encodes the engineering
 disciplines that the world's leading technology organisations rely on to run software
-safely at scale. Every solution you deploy inherits these practices by default:
-delivery is automated, security is built in, reliability is measured, and cost is
-controlled — without you writing or maintaining any of the underlying machinery.
+safely at scale. Every solution you deploy is built on them: delivery is automated, security
+controls are built in, and reliability and cost can be measured and controlled. Many
+measures are on from the start; others add cost or need a decision from you, so they are
+options you switch on. You don't write or maintain any of the underlying machinery.
 
 This document summarises six disciplines the platform applies on your behalf — Platform
 Engineering, GitOps & Infrastructure as Code, CI/CD, DevSecOps, Site Reliability
@@ -99,8 +100,8 @@ Security is built into every deployment from the first apply — not bolted on l
 
 - **Security as configuration.** Every guardrail is a reviewed, version-controlled
   setting, applied consistently across all deployments.
-- **Least-privilege identity.** Each application runs as its own identity with only the
-  permissions it needs. External identity providers can be federated in without
+- **Least-privilege identity.** Applications run under service accounts made for the
+  purpose, and on Cloud Run you can give an application one of its own. External identity providers can be federated in without
   long-lived keys (in a project you bring yourself).
 - **Zero-trust access.** Identity-aware access can front any application with a single
   switch (`enable_iap`), replacing VPNs with per-request identity checks.
@@ -111,12 +112,12 @@ Security is built into every deployment from the first apply — not bolted on l
   isolate data and services, with a safe dry-run-first rollout. Offered in a project
   you bring yourself, not in a RAD-managed project.
 - **Supply-chain integrity.** Signed-image admission (`enable_binary_authorization`),
-  continuous vulnerability scanning, and software bill-of-materials generation ensure
-  only trusted images run. Integrity extends to the deployment tooling itself: provider
-  and dependency versions are pinned with cryptographic hashes, so a changed binary is
-  detected between runs rather than silently adopted.
-- **Encryption everywhere.** Customer-managed encryption keys protect data at rest, and
-  TLS terminates every ingress path with automatically managed, auto-rotating
+  when you switch it on, lets only signed images run, and vulnerability scanning
+  (`enable_vulnerability_scanning`) is an option for the shared registry. The providers
+  that carry out a deployment come with signed checksums, which are checked as they are
+  downloaded.
+- **Encryption.** Google encrypts data at rest, and you can use keys of your own
+  (`enable_cmek`). On a public https address, TLS terminates every ingress path with automatically managed, auto-rotating
   certificates.
 - **Network protection.** A managed web application firewall with DDoS protection
   (`enable_cloud_armor`), deny-by-default micro-segmentation
@@ -147,10 +148,11 @@ Reliability is defined, measured, and engineered — not hoped for.
 - **Error-budget policy.** When a budget is materially consumed, non-critical feature
   delivery pauses in favour of reliability work — making the reliability-versus-velocity
   trade-off explicit and data-driven.
-- **Burn-rate alerting.** Error budgets are protected by multi-window burn-rate alerts —
-  a fast-burn alert (budget consumed at roughly 14× the sustainable rate over a short
-  window) catches acute incidents, while a slow-burn alert (roughly 6× over a longer
-  window) catches gradual erosion — minimising both false pages and missed incidents.
+- **Alerts that fit the objective.** You can add alerts to each deployment
+  (`alert_policies`, `uptime_check_config`). Once you have objectives of your own,
+  burn-rate alerts in Cloud Monitoring are a good next step: one over a short window
+  for acute incidents, and one over a longer window for gradual erosion. The modules do
+  not create these for you.
 - **Reliability codified.** Disruption budgets (`enable_pod_disruption_budget`,
   `pdb_min_available`), health probes, and deterministic rollout deadlines
   (`deployment_timeout`) are applied by default, so reliability decisions live in
@@ -220,9 +222,9 @@ tenant.
 
 ## In summary
 
-These six disciplines are not optional add-ons or a maturity model you grow into — they
-are the platform's default operating posture. Every solution you deploy is delivered
-through automated pipelines, secured with defence-in-depth, measured against reliability
-objectives, and cost-controlled from the first deployment. You inherit the engineering
+These six disciplines are part of how the platform is built, not a toolbox you have to
+assemble. Every solution you deploy is delivered through automated pipelines, with
+security, reliability and cost controls ready to use: many on from the start, the rest a
+setting away. [Security & Trust](security_and_trust.md) says which are which. You inherit the engineering
 practices of a mature platform team and shape them through configuration, rather than
 building and maintaining them yourself.
