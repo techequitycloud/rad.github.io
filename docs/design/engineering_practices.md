@@ -117,8 +117,8 @@ Security is built into every deployment from the first apply — not bolted on l
   that carry out a deployment come with signed checksums, which are checked as they are
   downloaded.
 - **Encryption.** Google encrypts data at rest, and you can use keys of your own
-  (`enable_cmek`). On a public https address, TLS terminates every ingress path with automatically managed, auto-rotating
-  certificates.
+  (`enable_cmek`). For a public https address,
+  certificates are issued and renewed automatically.
 - **Network protection.** A managed web application firewall with DDoS protection
   (`enable_cloud_armor`), deny-by-default micro-segmentation
   (`enable_network_segmentation`), and admin-path restrictions (`admin_ip_ranges`)
@@ -215,7 +215,7 @@ tenant.
 | GitOps & IaC | Declarative, version-controlled, reproducible deployments with drift correction on update |
 | CI/CD | Managed build and progressive delivery, validation gates, approval on destructive actions |
 | DevSecOps | Least-privilege identity, managed secrets, perimeters (in your own project), supply-chain integrity, policy-as-code, encryption, WAF |
-| SRE | SLOs and error budgets with burn-rate alerting, codified resilience, toil reduction, DORA gains |
+| SRE | SLOs and error budgets, alerts to match, codified resilience, toil reduction, DORA gains |
 | FinOps | Scale-to-zero, spot compute, lifecycle automation, per-tenant cost allocation, tiering, edge offload, spend alerts |
 
 ---

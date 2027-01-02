@@ -3,7 +3,7 @@ title: "Pratiques d'ingénierie"
 description: "Pratiques d'ingénierie appliquées dans les modules de la plateforme RAD : infrastructure as code, CI/CD, tests, gestion des versions et des releases."
 ---
 
-<!-- translated-from: docs/design/engineering_practices.md @ e9ec0848 sha256:427212f9a917 -->
+<!-- translated-from: docs/design/engineering_practices.md @ 791bfbff sha256:1ef897b53cac -->
 
 # Pratiques d'ingénierie {#engineering-practices}
 
@@ -141,9 +141,9 @@ après coup.
   vulnérabilités (`enable_vulnerability_scanning`) est une option du registre partagé. Les
   fournisseurs Terraform qui réalisent un déploiement sont livrés avec des sommes de
   contrôle signées, vérifiées au téléchargement.
-- **Chiffrement généralisé.** Des clés de chiffrement gérées par le client protègent
-  les données au repos, et le protocole TLS termine chaque chemin d'entrée avec des
-  certificats gérés et renouvelés automatiquement.
+- **Chiffrement.** Google chiffre les données au repos, et vous pouvez utiliser vos propres
+  clés (`enable_cmek`). Pour une adresse https publique, les certificats sont émis et
+  renouvelés automatiquement.
 - **Protection réseau.** Un pare-feu d'applications web (WAF) géré avec protection
   contre les DDoS (`enable_cloud_armor`), une micro-segmentation par défaut avec refus
   explicite (`enable_network_segmentation`) et des restrictions sur les chemins d'administration
@@ -253,7 +253,7 @@ visible par locataire.
 | GitOps & IaC | Déploiements déclaratifs, versionnés et reproductibles avec correction des dérives lors des mises à jour |
 | CI/CD | Build géré et livraison progressive, jalons de validation, approbation pour les actions destructrices |
 | DevSecOps | Identité à moindre privilège, secrets gérés, périmètres (dans votre propre projet), intégrité de la chaîne d'approvisionnement, policy-as-code, chiffrement, WAF |
-| SRE | SLOs et budgets d'erreur avec alertes sur le taux d'épuisement, résilience codifiée, réduction du toil, gains DORA |
+| SRE | SLOs et budgets d'erreur, alertes adaptées, résilience codifiée, réduction du toil, gains DORA |
 | FinOps | Mise à échelle à zéro, calcul Spot, automatisation du cycle de vie, allocation des coûts par locataire, choix des paliers, délestage en périphérie, alertes de dépenses |
 
 ---
