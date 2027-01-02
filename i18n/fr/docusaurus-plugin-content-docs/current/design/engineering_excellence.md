@@ -3,7 +3,7 @@ title: "Excellence en ingénierie, par défaut"
 description: "Les principes d'ingénierie qui sous-tendent les modules de la plateforme RAD : valeurs par défaut sécurisées, moindre privilège, Terraform reproductible et préparation opérationnelle."
 ---
 
-<!-- translated-from: docs/design/engineering_excellence.md @ 2ea88681 sha256:3bc82d747ed3 -->
+<!-- translated-from: docs/design/engineering_excellence.md @ e9ec0848 sha256:d2daa852e9bf -->
 
 # Excellence en ingénierie, par défaut {#engineering-excellence-by-default}
 

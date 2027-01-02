@@ -3,7 +3,7 @@ title: "Guide financier"
 description: "Guide financier de la plateforme RAD — paramètres de tarification et de crédits, attributions de crédits et codes d'événements, revenus et versements, rapprochement des coûts Google Cloud et supervision des sessions de lab."
 ---
 
-<!-- translated-from: docs/guides/finance-guide.md @ ce7fdd13 sha256:b2cb1c28231d -->
+<!-- translated-from: docs/guides/finance-guide.md @ e9ec0848 sha256:02e9a2078556 -->
 
 # Guide financier {#finance-guide}
 

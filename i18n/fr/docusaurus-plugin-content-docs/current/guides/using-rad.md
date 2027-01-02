@@ -2,7 +2,7 @@
 title: "Using RAD"
 description: "How to use the RAD Platform: signing in, navigation, roles, deploying modules to your own Google Cloud project, credits, and billing."
 ---
-<!-- translated-from: docs/guides/using-rad.md @ a6580601 sha256:aa9112201002 -->
+<!-- translated-from: docs/guides/using-rad.md @ e9ec0848 sha256:1777291b0a3c -->
 
 # Using RAD {#using-rad}
 

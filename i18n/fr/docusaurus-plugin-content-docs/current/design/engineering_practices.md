@@ -3,7 +3,7 @@ title: "Pratiques d'ingénierie"
 description: "Pratiques d'ingénierie appliquées dans les modules de la plateforme RAD : infrastructure as code, CI/CD, tests, gestion des versions et des releases."
 ---
 
-<!-- translated-from: docs/design/engineering_practices.md @ 2ea88681 sha256:c29fa3f8d995 -->
+<!-- translated-from: docs/design/engineering_practices.md @ e9ec0848 sha256:427212f9a917 -->
 
 # Pratiques d'ingénierie {#engineering-practices}
 

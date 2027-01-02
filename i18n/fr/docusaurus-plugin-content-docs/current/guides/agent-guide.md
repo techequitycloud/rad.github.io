@@ -3,7 +3,7 @@ title: "Guide de l'agent"
 description: "Guide de l'agent de la plateforme RAD — partage de votre lien de parrainage, gain d'une commission en argent sur les frais de module des utilisateurs parrainés, suivi dans Crédits → Mes commissions et fonctionnement des versements."
 ---
 
-<!-- translated-from: docs/guides/agent-guide.md @ ce7fdd13 sha256:310812cf23ba -->
+<!-- translated-from: docs/guides/agent-guide.md @ e9ec0848 sha256:304ec09e1ec5 -->
 
 # Guide de l'agent {#agent-guide}
 

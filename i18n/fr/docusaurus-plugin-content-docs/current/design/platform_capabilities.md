@@ -3,7 +3,7 @@ title: "Fonctionnalités de la plateforme"
 description: "Fonctionnalités de la plateforme RAD sur Google Cloud : calcul, données, réseau, observabilité, résilience, multi-tenant, IA/LLM et portabilité."
 ---
 
-<!-- translated-from: docs/design/platform_capabilities.md @ 2ea88681 sha256:10263c01f124 -->
+<!-- translated-from: docs/design/platform_capabilities.md @ e9ec0848 sha256:1bfae0a1dc25 -->
 
 # Fonctionnalités de la plateforme {#platform-capabilities}
 

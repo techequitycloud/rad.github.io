@@ -3,7 +3,7 @@ title: "Guide de l'utilisateur"
 description: "Guide de l'utilisateur de la plateforme RAD — création d'une solution à partir d'une description simple, déploiement de modules et de solutions sur Google Cloud, gestion de vos déploiements, crédits et abonnements."
 ---
 
-<!-- translated-from: docs/guides/user-guide.md @ a6580601 sha256:a87ed754768a -->
+<!-- translated-from: docs/guides/user-guide.md @ e9ec0848 sha256:6d65cb4d20ba -->
 
 # User Guide {#user-guide}
 
