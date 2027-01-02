@@ -37,7 +37,7 @@ Your top navigation shows **Credits** (when credits are enabled), **Deployments*
 
 ## Building a solution from a description
 
-**Build Solution with AI** and composing your own solutions need **purchased credits** (a top-up or a subscription; free signup, monthly and referral credits do not count). Partners always have them. Without purchased credits you still see both, locked, with a note on what unlocks them and a **Buy credits** button while the platform is selling credits, and any solutions you already saved stay listed: you can still deploy or delete them, but not edit them. Deploying for a client project you manage is the exception: the client's wallet pays, so it works whatever your own balance.
+**Build Solution with AI** and composing your own solutions need **purchased credits** (a top-up or a subscription; free signup, monthly and referral credits do not count), unless RAD's free plan opens them: see [AI requests each day](#ai-requests-each-day). Partners always have them. While they are locked you still see both, with a note on what unlocks them and a **Buy credits** button while the platform is selling credits, and any solutions you already saved stay listed: you can still deploy or delete them, but not edit them. Deploying for a client project you manage is the exception: the client's wallet pays, so it works whatever your own balance.
 
 On **Solutions → Build Solution with AI** — also reachable directly at **/build** — describe what you want people to be able to do, in your own words, no app names needed. RAD works out which applications deliver it, then asks three short questions:
 

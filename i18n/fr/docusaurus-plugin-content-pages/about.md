@@ -21,8 +21,8 @@ et inspectable que vous avez vous-même déployée.
   plus de 190 applications open source et cloud-native sur Cloud Run et GKE Autopilot
 - **Plus de 345 labs pratiques** — des parcours guidés déployer → vérifier → exploiter → observer → démanteler
   dans votre propre projet GCP
-- **Des cartes de labs et des guides par section de certification** pour sept certifications
-  Google Cloud : Associate Cloud Engineer (ACE), Professional Cloud Architect
+- **Des cartes de labs et des guides par section de certification** pour des certifications
+  Google Cloud : Associate Cloud Engineer (ACE), Associate Data Practitioner (ADP), Professional Cloud Architect
   (PCA), Professional Cloud Developer (PCD), Professional Cloud Database
   Engineer (PCDE), Professional Cloud Network Engineer (PCNE), Professional
   Cloud DevOps Engineer (PDE) et Professional Cloud Security Engineer (PSE)

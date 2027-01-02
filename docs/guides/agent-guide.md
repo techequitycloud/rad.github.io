@@ -54,7 +54,7 @@ You earn a share of the **module fees** your referred users pay **with credits t
 - **How long.** Each customer earns you commission for **12 months**, counted from the first fee of theirs that earned.
 - **Currency.** Commission is worked out in US dollars from the credits' list price. Commission is worked out on what the customer pays, after any discount. For example, a 100-credit fee paid with purchased credits, at 10 credits per dollar and 15%, earns **$1.50**.
 - **VAT.** Where a user is charged VAT, commission is worked out on the fee **before** VAT.
-- **Timing.** Only fees charged **after** the person was referred, and **while you held the Agent role**, count. If your role is removed, you keep what you earned while you had it.
+- **Timing.** Only fees charged **after** the person was referred, and **while you held the Agent role**, count, and only once you have accepted the agent terms. If your role is removed, you keep what you earned while you had it.
 - **Deactivated accounts earn nothing.** If your account is deactivated, no further commission is recorded for you, and commission already recorded is **held back from payouts**. It stays on your statement and is paid only if the account is reactivated.
 
 ## Tracking your commission: Credits → My Commission
@@ -92,7 +92,7 @@ If you break these rules, RAD may hold your payments, cancel commission earned t
 Payouts are made by Finance in **batches**, in cash, **outside RAD** (by bank transfer or similar):
 
 1. Finance picks a cut-off date and creates a batch. It takes everything payable up to that date and nets off any reversals.
-2. You are included once your payable total reaches the **$50 minimum** and your details are checked. Anything smaller carries forward to the next batch; nothing is lost. The minimum still applies if you leave the role.
+2. You are included once your payable total reaches the **$50 minimum** and your details are checked. Anything smaller carries forward to the next batch; nothing is lost. If you leave the role there is no minimum: you are paid what is left, whatever the amount.
 3. Finance pays you and marks the batch paid with a payment reference. Your statement then shows those commissions as **Paid**, and you get an email with the amount and the reference.
 4. RAD makes your **invoice** for you, with VAT if you are registered and it applies. Find every invoice under **Payment details** and print it or save it as a PDF. You have nothing to send.
 
